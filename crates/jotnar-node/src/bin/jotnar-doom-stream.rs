@@ -724,6 +724,7 @@ fn real_main() -> Result<(), String> {
         request_timeout_ms: args.request_timeout_ms,
         quarantine_frames: args.quarantine_frames,
         warm_fallbacks: args.warm_fallbacks,
+        record_source: None,
     };
     let result = run_stream_with(&descriptor, "doom-live", &endpoints, &cfg, source, sink);
     if let Some(mut child) = viewer {

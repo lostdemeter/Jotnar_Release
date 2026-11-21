@@ -17,7 +17,7 @@ fn usage() -> &'static str {
        jotnar-stream --descriptor FILE --cuda ADDR --hip ADDR [--token T]\n\
                      [--frames N] [--warmup-frames N] [--fleet-dir DIR] [--lease-ms N]\n\
                      [--reference DIR] [--clip DIR] [--out DIR] [--receipt DIR]\n\
-                     [--all-cuda] [--viewer] [--timeout-ms N]\n\
+                     [--record-source DIR] [--all-cuda] [--viewer] [--timeout-ms N]\n\
                      [--request-timeout-ms N] [--quarantine-frames N] [--warm-fallbacks]\n\
      \n\
      The descriptor declares the stream clock, source, tiled GPU stage, sink,\n\
@@ -40,6 +40,7 @@ struct Args {
     clip: Option<PathBuf>,
     out: Option<PathBuf>,
     receipt: Option<PathBuf>,
+    record_source: Option<PathBuf>,
     all_cuda: bool,
     viewer: bool,
     timeout_ms: u64,
@@ -63,6 +64,7 @@ fn parse() -> Result<Args, String> {
     let mut clip = None;
     let mut out = None;
     let mut receipt = None;
+    let mut record_source = None;
     let mut all_cuda = false;
     let mut viewer = false;
     let mut timeout_ms = 10_000u64;
@@ -98,6 +100,7 @@ fn parse() -> Result<Args, String> {
             "--clip" => clip = Some(PathBuf::from(value("--clip")?)),
             "--out" => out = Some(PathBuf::from(value("--out")?)),
             "--receipt" => receipt = Some(PathBuf::from(value("--receipt")?)),
+            "--record-source" => record_source = Some(PathBuf::from(value("--record-source")?)),
             "--all-cuda" => all_cuda = true,
             "--viewer" => viewer = true,
             "--timeout-ms" => {
@@ -133,6 +136,7 @@ fn parse() -> Result<Args, String> {
         clip,
         out,
         receipt,
+        record_source,
         all_cuda,
         viewer,
         timeout_ms: timeout_ms.max(1),
@@ -203,6 +207,7 @@ fn real_main() -> Result<(), String> {
         request_timeout_ms: args.request_timeout_ms,
         quarantine_frames: args.quarantine_frames,
         warm_fallbacks: args.warm_fallbacks,
+        record_source: args.record_source,
     };
     let mut viewer = None;
     if descriptor.sink.kind == "tcp" {

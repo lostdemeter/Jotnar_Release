@@ -58,8 +58,10 @@ FrameSink     frames-dir | frames-hud | tcp (existing SDL viewer) | null
 ```
 
 The camera adapter spawns `ffmpeg` at MJPEG 1280x720 30 fps and reads raw
-RGB24 at the stream size. The base frame is downscaled once; the stream clock
-then paces at 15 fps.
+RGB24 at the stream size. The capture stream runs at `capture_fps` (30) while
+the stream clock consumes at 15 fps; producing at the stream clock makes every
+read wait for the next capture and charges that wait to the frame. The base
+frame is downscaled once by `ffmpeg`; the stream clock then paces dispatch.
 
 ## Frame metadata and the HUD hook
 
@@ -321,22 +323,46 @@ python3 scripts/video_wall_gate.py --no-build --frames 30 \
 ```
 
 Result on the live CUDA/HIP fleet (640x360 source, 1280x720 wall, 15 fps,
-1 CUDA + 3 HIP tiles):
+1 CUDA + 3 HIP tiles, quiet controller):
 
 ```text
-reference (all CUDA)  p50 61, p95 65, p99 65, max 65 ms (correctness only)
-distributed           p50 29, p95 31, p99 31, max 31 ms
-                      budget 66, frames over budget 0
+reference (all CUDA)  p50 63, p95 67, p99 68, max 68 ms (correctness only)
+distributed           p50 30, p95 31, p99 31, max 31 ms
+                      SLO p99 <= 40, max <= 66, frames over budget 0
 exactness             30/30 wall frames byte-identical
-stage descriptor      ab0715db…  partitionable rows/columns overlap 1
+stage descriptor      ad01933c…  partitionable rows/columns overlap 1
+HUD                   headless frames sink, bands drawn, wall region unchanged
 failover leg          HIP dead, 6 tiles retried on CUDA, 2/2 exact
-                      p50 58, p99 60, max 60 ms
 ```
 
 Three frames are processed through the full tile path as warm-up
 (`--warmup-frames 3`) and excluded from the sink, receipt, and SLO. The
 reference is slower because all four tiles serialize on one GPU; it is a
 correctness reference, not the SLO target.
+
+The product gate is the live camera path:
+
+```sh
+python3 scripts/wall_live_gate.py --no-build --seconds 30 \
+  --out /tmp/opencode/wall-live-gate
+```
+
+```text
+live camera           75 measured frames, p50 29, p95 31, p99 31, max 31
+                      SLO p99 <= 40, max <= 66, 0 over
+captured source       replay on one CUDA node, 75/75 byte-identical
+HUD                   bands drawn, wall region unchanged
+failover leg          HIP dead, 6 tiles retried on CUDA, 2/2 exact
+```
+
+The live leg records the source frames it actually consumed
+(`--record-source`), so exactness is claimed on the captured camera data rather
+than on a synthetic clip. `--seconds N` sets the measured window; the gate adds
+three warm-up frames. The first frame after a cold worker start is not measured.
+
+`python3 scripts/wall_receipt.py --summary …` prints the placement, per-tile
+latency, p50/p95/p99, exactness, failover counts, hashes, and the SLO verdict
+from either gate summary or a stream `summary.json`.
 
 ## Commands
 
@@ -355,6 +381,10 @@ cargo build --release -p jotnar-node-tools --bin jotnar-stream
 ./target/release/jotnar-stream --descriptor demos/video-wall/frames-wall.json \
   --cuda 192.168.1.116:9997 --hip 192.168.1.195:9997 --token test \
   --clip /tmp/opencode/wall-clip --frames 120
+
+# live camera full-frame gate (S1 product gate)
+python3 scripts/wall_live_gate.py --no-build --seconds 30 \
+  --out /tmp/opencode/wall-live-gate
 
 # DOOM split/stitch equivalence (C1a)
 python3 scripts/doom_stream_gate.py --no-build --frames 20 \
@@ -394,4 +424,10 @@ python3 scripts/doom_live_gate.py --no-build --frames 20 \
   protocol. A wall-specific viewer/HUD is productization work.
 - Three warm-up frames are processed before the measured run; they are excluded
   from the sink, receipt, and SLO. A long-running live stream has no such
-  boundary, so its first frame still pays worker startup.
+  boundary, so its first frame still pays worker startup. This is the cold-live
+  caveat: the SLO is a warm-worker SLO, and a cold start is reported separately.
+  The camera path captures at `capture_fps` (30) and consumes at the stream
+  clock (15); producing at 15 makes each read wait for the next capture and
+  charges the wait to the frame.
+- The headless HUD is available on the frames sink (`"hud": true` or the
+  `--hud` DOOM path). The TCP viewer remains the interactive HUD.

@@ -30,6 +30,8 @@ JOTNAR = ROOT / "target" / "release" / "jotnar"
 LISTING = ROOT / "demos" / "doom-two-nodes" / "upscale-half.asm"
 DEFAULT_CUDA = "192.168.1.116:9997"
 DEFAULT_HIP = "192.168.1.195:9997"
+HUD_TOP = 44
+HUD_BOTTOM = 22
 
 
 def reachable(addr: str) -> bool:
@@ -125,7 +127,10 @@ def describe(
     placement: dict[str, int],
     stage_descriptor: Path,
     derive_grid: bool = True,
+    hud: bool = False,
+    sink_dir: Path | None = None,
 ) -> Path:
+    sink_dir = sink_dir or (out / "reference")
     descriptor = {
         "schema": "jotnar.stream/1",
         "name": "camera-wall",
@@ -144,7 +149,7 @@ def describe(
             "targets": ["cuda", "hip"],
         },
         "placement": placement,
-        "sink": {"kind": "frames", "dir": str(out / "reference")},
+        "sink": {"kind": "frames", "dir": str(sink_dir), "hud": hud},
         "merge": "tile-grid",
         "backpressure": "drop-oldest",
         "determinism": "exact",
@@ -152,7 +157,7 @@ def describe(
     }
     if not derive_grid:
         descriptor["tiles"] = {"rows": 2, "cols": 2, "halo": 1, "bezel": 0}
-    path = out / "wall.json"
+    path = out / ("wall-hud.json" if hud else "wall.json")
     path.write_text(json.dumps(descriptor, indent=2) + "\n")
     return path
 
@@ -212,6 +217,24 @@ def main() -> int:
     ap.add_argument("--width", type=int, default=640)
     ap.add_argument("--height", type=int, default=360)
     ap.add_argument("--deadline-ms", type=int, default=66)
+    ap.add_argument(
+        "--slo-p99",
+        type=int,
+        default=40,
+        help="product SLO: measured p99 must be at or below this (default 40)",
+    )
+    ap.add_argument(
+        "--hard-max-ms",
+        type=int,
+        default=66,
+        help="hard ceiling for any measured frame (default 66, the clock budget)",
+    )
+    ap.add_argument(
+        "--hud-frames",
+        type=int,
+        default=3,
+        help="frames in the headless HUD leg; 0 disables it",
+    )
     ap.add_argument("--clip", default=None, help="existing frames-dir; generated if omitted")
     ap.add_argument(
         "--declared-grid",
@@ -292,6 +315,77 @@ def main() -> int:
         fleet=fleet,
     )
 
+    # Headless HUD leg: the same tiled plan with the wall HUD rendered into the
+    # frames sink. The wall region must be unchanged; the bands must be drawn.
+    hud_leg = None
+    hud_ok = True
+    if args.hud_frames > 0:
+        hud_dir = out / "hud"
+        hud_receipt = out / "hud-receipt"
+        hud_descriptor = describe(
+            out,
+            clip,
+            args.frames,
+            args.width,
+            args.height,
+            deadline_ms,
+            {"cuda": 1, "hip": 3},
+            stage_descriptor,
+            derive_grid=not args.declared_grid,
+            hud=True,
+            sink_dir=hud_dir,
+        )
+        _, hud_summary = stream(
+            hud_descriptor,
+            args.cuda,
+            args.hip,
+            args.token,
+            clip,
+            hud_dir,
+            hud_receipt,
+            args.hud_frames,
+            fleet=fleet,
+        )
+        wall_w = args.width * 2
+        wall_h = args.height * 2
+        expected_bytes = wall_w * (wall_h + HUD_TOP + HUD_BOTTOM) * 3
+        frames = []
+        for i in range(args.hud_frames):
+            raw = (hud_dir / f"frame_{i:06}.rgb").read_bytes()
+            top = raw[: HUD_TOP * wall_w * 3]
+            bottom = raw[(HUD_TOP + wall_h) * wall_w * 3 :]
+            game = raw[
+                HUD_TOP * wall_w * 3 : (HUD_TOP + wall_h) * wall_w * 3
+            ]
+            reference = (dist_dir / f"frame_{i:06}.rgb").read_bytes()
+            frames.append(
+                {
+                    "index": i,
+                    "bytes": len(raw),
+                    "size_ok": len(raw) == expected_bytes,
+                    "top_drawn": any(px > 20 for px in top),
+                    "bottom_drawn": any(px > 20 for px in bottom),
+                    "wall_unchanged": game == reference,
+                }
+            )
+        hud_ok = bool(
+            hud_summary.get("frames") == args.hud_frames
+            and all(
+                frame["size_ok"]
+                and frame["top_drawn"]
+                and frame["bottom_drawn"]
+                and frame["wall_unchanged"]
+                for frame in frames
+            )
+        )
+        hud_leg = {
+            "ok": hud_ok,
+            "frames": frames,
+            "dir": str(hud_dir),
+            "receipt": str(hud_receipt / "frames.jsonl"),
+            "descriptor": str(hud_descriptor),
+        }
+
     # Failover: point the HIP endpoint at a closed port. HIP tiles must retry
     # on CUDA, the wall must keep producing exact frames, and the receipt must
     # say which target was replaced.
@@ -362,8 +456,9 @@ def main() -> int:
         and (ref_dir / f"frame_{i:06}.rgb").is_file()
         for i in range(args.frames)
     )
-    p99_ok = p99 <= deadline_ms
-    max_ok = max_ms <= deadline_ms * 2
+    p99_ok = p99 <= args.slo_p99
+    hard_max_ok = max_ms <= args.hard_max_ms
+    budget_ok = p99 <= deadline_ms and max_ms <= deadline_ms * 2
     grid = dist_summary.get("grid") or {}
     expected_grid = {"rows": 2, "cols": 2, "halo": 1, "bezel": 0}
     if args.declared_grid:
@@ -384,12 +479,14 @@ def main() -> int:
         frames_ok
         and wall_ok
         and p99_ok
-        and max_ok
+        and hard_max_ok
+        and budget_ok
         and over == 0
         and tile_counts == {4}
         and targets == {"cuda", "hip"}
         and job_ids_ok
         and grid_ok
+        and hud_ok
         and dist_summary.get("descriptor_sha256")
         and (dist_summary.get("stage_descriptor") or {}).get("sha256")
         and failover_ok
@@ -400,6 +497,14 @@ def main() -> int:
         "ok": ok,
         "cuda": args.cuda,
         "hip": args.hip,
+        "slo": {
+            "p99_ms": args.slo_p99,
+            "max_ms": args.hard_max_ms,
+            "clock_budget_ms": deadline_ms,
+            "fps": round(1000 / deadline_ms),
+            "warmup_frames": warmup,
+            "note": "warm-worker SLO; the first frames after a worker start are excluded and reported separately",
+        },
         "geometry": {
             "source": [args.width, args.height],
             "wall": [args.width * 2, args.height * 2],
@@ -437,6 +542,7 @@ def main() -> int:
             "job_ids": job_ids_ok,
             "summary": dist_summary,
         },
+        "hud": hud_leg,
         "failover": {
             "ok": failover_ok,
             "frames": fail_summary.get("frames"),
@@ -449,19 +555,35 @@ def main() -> int:
             "frames_and_exactness": frames_ok,
             "failover": failover_ok,
             "wall_files": wall_ok,
-            "p99_ok": p99_ok,
-            "max_ok": max_ok,
+            "slo_p99": p99_ok,
+            "hard_max": hard_max_ok,
+            "clock_budget": budget_ok,
             "over_budget_zero": over == 0,
             "four_tiles": tile_counts == {4},
             "both_targets": targets == {"cuda", "hip"},
             "job_ids": job_ids_ok,
             "grid": grid_ok,
+            "hud": hud_ok,
         },
+        "proves": [
+            f"{args.frames}/{args.frames} composited wall frames are byte-identical to the same tiled plan on one CUDA node",
+            "the 1 CUDA + 3 HIP placement produced four tiles per frame with recorded job ids",
+            f"the measured p99 is at or below the {args.slo_p99} ms SLO with zero frames over the {deadline_ms} ms clock",
+            "with the HIP endpoint dead, every HIP tile failed over to CUDA and the frames stayed exact",
+            "the headless wall HUD draws its bands and leaves the wall region byte-identical",
+        ],
+        "does_not_prove": [
+            "kernel-level speedup or a second concurrent stream",
+            "live camera continuity (this gate uses a deterministic frames clip)",
+            "cold-worker first-frame latency (three warm-up frames are excluded)",
+            "TLS or caller identity (the token is trusted-LAN only)",
+        ],
         "evidence": {
             "clip": str(clip),
             "reference_dir": str(ref_dir),
             "distributed_dir": str(dist_dir),
             "distributed_receipt": str(dist_receipt),
+            "hud_dir": str(out / "hud") if hud_leg else None,
             "fleet": str(fleet),
             "summary": str(out / "wall.json"),
         },

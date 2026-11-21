@@ -663,6 +663,8 @@ pub struct FrameDirSink {
     width: usize,
     height: usize,
     index: u64,
+    hud: bool,
+    fps: u32,
 }
 
 impl FrameDirSink {
@@ -673,7 +675,18 @@ impl FrameDirSink {
             width,
             height,
             index: 0,
+            hud: false,
+            fps: 15,
         })
+    }
+
+    /// Render the wall HUD into the written frames. The default frames sink
+    /// stays byte-for-byte raw; this is the headless equivalent of the TCP
+    /// viewer HUD.
+    pub fn with_hud(mut self, fps: u32) -> Self {
+        self.hud = true;
+        self.fps = fps.max(1);
+        self
     }
 }
 
@@ -690,8 +703,50 @@ impl FrameSink for FrameDirSink {
         fs::write(&path, &frame.data).map_err(|e| format!("write {}: {e}", path.display()))
     }
 
+    fn write_meta(&mut self, frame: &Frame, meta: &FrameMeta) -> Result<(), String> {
+        if !self.hud {
+            return self.write(frame);
+        }
+        if frame.width != self.width || frame.height != self.height {
+            return Err(format!(
+                "sink is {}x{}, frame is {}x{}",
+                self.width, self.height, frame.width, frame.height
+            ));
+        }
+        let info = WallHudInfo {
+            frame: meta.index,
+            fps: self.fps,
+            work_ms: meta.work_ms,
+            budget_ms: meta.budget_ms,
+            p50: meta.p50_ms,
+            p95: meta.p95_ms,
+            p99: meta.p99_ms,
+            tiles: meta
+                .tiles
+                .iter()
+                .map(|tile| WallTileInfo {
+                    row: tile.row,
+                    col: tile.col,
+                    target: tile.target.clone(),
+                    cols: tile.cols,
+                    ms: tile
+                        .worker_ms
+                        .filter(|ms| *ms > 0)
+                        .unwrap_or(tile.latency_ms),
+                    attempts: tile.attempts,
+                    failover_from: tile.failover_from.clone(),
+                })
+                .collect(),
+            note: meta.note.clone(),
+        };
+        let body = render_wall(&frame.data, frame.width, frame.height, &info)?;
+        let path = self.dir.join(format!("frame_{:06}.rgb", self.index));
+        self.index += 1;
+        fs::write(&path, body).map_err(|e| format!("write {}: {e}", path.display()))
+    }
+
     fn describe(&self) -> Json {
-        json!({"kind": "frames", "dir": self.dir.display().to_string(), "width": self.width, "height": self.height})
+        json!({"kind": "frames", "dir": self.dir.display().to_string(), "width": self.width, "height": self.height, "hud": self.hud})
     }
 }
 
@@ -974,6 +1029,10 @@ pub struct StreamRunConfig {
     /// This pays compilation once, so a blackholed target fails over without a
     /// multi-second first-use compile.
     pub warm_fallbacks: bool,
+    /// Write every source frame the controller consumed as `frame_%06d.rgb`
+    /// into this directory. Used to prove exactness on live camera data by
+    /// replaying the captured source.
+    pub record_source: Option<PathBuf>,
 }
 
 impl Default for StreamRunConfig {
@@ -989,6 +1048,7 @@ impl Default for StreamRunConfig {
             request_timeout_ms: 1_000,
             quarantine_frames: 4,
             warm_fallbacks: false,
+            record_source: None,
         }
     }
 }
@@ -1927,7 +1987,11 @@ fn default_adapters(
                 .ok_or("camera source needs device")?,
             descriptor.source.width,
             descriptor.source.height,
-            descriptor.clock.fps,
+            // The camera produces frames at its capture rate; the stream clock
+            // paces consumption. Producing at the stream clock instead makes
+            // every read wait for the next capture and charges that wait to
+            // the frame.
+            descriptor.source.capture_fps.unwrap_or(30),
             descriptor.source.capture_width.unwrap_or(1280),
             descriptor.source.capture_height.unwrap_or(720),
             descriptor.source.capture_fps.unwrap_or(30),
@@ -1935,15 +1999,21 @@ fn default_adapters(
         other => return Err(format!("unknown source kind {other:?}")),
     };
     let sink: Box<dyn FrameSink> = match descriptor.sink.kind.as_str() {
-        "frames" => Box::new(FrameDirSink::new(
-            descriptor
-                .sink
-                .dir
-                .as_deref()
-                .ok_or("frames sink needs dir")?,
-            wall_w,
-            wall_h,
-        )?),
+        "frames" => {
+            let mut sink = FrameDirSink::new(
+                descriptor
+                    .sink
+                    .dir
+                    .as_deref()
+                    .ok_or("frames sink needs dir")?,
+                wall_w,
+                wall_h,
+            )?;
+            if descriptor.sink.hud {
+                sink = sink.with_hud(descriptor.clock.fps);
+            }
+            Box::new(sink)
+        }
         "tcp" => Box::new(TcpFrameSink::new(
             descriptor
                 .sink
@@ -2100,6 +2170,10 @@ pub fn run_stream_with(
     let receipt_path = receipt_dir.join("frames.jsonl");
     let mut receipt = fs::File::create(&receipt_path)
         .map_err(|e| format!("create {}: {e}", receipt_path.display()))?;
+    if let Some(dir) = &cfg.record_source {
+        fs::create_dir_all(dir)
+            .map_err(|e| format!("create source record dir {}: {e}", dir.display()))?;
+    }
 
     let mut leases: Vec<LeaseGuard> = Vec::new();
     if let Some(dir) = &cfg.fleet_dir {
@@ -2163,6 +2237,11 @@ pub fn run_stream_with(
         let Some(frame) = source.next_frame(source_index)? else {
             break;
         };
+        if let Some(dir) = &cfg.record_source {
+            let path = dir.join(format!("frame_{source_index:06}.rgb"));
+            fs::write(&path, &frame.data)
+                .map_err(|e| format!("write source record {}: {e}", path.display()))?;
+        }
         source_index += 1;
         if calibration_pending {
             if let Some(policy) = split_policy.as_ref() {
@@ -2664,6 +2743,33 @@ mod tests {
         let mut sink = Recorder { writes: 0 };
         sink.write_meta(&frame(), &meta()).unwrap();
         assert_eq!(sink.writes, 1);
+    }
+
+    #[test]
+    fn frames_sink_hud_draws_bands_and_keeps_the_wall() {
+        let dir = std::env::temp_dir().join(format!(
+            "jotnar-wall-hud-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let width = 8;
+        let height = 4;
+        let raw = Frame::rgb(0, width, height, vec![5; width * height * 3]).unwrap();
+        {
+            let mut sink = FrameDirSink::new(&dir, width, height).unwrap().with_hud(15);
+            sink.write_meta(&raw, &meta()).unwrap();
+        }
+        let out = fs::read(dir.join("frame_000000.rgb")).unwrap();
+        assert_eq!(out.len(), width * (height + HUD_TOP + HUD_BOTTOM) * 3);
+        assert_eq!(
+            &out[HUD_TOP * width * 3..(HUD_TOP + height) * width * 3],
+            &raw.data[..]
+        );
+        assert!(out[..HUD_TOP * width * 3].iter().any(|value| *value > 20));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     fn descriptor() -> StreamDescriptor {
