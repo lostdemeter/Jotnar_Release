@@ -203,8 +203,10 @@ per-job path.
 
 Warm frames are implemented for CUDA and HIP. The runner uses a persistent
 worker automatically for eligible artifacts; `--no-warm` forces the old
-process-per-job path. The ABI and boundaries are documented in
-[`docs/GPU_WARM_FRAME_ABI.md`](../../docs/GPU_WARM_FRAME_ABI.md).
+process-per-job path at startup. A request may also set `"warm": false` to take
+the process path for that job while keeping the runner resident for everything
+else; `jotnar-workload --no-warm` forwards it. The ABI and boundaries are
+documented in [`docs/GPU_WARM_FRAME_ABI.md`](../../docs/GPU_WARM_FRAME_ABI.md).
 
 ## Gate
 

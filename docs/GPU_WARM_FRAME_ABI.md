@@ -1,6 +1,7 @@
 # GPU warm-frame ABI (design)
 
-**Status:** implemented for CUDA and HIP; runner integration active; performance gate pending
+**Status:** implemented for CUDA and HIP; wall and model opt in; performance
+gate green (warm and cold, resident vs process)
 **Scope:** host-side `jotnar-gpu-runner`; CUDA and HIP targets
 **Branch:** `gpu-warm-frame`
 
@@ -291,6 +292,12 @@ The scheduler uploads the payload once with `payload-put` and sends a
 requests; the default remains one frame per request. The runner decides
 whether to use a warm worker.
 
+A request may set `"warm": false` to force the process-per-job path for that
+job. `jotnar-workload --no-warm` forwards the field and records `warm:false` in
+the stage timing; it is the controlled comparison arm, not a deployment mode.
+The runner's startup `--no-warm` remains for hosts that must never keep a warm
+worker.
+
 Later scheduler work:
 
 - report batch/chunk timings separately in the summary;
@@ -313,11 +320,13 @@ layout and sizes before writing any buffer.
 
 ## Implementation status
 
-The CUDA and HIP emitters now support `CONFIG warm_frame 1`, and the runner
-uses warm workers automatically for eligible artifacts. Payload and artifact
-caches, binary output transport, and opt-in batch frames are implemented.
-`--no-warm` falls back to process-per-job execution. The remaining work is the
-formal performance gate and the open controller/capability decision.
+The CUDA and HIP emitters support `CONFIG warm_frame 1`, and the runner uses
+warm workers automatically for eligible artifacts. The wall and all three
+model listings opt in. The performance gate runs the same graph resident and
+process-per-job, warm and cold: residency removes the per-stage process launch
+(4.8–11.9x end to end on the model) but the serial model split still loses to
+single-HIP. See `docs/WORKLOAD_CONTROLLER.md`. The remaining work is the
+controller/capability decision on worker-pool sizing, not correctness.
 
 ## Implementation phases
 

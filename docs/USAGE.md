@@ -211,7 +211,9 @@ The HIP/CUDA GPU runner and scheduler live in `crates/jotnar-gpu-runner`:
 a resumable ledger. `--batch-frames N` sends up to N warm frames per request,
 and `--prewarm` starts the workers before the measured batch.
 Warm-frame workers are opt-in with `CONFIG warm_frame 1`; the reproducible
-gate is [`scripts/gpu_warm_gate.py`](../scripts/gpu_warm_gate.py). See
+gate is [`scripts/gpu_warm_gate.py`](../scripts/gpu_warm_gate.py). A request can
+set `"warm": false`, and `jotnar-workload --no-warm` forwards it for a
+controlled process-per-job comparison. See
 [`crates/jotnar-gpu-runner/README.md`](../crates/jotnar-gpu-runner/README.md).
 
 The native/process lane and workload controller live in `crates/jotnar-node`:

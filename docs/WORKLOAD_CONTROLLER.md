@@ -518,47 +518,61 @@ stale. The all-HIP placement matches numpy on the full graph. No new lowering
 was needed for slice 3.
 
 `scripts/model_perf_gate.py` measures the same graph four ways and records what
-ran where:
+ran where. `--execution resident` (the default) uses the runner's warm worker;
+`--execution process` sends `warm:false` for a controlled process-per-job
+comparison; `--execution both` runs both. `--no-warm` on `jotnar-workload` is
+the controller control.
 
 ```sh
 python3 scripts/model_perf_gate.py --no-build \
   --checkpoint demos/model-block/trained --repeats 10 --warmup 2 \
-  --decode 8 --clients 1,2,4 --requests 4 \
+  --decode 8 --clients 1,2,4 --requests 4 --execution both \
   --out /tmp/opencode/model-perf-gate
 ```
 
 ```text
-warm, controller load ~6 (32 CPUs), 10 repeats
-placement      p50      p99      max      util
-single-cuda    2343.8   2394.2   2394.2   0.96 CUDA
-pipeline       1702.4   1780.2   1780.2   0.80 CUDA / 0.16 HIP
-single-hip      732.0    756.6    756.6   0.91 HIP
-decode-8       pipeline 14.05 s, single-hip 5.89 s
-throughput     pipeline 0.58 / 0.74 / 0.74 req/s at 1/2/4 clients
-               data-parallel 0.86 / 0.89 req/s at 2/4 clients
-               data-parallel / pipeline = 1.20x at 4 clients
+warm, controller load ~2 (32 CPUs), 10 repeats
+placement      exec      p50      p99      max      util
+single-cuda    resident  167.4    172.4    172.4    0.09 CUDA
+pipeline       resident  161.7    162.2    162.2    0.05 CUDA / 0.06 HIP
+single-hip     resident  151.9    153.1    153.1    0.11 HIP
+single-cuda    process   1987.4   2013.8   2013.8   0.96 CUDA
+pipeline       process   1523.7   1548.0   1548.0   0.76 CUDA / 0.18 HIP
+single-hip     process    732.8    758.5    758.5   0.88 HIP
+resident/process p50: 11.87x single-cuda, 9.43x pipeline, 4.82x single-hip
+decode-8       pipeline 1569 ms, single-hip 1518 ms
+throughput     pipeline 6.25 / 12.15 / 23.67 req/s at 1/2/4 clients
+               data-parallel 11.99 / 17.89 req/s at 2/4 clients
+               data-parallel / pipeline = 0.76x at 4 clients
+per-stage      resident run_ms 0-1 ms, worker_start 47-176 ms once
+               process run_ms ~130 ms HIP / ~440 ms CUDA per stage
 ```
 
-The stage clocks separate dispatch from model time. With a warm build cache the
-executor reports `compile_ms=0`, `build_ms=0`, `cache_hit=true`, but `run_ms`
-is about 440 ms per CUDA stage and 120-130 ms per HIP stage. Every stage is a
-separate executor process launch, and the CUDA context setup dominates this tiny
-graph's kernel time. The controller overhead is only 15-26 ms per forward.
-
-Cold, with the runner build caches cleared before each placement:
+Cold, cache cleared before each placement, one forward:
 
 ```text
-single-cuda  21.23 s   (3 CUDA builds at ~6.2 s each)
-pipeline     16.66 s   (3 CUDA builds + 1 HIP build)
-single-hip    7.34 s   (3 HIP builds at ~2.2 s each)
+placement      resident      process
+single-cuda    18.96 s       20.88 s
+pipeline       15.08 s       16.47 s
+single-hip      6.98 s        7.62 s
 ```
 
-Verdict: **single-HIP is the best option, warm and cold.** The pipeline is
-1.38x faster than single-CUDA but 2.33x slower than single-HIP. Data-parallel
-is only 1.20x the pipeline at four clients because the CUDA half carries the
-dispatch cost. This is a correctness and substrate result, not a
-compute-scaling win. A resident/fused execution path is required before the
-split can be judged on model compute; that is the next slice.
+Cold is dominated by the per-placement artifact builds (three CUDA builds at
+~6 s each, three HIP builds at ~2 s each); residency saves 0.6–1.9 s but does
+not change the ordering. Single-HIP is the best option warm and cold.
+
+Resident execution removes the per-stage process launch: the same graph is
+4.8–11.9x faster end to end. It does **not** make the serial split a compute
+win. After residency, the remaining p50 is ~150 ms, dominated by the
+controller/runner submit-status-result round trip per stage (the receipt span is
+~124–136 ms while stage `run_ms` is 0–1 ms). The pipeline is still 0.94x
+single-HIP, and data-parallel is 0.76x the pipeline at four clients. Single-HIP
+remains the best forward option.
+
+Verdict: the model is a correctness, failover, and serving substrate, not a
+distribution win. Resident execution is the right default; the next model step
+is a KV cache and a serving lease, not a larger checkpoint.
+
 
 ## Limits
 
