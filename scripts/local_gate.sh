@@ -82,6 +82,8 @@ run model-kv python3 scripts/model_decode_gate.py --no-build \
   --out "$GATE_DIR/model-kv"
 run model-lease python3 scripts/model_lease_gate.py --no-build \
   --out "$GATE_DIR/model-lease"
+run model-serve python3 scripts/model_serve_gate.py --no-build \
+  --out "$GATE_DIR/model-serve"
 run model-perf python3 scripts/model_perf_gate.py --no-build \
   --checkpoint demos/model-block/trained --repeats 10 --warmup 2 \
   --decode 8 --clients 1,2,4 --requests 4 --execution both \

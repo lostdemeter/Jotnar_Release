@@ -167,6 +167,29 @@ The model serving batch is a bounded graph of cached decode steps, not a
 long-running server. It exists to hold the lease while the export waits and to
 prove the model can share the fleet with the live DOOM stream.
 
+The long-lived `jotnar-model-serve` loop exposed a limit on shared GPUs: the
+model's warm workers and the DOOM tile workers alternate GPU contexts, and the
+DOOM status wait grows to 100-450 ms even though the tile worker time is 0-1 ms.
+The serving policy is therefore a **reserved slot**: the model runs on HIP and
+DOOM runs its split with the HIP endpoint dead, failing the right tile over to
+CUDA. The two workloads keep separate GPU contexts; the export defers behind
+the leases. The model's stage jobs use class `batch` so DOOM's interactive
+frames come first on any target they still share. The serving gate:
+
+```sh
+python3 scripts/model_serve_gate.py --no-build \
+  --out /tmp/opencode/model-serve-gate
+```
+
+```text
+server     new/continuation/eviction exact vs numpy; post-evict 3.8e-6
+DOOM       p99 59-62, max 59-62, 0 over 66 (HIP dead, right tile on CUDA)
+export     deferred, waited ~2.1 s, server lease named
+```
+
+This is coexistence with a reserved GPU, not a claim that the two can share one
+GPU and hold the interactive SLO.
+
 ```sh
 python3 scripts/model_lease_gate.py --no-build \
   --out /tmp/opencode/model-lease-gate

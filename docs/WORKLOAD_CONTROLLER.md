@@ -636,6 +636,70 @@ The model and export controllers run on the controller host; their CPU load is
 part of the measured system. The serving batch is bounded, not a production
 server, and leases remain advisory.
 
+## Rust model serving loop
+
+`jotnar-model-serve` is the long-lived controller-side serving process. It owns
+the causal checkpoint, tokenizer bytes, per-session K/V histories, masks, decode
+policy, and an interactive lease. It builds the same content-addressed workload
+bundles and runs prefill/decode through the generic controller; executors still
+see one listing plus payloads.
+
+```sh
+./target/release/jotnar-model-serve --checkpoint demos/model-block/trained-causal \
+  --listing-dir demos/model-block --cuda 192.168.1.116:9997 \
+  --hip 192.168.1.195:9997 --token test --fleet-dir /tmp/opencode/fleet \
+  --placement single-hip
+```
+
+Protocol (one JSON object per stdin line, one response per stdout line):
+
+```json
+{"op":"generate","session":"s1","prompt_hex":"726974792e2047","decode":2}
+{"op":"generate","session":"s1","decode":2}
+{"op":"health"}
+{"op":"shutdown"}
+```
+
+The first generate starts or resets a session; a generate without `prompt_hex`
+continues it. The cache is append-only to the 16-token context. At the boundary
+the server evicts by re-prefilling the last `context - 2` tokens and marks the
+response `evicted`; it never claims a free sliding window. Responses carry the
+sequence, generated suffix, `prefill`/`evicted`, history length, cache bytes,
+lease ids, and per-step argmax/logits.
+
+### Reserved-slot coexistence
+
+The real loop exposed a fleet limit: sharing one GPU with DOOM does **not** hold
+the DOOM SLO. The model's warm workers and the DOOM tile workers alternate GPU
+contexts; the DOOM tile worker reports `worker_ms` 0-1 ms but its client
+`status_ms` is 100-450 ms. The model stages themselves are warm (`frame_ms`
+40-120 ms is the context switch, not the kernel). The bounded serving batch in
+S3 did not alternate contexts as often, so it held.
+
+The serving policy is therefore a **reserved GPU slot**: the model runs all
+stages on HIP, and DOOM runs its split with the HIP endpoint dead so the right
+tile fails over to CUDA. The two workloads have separate GPU contexts; the
+export is a batch workload on the shared fleet and defers behind the leases.
+The model holds an interactive lease per target, so the export sees it; the
+model's stage jobs run as `batch` so DOOM's interactive frames come first on
+any shared target.
+
+```sh
+python3 scripts/model_serve_gate.py --no-build \
+  --out /tmp/opencode/model-serve-gate
+```
+
+```text
+server     new + continuation + eviction, exact vs numpy; eviction post-logits 3.8e-6
+DOOM       p99 59-62, max 59-62, 0 over 66; HIP dead, right tile failed over to CUDA
+export     deferred, waited ~2.1 s, receipt names the server lease
+```
+
+The claim is a real serving loop with exact execution, cache reuse, an honest
+eviction/recompute boundary, a held lease, and DOOM coexistence on a reserved
+slot. It is not a multi-tenant server: there is no request queue, fairness,
+preemption, or CPU lease.
+
 ## Limits
 
 - The trusted-LAN token gates executor requests; there is no TLS.

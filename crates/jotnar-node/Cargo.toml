@@ -64,3 +64,7 @@ path = "src/bin/jotnar-osd.rs"
 [profile.release]
 opt-level = 2
 lto = false
+
+[[bin]]
+name = "jotnar-model-serve"
+path = "src/bin/jotnar-model-serve.rs"
