@@ -1358,6 +1358,10 @@ fn run_impl(
         .get("target")
         .and_then(|x| x.as_str())
         .unwrap_or(cfg.target.as_str());
+    // Resident execution is the default for eligible artifacts. A request can
+    // opt out for a controlled process-per-job comparison; it still uses the
+    // same compiled artifact and runner.
+    let allow_warm = header.get("warm").and_then(|x| x.as_bool()).unwrap_or(true);
     if requested_target != cfg.target.as_str() {
         return send_error(
             stream,
@@ -1468,7 +1472,7 @@ fn run_impl(
     }
     let build_ms = t_build.elapsed().as_millis();
 
-    if prepare && !(cfg.warm && artifact.warm_frame) {
+    if prepare && !(cfg.warm && allow_warm && artifact.warm_frame) {
         let timing = json!({
             "compile_ms": compile_ms,
             "build_ms": build_ms,
@@ -1482,7 +1486,7 @@ fn run_impl(
         return send_prepare(stream, id, cfg, &artifact, timing);
     }
 
-    if cfg.warm && artifact.warm_frame {
+    if cfg.warm && allow_warm && artifact.warm_frame {
         let spec = warm::spec_from_artifact(&artifact, &exe, &key, cfg.target)?;
         let cache_key = spec.key.clone();
         let (worker, worker_started) = {

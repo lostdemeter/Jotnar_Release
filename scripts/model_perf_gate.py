@@ -82,7 +82,7 @@ def stats(values: list[float]) -> dict:
     }
 
 
-def timed_run(bundle: Path, ledger: Path, kind: str, cuda: str, hip: str, token: str, blocks: int):
+def timed_run(bundle: Path, ledger: Path, kind: str, cuda: str, hip: str, token: str, blocks: int, no_warm: bool = False):
     if ledger.exists():
         shutil.rmtree(ledger)
     cmd = [
@@ -99,6 +99,8 @@ def timed_run(bundle: Path, ledger: Path, kind: str, cuda: str, hip: str, token:
         "--gpu-executor",
         f"hip={hip}",
     ]
+    if no_warm:
+        cmd.append("--no-warm")
     for stage, addr in mc.placement(kind, cuda, hip, blocks).items():
         cmd += ["--place", f"{stage}={addr}"]
     started = time.perf_counter()
@@ -127,8 +129,10 @@ def stage_medians(walls: list[tuple[float, dict]]) -> dict:
             "duration_ms": stats(durations),
             "timing": {
                 key: stats([float(item[key]) for item in timings if item.get(key) is not None])
-                for key in ("compile_ms", "build_ms", "run_ms")
+                for key in ("compile_ms", "build_ms", "run_ms", "frame_ms", "worker_start_ms")
             },
+            "warm": sum(1 for item in timings if item.get("warm")),
+            "cache_hit": sum(1 for item in timings if item.get("cache_hit")),
         }
     return out
 
@@ -147,18 +151,20 @@ def forward_measure(
     cold_ssh_cuda: str = "",
     cold_ssh_hip: str = "",
     cold_cache_dir: str = CACHE_DIR,
+    no_warm: bool = False,
 ) -> dict:
     if cold:
         # Clear before each placement so a cold number includes that
         # placement's own builds, not the previous placement's cache.
         cold_clear(cold_ssh_cuda, cold_cache_dir)
         cold_clear(cold_ssh_hip, cold_cache_dir)
+    execution = "process" if no_warm else "resident"
     for index in range(warmup):
-        timed_run(bundle, out / f"warmup-{kind}-{index}", kind, cuda, hip, token, blocks)
+        timed_run(bundle, out / f"warmup-{kind}-{execution}-{index}", kind, cuda, hip, token, blocks, no_warm)
     runs = []
     for index in range(repeats):
         wall, receipt = timed_run(
-            bundle, out / f"run-{kind}-{index}", kind, cuda, hip, token, blocks
+            bundle, out / f"run-{kind}-{execution}-{index}", kind, cuda, hip, token, blocks, no_warm
         )
         runs.append((wall, receipt))
     walls = [wall for wall, _ in runs]
@@ -173,6 +179,7 @@ def forward_measure(
     ]
     return {
         "placement": kind,
+        "execution": execution,
         "wall_ms": stats(walls),
         "first_wall_ms": first_wall,
         "warm_wall_ms": stats(warm_walls),
@@ -202,6 +209,7 @@ def timed_decode(
     cuda: str,
     hip: str,
     token: str,
+    no_warm: bool = False,
 ) -> dict:
     context = int(checkpoint["config"]["context"])
     blocks = int(checkpoint["config"]["blocks"])
@@ -215,7 +223,7 @@ def timed_decode(
         bundle = root / f"step-{index:02d}" / "bundle"
         ledger = root / f"step-{index:02d}" / "run"
         msg.write_bundle(bundle, checkpoint, x=x)
-        wall, receipt = timed_run(bundle, ledger, kind, cuda, hip, token, blocks)
+        wall, receipt = timed_run(bundle, ledger, kind, cuda, hip, token, blocks, no_warm)
         logits = mc.read_output(ledger, "head", "LOGITS", (len(window), vocab))
         seq.append(int(np.argmax(logits[-1])))
         step_times.append(wall)
@@ -239,6 +247,7 @@ def throughput_leg(
     hip: str,
     token: str,
     blocks: int,
+    no_warm: bool = False,
 ) -> dict:
     """Run `clients` concurrent controllers; each completes `requests` forwards."""
     if mode == "pipeline":
@@ -260,6 +269,7 @@ def throughput_leg(
                 hip,
                 token,
                 blocks,
+                no_warm,
             )
             walls.append(wall)
         return {"kind": kind, "walls": walls}
@@ -271,6 +281,7 @@ def throughput_leg(
     completed = sum(len(item["walls"]) for item in results)
     return {
         "mode": mode,
+        "execution": "process" if no_warm else "resident",
         "clients": clients,
         "requests_per_client": requests,
         "completed": completed,
@@ -305,26 +316,28 @@ def markdown(summary: dict) -> str:
         f"- controller load: {summary['load']['load1']:.2f} (1 min), "
         f"{summary['load']['cpus']} CPUs",
         f"- repeats: {summary['repeats']} warm, warmup {summary['warmup']}",
+        f"- execution: {summary['execution']['primary']} (modes: {', '.join(summary['execution']['modes'])})",
         "",
-        "| placement | p50 ms | p99 ms | max ms | util CUDA | util HIP | built | cache hits |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| placement | exec | p50 ms | p99 ms | max ms | util CUDA | util HIP | built | cache hits |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
-    for kind, item in summary["forward"].items():
-        cuda_util = next(
-            (v["utilization"] for k, v in item["utilization"]["executors"].items()
-             if k == summary["cuda"]),
-            0.0,
-        )
-        hip_util = next(
-            (v["utilization"] for k, v in item["utilization"]["executors"].items()
-             if k == summary["hip"]),
-            0.0,
-        )
-        lines.append(
-            f"| {kind} | {item['wall_ms']['p50']:.1f} | {item['wall_ms']['p99']:.1f} | "
-            f"{item['wall_ms']['max']:.1f} | {cuda_util:.2f} | {hip_util:.2f} | "
-            f"{item['cache']['stages_built']} | {item['cache']['stages_cache_hit']} |"
-        )
+    for label, table in (("resident", summary["forward"]), ("process", summary.get("forward_process") or {})):
+        for kind, item in table.items():
+            cuda_util = next(
+                (v["utilization"] for k, v in item["utilization"]["executors"].items()
+                 if k == summary["cuda"]),
+                0.0,
+            )
+            hip_util = next(
+                (v["utilization"] for k, v in item["utilization"]["executors"].items()
+                 if k == summary["hip"]),
+                0.0,
+            )
+            lines.append(
+                f"| {kind} | {item.get('execution', label)} | {item['wall_ms']['p50']:.1f} | {item['wall_ms']['p99']:.1f} | "
+                f"{item['wall_ms']['max']:.1f} | {cuda_util:.2f} | {hip_util:.2f} | "
+                f"{item['cache']['stages_built']} | {item['cache']['stages_cache_hit']} |"
+            )
     lines += [
         "",
         "| throughput | clients | requests | wall ms | req/s |",
@@ -354,6 +367,12 @@ def main() -> int:
     ap.add_argument("--requests", type=int, default=4)
     ap.add_argument(
         "--placements", default="single-cuda,pipeline,single-hip"
+    )
+    ap.add_argument(
+        "--execution",
+        default="resident",
+        choices=["resident", "process", "both"],
+        help="resident warm-worker path, process-per-job control, or both",
     )
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--cold", action="store_true",
@@ -393,17 +412,33 @@ def main() -> int:
     msg.write_bundle(bundle, checkpoint, x=mc.encode_x(checkpoint, prompt))
 
     placements = [item.strip() for item in args.placements.split(",") if item.strip()]
-    forward = {
-        kind: forward_measure(
+    execution_modes = (
+        ["resident", "process"] if args.execution == "both" else [args.execution]
+    )
+    primary = "resident" if "resident" in execution_modes else "process"
+    forward = {}
+    for kind in placements:
+        forward[kind] = forward_measure(
             bundle, out, kind, args.repeats, args.warmup,
             args.cuda, args.hip, args.token, blocks,
             cold=args.cold,
             cold_ssh_cuda=args.cold_ssh_cuda,
             cold_ssh_hip=args.cold_ssh_hip,
             cold_cache_dir=args.cold_cache_dir,
+            no_warm=(primary == "process"),
         )
-        for kind in placements
-    }
+    process_forward = {}
+    if "process" in execution_modes and primary != "process":
+        for kind in placements:
+            process_forward[kind] = forward_measure(
+                bundle, out, kind, args.repeats, args.warmup,
+                args.cuda, args.hip, args.token, blocks,
+                cold=args.cold,
+                cold_ssh_cuda=args.cold_ssh_cuda,
+                cold_ssh_hip=args.cold_ssh_hip,
+                cold_cache_dir=args.cold_cache_dir,
+                no_warm=True,
+            )
 
     decodes = []
     for kind in (() if args.forward_only else ("pipeline", "single-hip")):
@@ -474,10 +509,24 @@ def main() -> int:
             if dp_max and pl_same and pl_same["throughput_per_s"] else None
         ),
         "losing_options": [],
+        "execution": {
+            "primary": primary,
+            "modes": execution_modes,
+            "resident_vs_process_p50": {
+                kind: (
+                    (process_forward[kind]["wall_ms"]["p50"] / forward[kind]["wall_ms"]["p50"])
+                    if forward[kind]["wall_ms"]["p50"]
+                    else None
+                )
+                for kind in process_forward
+            },
+        },
         "notes": [
-            "Each stage is a separate controller subprocess and a separate GPU "
-            "runner process launch; per-stage compile/build/run timing is kept "
-            "in the JSON so dispatch cost is not confused with model compute.",
+            f"Execution modes in this run: {', '.join(execution_modes)}. Resident "
+            "uses one warm worker per artifact/layout; process forces one job "
+            "process per stage. Stage run_ms is the runner frame time; the "
+            "receipt span also includes controller/runner submit/status/result "
+            "round trips.",
             f"Control-host load was {load1:.2f} at the end of the run; these "
             "are loaded-controller numbers, not a quiet-host claim.",
         ],
@@ -509,10 +558,26 @@ def main() -> int:
             f"{verdict['data_parallel_vs_pipeline_throughput']:.2f}x pipeline at "
             f"{dp_max['clients']} clients."
         )
-    parts.append(
-        "Dispatch overhead dominates this tiny graph; the split is not a "
-        "compute-scaling win at this scale."
-    )
+    if "resident" in execution_modes:
+        parts.append(
+            "Resident execution removed the per-stage process launch; the "
+            "remaining serial controller/runner round trips dominate this tiny "
+            "graph, so the split is still not a compute-scaling win."
+        )
+    else:
+        parts.append(
+            "Dispatch overhead dominates this tiny graph; the split is not a "
+            "compute-scaling win at this scale."
+        )
+    ratios = verdict["execution"]["resident_vs_process_p50"]
+    if ratios:
+        parts.append(
+            "Resident/process p50 ratios (process / resident): "
+            + ", ".join(
+                f"{kind} {ratio:.2f}x" for kind, ratio in ratios.items() if ratio
+            )
+            + "."
+        )
     parts.extend(verdict["losing_options"])
     verdict["text"] = " ".join(parts)
 
@@ -531,8 +596,13 @@ def main() -> int:
         "repeats": args.repeats,
         "warmup": args.warmup,
         "cold": bool(args.cold),
+        "execution": {
+            "primary": primary,
+            "modes": execution_modes,
+        },
         "load": {"load1": load1, "load5": os.getloadavg()[1], "cpus": cpus},
         "forward": forward,
+        "forward_process": process_forward,
         "decode": decode_summary,
         "throughput": throughput,
         "verdict": verdict,

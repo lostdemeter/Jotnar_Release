@@ -47,7 +47,7 @@ usage:
     [--place STAGE=ADDR]... [--discover-native] [--discover-gpu] \
     [--force] [--timeout-ms N] [--compare STAGE:OUTPUT=FILE]... \
     [--fleet-dir DIR] [--fleet-slots N] [--fleet-max-wait-ms N] \
-    [--fleet-lease-ms N]
+    [--fleet-lease-ms N] [--no-warm]
   jotnar-workload status --ledger DIR
 
 A DOOM run moves frame1's checkpoint to frame2's executor; the second
@@ -58,7 +58,9 @@ bundle.
 --executor is a native executor. --gpu-executor takes cuda=ADDR or
 hip=ADDR.
 --fleet-dir enables advisory batch admission against live interactive
-leases in a shared directory; without it, behavior is best effort."#
+leases in a shared directory; without it, behavior is best effort.
+--no-warm forces the process-per-job GPU path; resident warm workers are
+the default for eligible artifacts."#
 }
 
 struct Global {
@@ -363,6 +365,7 @@ fn run(global: &Global, args: Vec<String>) -> Result<Json, String> {
     let mut fleet_slots = 1u32;
     let mut fleet_max_wait_ms = 30_000u64;
     let mut fleet_lease_ms = 120_000u64;
+    let mut no_warm = false;
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -436,6 +439,7 @@ fn run(global: &Global, args: Vec<String>) -> Result<Json, String> {
                     .parse()
                     .map_err(|_| "--fleet-lease-ms must be an integer")?
             }
+            "--no-warm" => no_warm = true,
             other => return Err(format!("unknown run argument {other:?}")),
         }
     }
@@ -475,6 +479,7 @@ fn run(global: &Global, args: Vec<String>) -> Result<Json, String> {
             max_wait_ms: fleet_max_wait_ms.max(1),
             lease_ms: fleet_lease_ms.max(1),
         }),
+        no_warm,
     };
     run_bundle(&loaded, &ledger.ok_or("run needs --ledger DIR")?, &cfg)
 }

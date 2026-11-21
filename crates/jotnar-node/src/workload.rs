@@ -1235,6 +1235,9 @@ pub struct RunConfig {
     /// Shared fleet directory. When present, GPU stages take an advisory batch
     /// admission before submission and record the lease table they saw.
     pub fleet: Option<FleetConfig>,
+    /// Force the process-per-job GPU path for this run. Resident execution is
+    /// the default; this is the controlled comparison control.
+    pub no_warm: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -1946,6 +1949,7 @@ fn plan_gpu_stage(
         "outputs": stage.outputs,
         "frames": gpu.frames,
         "output_format": "binary",
+        "warm": !cfg.no_warm,
     });
     Ok(StagePlan {
         command: plan,
@@ -2954,6 +2958,7 @@ mod tests {
             timeout_ms: None,
             compare: Vec::new(),
             fleet: None,
+            no_warm: false,
         };
         assert!(select_executor(&cfg, &stage, 0).is_err());
         let missing = RunConfig {

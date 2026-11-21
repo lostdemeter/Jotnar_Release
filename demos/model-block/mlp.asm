@@ -1,3 +1,4 @@
+CONFIG warm_frame 1
 IN N2 AS F:HW
 IN RES AS F:HW
 IN W1 AS F:HW

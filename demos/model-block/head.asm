@@ -1,3 +1,4 @@
+CONFIG warm_frame 1
 CONFIG eps_rms 1e-5
 IN X AS F:HW
 IN R AS F:SEQ
