@@ -165,6 +165,12 @@ __global__ void k_concat(const float *a, const float *b, float *o, int64_t rows,
     o[i] = (c < wa) ? a[r * wa + c] : b[r * wb + c - wa];
   }
 }
+__global__ void k_concat0(const float *a, const float *b, float *o, int64_t ra, int64_t rb, int64_t w) {
+  int64_t na = ra * w, n = (ra + rb) * w;
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) {
+    o[i] = (i < na) ? a[i] : b[i - na];
+  }
+}
 __global__ void k_select(const int64_t *m, const float *a, const float *b, float *o, int64_t n) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) o[i] = m[i] ? a[i] : b[i];
 }
@@ -700,6 +706,18 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             let wa = c.w(a(0))?;
             let wb = c.w(a(1))?;
             let rows = c.rows(a(0))?;
+            let axis = a(2)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP CONCAT: bad axis literal"))?;
+            if axis == 0 {
+                let ra = c.rows(a(0))?;
+                let rb = c.rows(a(1))?;
+                return Ok(one(
+                    "k_concat0",
+                    (ra + rb) * wa,
+                    &format!("{}, {}, {}, {}, {}, {}", a(0), a(1), o, ra, rb, wa),
+                ));
+            }
             Ok(one(
                 "k_concat",
                 rows * (wa + wb),

@@ -43,6 +43,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import model_block_gate as mb  # noqa: E402
 import model_common as mc  # noqa: E402
+import model_kv as mkv  # noqa: E402
 import model_sentence_gate as msg  # noqa: E402
 
 DEFAULT_CHECKPOINT = ROOT / "demos" / "model-block" / "trained"
@@ -250,6 +251,14 @@ def main() -> int:
         help="comma-separated: pipeline,hip,single-cuda,single-hip",
     )
     ap.add_argument("--no-build", action="store_true")
+    ap.add_argument(
+        "--kv",
+        action="store_true",
+        help="run the controller-owned KV-cache leg and its cache-off control",
+    )
+    ap.add_argument("--kv-decode", type=int, default=None)
+    ap.add_argument("--kv-prompt-len", type=int, default=None)
+    ap.add_argument("--kv-placements", default="single-hip,pipeline")
     ap.add_argument("--out", default="/tmp/opencode/model-decode-gate")
     args = ap.parse_args()
     if args.decode < 1:
@@ -383,6 +392,171 @@ def main() -> int:
         and control_ok
     )
 
+    kv = None
+    kv_ok = True
+    if args.kv:
+        ctx = int(checkpoint["config"]["context"])
+        kv_decode = args.kv_decode if args.kv_decode is not None else args.decode
+        kv_len = (
+            args.kv_prompt_len
+            if args.kv_prompt_len is not None
+            else max(1, ctx - kv_decode)
+        )
+        if kv_len < 1 or kv_len + kv_decode > ctx:
+            raise SystemExit(
+                f"KV prompt {kv_len} + decode {kv_decode} must fit context {ctx}; "
+                "the cache is append-only and absolute positions do not slide"
+            )
+        kv_prompt = prompt[:kv_len]
+        kv_np = numpy_reference(checkpoint, kv_prompt, kv_decode)
+        kv_torch = torch_reference(torch_model, kv_prompt, kv_decode)
+        kv_control_ref = numpy_reference(control, kv_prompt, kv_decode)
+        kv = {
+            "ok": True,
+            "prompt_len": kv_len,
+            "decode": kv_decode,
+            "prompt_hex": bytes(kv_prompt).hex(),
+            "prompt_text": bytes(kv_prompt).decode("utf-8", errors="replace"),
+            "boundary": (
+                "append-only positions up to the checkpoint's max context; "
+                "sliding the window would change absolute position embeddings "
+                "and invalidate the cache, so the gate stops at max context"
+            ),
+            "placements": {},
+        }
+        for place in [p.strip() for p in args.kv_placements.split(",") if p.strip()]:
+            run = mkv.decode(
+                checkpoint,
+                kv_prompt,
+                kv_decode,
+                out / "kv" / place,
+                args.cuda,
+                args.hip,
+                args.token,
+                place,
+            )
+            repeat = mkv.decode(
+                checkpoint,
+                kv_prompt,
+                kv_decode,
+                out / "kv-repeat" / place,
+                args.cuda,
+                args.hip,
+                args.token,
+                place,
+            )
+            full_warm = mkv.decode_full(
+                checkpoint,
+                kv_prompt,
+                kv_decode,
+                out / "kv-full-warm" / place,
+                args.cuda,
+                args.hip,
+                args.token,
+                place,
+            )
+            full = mkv.decode_full(
+                checkpoint,
+                kv_prompt,
+                kv_decode,
+                out / "kv-full" / place,
+                args.cuda,
+                args.hip,
+                args.token,
+                place,
+            )
+            control_run = mkv.decode(
+                control,
+                kv_prompt,
+                kv_decode,
+                out / "kv-control" / place,
+                args.cuda,
+                args.hip,
+                args.token,
+                place,
+            )
+            numpy_max = max(
+                float(np.abs(step["logits"] - ref["logits"][-1]).max())
+                for step, ref in zip(run["steps"], kv_np["steps"])
+            )
+            torch_max = max(
+                float(np.abs(step["logits"] - ref["logits"][-1]).max())
+                for step, ref in zip(run["steps"], kv_torch["steps"])
+            )
+            full_max = max(
+                float(np.abs(step["logits"] - ref["logits"][-1]).max())
+                for step, ref in zip(full["steps"], kv_np["steps"])
+            )
+            repeat_ok = bool(
+                run["sequence"] == repeat["sequence"]
+                and all(
+                    np.array_equal(a["logits"], b["logits"])
+                    for a, b in zip(run["steps"], repeat["steps"])
+                )
+            )
+            control_vs_ref = max(
+                float(np.abs(step["logits"] - ref["logits"][-1]).max())
+                for step, ref in zip(control_run["steps"], kv_control_ref["steps"])
+            )
+            control_vs_original = max(
+                float(np.abs(step["logits"] - ref["logits"][-1]).max())
+                for step, ref in zip(control_run["steps"], kv_np["steps"])
+            )
+            control_ok = bool(
+                control_vs_ref <= args.atol
+                and (
+                    control_run["sequence"] != kv_np["sequence"]
+                    or control_vs_original > 1e-3
+                )
+            )
+            exact = bool(
+                run["sequence"] == kv_np["sequence"]
+                and full["sequence"] == kv_np["sequence"]
+                and numpy_max <= args.atol
+                and torch_max <= args.atol
+                and full_max <= args.atol
+            )
+            entry = {
+                "ok": bool(exact and repeat_ok and control_ok),
+                "sequence_hex": bytes(run["sequence"]).hex(),
+                "sequence_exact": run["sequence"] == kv_np["sequence"],
+                "numpy_max_abs": numpy_max,
+                "torch_max_abs": torch_max,
+                "full_window_max_abs": full_max,
+                "per_step_max_abs": [
+                    float(np.abs(step["logits"] - ref["logits"][-1]).max())
+                    for step, ref in zip(run["steps"], kv_np["steps"])
+                ],
+                "determinism": {
+                    "ok": repeat_ok,
+                    "noise_floor": 0.0 if repeat_ok else None,
+                },
+                "control": {
+                    "ok": control_ok,
+                    "vs_perturbed_reference": control_vs_ref,
+                    "vs_original": control_vs_original,
+                    "sequence_changed": control_run["sequence"] != kv_np["sequence"],
+                },
+                "cache_on": {
+                    "total_ms": repeat["total_ms"],
+                    "step_ms": [step["wall_ms"] for step in repeat["steps"]],
+                    "stage_count": repeat["stage_count"],
+                    "cache_bytes": repeat["cache_bytes"],
+                },
+                "cache_off": {
+                    "total_ms": full["total_ms"],
+                    "step_ms": [step["wall_ms"] for step in full["steps"]],
+                    "stage_count": full["stage_count"],
+                },
+                "speedup": (
+                    full["total_ms"] / repeat["total_ms"] if repeat["total_ms"] else None
+                ),
+            }
+            kv["placements"][place] = entry
+            kv_ok = kv_ok and entry["ok"]
+        kv["ok"] = kv_ok
+        ok = ok and kv_ok
+
     summary = {
         "schema": "jotnar.model.decode_gate/1",
         "ok": ok,
@@ -466,6 +640,32 @@ def main() -> int:
             "sequence_changed": control_run["sequence"] != np_ref["sequence"],
             "sequence_hex": bytes(control_run["sequence"]).hex(),
         },
+        "kv": kv,
+        "proves": [
+            "the causal checkpoint's full-window decode matches numpy and torch",
+            "the checkpoint is deterministic and the WQ+0.5 control changes the sequence",
+        ]
+        + (
+            [
+                "the controller-owned KV cache is exact against numpy and torch at every step",
+                "the cached decode is deterministic, the control diverges, and the cache-off path matches",
+                "cache-on and cache-off run on the same resident path and record stage counts and latency",
+            ]
+            if args.kv
+            else []
+        ),
+        "does_not_prove": [
+            "model quality (the checkpoint is a tiny next-byte model)",
+            "a sliding-window cache beyond the checkpoint's max context",
+        ]
+        + (
+            [
+                "that the cache is exact for a non-causal checkpoint; it requires the causal mask",
+                "a serving lease or concurrent fleet workload (see the lease gate)",
+            ]
+            if args.kv
+            else []
+        ),
         "evidence": {
             "root": str(out),
             "summary": str(out / "model-decode-gate.json"),

@@ -69,11 +69,20 @@ def rmsnorm(x: torch.Tensor, gain: torch.Tensor, eps: float) -> torch.Tensor:
 
 
 class Block(torch.nn.Module):
-    def __init__(self, d: int, heads: int, head_dim: int, inter: int, eps: float):
+    def __init__(
+        self,
+        d: int,
+        heads: int,
+        head_dim: int,
+        inter: int,
+        eps: float,
+        causal: bool = False,
+    ):
         super().__init__()
         self.heads = heads
         self.head_dim = head_dim
         self.eps = eps
+        self.causal = causal
         self.R1 = torch.nn.Parameter(torch.ones(d))
         self.R2 = torch.nn.Parameter(torch.ones(d))
         self.WQ = torch.nn.Parameter(torch.randn(d, d) * 0.02)
@@ -93,7 +102,13 @@ class Block(torch.nn.Module):
         q = q.view(b, n, self.heads, self.head_dim).transpose(1, 2)
         k = k.view(b, n, self.heads, self.head_dim).transpose(1, 2)
         v = v.view(b, n, self.heads, self.head_dim).transpose(1, 2)
-        p = torch.softmax(q @ k.transpose(-1, -2), dim=-1)
+        scores = q @ k.transpose(-1, -2)
+        if self.causal:
+            mask = torch.full(
+                (n, n), float("-inf"), dtype=scores.dtype, device=scores.device
+            ).triu(1)
+            scores = scores + mask
+        p = torch.softmax(scores, dim=-1)
         a = (p @ v).transpose(1, 2).reshape(b, n, self.heads * self.head_dim)
         res = x + a @ self.WO
         n2 = rmsnorm(res, self.R2, self.eps)
@@ -116,6 +131,7 @@ class Tiny(torch.nn.Module):
                     int(config["head_dim"]),
                     int(config["inter"]),
                     float(config["eps"]),
+                    bool(config.get("causal", False)),
                 )
                 for _ in range(int(config["blocks"]))
             ]
@@ -249,7 +265,11 @@ def export(
         }
     manifest = {
         "schema": "jotnar.model.checkpoint/1",
-        "name": "jotnar-tiny-byte-2x4",
+        "name": (
+            "jotnar-tiny-byte-2x4-causal"
+            if config.get("causal")
+            else "jotnar-tiny-byte-2x4"
+        ),
         "config": config,
         "tokens": tokens,
         "tokenizer": {"kind": "byte", "vocab": int(config["vocab"])},
@@ -278,6 +298,11 @@ def main() -> int:
     ap.add_argument("--eval-every", type=int, default=200)
     ap.add_argument("--decode", type=int, default=8)
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument(
+        "--causal",
+        action="store_true",
+        help="apply a causal mask (needed for an exact prefix KV cache)",
+    )
     args = ap.parse_args()
 
     if args.device == "cuda" and not torch.cuda.is_available():
@@ -293,7 +318,7 @@ def main() -> int:
     split = int(len(corpus) * 0.9)
     train_data = data[:split]
     val_data = data[split:]
-    config = dict(CONFIG, context=args.context)
+    config = dict(CONFIG, context=args.context, causal=bool(args.causal))
     context = int(config["context"])
     if context < 2:
         raise SystemExit("--context must be >= 2")
@@ -347,7 +372,10 @@ def main() -> int:
     continuation_hex = continuation.hex()
 
     training = {
-        "method": "next-byte-from-context",
+        "method": (
+            "next-byte-from-context-causal" if args.causal else "next-byte-from-context"
+        ),
+        "causal_mask": bool(args.causal),
         "context": context,
         "corpus_sha256": corpus_sha,
         "corpus_bytes": len(corpus),

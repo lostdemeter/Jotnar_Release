@@ -37,6 +37,7 @@ import model_block_gate as mb  # noqa: E402
 CONTROLLER = ROOT / "target" / "release" / "jotnar-workload"
 JOTNAR = ROOT / "target" / "release" / "jotnar"
 ATTN4 = ROOT / "demos" / "model-block" / "attn4.asm"
+ATTN4_CAUSAL = ROOT / "demos" / "model-block" / "attn4-causal.asm"
 MLP = ROOT / "demos" / "model-block" / "mlp.asm"
 HEAD = ROOT / "demos" / "model-block" / "head.asm"
 DEFAULT_CUDA = "192.168.1.116:9997"
@@ -161,16 +162,27 @@ def block_weights(checkpoint: dict, index: int) -> dict[str, np.ndarray]:
     }
 
 
-def reference_block(x: np.ndarray, w: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+def causal_mask(rows: int) -> np.ndarray:
+    """Additive causal mask: 0 on/below the diagonal, -1e9 above it."""
+    value = np.triu(np.full((rows, rows), -1.0e9, dtype=np.float32), k=1)
+    return value
+
+
+def reference_block(
+    x: np.ndarray, w: dict[str, np.ndarray], causal: bool = False
+) -> dict[str, np.ndarray]:
     n1 = mb.rmsnorm(x, w["R1"])
     q = n1 @ w["WQ"]
     k = n1 @ w["WK"]
     v = n1 @ w["WV"]
     heads = []
+    mask = causal_mask(len(x)) if causal else None
     for head in range(HEADS):
         start = head * DH
         stop = start + DH
         scores = q[:, start:stop] @ k[:, start:stop].T
+        if mask is not None:
+            scores = scores + mask
         probs = mb.softmax(scores)
         heads.append(probs @ v[:, start:stop])
     o = np.concatenate(heads, axis=1) @ w["WO"]
@@ -189,9 +201,10 @@ def reference_from_x(
 ) -> tuple[list[dict], np.ndarray, np.ndarray]:
     """Run the blocks, final norm, and head from an explicit activation."""
     x = x.astype(np.float32)
+    causal = bool(checkpoint["config"].get("causal", False))
     outputs = []
     for index in range(checkpoint["config"]["blocks"]):
-        block = reference_block(x, block_weights(checkpoint, index))
+        block = reference_block(x, block_weights(checkpoint, index), causal=causal)
         outputs.append(block)
         x = block["OUT"]
     final = mb.rmsnorm(x, checkpoint["tensors"]["final_norm"])
@@ -219,12 +232,16 @@ def write_bundle(bundle: Path, checkpoint: dict, x: np.ndarray | None = None) ->
     bundle.mkdir(parents=True, exist_ok=True)
     blocks = checkpoint["config"]["blocks"]
     tokens = checkpoint["tokens"]
+    causal = bool(checkpoint["config"].get("causal", False))
     if x is None:
         x = checkpoint["tensors"]["embedding"][tokens].astype(np.float32)
     else:
         x = x.astype(np.float32)
+    rows = len(x)
+    mask = causal_mask(rows) if causal else None
+    listing = ATTN4_CAUSAL if causal else ATTN4
     artifacts = {
-        "attn4-listing": add_blob(bundle, ATTN4.read_bytes()),
+        "attn4-listing": add_blob(bundle, listing.read_bytes()),
         "mlp-listing": add_blob(bundle, MLP.read_bytes()),
         "head-listing": add_blob(bundle, HEAD.read_bytes()),
     }
@@ -238,6 +255,8 @@ def write_bundle(bundle: Path, checkpoint: dict, x: np.ndarray | None = None) ->
         }
         if index == 0:
             attn_payload["X"] = x
+        if mask is not None:
+            attn_payload["MASK"] = mask
         mlp_payload = {
             key: tensors[prefix + key] for key in ("W1", "WUP", "W2")
         }
