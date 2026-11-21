@@ -33,13 +33,12 @@ import numpy as np
 
 import model_block_gate as mb
 import model_common as mc
-import model_sentence_gate as msg
 
 ROOT = Path(__file__).resolve().parent.parent
 BLOCK_KV = ROOT / "demos" / "model-block" / "block-kv.asm"
 KV_PROJECT = ROOT / "demos" / "model-block" / "kv-project.asm"
-MLP = msg.MLP
-HEAD = msg.HEAD
+MLP = mc.MLP
+HEAD = mc.HEAD
 NEG = -1.0e9
 
 
@@ -252,8 +251,8 @@ def placement(kind: str, cuda: str, hip: str) -> dict[str, str]:
 
 def prefill_bundle(bundle: Path, checkpoint: dict, x0: np.ndarray) -> Path:
     causal = bool(checkpoint["config"].get("causal", False))
-    m = msg.causal_mask(len(x0)) if causal else None
-    attn_listing = msg.ATTN4_CAUSAL if causal else msg.ATTN4
+    m = mc.causal_mask(len(x0)) if causal else None
+    attn_listing = mc.ATTN4_CAUSAL if causal else mc.ATTN4
     artifacts = {
         "attn4-listing": mb.add_blob(bundle, attn_listing.read_bytes()),
         "mlp-listing": mb.add_blob(bundle, MLP.read_bytes()),
@@ -671,7 +670,7 @@ def decode_full(
             x = padded
         bundle = root / f"full-{index:02d}" / "bundle"
         ledger = root / f"full-{index:02d}" / "run"
-        msg.write_bundle(bundle, checkpoint, x=x)
+        mc.write_bundle(bundle, checkpoint, x=x)
         started = time.perf_counter()
         receipt = mc.run_placed(bundle, ledger, cuda, hip, token, blocks, kind)
         wall_ms = (time.perf_counter() - started) * 1000.0

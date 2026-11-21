@@ -42,7 +42,6 @@ import doom_live_gate as dl  # noqa: E402
 import model_block_gate as mb  # noqa: E402
 import model_common as mc  # noqa: E402
 import model_kv as mkv  # noqa: E402
-import model_sentence_gate as msg  # noqa: E402
 
 CONTROLLER = mc.CONTROLLER
 

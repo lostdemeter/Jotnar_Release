@@ -38,7 +38,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import model_common as mc  # noqa: E402
-import model_sentence_gate as msg  # noqa: E402
 
 DEFAULT_CHECKPOINT = ROOT / "demos" / "model-block" / "trained"
 CACHE_DIR = "/tmp/jotnar-gpu-runner-cache-9997"
@@ -222,7 +221,7 @@ def timed_decode(
         x = mc.encode_x(checkpoint, window)
         bundle = root / f"step-{index:02d}" / "bundle"
         ledger = root / f"step-{index:02d}" / "run"
-        msg.write_bundle(bundle, checkpoint, x=x)
+        mc.write_bundle(bundle, checkpoint, x=x)
         wall, receipt = timed_run(bundle, ledger, kind, cuda, hip, token, blocks, no_warm)
         logits = mc.read_output(ledger, "head", "LOGITS", (len(window), vocab))
         seq.append(int(np.argmax(logits[-1])))
@@ -409,7 +408,7 @@ def main() -> int:
     out.mkdir(parents=True)
 
     bundle = out / "bundle"
-    msg.write_bundle(bundle, checkpoint, x=mc.encode_x(checkpoint, prompt))
+    mc.write_bundle(bundle, checkpoint, x=mc.encode_x(checkpoint, prompt))
 
     placements = [item.strip() for item in args.placements.split(",") if item.strip()]
     execution_modes = (

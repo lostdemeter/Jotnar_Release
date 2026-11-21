@@ -44,7 +44,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import model_block_gate as mb  # noqa: E402
 import model_common as mc  # noqa: E402
 import model_kv as mkv  # noqa: E402
-import model_sentence_gate as msg  # noqa: E402
 
 DEFAULT_CHECKPOINT = ROOT / "demos" / "model-block" / "trained"
 
@@ -167,7 +166,7 @@ def run_decode(
         step_dir = root / label / f"step-{index:02d}"
         bundle = step_dir / "bundle"
         ledger = step_dir / "run"
-        msg.write_bundle(bundle, checkpoint, x=x)
+        mc.write_bundle(bundle, checkpoint, x=x)
         receipt = mc.run_placed(bundle, ledger, cuda, hip, token, blocks, kind)
         logits = mc.read_output(ledger, "head", "LOGITS", (len(window), vocab))
         np.save(step_dir / "logits.npy", logits)
