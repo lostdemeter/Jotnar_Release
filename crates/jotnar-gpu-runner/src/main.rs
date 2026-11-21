@@ -1002,6 +1002,9 @@ fn submit_job(
     if let Some(u8_output) = header.get("output_u8").and_then(|x| x.as_bool()) {
         inner["output_u8"] = json!(u8_output);
     }
+    if let Some(warm) = header.get("warm").and_then(|x| x.as_bool()) {
+        inner["warm"] = json!(warm);
+    }
     if let Some(token) = &cfg.token {
         inner["auth"] = json!(token);
     }
@@ -1636,6 +1639,7 @@ fn run_impl(
         "build_ms": build_ms,
         "frame_ms": if batch { json!(frame_ms) } else { json!(frame_ms[0]) },
         "run_ms": run_ms,
+        "warm": false,
         "cache_hit": cache_hit,
     });
     if batch {
