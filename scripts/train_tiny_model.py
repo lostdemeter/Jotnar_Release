@@ -265,6 +265,7 @@ def export(
         }
     manifest = {
         "schema": "jotnar.model.checkpoint/1",
+        "format": {"version": 1, "dtype": "F32", "quant": None},
         "name": (
             "jotnar-tiny-byte-2x4-causal"
             if config.get("causal")

@@ -606,6 +606,16 @@ def main() -> int:
         "decode": decode_summary,
         "throughput": throughput,
         "verdict": verdict,
+        "proves": [
+            "the same checkpoint and graph ran resident and process-per-job on the same fleet",
+            "per-stage warm/frame/worker-start/run timing and utilization are recorded",
+            "the warm and cold tables include the losing placement option",
+        ],
+        "does_not_prove": [
+            "model quality or a language-model claim",
+            "a fused kernel or a controller-free serving loop",
+            "the wall or DOOM SLOs (separate gates)",
+        ],
         "evidence": {
             "root": str(out),
             "summary": str(out / "model-perf-gate.json"),

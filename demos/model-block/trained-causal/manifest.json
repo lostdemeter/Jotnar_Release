@@ -1,5 +1,10 @@
 {
   "schema": "jotnar.model.checkpoint/1",
+  "format": {
+    "version": 1,
+    "dtype": "F32",
+    "quant": null
+  },
   "name": "jotnar-tiny-byte-2x4-causal",
   "config": {
     "blocks": 2,

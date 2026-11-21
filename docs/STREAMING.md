@@ -397,11 +397,10 @@ python3 scripts/doom_live_gate.py --no-build --frames 20 \
 
 ## Limits
 
-- The tiler is a uniform tile grid. The compiler's `partitionable` claim is
-  loaded and validated (size range and overlap), but the grid is still a
-  descriptor decision rather than derived from the claim. The gate's stage
-  claim is compiled for CUDA; HIP tiles are covered by exactness, not by a
-  second compiled descriptor.
+- The grid is derived from the compiler's `partitionable` claim (C2) when the
+  descriptor omits `tiles`; a declared `tiles` block still takes the validation
+  path. The gate's stage claim is compiled for CUDA; HIP tiles are covered by
+  exactness, not by a second compiled descriptor.
 - Failover retries a failed tile on the other targets and retries the planned
   target on the next frame, so recovery is automatic. A blackholed target that
   accepts and never responds still depends on the client timeout; the gate uses
@@ -413,15 +412,18 @@ python3 scripts/doom_live_gate.py --no-build --frames 20 \
   to a shared DOOM adapter module before changing either.
 - The TCP viewer sink has no drop/backpressure policy; a slow SDL reader can
   add a frame tail. The SLO gate uses the frames sink.
-- No runner-side priority: batch work defers while the wall holds the
-  interactive lease. A concurrent export needs the runner priority debt.
+- Runner-side priority exists (D1b): the runner serves interactive jobs first
+  and gives batch a bounded turn. Leases remain advisory and there is no
+  preemption of a running kernel; a controller that ignores the fleet directory
+  can still submit work.
 - The source/compositor run on the controller host; the GPU lease does not
   cover that CPU/state owner. The receipt records the controller/source/state
   owner, but a full CPU lease is future work.
 - The camera is local to the controller host (`/dev/video0`, MJPEG 720p30).
   The frames-dir source is the deterministic gate path.
-- The SDL viewer is the existing `jotnar-doom-view`; the stream speaks its frame
-  protocol. A wall-specific viewer/HUD is productization work.
+- The wall HUD is implemented on the TCP viewer and the headless frames sink;
+  the SDL viewer is still the existing `jotnar-doom-view`, and the stream speaks
+  its frame protocol.
 - Three warm-up frames are processed before the measured run; they are excluded
   from the sink, receipt, and SLO. A long-running live stream has no such
   boundary, so its first frame still pays worker startup. This is the cold-live

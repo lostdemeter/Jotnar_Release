@@ -130,6 +130,11 @@ def load_checkpoint(directory: Path) -> dict:
     manifest = json.loads(manifest_path.read_text())
     if manifest.get("schema") != "jotnar.model.checkpoint/1":
         raise SystemExit("checkpoint schema is not jotnar.model.checkpoint/1")
+    fmt = manifest.get("format") or {"version": 1, "dtype": "F32"}
+    if int(fmt.get("version", 1)) != 1:
+        raise SystemExit(f"checkpoint format version {fmt.get('version')} is not supported")
+    if fmt.get("dtype", "F32") != "F32":
+        raise SystemExit(f"checkpoint dtype {fmt.get('dtype')} is not supported (need F32)")
     tensors = {}
     for name, entry in manifest["tensors"].items():
         path = directory / entry["path"]
