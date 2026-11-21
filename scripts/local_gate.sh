@@ -7,7 +7,7 @@
 #
 #   ./scripts/local_gate.sh
 #   GATE_DIR=/tmp/opencode/my-gate ./scripts/local_gate.sh
-set -uo pipefail
+set -euo pipefail
 
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
