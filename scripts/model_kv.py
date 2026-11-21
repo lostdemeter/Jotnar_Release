@@ -492,6 +492,67 @@ def run_step(
     }
 
 
+def serving_bundle(
+    bundle: Path,
+    checkpoint: dict,
+    x: np.ndarray,
+    kh0: np.ndarray,
+    vh0: np.ndarray,
+    kh1: np.ndarray,
+    vh1: np.ndarray,
+    m: np.ndarray,
+    copies: int,
+) -> Path:
+    """N independent cached decode steps in one controller run.
+
+    This is a serving batch, not a decode loop: every copy uses the same input
+    and cache and produces the same logits. It exists to hold one interactive
+    lease while a concurrent batch export defers.
+    """
+    artifacts = {
+        "block-listing": mb.add_blob(bundle, BLOCK_KV.read_bytes()),
+        "head-listing": mb.add_blob(bundle, HEAD.read_bytes()),
+        "block-0": mb.add_blob(bundle, block_payload(checkpoint, 0, kh0, vh0, m, x=x)),
+        "block-1": mb.add_blob(bundle, block_payload(checkpoint, 1, kh1, vh1, m)),
+        "head": mb.add_blob(bundle, head_payload(checkpoint)),
+    }
+    stages: list[dict] = []
+    for index in range(copies):
+        block0 = f"block-0-{index:02d}"
+        block1 = f"block-1-{index:02d}"
+        head = f"head-{index:02d}"
+        add_stage(
+            stages,
+            block0,
+            "block-listing",
+            [{"artifact": "block-0"}],
+            ["KNEW", "VNEW", "N2", "RES", "OUT"],
+        )
+        add_stage(
+            stages,
+            block1,
+            "block-listing",
+            [
+                {"artifact": "block-1"},
+                {"stage": block0, "output": "OUT", "stream": "X"},
+            ],
+            ["KNEW", "VNEW", "N2", "RES", "OUT"],
+            [block0],
+        )
+        add_stage(
+            stages,
+            head,
+            "head-listing",
+            [
+                {"artifact": "head"},
+                {"stage": block1, "output": "OUT", "stream": "X"},
+            ],
+            ["LOGITS"],
+            [block1],
+        )
+    return write_bundle(bundle, artifacts, stages, "kv-serving-batch")
+
+
 def decode(
     checkpoint: dict,
     prompt: list[int],

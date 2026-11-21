@@ -324,6 +324,7 @@ fn gpu_chain_hands_an_intermediate_binary_result_to_the_next_stage() {
             timeout_ms: Some(30_000),
             compare: Vec::new(),
             fleet: None,
+            fleet_class: "batch".to_string(),
             no_warm: false,
         },
     )
@@ -351,6 +352,7 @@ fn gpu_chain_hands_an_intermediate_binary_result_to_the_next_stage() {
         timeout_ms: Some(30_000),
         compare,
         fleet: None,
+        fleet_class: "batch".to_string(),
         no_warm: false,
     };
     let receipt = run_bundle(&loaded, &root.join("distributed"), &cfg).unwrap();
@@ -476,6 +478,7 @@ fn descriptor_is_consumed_and_recorded() {
         timeout_ms: Some(5_000),
         compare: Vec::new(),
         fleet: None,
+        fleet_class: "batch".to_string(),
         no_warm: false,
     };
     let receipt = run_bundle(&loaded, &root.join("ledger"), &cfg).unwrap();
@@ -559,6 +562,7 @@ fn descriptor_target_mismatch_is_rejected_before_submit() {
         timeout_ms: Some(5_000),
         compare: Vec::new(),
         fleet: None,
+        fleet_class: "batch".to_string(),
         no_warm: false,
     };
     let err = run_bundle(&loaded, &root.join("ledger"), &cfg).unwrap_err();
@@ -599,6 +603,7 @@ fn failed_submit_is_recorded_in_the_ledger() {
         timeout_ms: Some(2_000),
         compare: Vec::new(),
         fleet: None,
+        fleet_class: "batch".to_string(),
         no_warm: false,
     };
     let err = run_bundle(&loaded, &root.join("ledger"), &cfg).unwrap_err();

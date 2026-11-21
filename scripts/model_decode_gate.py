@@ -555,6 +555,29 @@ def main() -> int:
             kv["placements"][place] = entry
             kv_ok = kv_ok and entry["ok"]
         kv["ok"] = kv_ok
+        first = next(iter(kv["placements"].values()), None)
+        if first:
+            kv["stage_counts"] = {
+                "cache_on": first["cache_on"]["stage_count"],
+                "cache_off": first["cache_off"]["stage_count"],
+            }
+            speedups = ", ".join(
+                f"{place} {entry['speedup']:.2f}x"
+                for place, entry in kv["placements"].items()
+                if entry.get("speedup")
+            )
+            kv["verdict"] = (
+                "The KV cache is exact against numpy and torch at every step, "
+                "deterministic, and the control diverges. It uses "
+                f"{first['cache_on']['stage_count']} stages instead of "
+                f"{first['cache_off']['stage_count']} for the same {kv_decode} "
+                "tokens. On this serial controller the per-step latency is "
+                f"about equal (warm speedup {speedups}), because "
+                "controller/runner round trips dominate the tiny graph. This "
+                "is an execution and exactness result, not a latency win. The "
+                "cache is append-only to max context; a sliding window would "
+                "change absolute positions and require a recompute."
+            )
         ok = ok and kv_ok
 
     summary = {

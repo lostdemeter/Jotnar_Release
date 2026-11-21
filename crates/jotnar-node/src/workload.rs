@@ -19,7 +19,7 @@ use serde_json::{json, Value as Json};
 use sha2::{Digest, Sha256};
 
 use crate::executor::{validate_binary_result, Executor, RemoteExecutor};
-use crate::fleet::{AdmissionError, Fleet};
+use crate::fleet::{AdmissionError, Fleet, LeaseGuard};
 
 pub const BUNDLE_SCHEMA: &str = "jotnar.workload/1";
 pub const LEDGER_SCHEMA: &str = "jotnar.workload.ledger/1";
@@ -1235,6 +1235,9 @@ pub struct RunConfig {
     /// Shared fleet directory. When present, GPU stages take an advisory batch
     /// admission before submission and record the lease table they saw.
     pub fleet: Option<FleetConfig>,
+    /// Fleet class for this run: "batch" (default) or "interactive". An
+    /// interactive run holds a lease for the whole run so batch export defers.
+    pub fleet_class: String,
     /// Force the process-per-job GPU path for this run. Resident execution is
     /// the default; this is the controlled comparison control.
     pub no_warm: bool,
@@ -1945,7 +1948,7 @@ fn plan_gpu_stage(
         .max(1);
     let header = json!({
         "type": "submit",
-        "class": "batch",
+        "class": if cfg.fleet_class == "interactive" { "interactive" } else { "batch" },
         "outputs": stage.outputs,
         "frames": gpu.frames,
         "output_format": "binary",
@@ -2147,6 +2150,7 @@ fn fleet_receipt_block(cfg: &RunConfig, owner: &str, stages: &BTreeMap<String, J
             "advisory": true,
             "dir": fc.dir.display().to_string(),
             "owner": owner,
+            "class": cfg.fleet_class,
             "capacity_per_target": fc.capacity,
             "max_wait_ms": fc.max_wait_ms,
             "stages": stages,
@@ -2216,6 +2220,7 @@ pub fn run_bundle(
         .collect();
     let fleet_owner = format!("jotnar-workload:{}:{}", std::process::id(), now_ms());
     let mut fleet_stages: BTreeMap<String, Json> = BTreeMap::new();
+    let mut interactive_leases: BTreeMap<String, LeaseGuard> = BTreeMap::new();
     let mut descriptor_receipts: BTreeMap<String, Json> = BTreeMap::new();
     let mut comparisons = Vec::new();
     let mut comparison_ok = true;
@@ -2311,7 +2316,34 @@ pub fn run_bundle(
             let target = effective.clone();
             let telemetry = telemetry_snapshot(&executor, &addr, &target);
             let mut entry = json!({"telemetry": telemetry});
-            if stage.is_gpu() {
+            if stage.is_gpu() && cfg.fleet_class == "interactive" {
+                // Hold one interactive lease per target for the whole run.
+                // Batch work sees it in the shared table and defers.
+                let lease = if let Some(guard) = interactive_leases.get_mut(&target) {
+                    guard.renew(fc.lease_ms)?;
+                    guard.lease().clone()
+                } else {
+                    let fleet = Fleet::new(
+                        &fc.dir,
+                        &fleet_owner,
+                        fc.capacity,
+                        fc.max_wait_ms,
+                        fc.lease_ms,
+                    );
+                    let guard = fleet.register_lease(
+                        "interactive",
+                        &target,
+                        1,
+                        fc.lease_ms,
+                        Some("interactive model serving"),
+                    )?;
+                    let view = guard.lease().clone();
+                    interactive_leases.insert(target.clone(), guard);
+                    view
+                };
+                entry["class"] = json!("interactive");
+                entry["interactive_lease"] = json!(lease);
+            } else if stage.is_gpu() {
                 let hold_ms = plan.timeout_ms.saturating_add(60_000).max(fc.lease_ms);
                 let fleet = Fleet::new(&fc.dir, &fleet_owner, fc.capacity, fc.max_wait_ms, hold_ms);
                 match fleet.acquire_batch(&target, &stage.name) {
@@ -2958,6 +2990,7 @@ mod tests {
             timeout_ms: None,
             compare: Vec::new(),
             fleet: None,
+            fleet_class: "batch".to_string(),
             no_warm: false,
         };
         assert!(select_executor(&cfg, &stage, 0).is_err());
