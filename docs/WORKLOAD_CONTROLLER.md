@@ -229,6 +229,13 @@ jotnar-workload --token test run ... \
   --fleet-max-wait-ms 60000
 ```
 
+`--fleet-class interactive` holds one interactive lease per GPU target for the
+whole run instead of taking per-stage batch admissions. The model uses it so a
+concurrent export defers and the runner serves the model with DOOM's priority.
+The receipt's `fleet.class` and each stage's `interactive_lease` are the
+evidence. See the model serving lease section below and
+[`FLEET_ADMISSION.md`](FLEET_ADMISSION.md).
+
 The receipt (`fleet` block) records executor telemetry, per-stage admission
 decisions, waits, deferral reasons, the leases seen, and whether enforcement
 was advisory. See [`FLEET_ADMISSION.md`](FLEET_ADMISSION.md).
@@ -573,6 +580,61 @@ Verdict: the model is a correctness, failover, and serving substrate, not a
 distribution win. Resident execution is the right default; the next model step
 is a KV cache and a serving lease, not a larger checkpoint.
 
+
+## KV cache and serving lease
+
+The non-causal checkpoint cannot use a prefix KV cache. With full attention,
+appending a token changes every earlier row, so their K/V in the next block also
+change. The measured proof is in
+`artifacts/jotnar-wall/KV_BLOCKER.md`; a prefix-cache attempt diverges from
+numpy from the first cached step even though the one-step block math is exact.
+
+The causal checkpoint `demos/model-block/trained-causal/` fixes the model, not
+the executor. It is the same 2-block, 4-head, D=64, context-16 model retrained on
+the same corpus with a causal mask (3.13 train / 3.25 val bits per byte). The
+controller owns a 15-row K/V history per block, builds an additive mask, and
+appends `KNEW`/`VNEW` after each step. The prefill is a 7-stage graph; each
+decode step is a 3-stage graph (`block-0 -> block-1 -> head`) in one controller
+run. The cache is append-only to max context; a sliding window would change the
+learned absolute positions and require a recompute, so the gate stops at max
+context and records that boundary.
+
+```sh
+python3 scripts/model_decode_gate.py --no-build \
+  --checkpoint demos/model-block/trained-causal --decode 8 \
+  --kv --kv-placements single-hip,pipeline \
+  --out /tmp/opencode/model-kv-gate
+```
+
+```text
+cache on    exact vs numpy and torch at every step (3.3e-6 / 4.8e-6)
+            sequence exact, deterministic, WQ+0.5 control diverges
+stages      28 (cache on) vs 40 (cache off) for 8 tokens
+per-step    ~147 ms vs ~152 ms single-HIP; ~147 ms vs ~161 ms pipeline
+verdict     exact and fewer stages, but the controller round trip dominates,
+            so this is an execution result, not a latency win
+```
+
+The serving lease gate runs the live DOOM stream, an interactive model serving
+batch, and a batch export on one fleet directory. `--fleet-class interactive`
+holds the model lease per target; the export defers and its receipt names the
+model lease; the DOOM SLO stays green.
+
+```sh
+python3 scripts/model_lease_gate.py --no-build \
+  --out /tmp/opencode/model-lease-gate
+```
+
+```text
+model    8 cached steps in one run, interactive lease per target,
+         logits 2.4e-6 vs numpy
+export   deferred, waited ~0.4 s, saw the model lease
+DOOM     p99 56-61, max 56-61, 0 over 66 (two consecutive runs)
+```
+
+The model and export controllers run on the controller host; their CPU load is
+part of the measured system. The serving batch is bounded, not a production
+server, and leases remain advisory.
 
 ## Limits
 

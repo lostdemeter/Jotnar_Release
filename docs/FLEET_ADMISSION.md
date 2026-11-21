@@ -155,6 +155,36 @@ leases seen; the runner health shows the class queue counts and the quantum.
 The interactive SLO still holds because the batch job is small enough to fit
 the inter-frame gap; the export gate uses 64x64x3 chunks for DOOM.
 
+## Interactive model serving (phase 2)
+
+`jotnar-workload --fleet-class interactive` holds one interactive lease per GPU
+target for the whole run instead of taking per-stage batch admissions. The
+stage header class is `interactive`, so the runner's priority gate serves it
+with the same rule as DOOM. A concurrent batch export sees the lease in the
+shared table, defers, and records the model lease id in the admission record.
+
+The model serving batch is a bounded graph of cached decode steps, not a
+long-running server. It exists to hold the lease while the export waits and to
+prove the model can share the fleet with the live DOOM stream.
+
+```sh
+python3 scripts/model_lease_gate.py --no-build \
+  --out /tmp/opencode/model-lease-gate
+```
+
+```text
+model        causal checkpoint, 8 cached steps in one run
+             interactive lease per target, logits 2.4e-6 vs numpy
+export       deferred stages, waited ~0.4 s, receipt names the model lease
+DOOM live    p99 56-61 ms, max 56-61, 0 over 66 (two consecutive runs)
+```
+
+The gate warms the model and export artifacts before the live stream; a
+first-use build would otherwise look like an interactive-priority tail. The
+model and export controllers run on the controller host, so their CPU load is
+part of the measured system. The claim is coexistence and admission, not model
+quality or a latency win.
+
 ## Interactive SLO
 
 Budget = `1000 / fps` (66 ms at 15 fps).

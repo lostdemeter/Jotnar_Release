@@ -103,10 +103,51 @@ python3 scripts/model_perf_gate.py --no-build \
   --out /tmp/opencode/model-perf-gate
 ```
 
-Measured warm on the live fleet: single-CUDA p50 2343.8 ms, pipeline 1702.4 ms,
-single-HIP 732.0 ms. The split beats single-CUDA (1.38x) and loses to single-HIP
-(2.33x). With a warm build cache every stage is a separate process launch and
-the executor reports `run_ms` about 440 ms on CUDA and 125 ms on HIP; dispatch
-dominates the model. Data-parallel is only 1.20x the pipeline at four clients.
-The honest verdict is in `docs/WORKLOAD_CONTROLLER.md`; a resident/fused path is
-needed before the split can be a compute-scaling claim.
+Measured warm on the live fleet, resident: single-CUDA p50 167.4 ms, pipeline
+161.7 ms, single-HIP 151.9 ms. The same runs process-per-job are 1987 / 1524 /
+733 ms, so residency removes the per-stage launch (4.8–11.9x). The split still
+loses to single-HIP because the serial controller/runner round trip dominates
+the tiny graph. Data-parallel is 0.76x the pipeline at four clients. The honest
+verdict is in `docs/WORKLOAD_CONTROLLER.md`; resident execution is the default
+and the split is a correctness/failover/serving substrate, not a compute win.
+
+## Slice 4 — causal checkpoint, KV cache, serving lease
+
+`trained-causal/` is the same-size checkpoint retrained with a causal mask. The
+non-causal checkpoint cannot use a prefix KV cache: appending a token changes
+every earlier row's activations, so the prefix K/V change too. The proof is in
+`artifacts/jotnar-wall/KV_BLOCKER.md`. The causal checkpoint keeps earlier rows
+stable, so the controller can own a 15-row K/V history plus the new row.
+
+New listings:
+
+```text
+attn4-causal.asm  full-window attention with an additive causal mask
+kv-project.asm    K/V projection for a block
+block-kv.asm      one cached decode step: attention + MLP + residual,
+                  returns KNEW/VNEW for the controller cache
+```
+
+The prefill is a 7-stage graph (full window + two K/V projections). Each decode
+step is a 3-stage graph (`block-0 -> block-1 -> head`) in one controller run.
+The cache is append-only up to the 16-token context; a sliding window would
+change the learned absolute positions and require a recompute, so the gate stops
+at max context and says so.
+
+```sh
+python3 scripts/model_decode_gate.py --no-build \
+  --checkpoint demos/model-block/trained-causal --decode 8 \
+  --kv --kv-placements single-hip,pipeline \
+  --out /tmp/opencode/model-kv-gate
+python3 scripts/model_lease_gate.py --no-build \
+  --out /tmp/opencode/model-lease-gate
+```
+
+Measured: cache-on matches numpy and torch within 4.8e-6 and the sequence is
+exact; it uses 28 stages vs 40 for the same 8 tokens. Per-step latency is about
+equal (~147 vs ~152 ms single-HIP) because the controller round trip dominates;
+this is an exactness/execution result, not a latency win. The serving lease gate
+runs the live DOOM stream, an interactive model serving batch, and a batch
+export on one fleet directory: the export defers for ~0.4 s, its receipt names
+the model lease, and DOOM stays p99 56–61 ms with zero over budget.
+
