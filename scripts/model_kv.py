@@ -38,7 +38,6 @@ import model_sentence_gate as msg
 ROOT = Path(__file__).resolve().parent.parent
 BLOCK_KV = ROOT / "demos" / "model-block" / "block-kv.asm"
 KV_PROJECT = ROOT / "demos" / "model-block" / "kv-project.asm"
-ATTN4 = msg.ATTN4
 MLP = msg.MLP
 HEAD = msg.HEAD
 NEG = -1.0e9
@@ -397,6 +396,11 @@ def run_prefill(
     token: str,
     kind: str,
 ) -> dict:
+    if not checkpoint["config"].get("causal"):
+        raise ValueError(
+            "the KV cache needs a causal checkpoint: a non-causal prefix changes "
+            "when a token is appended, so the cache cannot be exact"
+        )
     blocks = int(checkpoint["config"]["blocks"])
     ctx = context(checkpoint)
     d = dim(checkpoint)
@@ -509,6 +513,8 @@ def serving_bundle(
     and cache and produces the same logits. It exists to hold one interactive
     lease while a concurrent batch export defers.
     """
+    if not checkpoint["config"].get("causal"):
+        raise ValueError("the KV serving batch needs a causal checkpoint")
     artifacts = {
         "block-listing": mb.add_blob(bundle, BLOCK_KV.read_bytes()),
         "head-listing": mb.add_blob(bundle, HEAD.read_bytes()),
