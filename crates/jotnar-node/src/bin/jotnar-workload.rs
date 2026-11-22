@@ -500,6 +500,8 @@ fn run(global: &Global, args: Vec<String>) -> Result<Json, String> {
             max_wait_ms: fleet_max_wait_ms.max(1),
             lease_ms: fleet_lease_ms.max(1),
             reservation: Reservation::parse(&fleet_reservation).unwrap_or(Reservation::Shared),
+            external_leases: false,
+            lease_ids: BTreeMap::new(),
         }),
         fleet_class,
         no_warm,

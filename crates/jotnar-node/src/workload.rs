@@ -1252,6 +1252,11 @@ pub struct FleetConfig {
     pub lease_ms: u64,
     /// How an interactive run's lease consumes a target.
     pub reservation: Reservation,
+    /// The caller already holds the leases (a long-lived controller); skip
+    /// registration and batch admission and only record the lease context.
+    pub external_leases: bool,
+    /// Target -> lease id for the job header and receipt.
+    pub lease_ids: BTreeMap<String, String>,
 }
 
 fn stage_dir(ledger_dir: &Path, stage: &str) -> PathBuf {
@@ -2328,7 +2333,24 @@ pub fn run_bundle(
             let target = effective.clone();
             let telemetry = telemetry_snapshot(&executor, &addr, &target);
             let mut entry = json!({"telemetry": telemetry});
-            if stage.is_gpu() && cfg.fleet_class == "interactive" {
+            if fc.external_leases {
+                // A long-lived controller (jotnar-model-serve) already holds
+                // the lease. Record it on the stage and job without taking a
+                // second reservation or a batch admission.
+                job_reservation = fc.reservation;
+                entry["class"] = json!(cfg.fleet_class);
+                entry["job_class"] = json!(cfg.fleet_class);
+                entry["reservation"] = json!(fc.reservation.as_str());
+                if let Some(lease_id) = fc.lease_ids.get(&target) {
+                    job_lease_id = Some(lease_id.clone());
+                    entry["lease"] = json!({
+                        "id": lease_id,
+                        "reservation": fc.reservation,
+                        "job_class": cfg.fleet_class,
+                        "target": target,
+                    });
+                }
+            } else if stage.is_gpu() && cfg.fleet_class == "interactive" {
                 // Hold one interactive lease per target for the whole run.
                 // Batch work sees it in the shared table and defers.
                 let lease = if let Some(guard) = interactive_leases.get_mut(&target) {

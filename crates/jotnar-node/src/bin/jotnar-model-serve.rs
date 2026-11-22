@@ -29,8 +29,8 @@ use sha2::{Digest, Sha256};
 
 use jotnar_node_tools::fleet::{Fleet, JobClass, LeaseGuard, LeaseSpec, Reservation};
 use jotnar_node_tools::workload::{
-    run_bundle, ArtifactRef, Bundle, ExecutorEndpoint, GpuStage, LoadedBundle, RunConfig,
-    StageExecutor, StageRef, StageSpec,
+    run_bundle, ArtifactRef, Bundle, ExecutorEndpoint, FleetConfig, GpuStage, LoadedBundle,
+    RunConfig, StageExecutor, StageRef, StageSpec,
 };
 
 const DEFAULT_CUDA: &str = "192.168.1.116:9997";
@@ -399,6 +399,7 @@ struct Server {
     reservation: Reservation,
     work_dir: PathBuf,
     receipt: Option<fs::File>,
+    fleet_dir: Option<PathBuf>,
     leases: Vec<LeaseGuard>,
     lease_ms: u64,
     max_sessions: usize,
@@ -459,6 +460,20 @@ impl Server {
             fs::remove_dir_all(ledger).map_err(|e| format!("clear {}: {e}", ledger.display()))?;
         }
         let loaded = LoadedBundle::load(bundle_dir)?;
+        let lease_ids: BTreeMap<String, String> = self
+            .leases
+            .iter()
+            .map(|lease| (lease.lease().target.clone(), lease.lease().id.clone()))
+            .collect();
+        let fleet = self.fleet_dir.as_ref().map(|dir| FleetConfig {
+            dir: dir.clone(),
+            capacity: 2,
+            max_wait_ms: 1,
+            lease_ms: self.lease_ms,
+            reservation: self.reservation,
+            external_leases: true,
+            lease_ids,
+        });
         let cfg = RunConfig {
             program: None,
             executors: vec![
@@ -476,7 +491,7 @@ impl Server {
             force: false,
             timeout_ms: Some(120_000),
             compare: Vec::new(),
-            fleet: None,
+            fleet,
             fleet_class: self.job_class.clone(),
             no_warm: false,
         };
@@ -1321,6 +1336,7 @@ fn real_main() -> Result<(), String> {
         reservation,
         work_dir: args.work_dir,
         receipt,
+        fleet_dir: args.fleet_dir,
         leases,
         lease_ms: args.lease_ms,
         max_sessions: args.max_sessions.max(1),
