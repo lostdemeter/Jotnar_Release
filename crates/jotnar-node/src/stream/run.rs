@@ -11,7 +11,7 @@ use serde_json::{json, Value as Json};
 
 use crate::doom_pipeline::percentile;
 use crate::executor::{validate_binary_result, Executor, RemoteExecutor};
-use crate::fleet::{Fleet, JobClass, LeaseGuard, LeaseSpec, Reservation};
+use crate::fleet::{controller_hostname, Fleet, JobClass, LeaseGuard, LeaseSpec, Reservation};
 
 use super::*;
 #[derive(Clone, Debug)]
@@ -61,6 +61,10 @@ pub struct StreamRunConfig {
     pub fleet_reservation: Reservation,
     /// Runner priority class for this stream's tile jobs.
     pub fleet_job_class: JobClass,
+    /// Controller-host CPU slots to reserve. 0 disables the host lease.
+    pub fleet_host_cpu_slots: u32,
+    /// Declared host target capacity; several controllers can share it.
+    pub fleet_host_capacity: u32,
     pub timeout_ms: u64,
     /// Per-request read/write deadline for submit/status/result. Keeps a
     /// blackholed target from holding a frame for the 60 s client default.
@@ -89,6 +93,8 @@ impl Default for StreamRunConfig {
             lease_ms: 3_000,
             fleet_reservation: Reservation::Shared,
             fleet_job_class: JobClass::Interactive,
+            fleet_host_cpu_slots: 1,
+            fleet_host_capacity: 4,
             timeout_ms: 10_000,
             request_timeout_ms: 1_000,
             quarantine_frames: 4,
@@ -617,6 +623,7 @@ pub fn run_stream_with(
     }
 
     let mut leases: Vec<LeaseGuard> = Vec::new();
+    let mut host_lease: Option<LeaseGuard> = None;
     let mut lease_ids: BTreeMap<String, String> = BTreeMap::new();
     let mut lease_skips: Vec<Json> = Vec::new();
     if let Some(dir) = &cfg.fleet_dir {
@@ -647,6 +654,29 @@ pub fn run_stream_with(
             let guard = fleet.register_lease(spec)?;
             lease_ids.insert(endpoint.target.clone(), guard.lease().id.clone());
             leases.push(guard);
+        }
+        if cfg.fleet_host_cpu_slots > 0 {
+            let host = controller_hostname();
+            let target = format!("host:{host}");
+            let host_fleet = Fleet::new(
+                dir,
+                format!("jotnar-stream:{}", std::process::id()),
+                1,
+                1,
+                cfg.lease_ms,
+            )
+            .with_target_capacity(&target, cfg.fleet_host_capacity);
+            host_lease = Some(
+                host_fleet.register_lease(
+                    LeaseSpec::host(
+                        cfg.fleet_job_class,
+                        &host,
+                        cfg.fleet_host_cpu_slots,
+                        cfg.lease_ms,
+                    )
+                    .with_note("jotnar-stream controller/source/state owner"),
+                )?,
+            );
         }
     }
 
@@ -687,6 +717,9 @@ pub fn run_stream_with(
     loop {
         let mut frame_start = Instant::now();
         for lease in &mut leases {
+            lease.renew(cfg.lease_ms)?;
+        }
+        if let Some(lease) = &mut host_lease {
             lease.renew(cfg.lease_ms)?;
         }
         let Some(frame) = source.next_frame(source_index)? else {
@@ -774,6 +807,9 @@ pub fn run_stream_with(
             warm_fallbacks_pending = false;
             frame_start = Instant::now();
             for lease in &mut leases {
+                lease.renew(cfg.lease_ms)?;
+            }
+            if let Some(lease) = &mut host_lease {
                 lease.renew(cfg.lease_ms)?;
             }
         }
@@ -1102,6 +1138,7 @@ pub fn run_stream_with(
             "reservation": cfg.fleet_reservation.as_str(),
             "job_class": cfg.fleet_job_class.as_str(),
             "lease_ids": lease_ids,
+            "host_lease": host_lease.as_ref().map(|lease| lease.lease()),
             "skips": lease_skips,
         },
         "receipt": receipt_path.display().to_string(),

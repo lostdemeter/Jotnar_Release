@@ -411,6 +411,8 @@ struct Args {
     fleet_dir: Option<PathBuf>,
     fleet_reservation: String,
     fleet_job_class: String,
+    fleet_host_cpu_slots: u32,
+    fleet_host_capacity: u32,
     warmup_frames: u64,
     viewer: bool,
     calibrate: bool,
@@ -465,6 +467,8 @@ fn parse() -> Result<Args, String> {
     let mut fleet_dir = None;
     let mut fleet_reservation = "shared".to_string();
     let mut fleet_job_class = "interactive".to_string();
+    let mut fleet_host_cpu_slots = 1u32;
+    let mut fleet_host_capacity = 4u32;
     let mut warmup_frames = 0u64;
     let mut viewer = false;
     let mut calibrate = true;
@@ -534,6 +538,16 @@ fn parse() -> Result<Args, String> {
                 }
                 fleet_job_class = value;
             }
+            "--fleet-host-cpu-slots" => {
+                fleet_host_cpu_slots = value("--fleet-host-cpu-slots")?
+                    .parse()
+                    .map_err(|_| "--fleet-host-cpu-slots must be an integer")?;
+            }
+            "--fleet-host-capacity" => {
+                fleet_host_capacity = value("--fleet-host-capacity")?
+                    .parse()
+                    .map_err(|_| "--fleet-host-capacity must be an integer")?;
+            }
             "--warmup-frames" => {
                 warmup_frames = value("--warmup-frames")?
                     .parse()
@@ -592,6 +606,8 @@ fn parse() -> Result<Args, String> {
         fleet_dir,
         fleet_reservation,
         fleet_job_class,
+        fleet_host_cpu_slots,
+        fleet_host_capacity,
         warmup_frames,
         viewer,
         calibrate,
@@ -746,6 +762,8 @@ fn real_main() -> Result<(), String> {
         fleet_reservation: Reservation::parse(&args.fleet_reservation)
             .unwrap_or(Reservation::Shared),
         fleet_job_class: JobClass::parse(&args.fleet_job_class).unwrap_or(JobClass::Interactive),
+        fleet_host_cpu_slots: args.fleet_host_cpu_slots,
+        fleet_host_capacity: args.fleet_host_capacity.max(1),
         timeout_ms: 10_000,
         request_timeout_ms: args.request_timeout_ms,
         quarantine_frames: args.quarantine_frames,

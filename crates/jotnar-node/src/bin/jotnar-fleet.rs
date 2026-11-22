@@ -10,27 +10,28 @@ use std::process::ExitCode;
 
 use serde_json::Value as Json;
 
-use jotnar_node_tools::fleet::{audit, status_json, AuditReport};
+use jotnar_node_tools::fleet::{audit_with, status_json_with, AuditReport, Capacities};
 
 fn usage() -> &'static str {
     "jotnar-fleet — inspect a shared fleet directory\n\
      \n\
      usage:\n\
-       jotnar-fleet status --fleet-dir DIR [--capacity N] [--json]\n\
-       jotnar-fleet audit  --fleet-dir DIR [--capacity N] [--json] [--reap]\n\
+       jotnar-fleet status --fleet-dir DIR [--capacity N] [--capacity TARGET=N] [--json]\n\
+       jotnar-fleet audit  --fleet-dir DIR [--capacity N] [--capacity TARGET=N] [--json] [--reap]\n\
      \n\
      status prints live leases, in-flight batch admissions, and waiters per\n\
      target with the declared capacity. audit checks schema, expiry, ids,\n\
      owners, timestamps, and capacity math; it exits 1 on an anomaly. --reap\n\
      explicitly removes expired leases/admissions/waiters (never malformed or\n\
      duplicate files). capacity defaults to 1 and is the controller's\n\
-     declaration; it is not stored in the shared directory.\n"
+     declaration; it is not stored in the shared directory. Use\n\
+     --capacity host:NAME=4 for a controller host pool.\n"
 }
 
 struct Args {
     command: String,
     fleet_dir: Option<PathBuf>,
-    capacity: u32,
+    capacities: Capacities,
     json: bool,
     reap: bool,
 }
@@ -38,7 +39,7 @@ struct Args {
 fn parse_args() -> Result<Option<Args>, String> {
     let mut command = None;
     let mut fleet_dir = None;
-    let mut capacity = 1u32;
+    let mut capacities = Capacities::uniform(1);
     let mut json = false;
     let mut reap = false;
     let mut args = std::env::args().skip(1);
@@ -52,11 +53,16 @@ fn parse_args() -> Result<Option<Args>, String> {
                 ));
             }
             "--capacity" => {
-                capacity = args
-                    .next()
-                    .ok_or("--capacity needs a number")?
-                    .parse()
-                    .map_err(|_| "--capacity must be an integer")?;
+                let value = args.next().ok_or("--capacity needs a number")?;
+                if let Some((target, number)) = value.split_once('=') {
+                    let capacity = number
+                        .parse()
+                        .map_err(|_| "--capacity TARGET=N needs an integer N")?;
+                    capacities = capacities.with_target(target, capacity);
+                } else {
+                    capacities.default =
+                        value.parse().map_err(|_| "--capacity must be an integer")?;
+                }
             }
             "--json" => json = true,
             "--reap" => reap = true,
@@ -80,7 +86,7 @@ fn parse_args() -> Result<Option<Args>, String> {
     Ok(Some(Args {
         command,
         fleet_dir,
-        capacity: capacity.max(1),
+        capacities,
         json,
         reap,
     }))
@@ -177,7 +183,7 @@ fn main() -> ExitCode {
     };
 
     match args.command.as_str() {
-        "status" => match status_json(dir, args.capacity) {
+        "status" => match status_json_with(dir, &args.capacities) {
             Ok(value) => {
                 if args.json {
                     println!(
@@ -194,7 +200,7 @@ fn main() -> ExitCode {
                 ExitCode::from(2)
             }
         },
-        "audit" => match audit(dir, args.capacity, args.reap) {
+        "audit" => match audit_with(dir, &args.capacities, args.reap) {
             Ok(report) => {
                 if args.json {
                     println!(

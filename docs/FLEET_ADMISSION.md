@@ -241,6 +241,49 @@ leases, and one crafted-bad directory per invariant; `scripts/fleet_reservation_
 proves exclusive refusal, shared-behind-exclusive refusal, batch deferral with
 the exclusive lease named, and admission after release.
 
+## Controller/CPU leases (B)
+
+The controller/source/state owner is part of the fleet. A stream, the DOOM
+coordinator, or the model server registers a **host lease** alongside its GPU
+leases:
+
+```json
+{
+  "schema": "jotnar.lease/2",
+  "id": "jotnar-stream_12345-host:workstation-shared-12345-...",
+  "owner": "jotnar-stream:12345",
+  "reservation": "shared",
+  "job_class": "interactive",
+  "target": "host:workstation",
+  "gpu_contexts": 0,
+  "cpu_slots": 1,
+  "created_ms": 0, "renewed_ms": 0, "expires_ms": 0,
+  "note": "jotnar-stream controller/source/state owner"
+}
+```
+
+- The target is `host:<hostname>` (from `JOTNAR_HOSTNAME` or `/etc/hostname`);
+  the unit is `cpu_slots`, not GPU contexts, and `gpu_contexts` is 0.
+- Several controllers can share one host pool. The pool is the controller's
+  declared host capacity (default 4) and is separate from the GPU capacity.
+  A host lease beyond the pool is refused with the holder named.
+- `jotnar-stream`/`jotnar-doom-stream` use `--fleet-host-cpu-slots N` (default
+  1, 0 disables) and `--fleet-host-capacity N` (default 4). `jotnar-doom-coord`
+  has the same flags. `jotnar-model-serve` uses `--host-cpu-slots` and
+  `--host-capacity`.
+- The lease is renewed with the GPU leases. The stream summary records
+  `fleet.host_lease`; the model server records it in `ready`, `health`, and its
+  result receipt; the coordinator records it in `interactive_lease.host_lease`.
+- `jotnar-fleet` takes per-target capacity:
+  `--capacity 2 --capacity host:workstation=4`. Without the host override the
+  default capacity applies to the host target too.
+- B is reservation and evidence first. External CPU admission and enforcement
+  are a follow-up; the host lease is advisory, like the GPU leases.
+
+`scripts/fleet_cpu_lease_gate.py` runs a live DOOM stream with a host lease,
+checks status/audit while it is live, measures the DOOM SLO, restarts the model
+server's host lease, and refuses a second controller beyond the host pool.
+
 ## Interactive model serving (phase 2)
 
 `jotnar-workload --fleet-class interactive` holds one shared interactive lease
@@ -340,6 +383,11 @@ jotnar-workload --token test run ... \
 # New phase-2 gates.
 python3 scripts/fleet_audit_gate.py --no-build --out /tmp/opencode/fleet-audit
 python3 scripts/fleet_reservation_gate.py --no-build --out /tmp/opencode/fleet-reservation
+python3 scripts/fleet_cpu_lease_gate.py --no-build --out /tmp/opencode/fleet-cpu-lease
+
+# Host capacity is declared per target.
+jotnar-fleet status --fleet-dir /tmp/opencode/fleet --capacity 2 \
+  --capacity host:workstation=4
 ```
 
 Without `--fleet-dir`, behavior is unchanged (best effort).
@@ -362,8 +410,9 @@ Without `--fleet-dir`, behavior is unchanged (best effort).
   210 MHz clock floor removed them (three consecutive post-fix gates had zero
   stalls over the ceiling). The receipt records any stall above the ceiling
   separately if the host is allowed to idle again.
-- CPU stages are not yet admitted through the lease table; the controller host
-  lease is slice B and external CPU admission follows it.
+- CPU stages are not yet admitted through the lease table. B records the
+  controller host lease and its `cpu_slots`; external CPU admission and
+  enforcement are a follow-up.
 - `deadline_ms` is recorded but does not order jobs yet; EDF and lateness are
   slice C. `affinity` is recorded, not planned by the fleet.
 

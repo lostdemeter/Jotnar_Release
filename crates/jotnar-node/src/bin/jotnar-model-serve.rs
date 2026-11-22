@@ -27,7 +27,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::{json, Value as Json};
 use sha2::{Digest, Sha256};
 
-use jotnar_node_tools::fleet::{Fleet, JobClass, LeaseGuard, LeaseSpec, Reservation};
+use jotnar_node_tools::fleet::{
+    controller_hostname, Fleet, JobClass, LeaseGuard, LeaseSpec, Reservation,
+};
 use jotnar_node_tools::workload::{
     run_bundle, ArtifactRef, Bundle, ExecutorEndpoint, FleetConfig, GpuStage, LoadedBundle,
     RunConfig, StageExecutor, StageRef, StageSpec,
@@ -401,6 +403,7 @@ struct Server {
     receipt: Option<fs::File>,
     fleet_dir: Option<PathBuf>,
     leases: Vec<LeaseGuard>,
+    host_lease: Option<LeaseGuard>,
     lease_ms: u64,
     max_sessions: usize,
     sessions: HashMap<String, Session>,
@@ -1095,6 +1098,10 @@ impl Server {
         }
         let session = self.sessions.get(session_id).ok_or("session vanished")?;
         let lease_ids: Vec<String> = self.leases.iter().map(|l| l.lease().id.clone()).collect();
+        let host_lease = self
+            .host_lease
+            .as_ref()
+            .map(|lease| lease.lease().id.clone());
         Ok(json!({
             "op": "result",
             "session": session_id,
@@ -1105,6 +1112,7 @@ impl Server {
             "history_len": session.history_len,
             "cache_bytes": (session.kh0.len() + session.vh0.len() + session.kh1.len() + session.vh1.len()) * 4,
             "lease_ids": lease_ids,
+            "host_lease": host_lease,
             "steps": steps,
             "events": events,
         }))
@@ -1156,6 +1164,9 @@ impl Server {
         for lease in &mut self.leases {
             lease.renew(self.lease_ms)?;
         }
+        if let Some(lease) = &mut self.host_lease {
+            lease.renew(self.lease_ms)?;
+        }
         Ok(())
     }
 
@@ -1193,6 +1204,8 @@ struct Args {
     placement: String,
     job_class: String,
     reservation: String,
+    host_cpu_slots: u32,
+    host_capacity: u32,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -1213,6 +1226,8 @@ fn parse_args() -> Result<Args, String> {
         placement: "pipeline".to_string(),
         job_class: "batch".to_string(),
         reservation: "shared".to_string(),
+        host_cpu_slots: 1,
+        host_capacity: 4,
     };
     let raw: Vec<String> = std::env::args().skip(1).collect();
     let mut it = raw.into_iter();
@@ -1252,6 +1267,16 @@ fn parse_args() -> Result<Args, String> {
                 }
                 args.reservation = value;
             }
+            "--host-cpu-slots" => {
+                args.host_cpu_slots = value("--host-cpu-slots")?
+                    .parse()
+                    .map_err(|_| "--host-cpu-slots must be an integer")?;
+            }
+            "--host-capacity" => {
+                args.host_capacity = value("--host-capacity")?
+                    .parse()
+                    .map_err(|_| "--host-capacity must be an integer")?;
+            }
             "--placement" => {
                 let value = value("--placement")?;
                 if !matches!(value.as_str(), "pipeline" | "single-hip" | "single-cuda") {
@@ -1267,6 +1292,7 @@ fn parse_args() -> Result<Args, String> {
                      [--token T] [--fleet-dir DIR] [--lease-ms N] [--max-sessions N]\n\
                      [--work-dir DIR] [--receipt FILE] [--placement pipeline|single-hip|single-cuda]\n\
                      [--job-class interactive|serving|batch] [--reservation shared|exclusive]\n\
+                     [--host-cpu-slots N] [--host-capacity N]\n\
                      \n\
                      JSONL stdin: generate/health/shutdown. See the module docs."
                 );
@@ -1314,6 +1340,7 @@ fn real_main() -> Result<(), String> {
         _ => &["cuda", "hip"],
     };
     let mut leases = Vec::new();
+    let mut host_lease = None;
     if let Some(dir) = &args.fleet_dir {
         let fleet = Fleet::new(dir, &owner, 2, 60_000, args.lease_ms);
         for target in lease_targets {
@@ -1321,6 +1348,18 @@ fn real_main() -> Result<(), String> {
                 fleet.register_lease(
                     LeaseSpec::new(reservation, job_class, *target, 1, args.lease_ms)
                         .with_note("jotnar-model-serve loop"),
+                )?,
+            );
+        }
+        if args.host_cpu_slots > 0 {
+            let host = controller_hostname();
+            let host_target = format!("host:{host}");
+            let host_fleet = Fleet::new(dir, &owner, 2, 60_000, args.lease_ms)
+                .with_target_capacity(&host_target, args.host_capacity.max(1));
+            host_lease = Some(
+                host_fleet.register_lease(
+                    LeaseSpec::host(job_class, &host, args.host_cpu_slots, args.lease_ms)
+                        .with_note("jotnar-model-serve controller/source/state owner"),
                 )?,
             );
         }
@@ -1338,6 +1377,7 @@ fn real_main() -> Result<(), String> {
         receipt,
         fleet_dir: args.fleet_dir,
         leases,
+        host_lease,
         lease_ms: args.lease_ms,
         max_sessions: args.max_sessions.max(1),
         sessions: HashMap::new(),
@@ -1345,6 +1385,10 @@ fn real_main() -> Result<(), String> {
         next_tag: 0,
     };
     let lease_ids: Vec<String> = server.leases.iter().map(|l| l.lease().id.clone()).collect();
+    let host_lease = server
+        .host_lease
+        .as_ref()
+        .map(|lease| lease.lease().id.clone());
     println!(
         "{}",
         json!({
@@ -1353,6 +1397,7 @@ fn real_main() -> Result<(), String> {
             "context": server.checkpoint.context(),
             "d_model": server.checkpoint.d_model(),
             "leases": lease_ids,
+            "host_lease": host_lease,
             "reservation": reservation.as_str(),
             "job_class": job_class.as_str(),
         })
@@ -1403,6 +1448,7 @@ fn real_main() -> Result<(), String> {
                     "ok": true,
                     "sessions": server.sessions.keys().cloned().collect::<Vec<_>>(),
                     "leases": server.leases.iter().map(|l| l.lease().id.clone()).collect::<Vec<_>>(),
+                    "host_lease": server.host_lease.as_ref().map(|lease| lease.lease().id.clone()),
                     "reservation": server.reservation.as_str(),
                     "job_class": server.job_class,
                     "work_dir": server.work_dir.display().to_string(),

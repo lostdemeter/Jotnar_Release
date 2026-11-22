@@ -88,6 +88,8 @@ run fleet-audit python3 scripts/fleet_audit_gate.py --no-build \
   --out "$GATE_DIR/fleet-audit"
 run fleet-reservation python3 scripts/fleet_reservation_gate.py --no-build \
   --out "$GATE_DIR/fleet-reservation"
+run fleet-cpu-lease python3 scripts/fleet_cpu_lease_gate.py --no-build \
+  --out "$GATE_DIR/fleet-cpu-lease"
 run model-perf python3 scripts/model_perf_gate.py --no-build \
   --checkpoint demos/model-block/trained --repeats 10 --warmup 2 \
   --decode 8 --clients 1,2,4 --requests 4 --execution both \

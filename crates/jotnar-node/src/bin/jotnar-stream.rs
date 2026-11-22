@@ -19,6 +19,7 @@ fn usage() -> &'static str {
                      [--frames N] [--warmup-frames N] [--fleet-dir DIR] [--lease-ms N]\n\
                      [--fleet-reservation shared|exclusive]\n\
                      [--fleet-job-class interactive|serving|batch]\n\
+                     [--fleet-host-cpu-slots N] [--fleet-host-capacity N]\n\
                      [--reference DIR] [--clip DIR] [--out DIR] [--receipt DIR]\n\
                      [--record-source DIR] [--all-cuda] [--viewer] [--timeout-ms N]\n\
                      [--request-timeout-ms N] [--quarantine-frames N] [--warm-fallbacks]\n\
@@ -41,6 +42,8 @@ struct Args {
     lease_ms: u64,
     fleet_reservation: String,
     fleet_job_class: String,
+    fleet_host_cpu_slots: u32,
+    fleet_host_capacity: u32,
     reference: Option<PathBuf>,
     clip: Option<PathBuf>,
     out: Option<PathBuf>,
@@ -67,6 +70,8 @@ fn parse() -> Result<Args, String> {
     let mut lease_ms = 3_000u64;
     let mut fleet_reservation = "shared".to_string();
     let mut fleet_job_class = "interactive".to_string();
+    let mut fleet_host_cpu_slots = 1u32;
+    let mut fleet_host_capacity = 4u32;
     let mut reference = None;
     let mut clip = None;
     let mut out = None;
@@ -114,6 +119,16 @@ fn parse() -> Result<Args, String> {
                 }
                 fleet_job_class = value;
             }
+            "--fleet-host-cpu-slots" => {
+                fleet_host_cpu_slots = value("--fleet-host-cpu-slots")?
+                    .parse()
+                    .map_err(|_| "--fleet-host-cpu-slots must be an integer")?;
+            }
+            "--fleet-host-capacity" => {
+                fleet_host_capacity = value("--fleet-host-capacity")?
+                    .parse()
+                    .map_err(|_| "--fleet-host-capacity must be an integer")?;
+            }
             "--lease-ms" => {
                 lease_ms = value("--lease-ms")?
                     .parse()
@@ -157,6 +172,8 @@ fn parse() -> Result<Args, String> {
         lease_ms: lease_ms.max(1),
         fleet_reservation,
         fleet_job_class,
+        fleet_host_cpu_slots,
+        fleet_host_capacity,
         reference,
         clip,
         out,
@@ -231,6 +248,8 @@ fn real_main() -> Result<(), String> {
         fleet_reservation: Reservation::parse(&args.fleet_reservation)
             .unwrap_or(Reservation::Shared),
         fleet_job_class: JobClass::parse(&args.fleet_job_class).unwrap_or(JobClass::Interactive),
+        fleet_host_cpu_slots: args.fleet_host_cpu_slots,
+        fleet_host_capacity: args.fleet_host_capacity.max(1),
         timeout_ms: args.timeout_ms,
         request_timeout_ms: args.request_timeout_ms,
         quarantine_frames: args.quarantine_frames,

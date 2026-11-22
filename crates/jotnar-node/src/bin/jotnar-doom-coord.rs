@@ -32,7 +32,7 @@ use jotnar_node_tools::doom_pipeline::{
     FB_W, OUT_H, OUT_W,
 };
 use jotnar_node_tools::executor::{validate_binary_result, Executor, RemoteExecutor};
-use jotnar_node_tools::fleet::{Fleet, JobClass, LeaseGuard, LeaseSpec};
+use jotnar_node_tools::fleet::{controller_hostname, Fleet, JobClass, LeaseGuard, LeaseSpec};
 use jotnar_node_tools::hud::{render as render_hud, HudInfo, HUD_BOTTOM, HUD_TOP};
 use jotnar_node_tools::job::JobClient;
 
@@ -89,6 +89,8 @@ struct Config {
     failover_timeout_ms: u64,
     fleet_dir: Option<PathBuf>,
     lease_ms: u64,
+    fleet_host_cpu_slots: u32,
+    fleet_host_capacity: u32,
 }
 
 fn now_ms() -> u64 {
@@ -123,6 +125,8 @@ fn parse_args() -> Result<Config, String> {
     let mut failover_timeout_ms = 500u64;
     let mut fleet_dir = None;
     let mut lease_ms = 3_000u64;
+    let mut fleet_host_cpu_slots = 1u32;
+    let mut fleet_host_capacity = 4u32;
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
     while i < args.len() {
@@ -262,6 +266,22 @@ fn parse_args() -> Result<Config, String> {
                     .parse()
                     .map_err(|_| "--lease-ms must be an integer")?;
             }
+            "--fleet-host-cpu-slots" => {
+                i += 1;
+                fleet_host_cpu_slots = args
+                    .get(i)
+                    .ok_or("--fleet-host-cpu-slots needs a number")?
+                    .parse()
+                    .map_err(|_| "--fleet-host-cpu-slots must be an integer")?;
+            }
+            "--fleet-host-capacity" => {
+                i += 1;
+                fleet_host_capacity = args
+                    .get(i)
+                    .ok_or("--fleet-host-capacity needs a number")?
+                    .parse()
+                    .map_err(|_| "--fleet-host-capacity must be an integer")?;
+            }
             "-h" | "--help" => {
                 println!("{}", usage());
                 std::process::exit(0);
@@ -295,6 +315,8 @@ fn parse_args() -> Result<Config, String> {
         failover_timeout_ms: failover_timeout_ms.max(1),
         fleet_dir,
         lease_ms: lease_ms.max(1),
+        fleet_host_cpu_slots,
+        fleet_host_capacity: fleet_host_capacity.max(1),
     })
 }
 
@@ -1150,6 +1172,7 @@ fn run() -> Result<(), String> {
     // controller reads this same directory; the contention gate only starts
     // clients once `frames.jsonl` exists, so the reservation is visible first.
     let mut lease_guards: Vec<LeaseGuard> = Vec::new();
+    let mut host_lease: Option<LeaseGuard> = None;
     let mut lease_renewals = 0u64;
     if let Some(dir) = &cfg.fleet_dir {
         let owner = format!("jotnar-doom-coord:{}", std::process::id());
@@ -1166,6 +1189,29 @@ fn run() -> Result<(), String> {
                 cfg.lease_ms
             );
             lease_guards.push(guard);
+        }
+        if cfg.fleet_host_cpu_slots > 0 {
+            let host = controller_hostname();
+            let host_target = format!("host:{host}");
+            let host_fleet = Fleet::new(
+                dir,
+                format!("jotnar-doom-coord:{}", std::process::id()),
+                1,
+                1,
+                cfg.lease_ms,
+            )
+            .with_target_capacity(&host_target, cfg.fleet_host_capacity);
+            host_lease = Some(
+                host_fleet.register_lease(
+                    LeaseSpec::host(
+                        JobClass::Interactive,
+                        &host,
+                        cfg.fleet_host_cpu_slots,
+                        cfg.lease_ms,
+                    )
+                    .with_note("jotnar-doom-coord controller/source/state owner"),
+                )?,
+            );
         }
     }
 
@@ -1211,6 +1257,12 @@ fn run() -> Result<(), String> {
             guard
                 .renew(cfg.lease_ms)
                 .map_err(|e| format!("renew interactive lease: {e}"))?;
+            lease_renewals += 1;
+        }
+        if let Some(guard) = &mut host_lease {
+            guard
+                .renew(cfg.lease_ms)
+                .map_err(|e| format!("renew host lease: {e}"))?;
             lease_renewals += 1;
         }
         if let Some(rx) = recovery_rx.as_ref() {
@@ -1596,6 +1648,7 @@ fn run() -> Result<(), String> {
                 "lease_ms": cfg.lease_ms,
                 "renewals": lease_renewals,
                 "leases": lease_guards.iter().map(|g| g.lease()).collect::<Vec<_>>(),
+                "host_lease": host_lease.as_ref().map(|g| g.lease()),
             }),
             None => Json::Null,
         },

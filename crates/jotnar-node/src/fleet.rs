@@ -182,7 +182,7 @@ impl<'de> Deserialize<'de> for Lease {
             reservation,
             job_class,
             target: wire.target,
-            gpu_contexts: wire.gpu_contexts.or(wire.slots).unwrap_or(1).max(1),
+            gpu_contexts: wire.gpu_contexts.or(wire.slots).unwrap_or(1),
             cpu_slots: wire.cpu_slots,
             deadline_ms: wire.deadline_ms,
             affinity: wire.affinity,
@@ -326,6 +326,7 @@ pub struct Fleet {
     dir: PathBuf,
     owner: String,
     capacity: u32,
+    target_capacities: BTreeMap<String, u32>,
     max_wait: Duration,
     hold_ms: u64,
 }
@@ -395,6 +396,27 @@ impl LeaseSpec {
         )
     }
 
+    /// A controller-host lease. The target is `host:<hostname>`, the unit is
+    /// `cpu_slots` (not GPU contexts), and the reservation is shared by
+    /// default so several controllers can coexist in the host pool.
+    pub fn host(
+        job_class: JobClass,
+        hostname: impl AsRef<str>,
+        cpu_slots: u32,
+        lifetime_ms: u64,
+    ) -> Self {
+        let mut spec = Self::new(
+            Reservation::Shared,
+            job_class,
+            format!("host:{}", hostname.as_ref()),
+            1,
+            lifetime_ms,
+        );
+        spec.gpu_contexts = 0;
+        spec.cpu_slots = cpu_slots.max(1);
+        spec
+    }
+
     pub fn with_note(mut self, note: impl Into<String>) -> Self {
         self.note = Some(note.into());
         self
@@ -431,9 +453,25 @@ impl Fleet {
             dir: dir.into(),
             owner: owner.into(),
             capacity: capacity.max(1),
+            target_capacities: BTreeMap::new(),
             max_wait: Duration::from_millis(max_wait_ms.max(1)),
             hold_ms: hold_ms.max(1),
         }
+    }
+
+    /// Override the capacity for one target. Host (`host:<name>`) targets use
+    /// their own CPU-slot pool; GPU targets keep the default capacity.
+    pub fn with_target_capacity(mut self, target: impl Into<String>, capacity: u32) -> Self {
+        self.target_capacities
+            .insert(target.into(), capacity.max(1));
+        self
+    }
+
+    pub fn capacity_for(&self, target: &str) -> u32 {
+        self.target_capacities
+            .get(target)
+            .copied()
+            .unwrap_or(self.capacity)
     }
 
     pub fn dir(&self) -> &Path {
@@ -486,7 +524,7 @@ impl Fleet {
             reservation: spec.reservation,
             job_class: spec.job_class,
             target: spec.target.clone(),
-            gpu_contexts: spec.gpu_contexts.max(1),
+            gpu_contexts: spec.gpu_contexts,
             cpu_slots: spec.cpu_slots,
             deadline_ms: spec.deadline_ms,
             affinity: spec.affinity,
@@ -551,13 +589,28 @@ impl Fleet {
                 spec.target, other.owner, other.id, other.expires_ms
             ));
         }
-        let used = same
-            .iter()
-            .fold(0u32, |sum, lease| sum.saturating_add(lease.gpu_contexts));
-        if used.saturating_add(spec.gpu_contexts) > self.capacity {
+        let host = is_host_target(&spec.target);
+        let used = same.iter().fold(0u32, |sum, lease| {
+            sum.saturating_add(if host {
+                lease.cpu_slots
+            } else {
+                lease.gpu_contexts
+            })
+        });
+        let requested = if host {
+            spec.cpu_slots
+        } else {
+            spec.gpu_contexts
+        };
+        let capacity = self.capacity_for(&spec.target);
+        if used.saturating_add(requested) > capacity {
             return Some(format!(
-                "target {} has {} of {} shared context(s) reserved; {} requested",
-                spec.target, used, self.capacity, spec.gpu_contexts
+                "target {} has {} of {} shared {} reserved; {} requested",
+                spec.target,
+                used,
+                capacity,
+                if host { "cpu slot(s)" } else { "context(s)" },
+                requested
             ));
         }
         None
@@ -982,6 +1035,24 @@ impl Drop for FileLock {
     }
 }
 
+pub fn is_host_target(target: &str) -> bool {
+    target.starts_with("host:")
+}
+
+/// Stable controller host identity for the host lease. `JOTNAR_HOSTNAME`
+/// overrides `/etc/hostname` for tests or renamed hosts.
+pub fn controller_hostname() -> String {
+    std::env::var("JOTNAR_HOSTNAME")
+        .ok()
+        .or_else(|| {
+            fs::read_to_string("/etc/hostname")
+                .ok()
+                .map(|text| text.trim().to_string())
+        })
+        .filter(|text| !text.is_empty())
+        .unwrap_or_else(|| "controller".to_string())
+}
+
 fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -1109,14 +1180,49 @@ struct TargetView {
 #[derive(Default)]
 struct TargetCheck {
     shared_contexts: u32,
+    cpu_slots: u32,
     exclusive: Vec<String>,
     admissions: u32,
+}
+
+/// Per-target capacity declarations. Host (`host:<name>`) and GPU targets can
+/// have different pools; the default applies where no override is given.
+#[derive(Clone, Debug, Serialize)]
+pub struct Capacities {
+    pub default: u32,
+    pub per_target: BTreeMap<String, u32>,
+}
+
+impl Capacities {
+    pub fn uniform(capacity: u32) -> Self {
+        Self {
+            default: capacity.max(1),
+            per_target: BTreeMap::new(),
+        }
+    }
+
+    pub fn with_target(mut self, target: impl Into<String>, capacity: u32) -> Self {
+        self.per_target.insert(target.into(), capacity.max(1));
+        self
+    }
+
+    pub fn for_target(&self, target: &str) -> u32 {
+        self.per_target
+            .get(target)
+            .copied()
+            .unwrap_or(self.default)
+            .max(1)
+    }
 }
 
 /// Read-only snapshot of a fleet directory. Expired artifacts are counted but
 /// not shown as live; malformed files are reported, never removed.
 pub fn status_json(dir: &Path, capacity: u32) -> Result<Json, String> {
-    let capacity = capacity.max(1);
+    status_json_with(dir, &Capacities::uniform(capacity))
+}
+
+pub fn status_json_with(dir: &Path, capacities: &Capacities) -> Result<Json, String> {
+    let capacity = capacities.default.max(1);
     let now = now_ms();
     let scan = scan_dir(dir)?;
     let mut errors = Vec::new();
@@ -1202,6 +1308,8 @@ pub fn status_json(dir: &Path, capacity: u32) -> Result<Json, String> {
 
     let mut targets = Vec::new();
     for (target, view) in by_target {
+        let target_capacity = capacities.for_target(&target);
+        let host = is_host_target(&target);
         let exclusive = view
             .leases
             .iter()
@@ -1210,25 +1318,32 @@ pub fn status_json(dir: &Path, capacity: u32) -> Result<Json, String> {
         let shared_contexts = view
             .leases
             .iter()
-            .filter(|lease| lease.reservation == Reservation::Shared)
+            .filter(|lease| lease.reservation == Reservation::Shared && !host)
             .fold(0u32, |sum, lease| sum.saturating_add(lease.gpu_contexts));
+        let shared_cpu_slots = view
+            .leases
+            .iter()
+            .filter(|lease| lease.reservation == Reservation::Shared && host)
+            .fold(0u32, |sum, lease| sum.saturating_add(lease.cpu_slots));
         let admissions = view.admissions.len() as u32;
         let waiters = view.waiters.len();
         let reserved_contexts = if exclusive > 0 {
-            capacity
+            target_capacity
+        } else if host {
+            shared_cpu_slots
         } else {
             shared_contexts
         };
         let available = if exclusive > 0 {
             0
         } else {
-            capacity.saturating_sub(shared_contexts.saturating_add(admissions))
+            target_capacity.saturating_sub(reserved_contexts.saturating_add(admissions))
         };
         let verdict = if exclusive > 0 {
             "reserved"
         } else if available == 0 {
             "saturated"
-        } else if shared_contexts == 0 && admissions == 0 {
+        } else if reserved_contexts == 0 && admissions == 0 {
             if waiters > 0 {
                 "waiting"
             } else {
@@ -1239,10 +1354,12 @@ pub fn status_json(dir: &Path, capacity: u32) -> Result<Json, String> {
         };
         targets.push(json!({
             "target": target,
-            "capacity": capacity,
+            "kind": if host { "host" } else { "gpu" },
+            "capacity": target_capacity,
             "reserved_slots": reserved_contexts,
             "reserved_contexts": reserved_contexts,
             "shared_contexts": shared_contexts,
+            "cpu_slots": shared_cpu_slots,
             "exclusive": exclusive,
             "available": available,
             "verdict": verdict,
@@ -1279,7 +1396,11 @@ pub fn status_json(dir: &Path, capacity: u32) -> Result<Json, String> {
 /// With `reap`, expired artifacts are removed first; malformed or duplicate
 /// artifacts are always reported and never deleted.
 pub fn audit(dir: &Path, capacity: u32, reap: bool) -> Result<AuditReport, String> {
-    let capacity = capacity.max(1);
+    audit_with(dir, &Capacities::uniform(capacity), reap)
+}
+
+pub fn audit_with(dir: &Path, capacities: &Capacities, reap: bool) -> Result<AuditReport, String> {
+    let capacity = capacities.default.max(1);
     let mut reaped = Vec::new();
     if reap {
         let now = now_ms();
@@ -1373,6 +1494,8 @@ pub fn audit(dir: &Path, capacity: u32, reap: bool) -> Result<AuditReport, Strin
                     let entry = by_target.entry(lease.target.clone()).or_default();
                     if lease.reservation == Reservation::Exclusive {
                         entry.exclusive.push(lease.id.clone());
+                    } else if is_host_target(&lease.target) {
+                        entry.cpu_slots = entry.cpu_slots.saturating_add(lease.cpu_slots);
                     } else {
                         entry.shared_contexts =
                             entry.shared_contexts.saturating_add(lease.gpu_contexts);
@@ -1525,14 +1648,16 @@ pub fn audit(dir: &Path, capacity: u32, reap: bool) -> Result<AuditReport, Strin
                 ),
             });
         }
-        if check.shared_contexts.saturating_add(check.admissions) > capacity {
+        let target_capacity = capacities.for_target(target);
+        let reserved = check.shared_contexts.saturating_add(check.cpu_slots);
+        if reserved.saturating_add(check.admissions) > target_capacity {
             anomalies.push(AuditAnomaly {
                 kind: "capacity-overflow".to_string(),
                 path: None,
                 id: None,
                 detail: format!(
-                    "target {target} has {} shared context(s) and {} admission(s), capacity {capacity}",
-                    check.shared_contexts, check.admissions
+                    "target {target} has {} shared context(s), {} cpu slot(s), and {} admission(s), capacity {target_capacity}",
+                    check.shared_contexts, check.cpu_slots, check.admissions
                 ),
             });
         }
@@ -1556,6 +1681,7 @@ pub fn audit(dir: &Path, capacity: u32, reap: bool) -> Result<AuditReport, Strin
         "ok": ok,
         "dir": dir.display().to_string(),
         "capacity": capacity,
+        "capacities": capacities,
         "now_ms": now,
         "reaped": reaped,
         "totals": {
@@ -1933,6 +2059,54 @@ mod tests {
             }
             other => panic!("expected rejection behind exclusive, got {other:?}"),
         }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn host_lease_uses_cpu_slot_capacity() {
+        let dir = temp_fleet("host");
+        let host = controller_hostname();
+        let target = format!("host:{host}");
+        let a = Fleet::new(&dir, "a", 1, 100, 5_000).with_target_capacity(&target, 2);
+        let b = Fleet::new(&dir, "b", 1, 100, 5_000).with_target_capacity(&target, 2);
+        let c = Fleet::new(&dir, "c", 1, 100, 5_000).with_target_capacity(&target, 2);
+        let held_a = a
+            .register_lease(LeaseSpec::host(JobClass::Interactive, &host, 1, 30_000))
+            .unwrap();
+        let _held_b = b
+            .register_lease(LeaseSpec::host(JobClass::Serving, &host, 1, 30_000))
+            .unwrap();
+        let error = c
+            .register_lease(LeaseSpec::host(JobClass::Batch, &host, 1, 30_000))
+            .unwrap_err();
+        assert!(error.contains("cpu slot"), "{error}");
+        assert_eq!(held_a.lease().target, target);
+        assert_eq!(held_a.lease().gpu_contexts, 0);
+        assert_eq!(held_a.lease().cpu_slots, 1);
+
+        let capacities = Capacities::uniform(1).with_target(&target, 2);
+        let status = status_json_with(&dir, &capacities).unwrap();
+        let view = status["targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["target"].as_str() == Some(target.as_str()))
+            .unwrap();
+        assert_eq!(view["kind"], "host");
+        assert_eq!(view["cpu_slots"], 2);
+        assert_eq!(view["capacity"], 2);
+        assert_eq!(view["verdict"], "saturated");
+        let report = audit_with(&dir, &capacities, false).unwrap();
+        assert!(report.ok, "{:?}", report.anomalies);
+
+        // The default capacity is the controller's declaration; with no host
+        // override the two 1-slot leases overflow a capacity-1 pool.
+        let report = audit(&dir, 1, false).unwrap();
+        assert!(!report.ok);
+        assert!(report
+            .anomalies
+            .iter()
+            .any(|anomaly| anomaly.kind == "capacity-overflow"));
         let _ = fs::remove_dir_all(&dir);
     }
 
