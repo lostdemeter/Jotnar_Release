@@ -36,6 +36,7 @@ use jotnar::value::{array_from_vec, hash_bytes, Value};
 use mdns_sd::{ServiceDaemon, ServiceInfo};
 use serde_json::{json, Value as Json};
 
+mod lease;
 mod warm;
 
 const DEFAULT_BIND: &str = "127.0.0.1:9997";
@@ -58,6 +59,7 @@ struct Config {
     artifact_cache: Arc<Mutex<ArtifactCache>>,
     jobs: Arc<Mutex<JobStore>>,
     gate: Arc<PriorityGate>,
+    leases: Arc<Mutex<lease::LeaseTable>>,
     self_addr: String,
     started_ms: u64,
 }
@@ -444,9 +446,15 @@ fn usage() -> &'static str {
        jotnar-gpu-runner --target hip|cuda [--bind ADDR] [--token SECRET]\n\
                          [--max-frame BYTES] [--cache-dir DIR] [--mdns]\n\
                          [--queue-limit N] [--batch-quantum N]\n\
+                         [--gpu-contexts N] [--cpu-slots N]\n\
+                         [--lease-max-ms N] [--lease-state FILE]\n\
      \n\
      The runner compiles and runs Jotnar listings on the local GPU host. Set\n\
-     HIPCC / HIP_ARCH for HIP, or NVCC / CUDA_ARCH for CUDA."
+     HIPCC / HIP_ARCH for HIP, or NVCC / CUDA_ARCH for CUDA.\n\
+     \n\
+     The runner is also the capacity authority for its node: it advertises\n\
+     capacity in `health`, grants exclusive/shared leases, and keeps them in\n\
+     an atomic state file (`<cache-dir>/leases.json` by default)."
 }
 
 fn main() -> std::process::ExitCode {
@@ -489,6 +497,10 @@ fn real_main() -> Result<(), String> {
     let mut artifact_cache_entries = 64usize;
     let mut queue_limit = 64usize;
     let mut batch_quantum = 8u64;
+    let mut gpu_contexts = 1u64;
+    let mut cpu_slots = 0u64;
+    let mut lease_max_ms = lease::DEFAULT_MAX_LIFETIME_MS;
+    let mut lease_state: Option<PathBuf> = None;
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
     while i < args.len() {
@@ -575,6 +587,36 @@ fn real_main() -> Result<(), String> {
                     .parse()
                     .map_err(|e| format!("bad --batch-quantum: {e}"))?;
             }
+            "--gpu-contexts" => {
+                i += 1;
+                gpu_contexts = args
+                    .get(i)
+                    .ok_or("--gpu-contexts needs a value")?
+                    .parse()
+                    .map_err(|e| format!("bad --gpu-contexts: {e}"))?;
+            }
+            "--cpu-slots" => {
+                i += 1;
+                cpu_slots = args
+                    .get(i)
+                    .ok_or("--cpu-slots needs a value")?
+                    .parse()
+                    .map_err(|e| format!("bad --cpu-slots: {e}"))?;
+            }
+            "--lease-max-ms" => {
+                i += 1;
+                lease_max_ms = args
+                    .get(i)
+                    .ok_or("--lease-max-ms needs a value")?
+                    .parse()
+                    .map_err(|e| format!("bad --lease-max-ms: {e}"))?;
+            }
+            "--lease-state" => {
+                i += 1;
+                lease_state = Some(PathBuf::from(
+                    args.get(i).ok_or("--lease-state needs a path")?,
+                ));
+            }
             "-h" | "--help" => return Err(usage().to_string()),
             other => return Err(format!("unknown argument '{other}'\n\n{}", usage())),
         }
@@ -590,6 +632,17 @@ fn real_main() -> Result<(), String> {
             usage()
         ));
     }
+    if gpu_contexts == 0 {
+        return Err("--gpu-contexts must be at least 1".to_string());
+    }
+    if lease_max_ms == 0 {
+        return Err("--lease-max-ms must be greater than zero".to_string());
+    }
+    let capacity = lease::Capacity::new(gpu_contexts, cpu_slots, lease_max_ms);
+    let lease_path = lease_state.unwrap_or_else(|| cache_dir.join("leases.json"));
+    let lease_table =
+        lease::LeaseTable::new(target.as_str().to_string(), capacity, Some(lease_path));
+    let lease_count = lease_table.accounting(now_ms() as u64).count;
     let mut cfg = Config {
         bind,
         token,
@@ -605,6 +658,7 @@ fn real_main() -> Result<(), String> {
         artifact_cache: Arc::new(Mutex::new(ArtifactCache::new(artifact_cache_entries))),
         jobs: Arc::new(Mutex::new(JobStore::new(RETAIN_JOBS))),
         gate: Arc::new(PriorityGate::new(queue_limit, batch_quantum)),
+        leases: Arc::new(Mutex::new(lease_table)),
         self_addr: String::new(),
         started_ms: now_ms() as u64,
     };
@@ -664,6 +718,18 @@ fn real_main() -> Result<(), String> {
         cfg.target.as_str(),
         cfg.bind,
         RUNTIME_VERSION
+    );
+    eprintln!(
+        "gpu-runner capacity: gpu_contexts={} cpu_slots={} max_lifetime_ms={} leases={} state={:?}",
+        capacity.gpu_contexts,
+        capacity.cpu_slots,
+        capacity.max_lifetime_ms,
+        lease_count,
+        cfg.leases
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .path()
+            .map(|p| p.display().to_string())
     );
     for conn in listener.incoming() {
         match conn {
@@ -795,6 +861,30 @@ fn handle_one(stream: &mut TcpStream, cfg: &Config) -> Result<(), String> {
         "health" => {
             if let Err(e) = send_health(stream, cfg, &id) {
                 send_error(stream, &id, "health-failed", &e)?;
+            }
+            Ok(())
+        }
+        "lease-request" => {
+            if let Err(e) = lease_request(stream, cfg, &id, &header) {
+                send_error(stream, &id, "lease-request-failed", &e)?;
+            }
+            Ok(())
+        }
+        "lease-renew" => {
+            if let Err(e) = lease_renew(stream, cfg, &id, &header) {
+                send_error(stream, &id, "lease-renew-failed", &e)?;
+            }
+            Ok(())
+        }
+        "lease-release" => {
+            if let Err(e) = lease_release(stream, cfg, &id, &header) {
+                send_error(stream, &id, "lease-release-failed", &e)?;
+            }
+            Ok(())
+        }
+        "lease-list" => {
+            if let Err(e) = lease_list(stream, cfg, &id) {
+                send_error(stream, &id, "lease-list-failed", &e)?;
             }
             Ok(())
         }
@@ -950,6 +1040,24 @@ fn send_health(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), St
     } else {
         "nvcc"
     };
+    let now_u64 = now as u64;
+    let (capacity, leases) = {
+        let mut table = cfg.leases.lock().unwrap_or_else(|e| e.into_inner());
+        table.sweep(now_u64);
+        let cap = table.capacity();
+        (
+            json!({
+                "schema": lease::CAPACITY_SCHEMA,
+                "gpu_contexts": cap.gpu_contexts,
+                "cpu_slots": cap.cpu_slots,
+                "workers": 1,
+                "queue": cfg.gate.limit,
+                "max_frame": cfg.max_frame,
+                "max_lifetime_ms": cap.max_lifetime_ms,
+            }),
+            table.summary_json(now_u64),
+        )
+    };
     send(
         stream,
         &json!({
@@ -957,7 +1065,7 @@ fn send_health(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), St
             "id": id,
             "type": "health-ok",
             "ok": true,
-            "schema": "jotnar.executor.health/1",
+            "schema": "jotnar.executor.health/2",
             "kind": "gpu",
             "node_id": format!("Jotnar GPU {} {}", cfg.target.as_str(), std::process::id()),
             "target": cfg.target.as_str(),
@@ -971,6 +1079,8 @@ fn send_health(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), St
                 "queue": cfg.gate.limit,
                 "max_frame": cfg.max_frame,
             },
+            "capacity": capacity,
+            "leases": leases,
             "activity": {
                 "queued": queued,
                 "running": running,
@@ -984,6 +1094,231 @@ fn send_health(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), St
                 "batch_quantum": cfg.gate.batch_quantum,
             },
             "jobs": jobs,
+        }),
+        &[],
+    )
+}
+
+fn lease_now() -> u64 {
+    now_ms() as u64
+}
+
+fn parse_lease_request(header: &Json) -> Result<lease::LeaseRequest, lease::LeaseError> {
+    let owner = header
+        .get("owner")
+        .and_then(|x| x.as_str())
+        .ok_or_else(|| lease::LeaseError::BadRequest("lease-request needs owner".to_string()))?;
+    let raw = header
+        .get("reservation")
+        .and_then(|x| x.as_str())
+        .ok_or_else(|| {
+            lease::LeaseError::BadRequest(
+                "lease-request needs reservation (exclusive|shared)".to_string(),
+            )
+        })?;
+    let reservation = lease::Reservation::parse(raw).ok_or_else(|| {
+        lease::LeaseError::BadRequest(format!(
+            "reservation must be exclusive|shared, got {raw:?}"
+        ))
+    })?;
+    Ok(lease::LeaseRequest {
+        owner: owner.to_string(),
+        target: header
+            .get("target")
+            .and_then(|x| x.as_str())
+            .map(str::to_string),
+        reservation,
+        gpu_contexts: header.get("gpu_contexts").and_then(Json::as_u64),
+        cpu_slots: header.get("cpu_slots").and_then(Json::as_u64),
+        deadline_ms: header.get("deadline_ms").and_then(Json::as_u64),
+        lifetime_ms: header.get("lifetime_ms").and_then(Json::as_u64),
+    })
+}
+
+fn lease_capacity_json(table: &lease::LeaseTable, now: u64) -> Json {
+    let cap = table.capacity();
+    let acc = table.accounting(now);
+    json!({
+        "schema": lease::CAPACITY_SCHEMA,
+        "gpu_contexts": cap.gpu_contexts,
+        "cpu_slots": cap.cpu_slots,
+        "reserved_contexts": acc.reserved_contexts,
+        "available_contexts": acc.available_contexts,
+        "reserved_cpu_slots": acc.reserved_cpu_slots,
+        "available_cpu_slots": acc.available_cpu_slots,
+    })
+}
+
+fn send_lease_error(
+    stream: &mut TcpStream,
+    id: &Json,
+    err: &lease::LeaseError,
+) -> Result<(), String> {
+    let mut error = json!({"code": err.code(), "msg": err.message()});
+    if let Some(holder) = err.holder() {
+        error["holder"] = holder;
+    }
+    send(
+        stream,
+        &json!({
+            "v": PROTO_V,
+            "id": id,
+            "type": "error",
+            "ok": false,
+            "error": error,
+        }),
+        &[],
+    )
+}
+
+fn lease_grant_json(
+    typ: &str,
+    id: &Json,
+    lease: &lease::Lease,
+    capacity: Json,
+    summary: Json,
+) -> Json {
+    let mut out = lease.to_json();
+    if let Some(obj) = out.as_object_mut() {
+        obj.insert("v".into(), json!(PROTO_V));
+        obj.insert("id".into(), id.clone());
+        obj.insert("type".into(), json!(typ));
+        obj.insert("ok".into(), json!(true));
+        obj.insert("capacity".into(), capacity);
+        obj.insert("leases".into(), summary);
+    }
+    out
+}
+
+fn lease_request(
+    stream: &mut TcpStream,
+    cfg: &Config,
+    id: &Json,
+    header: &Json,
+) -> Result<(), String> {
+    let req = match parse_lease_request(header) {
+        Ok(req) => req,
+        Err(e) => return send_lease_error(stream, id, &e),
+    };
+    let now = lease_now();
+    let outcome = {
+        let mut table = cfg.leases.lock().unwrap_or_else(|e| e.into_inner());
+        table.request(req, now).map(|lease| {
+            (
+                lease,
+                lease_capacity_json(&table, now),
+                table.summary_json(now),
+            )
+        })
+    };
+    match outcome {
+        Ok((lease, capacity, summary)) => send(
+            stream,
+            &lease_grant_json("lease-granted", id, &lease, capacity, summary),
+            &[],
+        ),
+        Err(e) => send_lease_error(stream, id, &e),
+    }
+}
+
+fn lease_renew(
+    stream: &mut TcpStream,
+    cfg: &Config,
+    id: &Json,
+    header: &Json,
+) -> Result<(), String> {
+    let Some(lease_id) = header.get("lease_id").and_then(|x| x.as_str()) else {
+        return send_error(stream, id, "bad-request", "lease-renew needs lease_id");
+    };
+    let Some(owner) = header.get("owner").and_then(|x| x.as_str()) else {
+        return send_error(stream, id, "bad-request", "lease-renew needs owner");
+    };
+    let lifetime = header.get("lifetime_ms").and_then(Json::as_u64);
+    let now = lease_now();
+    let outcome = {
+        let mut table = cfg.leases.lock().unwrap_or_else(|e| e.into_inner());
+        table.renew(lease_id, owner, lifetime, now).map(|lease| {
+            (
+                lease,
+                lease_capacity_json(&table, now),
+                table.summary_json(now),
+            )
+        })
+    };
+    match outcome {
+        Ok((lease, capacity, summary)) => send(
+            stream,
+            &lease_grant_json("lease-renewed", id, &lease, capacity, summary),
+            &[],
+        ),
+        Err(e) => send_lease_error(stream, id, &e),
+    }
+}
+
+fn lease_release(
+    stream: &mut TcpStream,
+    cfg: &Config,
+    id: &Json,
+    header: &Json,
+) -> Result<(), String> {
+    let Some(lease_id) = header.get("lease_id").and_then(|x| x.as_str()) else {
+        return send_error(stream, id, "bad-request", "lease-release needs lease_id");
+    };
+    let Some(owner) = header.get("owner").and_then(|x| x.as_str()) else {
+        return send_error(stream, id, "bad-request", "lease-release needs owner");
+    };
+    let now = lease_now();
+    let outcome = {
+        let mut table = cfg.leases.lock().unwrap_or_else(|e| e.into_inner());
+        table.release(lease_id, owner, now).map(|lease| {
+            (
+                lease,
+                lease_capacity_json(&table, now),
+                table.summary_json(now),
+            )
+        })
+    };
+    match outcome {
+        Ok((lease, capacity, summary)) => {
+            let mut reply = lease_grant_json("lease-released", id, &lease, capacity, summary);
+            if let Some(obj) = reply.as_object_mut() {
+                obj.insert("released_ms".into(), json!(now));
+            }
+            send(stream, &reply, &[])
+        }
+        Err(e) => send_lease_error(stream, id, &e),
+    }
+}
+
+fn lease_list(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), String> {
+    let now = lease_now();
+    let (target, capacity, summary, leases) = {
+        let mut table = cfg.leases.lock().unwrap_or_else(|e| e.into_inner());
+        table.sweep(now);
+        (
+            table.target().to_string(),
+            lease_capacity_json(&table, now),
+            table.summary_json(now),
+            table
+                .list(now)
+                .iter()
+                .map(lease::Lease::to_json)
+                .collect::<Vec<_>>(),
+        )
+    };
+    send(
+        stream,
+        &json!({
+            "v": PROTO_V,
+            "id": id,
+            "type": "lease-list-ok",
+            "ok": true,
+            "schema": lease::LEASE_STATE_SCHEMA,
+            "target": target,
+            "ts_ms": now,
+            "capacity": capacity,
+            "summary": summary,
+            "leases": leases,
         }),
         &[],
     )
@@ -2477,6 +2812,11 @@ mod async_job_tests {
             artifact_cache: Arc::new(Mutex::new(ArtifactCache::new(2))),
             jobs: Arc::new(Mutex::new(JobStore::new(4))),
             gate: Arc::new(PriorityGate::new(4, 8)),
+            leases: Arc::new(Mutex::new(lease::LeaseTable::new(
+                "cuda".to_string(),
+                lease::Capacity::new(1, 0, lease::DEFAULT_MAX_LIFETIME_MS),
+                None,
+            ))),
             self_addr: "127.0.0.1:0".to_string(),
             started_ms: now_ms() as u64,
         }
@@ -2518,5 +2858,92 @@ mod async_job_tests {
             assert_eq!(reply["type"], "error", "{typ}: {reply}");
             assert_eq!(reply["error"]["code"], "unknown-job", "{typ}: {reply}");
         }
+    }
+
+    fn call(stream: &mut TcpStream, header: Json) -> Json {
+        let frame = encode_frame(&header, &[]).unwrap();
+        stream.write_all(&frame).unwrap();
+        let (reply, _) = read_frame(stream);
+        reply
+    }
+
+    #[test]
+    fn lease_protocol_grants_lists_and_releases() {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = test_config(dir.path());
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let mut client = TcpStream::connect(addr).unwrap();
+        let (server, _) = listener.accept().unwrap();
+        let thread_cfg = cfg.clone();
+        let handler = std::thread::spawn(move || handle(server, &thread_cfg));
+
+        let grant = call(
+            &mut client,
+            json!({
+                "v": PROTO_V, "id": 1, "type": "lease-request",
+                "owner": "gate", "target": "cuda", "reservation": "shared",
+                "gpu_contexts": 1, "cpu_slots": 0, "lifetime_ms": 60000,
+            }),
+        );
+        assert_eq!(grant["type"], "lease-granted", "{grant}");
+        assert_eq!(grant["ok"], true);
+        assert_eq!(grant["owner"], "gate");
+        assert_eq!(grant["target"], "cuda");
+        assert_eq!(grant["reservation"], "shared");
+        assert_eq!(grant["gpu_contexts"], 1);
+        assert_eq!(grant["capacity"]["available_contexts"], 0);
+        let lease_id = grant["lease_id"].as_str().unwrap().to_string();
+        assert!(lease_id.starts_with("n-cuda-"));
+        assert_eq!(lease_id.trim_start_matches("n-cuda-").len(), 32);
+
+        let denied = call(
+            &mut client,
+            json!({
+                "v": PROTO_V, "id": 2, "type": "lease-request",
+                "owner": "other", "target": "cuda", "reservation": "shared",
+                "gpu_contexts": 1, "lifetime_ms": 60000,
+            }),
+        );
+        assert_eq!(denied["type"], "error", "{denied}");
+        assert_eq!(denied["error"]["code"], "capacity", "{denied}");
+        assert_eq!(denied["error"]["holder"]["lease_id"], lease_id);
+
+        let list = call(
+            &mut client,
+            json!({"v": PROTO_V, "id": 3, "type": "lease-list"}),
+        );
+        assert_eq!(list["type"], "lease-list-ok", "{list}");
+        assert_eq!(list["summary"]["count"], 1);
+        assert_eq!(list["leases"].as_array().unwrap().len(), 1);
+
+        let mismatch = call(
+            &mut client,
+            json!({
+                "v": PROTO_V, "id": 4, "type": "lease-release",
+                "lease_id": lease_id, "owner": "other",
+            }),
+        );
+        assert_eq!(mismatch["error"]["code"], "owner-mismatch", "{mismatch}");
+
+        let released = call(
+            &mut client,
+            json!({
+                "v": PROTO_V, "id": 5, "type": "lease-release",
+                "lease_id": lease_id, "owner": "gate",
+            }),
+        );
+        assert_eq!(released["type"], "lease-released", "{released}");
+        assert_eq!(released["capacity"]["available_contexts"], 1);
+
+        let after = call(
+            &mut client,
+            json!({"v": PROTO_V, "id": 6, "type": "lease-list"}),
+        );
+        assert_eq!(after["summary"]["count"], 0);
+        assert_eq!(after["capacity"]["available_contexts"], 1);
+
+        drop(client);
+        handler.join().unwrap().unwrap();
     }
 }
