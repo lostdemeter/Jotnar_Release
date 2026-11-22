@@ -25,6 +25,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as Json};
 
@@ -676,6 +677,516 @@ fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> Result<(), String>
     Ok(())
 }
 
+/// One finding from `audit`. The path is the file that carried it.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct AuditAnomaly {
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub detail: String,
+}
+
+/// Result of auditing a fleet directory. `json` is the machine report.
+#[derive(Clone, Debug)]
+pub struct AuditReport {
+    pub ok: bool,
+    pub capacity: u32,
+    pub now_ms: u64,
+    pub anomalies: Vec<AuditAnomaly>,
+    pub reaped: Vec<String>,
+    pub json: Json,
+}
+
+struct Scan {
+    leases: Vec<(PathBuf, Result<Lease, String>)>,
+    admissions: Vec<(PathBuf, Result<Admission, String>)>,
+    waiters: Vec<(PathBuf, Result<Waiter, String>)>,
+}
+
+fn scan_dir(dir: &Path) -> Result<Scan, String> {
+    Ok(Scan {
+        leases: read_typed::<Lease>(&dir.join("leases"))?,
+        admissions: read_typed::<Admission>(&dir.join("admissions"))?,
+        waiters: read_typed::<Waiter>(&dir.join("waiters"))?,
+    })
+}
+
+fn read_typed<T: DeserializeOwned>(
+    dir: &Path,
+) -> Result<Vec<(PathBuf, Result<T, String>)>, String> {
+    let mut out = Vec::new();
+    for path in json_files(dir)? {
+        let parsed = read_json::<T>(&path);
+        out.push((path, parsed));
+    }
+    Ok(out)
+}
+
+#[derive(Default)]
+struct TargetView {
+    leases: Vec<Lease>,
+    admissions: Vec<Admission>,
+    waiters: Vec<Waiter>,
+}
+
+/// Read-only snapshot of a fleet directory. Expired artifacts are counted but
+/// not shown as live; malformed files are reported, never removed.
+pub fn status_json(dir: &Path, capacity: u32) -> Result<Json, String> {
+    let capacity = capacity.max(1);
+    let now = now_ms();
+    let scan = scan_dir(dir)?;
+    let mut errors = Vec::new();
+    let mut leases_n = 0u64;
+    let mut admissions_n = 0u64;
+    let mut waiters_n = 0u64;
+    let mut expired_n = 0u64;
+    let mut invalid_n = 0u64;
+    let mut by_target: BTreeMap<String, TargetView> = BTreeMap::new();
+
+    for (path, parsed) in &scan.leases {
+        match parsed {
+            Ok(lease) => {
+                if lease.expires_ms <= now {
+                    expired_n += 1;
+                    continue;
+                }
+                leases_n += 1;
+                by_target
+                    .entry(lease.target.clone())
+                    .or_default()
+                    .leases
+                    .push(lease.clone());
+            }
+            Err(e) => {
+                invalid_n += 1;
+                errors.push(json!({
+                    "kind": "invalid-json",
+                    "path": path.display().to_string(),
+                    "detail": e,
+                }));
+            }
+        }
+    }
+    for (path, parsed) in &scan.admissions {
+        match parsed {
+            Ok(admission) => {
+                if admission.expires_ms <= now {
+                    expired_n += 1;
+                    continue;
+                }
+                admissions_n += 1;
+                by_target
+                    .entry(admission.target.clone())
+                    .or_default()
+                    .admissions
+                    .push(admission.clone());
+            }
+            Err(e) => {
+                invalid_n += 1;
+                errors.push(json!({
+                    "kind": "invalid-json",
+                    "path": path.display().to_string(),
+                    "detail": e,
+                }));
+            }
+        }
+    }
+    for (path, parsed) in &scan.waiters {
+        match parsed {
+            Ok(waiter) => {
+                if waiter.expires_ms <= now {
+                    expired_n += 1;
+                    continue;
+                }
+                waiters_n += 1;
+                by_target
+                    .entry(waiter.target.clone())
+                    .or_default()
+                    .waiters
+                    .push(waiter.clone());
+            }
+            Err(e) => {
+                invalid_n += 1;
+                errors.push(json!({
+                    "kind": "invalid-json",
+                    "path": path.display().to_string(),
+                    "detail": e,
+                }));
+            }
+        }
+    }
+
+    let mut targets = Vec::new();
+    for (target, view) in by_target {
+        let reserved_slots = view
+            .leases
+            .iter()
+            .fold(0u32, |sum, lease| sum.saturating_add(lease.slots));
+        let admissions = view.admissions.len() as u32;
+        let waiters = view.waiters.len();
+        let available = capacity.saturating_sub(reserved_slots.saturating_add(admissions));
+        let verdict = if reserved_slots >= capacity {
+            "reserved"
+        } else if available == 0 {
+            "saturated"
+        } else if reserved_slots == 0 && admissions == 0 {
+            if waiters > 0 {
+                "waiting"
+            } else {
+                "free"
+            }
+        } else {
+            "partial"
+        };
+        targets.push(json!({
+            "target": target,
+            "capacity": capacity,
+            "reserved_slots": reserved_slots,
+            "available": available,
+            "verdict": verdict,
+            "leases": view.leases,
+            "admissions": view.admissions,
+            "waiters": view.waiters,
+        }));
+    }
+
+    let verdict = if errors.is_empty() {
+        "clean"
+    } else {
+        "warning"
+    };
+    Ok(json!({
+        "schema": "jotnar.fleet.status/1",
+        "dir": dir.display().to_string(),
+        "now_ms": now,
+        "capacity": capacity,
+        "verdict": verdict,
+        "totals": {
+            "leases": leases_n,
+            "admissions": admissions_n,
+            "waiters": waiters_n,
+            "expired": expired_n,
+            "invalid": invalid_n,
+        },
+        "targets": targets,
+        "errors": errors,
+    }))
+}
+
+/// Check a fleet directory for schema, time, id, and capacity anomalies.
+/// With `reap`, expired artifacts are removed first; malformed or duplicate
+/// artifacts are always reported and never deleted.
+pub fn audit(dir: &Path, capacity: u32, reap: bool) -> Result<AuditReport, String> {
+    let capacity = capacity.max(1);
+    let mut reaped = Vec::new();
+    if reap {
+        let now = now_ms();
+        for (path, parsed) in read_typed::<Lease>(&dir.join("leases"))? {
+            if parsed.map(|lease| lease.expires_ms <= now).unwrap_or(false) {
+                if fs::remove_file(&path).is_ok() {
+                    reaped.push(path.display().to_string());
+                }
+            }
+        }
+        for (path, parsed) in read_typed::<Admission>(&dir.join("admissions"))? {
+            if parsed
+                .map(|admission| admission.expires_ms <= now)
+                .unwrap_or(false)
+            {
+                if fs::remove_file(&path).is_ok() {
+                    reaped.push(path.display().to_string());
+                }
+            }
+        }
+        for (path, parsed) in read_typed::<Waiter>(&dir.join("waiters"))? {
+            if parsed
+                .map(|waiter| waiter.expires_ms <= now)
+                .unwrap_or(false)
+            {
+                if fs::remove_file(&path).is_ok() {
+                    reaped.push(path.display().to_string());
+                }
+            }
+        }
+    }
+
+    let now = now_ms();
+    let scan = scan_dir(dir)?;
+    let mut anomalies = Vec::new();
+    let mut ids: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut by_target: BTreeMap<String, (u32, u32)> = BTreeMap::new();
+    let mut leases_n = 0u64;
+    let mut admissions_n = 0u64;
+    let mut waiters_n = 0u64;
+
+    for (path, parsed) in &scan.leases {
+        match parsed {
+            Ok(lease) => {
+                leases_n += 1;
+                record_id(&mut ids, &lease.id, path);
+                audit_schema(
+                    &mut anomalies,
+                    path,
+                    Some(&lease.id),
+                    &lease.schema,
+                    LEASE_SCHEMA,
+                );
+                audit_stem(&mut anomalies, path, &lease.id);
+                if lease.owner.trim().is_empty() {
+                    audit_note(
+                        &mut anomalies,
+                        "owner-empty",
+                        path,
+                        Some(&lease.id),
+                        "lease owner is empty",
+                    );
+                }
+                if lease.created_ms > lease.renewed_ms {
+                    audit_note(
+                        &mut anomalies,
+                        "bad-time",
+                        path,
+                        Some(&lease.id),
+                        "lease created_ms is newer than renewed_ms",
+                    );
+                }
+                if lease.expires_ms <= lease.renewed_ms {
+                    audit_note(
+                        &mut anomalies,
+                        "bad-time",
+                        path,
+                        Some(&lease.id),
+                        "lease expires_ms is not newer than renewed_ms",
+                    );
+                }
+                if lease.expires_ms <= now {
+                    audit_note(
+                        &mut anomalies,
+                        "expired-lease",
+                        path,
+                        Some(&lease.id),
+                        "lease is expired and was not reaped",
+                    );
+                } else {
+                    let entry = by_target.entry(lease.target.clone()).or_default();
+                    entry.0 = entry.0.saturating_add(lease.slots);
+                }
+            }
+            Err(e) => {
+                audit_note(&mut anomalies, "invalid-json", path, None, e);
+            }
+        }
+    }
+    for (path, parsed) in &scan.admissions {
+        match parsed {
+            Ok(admission) => {
+                admissions_n += 1;
+                record_id(&mut ids, &admission.id, path);
+                audit_schema(
+                    &mut anomalies,
+                    path,
+                    Some(&admission.id),
+                    &admission.schema,
+                    ADMISSION_SCHEMA,
+                );
+                audit_stem(&mut anomalies, path, &admission.id);
+                if admission.owner.trim().is_empty() {
+                    audit_note(
+                        &mut anomalies,
+                        "owner-empty",
+                        path,
+                        Some(&admission.id),
+                        "admission owner is empty",
+                    );
+                }
+                if admission.granted_ms >= admission.expires_ms {
+                    audit_note(
+                        &mut anomalies,
+                        "bad-time",
+                        path,
+                        Some(&admission.id),
+                        "admission expires_ms is not newer than granted_ms",
+                    );
+                }
+                if admission.expires_ms <= now {
+                    audit_note(
+                        &mut anomalies,
+                        "expired-admission",
+                        path,
+                        Some(&admission.id),
+                        "admission is expired and was not reaped",
+                    );
+                } else {
+                    let entry = by_target.entry(admission.target.clone()).or_default();
+                    entry.1 = entry.1.saturating_add(1);
+                }
+            }
+            Err(e) => {
+                audit_note(&mut anomalies, "invalid-json", path, None, e);
+            }
+        }
+    }
+    for (path, parsed) in &scan.waiters {
+        match parsed {
+            Ok(waiter) => {
+                waiters_n += 1;
+                record_id(&mut ids, &waiter.id, path);
+                audit_schema(
+                    &mut anomalies,
+                    path,
+                    Some(&waiter.id),
+                    &waiter.schema,
+                    WAITER_SCHEMA,
+                );
+                audit_stem(&mut anomalies, path, &waiter.id);
+                if waiter.owner.trim().is_empty() {
+                    audit_note(
+                        &mut anomalies,
+                        "owner-empty",
+                        path,
+                        Some(&waiter.id),
+                        "waiter owner is empty",
+                    );
+                }
+                if waiter.requested_ms > waiter.seen_ms || waiter.seen_ms >= waiter.expires_ms {
+                    audit_note(
+                        &mut anomalies,
+                        "bad-time",
+                        path,
+                        Some(&waiter.id),
+                        "waiter timestamps are not ordered",
+                    );
+                }
+                if waiter.expires_ms <= now {
+                    audit_note(
+                        &mut anomalies,
+                        "expired-waiter",
+                        path,
+                        Some(&waiter.id),
+                        "waiter is expired and was not reaped",
+                    );
+                }
+            }
+            Err(e) => {
+                audit_note(&mut anomalies, "invalid-json", path, None, e);
+            }
+        }
+    }
+
+    for (id, paths) in &ids {
+        if paths.len() > 1 {
+            anomalies.push(AuditAnomaly {
+                kind: "duplicate-id".to_string(),
+                path: Some(paths.join(",")),
+                id: Some(id.clone()),
+                detail: format!("id {id:?} appears in {} files", paths.len()),
+            });
+        }
+    }
+    for (target, (reserved, admissions)) in &by_target {
+        if reserved.saturating_add(*admissions) > capacity {
+            anomalies.push(AuditAnomaly {
+                kind: "capacity-overflow".to_string(),
+                path: None,
+                id: None,
+                detail: format!(
+                    "target {target} has {reserved} reserved slot(s) and {admissions} admission(s), capacity {capacity}"
+                ),
+            });
+        }
+    }
+
+    anomalies.sort_by(|a, b| {
+        (
+            a.kind.as_str(),
+            a.path.as_deref().unwrap_or(""),
+            a.detail.as_str(),
+        )
+            .cmp(&(
+                b.kind.as_str(),
+                b.path.as_deref().unwrap_or(""),
+                b.detail.as_str(),
+            ))
+    });
+    let ok = anomalies.is_empty();
+    let json = json!({
+        "schema": "jotnar.fleet.audit/1",
+        "ok": ok,
+        "dir": dir.display().to_string(),
+        "capacity": capacity,
+        "now_ms": now,
+        "reaped": reaped,
+        "totals": {
+            "leases": leases_n,
+            "admissions": admissions_n,
+            "waiters": waiters_n,
+        },
+        "anomalies": anomalies,
+    });
+    Ok(AuditReport {
+        ok,
+        capacity,
+        now_ms: now,
+        anomalies,
+        reaped,
+        json,
+    })
+}
+
+fn record_id(ids: &mut BTreeMap<String, Vec<String>>, id: &str, path: &Path) {
+    ids.entry(id.to_string())
+        .or_default()
+        .push(path.display().to_string());
+}
+
+fn audit_schema(
+    anomalies: &mut Vec<AuditAnomaly>,
+    path: &Path,
+    id: Option<&str>,
+    got: &str,
+    want: &str,
+) {
+    if got != want {
+        audit_note(
+            anomalies,
+            "schema",
+            path,
+            id,
+            format!("schema is {got:?}, expected {want:?}"),
+        );
+    }
+}
+
+fn audit_stem(anomalies: &mut Vec<AuditAnomaly>, path: &Path, id: &str) {
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+    if stem != id {
+        audit_note(
+            anomalies,
+            "id-mismatch",
+            path,
+            Some(id),
+            format!("file stem {stem:?} does not match id {id:?}"),
+        );
+    }
+}
+
+fn audit_note(
+    anomalies: &mut Vec<AuditAnomaly>,
+    kind: &str,
+    path: &Path,
+    id: Option<&str>,
+    detail: impl Into<String>,
+) {
+    anomalies.push(AuditAnomaly {
+        kind: kind.to_string(),
+        path: Some(path.display().to_string()),
+        id: id.map(str::to_string),
+        detail: detail.into(),
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -782,6 +1293,121 @@ mod tests {
         let guard = fleet.acquire_batch("cuda", "new").unwrap();
         assert_eq!(guard.record().decision, "admitted");
         assert!(!admission_path(&dir, "stale").is_file());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn test_lease(id: &str, owner: &str, target: &str, slots: u32, expires_ms: u64) -> Lease {
+        let now = now_ms();
+        Lease {
+            schema: LEASE_SCHEMA.to_string(),
+            id: id.to_string(),
+            owner: owner.to_string(),
+            class: "interactive".to_string(),
+            target: target.to_string(),
+            slots,
+            created_ms: now.saturating_sub(1_000),
+            renewed_ms: now,
+            expires_ms,
+            pid: None,
+            note: None,
+        }
+    }
+
+    #[test]
+    fn status_reports_live_lease_and_batch_admission() {
+        let dir = temp_fleet("status");
+        let fleet = Fleet::new(&dir, "status:1", 2, 500, 5_000);
+        let _lease = fleet
+            .register_lease("interactive", "cuda", 1, 30_000, None)
+            .unwrap();
+        let admission = fleet.acquire_batch("cuda", "stage-0").unwrap();
+        let value = status_json(&dir, 2).unwrap();
+        let cuda = value["targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["target"] == "cuda")
+            .unwrap();
+        assert_eq!(cuda["reserved_slots"], 1);
+        assert_eq!(cuda["admissions"].as_array().unwrap().len(), 1);
+        assert_eq!(cuda["available"], 0);
+        assert_eq!(cuda["verdict"], "saturated");
+        assert_eq!(value["verdict"], "clean");
+        drop(admission);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn audit_clean_directory_is_ok() {
+        let dir = temp_fleet("audit-clean");
+        let fleet = Fleet::new(&dir, "audit:1", 2, 500, 5_000);
+        let _lease = fleet
+            .register_lease("interactive", "cuda", 1, 30_000, None)
+            .unwrap();
+        let _admission = fleet.acquire_batch("cuda", "stage-0").unwrap();
+        let report = audit(&dir, 2, false).unwrap();
+        assert!(report.ok, "unexpected anomalies: {:?}", report.anomalies);
+        assert_eq!(report.capacity, 2);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn audit_flags_expired_and_malformed() {
+        let dir = temp_fleet("audit-bad");
+        Fleet::new(&dir, "audit:2", 1, 10, 100)
+            .ensure_dirs()
+            .unwrap();
+        let expired = test_lease("expired", "dead", "cuda", 1, now_ms().saturating_sub(10));
+        write_json_atomic(&lease_path(&dir, "expired"), &expired).unwrap();
+        fs::write(dir.join("leases").join("bad.json"), b"{not json").unwrap();
+        let report = audit(&dir, 1, false).unwrap();
+        assert!(!report.ok);
+        assert!(report.anomalies.iter().any(|a| a.kind == "expired-lease"));
+        assert!(report.anomalies.iter().any(|a| a.kind == "invalid-json"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn audit_flags_duplicate_id_and_capacity_overflow() {
+        let dir = temp_fleet("audit-dup");
+        Fleet::new(&dir, "audit:3", 1, 10, 100)
+            .ensure_dirs()
+            .unwrap();
+        let now = now_ms();
+        let live = test_lease("dup", "a", "cuda", 1, now.saturating_add(30_000));
+        // Two files, same id field, different stems.
+        write_json_atomic(&dir.join("leases").join("first.json"), &live).unwrap();
+        write_json_atomic(&dir.join("leases").join("second.json"), &live).unwrap();
+        let other = test_lease("other", "b", "cuda", 1, now.saturating_add(30_000));
+        write_json_atomic(&lease_path(&dir, "other"), &other).unwrap();
+        let report = audit(&dir, 1, false).unwrap();
+        assert!(!report.ok);
+        assert!(report.anomalies.iter().any(|a| a.kind == "duplicate-id"));
+        assert!(report
+            .anomalies
+            .iter()
+            .any(|a| a.kind == "capacity-overflow"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reap_removes_only_expired_files() {
+        let dir = temp_fleet("audit-reap");
+        Fleet::new(&dir, "audit:4", 1, 10, 100)
+            .ensure_dirs()
+            .unwrap();
+        let now = now_ms();
+        let expired = test_lease("expired", "dead", "cuda", 1, now.saturating_sub(10));
+        let live = test_lease("live", "alive", "cuda", 1, now.saturating_add(30_000));
+        write_json_atomic(&lease_path(&dir, "expired"), &expired).unwrap();
+        write_json_atomic(&lease_path(&dir, "live"), &live).unwrap();
+        fs::write(dir.join("leases").join("bad.json"), b"{not json").unwrap();
+        let report = audit(&dir, 1, true).unwrap();
+        assert!(!report.ok, "malformed file must still be reported");
+        assert_eq!(report.reaped.len(), 1);
+        assert!(!lease_path(&dir, "expired").is_file());
+        assert!(lease_path(&dir, "live").is_file());
+        assert!(dir.join("leases").join("bad.json").is_file());
         let _ = fs::remove_dir_all(&dir);
     }
 }

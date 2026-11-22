@@ -68,3 +68,7 @@ lto = false
 [[bin]]
 name = "jotnar-model-serve"
 path = "src/bin/jotnar-model-serve.rs"
+
+[[bin]]
+name = "jotnar-fleet"
+path = "src/bin/jotnar-fleet.rs"

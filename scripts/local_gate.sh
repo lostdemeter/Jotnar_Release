@@ -84,6 +84,8 @@ run model-lease python3 scripts/model_lease_gate.py --no-build \
   --out "$GATE_DIR/model-lease"
 run model-serve python3 scripts/model_serve_gate.py --no-build \
   --out "$GATE_DIR/model-serve"
+run fleet-audit python3 scripts/fleet_audit_gate.py --no-build \
+  --out "$GATE_DIR/fleet-audit"
 run model-perf python3 scripts/model_perf_gate.py --no-build \
   --checkpoint demos/model-block/trained --repeats 10 --warmup 2 \
   --decode 8 --clients 1,2,4 --requests 4 --execution both \
