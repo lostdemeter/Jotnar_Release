@@ -284,6 +284,36 @@ leases:
 checks status/audit while it is live, measures the DOOM SLO, restarts the model
 server's host lease, and refuses a second controller beyond the host pool.
 
+## Deadline admission (C)
+
+`deadline_ms` is an absolute Unix-millisecond deadline carried in the lease,
+the job header, and the receipt. A deadline does not preempt: a running job
+finishes.
+
+- **Runner:** within `interactive`, queued jobs are ordered by earliest
+  deadline first (EDF). Jobs without a deadline sort after jobs with one;
+  submission order breaks ties. `serving` stays FIFO and is served before
+  `batch`; the batch quantum is unchanged.
+- **Stream:** each measured frame sets
+  `frame_deadline_ms = now_ms + frame_budget` (the stream clock's `deadline_ms`,
+  66 ms at 15 fps) and stamps it on every tile job. The frame receipt keeps
+  `deadline_ms` as the budget and adds `frame_deadline_ms` and
+  `late_ms = work_ms - budget`. Each tile records its own `deadline_ms` and
+  `late_ms = done_ms - deadline_ms`.
+- **Runner record:** `health` reports `deadline_ms` and
+  `late_ms = finished_ms - deadline_ms` for a finished job. A negative
+  `late_ms` means the job finished early.
+- **Model/batch:** the model server may leave `deadline_ms` unset; batch jobs
+  have none.
+- Clocks are assumed roughly synchronized between the controller and the GPU
+  hosts, as the shared fleet directory already assumes.
+
+`scripts/fleet_deadline_gate.py` starts a long running job, queues a
+later-deadline interactive job before an earlier-deadline one, and verifies
+the earlier one runs first and both record lateness. It also checks a batch
+job completes and a live stream records frame/tile deadlines while holding the
+DOOM SLO.
+
 ## Interactive model serving (phase 2)
 
 `jotnar-workload --fleet-class interactive` holds one shared interactive lease
@@ -384,6 +414,7 @@ jotnar-workload --token test run ... \
 python3 scripts/fleet_audit_gate.py --no-build --out /tmp/opencode/fleet-audit
 python3 scripts/fleet_reservation_gate.py --no-build --out /tmp/opencode/fleet-reservation
 python3 scripts/fleet_cpu_lease_gate.py --no-build --out /tmp/opencode/fleet-cpu-lease
+python3 scripts/fleet_deadline_gate.py --no-build --out /tmp/opencode/fleet-deadline
 
 # Host capacity is declared per target.
 jotnar-fleet status --fleet-dir /tmp/opencode/fleet --capacity 2 \
@@ -413,8 +444,9 @@ Without `--fleet-dir`, behavior is unchanged (best effort).
 - CPU stages are not yet admitted through the lease table. B records the
   controller host lease and its `cpu_slots`; external CPU admission and
   enforcement are a follow-up.
-- `deadline_ms` is recorded but does not order jobs yet; EDF and lateness are
-  slice C. `affinity` is recorded, not planned by the fleet.
+- `deadline_ms` orders interactive jobs by EDF and lateness is recorded; it
+  does not preempt a running job. `affinity` is recorded, not planned by the
+  fleet.
 
 See the phase artifacts (`PROPOSAL_PHASE2.md`, `PROPOSAL_F_A.md`, and
 `RESULTS.md` under `artifacts/jotnar-fleet/`) for the design decision record and
