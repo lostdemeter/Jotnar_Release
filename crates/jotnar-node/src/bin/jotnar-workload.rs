@@ -19,6 +19,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value as Json};
 
+use jotnar_node_tools::fleet::Reservation;
 use jotnar_node_tools::workload::{
     build_doom_bundle, build_gpu_bundle, build_stage_chain, run_bundle, ExecutorEndpoint,
     FleetConfig, GpuBundleSpec, Ledger, LoadedBundle, RunConfig, StageChainSpec,
@@ -47,7 +48,8 @@ usage:
     [--place STAGE=ADDR]... [--discover-native] [--discover-gpu] \
     [--force] [--timeout-ms N] [--compare STAGE:OUTPUT=FILE]... \
     [--fleet-dir DIR] [--fleet-slots N] [--fleet-max-wait-ms N] \
-    [--fleet-lease-ms N] [--fleet-class batch|interactive] [--no-warm]
+    [--fleet-lease-ms N] [--fleet-class batch|interactive|serving] \
+    [--fleet-reservation shared|exclusive] [--no-warm]
   jotnar-workload status --ledger DIR
 
 A DOOM run moves frame1's checkpoint to frame2's executor; the second
@@ -60,7 +62,8 @@ hip=ADDR.
 --fleet-dir enables advisory batch admission against live interactive
 leases in a shared directory; without it, behavior is best effort.
 --fleet-class interactive holds a lease for the whole run so batch export
-defers; the default class is batch.
+defers; the default class is batch. --fleet-reservation exclusive makes that
+lease target-wide; the default is shared.
 --no-warm forces the process-per-job GPU path; resident warm workers are
 the default for eligible artifacts."#
 }
@@ -368,6 +371,7 @@ fn run(global: &Global, args: Vec<String>) -> Result<Json, String> {
     let mut fleet_max_wait_ms = 30_000u64;
     let mut fleet_lease_ms = 120_000u64;
     let mut fleet_class = "batch".to_string();
+    let mut fleet_reservation = "shared".to_string();
     let mut no_warm = false;
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
@@ -444,10 +448,17 @@ fn run(global: &Global, args: Vec<String>) -> Result<Json, String> {
             }
             "--fleet-class" => {
                 let value = take_value(&mut it, "--fleet-class")?;
-                if value != "batch" && value != "interactive" {
-                    return Err("--fleet-class must be batch or interactive".to_string());
+                if !matches!(value.as_str(), "batch" | "interactive" | "serving") {
+                    return Err("--fleet-class must be batch, interactive, or serving".to_string());
                 }
                 fleet_class = value;
+            }
+            "--fleet-reservation" => {
+                let value = take_value(&mut it, "--fleet-reservation")?;
+                if Reservation::parse(&value).is_none() {
+                    return Err("--fleet-reservation must be shared or exclusive".to_string());
+                }
+                fleet_reservation = value;
             }
             "--no-warm" => no_warm = true,
             other => return Err(format!("unknown run argument {other:?}")),
@@ -488,6 +499,7 @@ fn run(global: &Global, args: Vec<String>) -> Result<Json, String> {
             capacity: fleet_slots.max(1),
             max_wait_ms: fleet_max_wait_ms.max(1),
             lease_ms: fleet_lease_ms.max(1),
+            reservation: Reservation::parse(&fleet_reservation).unwrap_or(Reservation::Shared),
         }),
         fleet_class,
         no_warm,

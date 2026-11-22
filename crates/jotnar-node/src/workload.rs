@@ -19,7 +19,7 @@ use serde_json::{json, Value as Json};
 use sha2::{Digest, Sha256};
 
 use crate::executor::{validate_binary_result, Executor, RemoteExecutor};
-use crate::fleet::{AdmissionError, Fleet, LeaseGuard};
+use crate::fleet::{AdmissionError, Fleet, JobClass, LeaseGuard, LeaseSpec, Reservation};
 
 pub const BUNDLE_SCHEMA: &str = "jotnar.workload/1";
 pub const LEDGER_SCHEMA: &str = "jotnar.workload.ledger/1";
@@ -1250,6 +1250,8 @@ pub struct FleetConfig {
     pub capacity: u32,
     pub max_wait_ms: u64,
     pub lease_ms: u64,
+    /// How an interactive run's lease consumes a target.
+    pub reservation: Reservation,
 }
 
 fn stage_dir(ledger_dir: &Path, stage: &str) -> PathBuf {
@@ -1948,7 +1950,12 @@ fn plan_gpu_stage(
         .max(1);
     let header = json!({
         "type": "submit",
-        "class": if cfg.fleet_class == "interactive" { "interactive" } else { "batch" },
+        "class": cfg.fleet_class,
+        "job_class": cfg.fleet_class,
+        "reservation": cfg.fleet
+            .as_ref()
+            .map(|fleet| fleet.reservation.as_str())
+            .unwrap_or("shared"),
         "outputs": stage.outputs,
         "frames": gpu.frames,
         "output_format": "binary",
@@ -2151,6 +2158,8 @@ fn fleet_receipt_block(cfg: &RunConfig, owner: &str, stages: &BTreeMap<String, J
             "dir": fc.dir.display().to_string(),
             "owner": owner,
             "class": cfg.fleet_class,
+            "job_class": cfg.fleet_class,
+            "reservation": fc.reservation.as_str(),
             "capacity_per_target": fc.capacity,
             "max_wait_ms": fc.max_wait_ms,
             "stages": stages,
@@ -2312,6 +2321,9 @@ pub fn run_bundle(
             );
         }
         let mut _admission = None;
+        let mut job_lease_id: Option<String> = None;
+        let mut job_reservation = Reservation::Shared;
+        let mut job_deadline_ms: Option<u64> = None;
         if let Some(fc) = &cfg.fleet {
             let target = effective.clone();
             let telemetry = telemetry_snapshot(&executor, &addr, &target);
@@ -2331,24 +2343,48 @@ pub fn run_bundle(
                         fc.lease_ms,
                     );
                     let guard = fleet.register_lease(
-                        "interactive",
-                        &target,
-                        1,
-                        fc.lease_ms,
-                        Some("interactive model serving"),
+                        LeaseSpec::new(
+                            fc.reservation,
+                            JobClass::parse(&cfg.fleet_class).unwrap_or(JobClass::Interactive),
+                            &target,
+                            1,
+                            fc.lease_ms,
+                        )
+                        .with_note("interactive model serving"),
                     )?;
                     let view = guard.lease().clone();
                     interactive_leases.insert(target.clone(), guard);
                     view
                 };
-                entry["class"] = json!("interactive");
+                job_lease_id = Some(lease.id.clone());
+                job_reservation = lease.reservation;
+                job_deadline_ms = lease.deadline_ms;
+                entry["class"] = json!(cfg.fleet_class);
+                entry["job_class"] = json!(cfg.fleet_class);
+                entry["reservation"] = json!(lease.reservation.as_str());
+                entry["lease"] = json!(lease);
                 entry["interactive_lease"] = json!(lease);
             } else if stage.is_gpu() {
                 let hold_ms = plan.timeout_ms.saturating_add(60_000).max(fc.lease_ms);
                 let fleet = Fleet::new(&fc.dir, &fleet_owner, fc.capacity, fc.max_wait_ms, hold_ms);
                 match fleet.acquire_batch(&target, &stage.name) {
                     Ok(guard) => {
-                        entry["admission"] = guard.record().json();
+                        let record = guard.record().clone();
+                        job_lease_id = record.admission_id.clone();
+                        job_reservation = Reservation::Shared;
+                        entry["admission"] = record.json();
+                        entry["reservation"] = json!("shared");
+                        entry["job_class"] = json!("batch");
+                        entry["lease"] = json!({
+                            "id": record.admission_id,
+                            "owner": record.owner,
+                            "reservation": "shared",
+                            "job_class": "batch",
+                            "target": record.target,
+                            "gpu_contexts": record.gpu_contexts,
+                            "cpu_slots": record.cpu_slots,
+                            "deadline_ms": record.deadline_ms,
+                        });
                         _admission = Some(guard);
                     }
                     Err(AdmissionError::Rejected(record)) => {
@@ -2413,6 +2449,14 @@ pub fn run_bundle(
             fleet_stages.insert(name.clone(), entry);
         }
         let mut spec = plan.header.clone();
+        spec["job_class"] = json!(cfg.fleet_class);
+        spec["reservation"] = json!(job_reservation.as_str());
+        if let Some(lease_id) = &job_lease_id {
+            spec["lease_id"] = json!(lease_id);
+        }
+        if let Some(deadline_ms) = job_deadline_ms {
+            spec["deadline_ms"] = json!(deadline_ms);
+        }
         if let Some(t) = &cfg.token {
             spec["auth"] = json!(t);
         }

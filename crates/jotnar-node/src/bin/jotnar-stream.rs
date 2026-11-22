@@ -8,6 +8,7 @@
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
+use jotnar_node_tools::fleet::{JobClass, Reservation};
 use jotnar_node_tools::stream::{run_stream, GpuEndpoint, StreamDescriptor, StreamRunConfig};
 
 fn usage() -> &'static str {
@@ -16,6 +17,8 @@ fn usage() -> &'static str {
      usage:\n\
        jotnar-stream --descriptor FILE --cuda ADDR --hip ADDR [--token T]\n\
                      [--frames N] [--warmup-frames N] [--fleet-dir DIR] [--lease-ms N]\n\
+                     [--fleet-reservation shared|exclusive]\n\
+                     [--fleet-job-class interactive|serving|batch]\n\
                      [--reference DIR] [--clip DIR] [--out DIR] [--receipt DIR]\n\
                      [--record-source DIR] [--all-cuda] [--viewer] [--timeout-ms N]\n\
                      [--request-timeout-ms N] [--quarantine-frames N] [--warm-fallbacks]\n\
@@ -36,6 +39,8 @@ struct Args {
     warmup_frames: u64,
     fleet_dir: Option<PathBuf>,
     lease_ms: u64,
+    fleet_reservation: String,
+    fleet_job_class: String,
     reference: Option<PathBuf>,
     clip: Option<PathBuf>,
     out: Option<PathBuf>,
@@ -60,6 +65,8 @@ fn parse() -> Result<Args, String> {
     let mut warmup_frames = 0u64;
     let mut fleet_dir = None;
     let mut lease_ms = 3_000u64;
+    let mut fleet_reservation = "shared".to_string();
+    let mut fleet_job_class = "interactive".to_string();
     let mut reference = None;
     let mut clip = None;
     let mut out = None;
@@ -91,6 +98,22 @@ fn parse() -> Result<Args, String> {
                     .map_err(|_| "--warmup-frames must be an integer")?
             }
             "--fleet-dir" => fleet_dir = Some(PathBuf::from(value("--fleet-dir")?)),
+            "--fleet-reservation" => {
+                let value = value("--fleet-reservation")?;
+                if Reservation::parse(&value).is_none() {
+                    return Err("--fleet-reservation must be shared or exclusive".to_string());
+                }
+                fleet_reservation = value;
+            }
+            "--fleet-job-class" => {
+                let value = value("--fleet-job-class")?;
+                if JobClass::parse(&value).is_none() {
+                    return Err(
+                        "--fleet-job-class must be interactive, serving, or batch".to_string()
+                    );
+                }
+                fleet_job_class = value;
+            }
             "--lease-ms" => {
                 lease_ms = value("--lease-ms")?
                     .parse()
@@ -132,6 +155,8 @@ fn parse() -> Result<Args, String> {
         warmup_frames,
         fleet_dir,
         lease_ms: lease_ms.max(1),
+        fleet_reservation,
+        fleet_job_class,
         reference,
         clip,
         out,
@@ -203,6 +228,9 @@ fn real_main() -> Result<(), String> {
         reference_dir: args.reference,
         fleet_dir: args.fleet_dir,
         lease_ms: args.lease_ms,
+        fleet_reservation: Reservation::parse(&args.fleet_reservation)
+            .unwrap_or(Reservation::Shared),
+        fleet_job_class: JobClass::parse(&args.fleet_job_class).unwrap_or(JobClass::Interactive),
         timeout_ms: args.timeout_ms,
         request_timeout_ms: args.request_timeout_ms,
         quarantine_frames: args.quarantine_frames,

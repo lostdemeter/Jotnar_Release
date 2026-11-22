@@ -78,7 +78,7 @@ impl SplitPolicy {
         let run =
             |(executor, target, addr, tile): (Arc<RemoteExecutor>, String, String, TileInput)| {
                 let started = Instant::now();
-                run_tile(
+                run_tile_default(
                     executor,
                     target,
                     addr,

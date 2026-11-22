@@ -73,6 +73,35 @@ def lease(
     }
 
 
+def lease_v2(
+    id: str,
+    target: str,
+    *,
+    owner: str = "test:1",
+    reservation: str = "shared",
+    job_class: str = "interactive",
+    contexts: int = 1,
+    expires_ms: int | None = None,
+) -> dict:
+    now = now_ms()
+    return {
+        "schema": "jotnar.lease/2",
+        "id": id,
+        "owner": owner,
+        "reservation": reservation,
+        "job_class": job_class,
+        "target": target,
+        "gpu_contexts": contexts,
+        "cpu_slots": 0,
+        "deadline_ms": None,
+        "affinity": {},
+        "created_ms": now - 1000,
+        "renewed_ms": now,
+        "expires_ms": expires_ms if expires_ms is not None else now + 60_000,
+        "pid": 1,
+    }
+
+
 def admission(id: str, target: str, expires_ms: int | None = None) -> dict:
     now = now_ms()
     return {
@@ -165,6 +194,15 @@ def bad_fleet(out: Path, name: str) -> Path:
         write_json(
             fleet / "leases" / "ownerless.json",
             lease("ownerless", "cuda", owner=""),
+        )
+    elif name == "exclusive":
+        write_json(
+            fleet / "leases" / "one.json",
+            lease_v2("one", "cuda", owner="a", reservation="exclusive", job_class="serving"),
+        )
+        write_json(
+            fleet / "leases" / "two.json",
+            lease_v2("two", "cuda", owner="b", reservation="exclusive", job_class="serving"),
         )
     else:
         raise ValueError(name)
@@ -314,6 +352,44 @@ def main() -> int:
     details["clean_status"] = status
     details["clean_audit"] = report
 
+    # 1b. Lease v2: exclusive on one target, shared + admission on another.
+    v2_fleet = out / "v2-fleet"
+    write_json(
+        v2_fleet / "leases" / "model-cuda.json",
+        lease_v2("model-cuda", "cuda", reservation="exclusive", job_class="serving"),
+    )
+    write_json(
+        v2_fleet / "leases" / "stream-hip.json",
+        lease_v2("stream-hip", "hip", reservation="shared", job_class="interactive"),
+    )
+    write_json(v2_fleet / "admissions" / "batch-hip.json", admission("batch-hip", "hip"))
+    code, status, err = run_json(
+        ["status", "--fleet-dir", str(v2_fleet), "--capacity", "2", "--json"]
+    )
+    checks["status_v2_exit"] = code == 0
+    targets = {target.get("target"): target for target in status.get("targets") or []}
+    cuda = targets.get("cuda") or {}
+    hip = targets.get("hip") or {}
+    checks["status_v2_exclusive_reserved"] = (
+        cuda.get("exclusive") == 1
+        and cuda.get("reserved_contexts") == 2
+        and cuda.get("available") == 0
+        and cuda.get("verdict") == "reserved"
+    )
+    checks["status_v2_shared_saturated"] = (
+        hip.get("shared_contexts") == 1
+        and hip.get("exclusive") == 0
+        and hip.get("available") == 0
+        and hip.get("verdict") == "saturated"
+    )
+    code, report, err = run_json(
+        ["audit", "--fleet-dir", str(v2_fleet), "--capacity", "2", "--json"]
+    )
+    checks["audit_v2_exit"] = code == 0
+    checks["audit_v2_ok"] = report.get("ok") is True
+    details["v2_status"] = status
+    details["v2_audit"] = report
+
     # 2. A real controller registers leases and status sees them.
     controller = real_controller(out, args.cuda, args.hip)
     checks["controller_leases_registered"] = bool(controller["leases"])
@@ -329,6 +405,7 @@ def main() -> int:
         "expired": "expired-lease",
         "capacity": "capacity-overflow",
         "owner": "owner-empty",
+        "exclusive": "exclusive-conflict",
     }
     bad_results: dict[str, object] = {}
     for name, kind in expected.items():
@@ -392,12 +469,12 @@ def main() -> int:
             "status reads leases, admissions, and waiters per target with capacity math",
             "status sees the lease ids a live controller registered and releases",
             "audit is clean on a clean directory and nonzero on crafted bad directories",
-            "audit catches malformed JSON, wrong schema, duplicate ids, expiry, capacity overflow, and empty owners",
+            "audit catches malformed JSON, wrong schema, duplicate ids, expiry, capacity overflow, empty owners, and exclusive conflicts",
             "audit never reaps without --reap and never removes malformed files",
         ],
         "does_not_prove": [
             "GPU admission or execution (this gate does not submit work)",
-            "the lease v2 reservation semantics (slice A)",
+            "GPU scheduling under an exclusive reservation (the reservation gate covers that)",
         ],
         "details": details,
         "evidence": {

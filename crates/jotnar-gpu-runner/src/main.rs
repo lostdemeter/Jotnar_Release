@@ -77,6 +77,7 @@ struct PriorityGate {
 
 struct GateState {
     interactive: VecDeque<String>,
+    serving: VecDeque<String>,
     batch: VecDeque<String>,
     running: Option<String>,
     served_interactive: u64,
@@ -87,13 +88,15 @@ struct GateState {
 struct QueueView {
     depth: usize,
     interactive: usize,
+    serving: usize,
     batch: usize,
 }
 
 fn gate_view(state: &GateState) -> QueueView {
     QueueView {
-        depth: state.interactive.len() + state.batch.len(),
+        depth: state.interactive.len() + state.serving.len() + state.batch.len(),
         interactive: state.interactive.len(),
+        serving: state.serving.len(),
         batch: state.batch.len(),
     }
 }
@@ -103,6 +106,7 @@ impl PriorityGate {
         Self {
             state: Mutex::new(GateState {
                 interactive: VecDeque::new(),
+                serving: VecDeque::new(),
                 batch: VecDeque::new(),
                 running: None,
                 served_interactive: 0,
@@ -119,10 +123,10 @@ impl PriorityGate {
         if state.pending >= self.limit {
             return Err(gate_view(&state));
         }
-        if class == "batch" {
-            state.batch.push_back(job_id.to_string());
-        } else {
-            state.interactive.push_back(job_id.to_string());
+        match class {
+            "batch" => state.batch.push_back(job_id.to_string()),
+            "serving" => state.serving.push_back(job_id.to_string()),
+            _ => state.interactive.push_back(job_id.to_string()),
         }
         state.pending += 1;
         self.cond.notify_all();
@@ -171,11 +175,15 @@ fn pick_next(state: &mut GateState, batch_quantum: u64) -> Option<String> {
     if state.running.is_some() {
         return None;
     }
-    let batch_ready = !state.batch.is_empty()
-        && (state.interactive.is_empty() || state.served_interactive >= batch_quantum);
+    let high_waiting = !state.interactive.is_empty() || !state.serving.is_empty();
+    let batch_ready =
+        !state.batch.is_empty() && (!high_waiting || state.served_interactive >= batch_quantum);
     let pick_interactive = !state.interactive.is_empty() && !batch_ready;
+    let pick_serving = !pick_interactive && !state.serving.is_empty() && !batch_ready;
     let next = if pick_interactive {
         state.interactive.pop_front()
+    } else if pick_serving {
+        state.serving.pop_front()
     } else if batch_ready {
         state.batch.pop_front()
     } else {
@@ -183,7 +191,7 @@ fn pick_next(state: &mut GateState, batch_quantum: u64) -> Option<String> {
     };
     if let Some(id) = next.clone() {
         state.running = Some(id);
-        if pick_interactive {
+        if pick_interactive || pick_serving {
             state.served_interactive += 1;
         } else {
             state.served_interactive = 0;
@@ -207,15 +215,16 @@ impl Drop for TurnGuard {
 fn normalize_class(raw: Option<&str>) -> &'static str {
     match raw {
         Some("batch") | Some("low") | Some("background") => "batch",
+        Some("serving") => "serving",
         _ => "interactive",
     }
 }
 
 fn class_priority(class: &str) -> u8 {
-    if class == "batch" {
-        0
-    } else {
-        1
+    match class {
+        "interactive" => 2,
+        "serving" => 1,
+        _ => 0,
     }
 }
 
@@ -312,6 +321,9 @@ const RETAIN_JOBS: usize = 1024;
 struct AsyncJob {
     id: String,
     class: String,
+    reservation: Option<String>,
+    lease_id: Option<String>,
+    deadline_ms: Option<u64>,
     state: String,
     error: Option<String>,
     created_ms: u128,
@@ -854,7 +866,11 @@ fn send_health(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), St
             jobs.push(json!({
                 "id": job.id,
                 "class": job.class,
+                "job_class": job.class,
                 "priority": class_priority(&job.class),
+                "reservation": job.reservation,
+                "lease_id": job.lease_id,
+                "deadline_ms": job.deadline_ms,
                 "state": job.state,
                 "created_ms": job.created_ms as u64,
                 "started_ms": job.started_ms.map(|v| v as u64),
@@ -911,6 +927,7 @@ fn send_health(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), St
                 "warm_workers": warm_workers,
                 "warm_artifacts": warm_workers,
                 "queued_interactive": queue.interactive,
+                "queued_serving": queue.serving,
                 "queued_batch": queue.batch,
                 "served_interactive": served_interactive,
                 "batch_quantum": cfg.gate.batch_quantum,
@@ -1009,7 +1026,21 @@ fn submit_job(
         inner["auth"] = json!(token);
     }
     let inner_body = payload.to_vec();
-    let class = normalize_class(header.get("class").and_then(|x| x.as_str()));
+    let class = normalize_class(
+        header
+            .get("job_class")
+            .and_then(|x| x.as_str())
+            .or_else(|| header.get("class").and_then(|x| x.as_str())),
+    );
+    let reservation = header
+        .get("reservation")
+        .and_then(|x| x.as_str())
+        .map(str::to_string);
+    let lease_id = header
+        .get("lease_id")
+        .and_then(|x| x.as_str())
+        .map(str::to_string);
+    let deadline_ms = header.get("deadline_ms").and_then(|x| x.as_u64());
     let job_id = {
         let mut store = cfg.jobs.lock().unwrap_or_else(|e| e.into_inner());
         store.next_id()
@@ -1022,8 +1053,8 @@ fn submit_job(
                 id,
                 "queue-full",
                 &format!(
-                    "runner queue is full ({} queued: {} interactive, {} batch); retry",
-                    view.depth, view.interactive, view.batch
+                    "runner queue is full ({} queued: {} interactive, {} serving, {} batch); retry",
+                    view.depth, view.interactive, view.serving, view.batch
                 ),
             );
         }
@@ -1034,6 +1065,9 @@ fn submit_job(
         store.insert(AsyncJob {
             id: job_id.clone(),
             class: class.to_string(),
+            reservation: reservation.clone(),
+            lease_id: lease_id.clone(),
+            deadline_ms,
             state: "queued".to_string(),
             error: None,
             created_ms: now_ms(),
@@ -1092,9 +1126,14 @@ fn submit_job(
             "job_id": job_id,
             "state": "queued",
             "class": class,
+            "job_class": class,
             "priority": class_priority(class),
+            "reservation": reservation,
+            "lease_id": lease_id,
+            "deadline_ms": deadline_ms,
             "queue_depth": view.depth,
             "queued_interactive": view.interactive,
+            "queued_serving": view.serving,
             "queued_batch": view.batch,
         }),
         &[],
@@ -2180,6 +2219,9 @@ mod job_store_tests {
         AsyncJob {
             id: id.to_string(),
             class: "interactive".to_string(),
+            reservation: None,
+            lease_id: None,
+            deadline_ms: None,
             state: state.to_string(),
             error: None,
             created_ms: 0,
@@ -2245,6 +2287,62 @@ mod job_store_tests {
             gate.release(&id);
         }
         assert_eq!(order, ["i1", "i2", "b1"]);
+    }
+
+    #[test]
+    fn priority_gate_serves_serving_between_interactive_and_batch() {
+        let gate = PriorityGate::new(16, 10);
+        gate.try_enqueue("batch", "b1").unwrap();
+        gate.try_enqueue("serving", "s1").unwrap();
+        gate.try_enqueue("interactive", "i1").unwrap();
+        gate.try_enqueue("serving", "s2").unwrap();
+        gate.try_enqueue("interactive", "i2").unwrap();
+        let mut order = Vec::new();
+        loop {
+            let next = {
+                let mut state = gate.state.lock().unwrap_or_else(|e| e.into_inner());
+                pick_next(&mut state, 10)
+            };
+            let Some(id) = next else {
+                break;
+            };
+            order.push(id.clone());
+            gate.release(&id);
+        }
+        assert_eq!(order, ["i1", "i2", "s1", "s2", "b1"]);
+    }
+
+    #[test]
+    fn priority_gate_batch_quantum_counts_serving() {
+        let gate = PriorityGate::new(16, 2);
+        gate.try_enqueue("batch", "b1").unwrap();
+        gate.try_enqueue("serving", "s1").unwrap();
+        gate.try_enqueue("serving", "s2").unwrap();
+        let mut order = Vec::new();
+        loop {
+            let next = {
+                let mut state = gate.state.lock().unwrap_or_else(|e| e.into_inner());
+                pick_next(&mut state, 2)
+            };
+            let Some(id) = next else {
+                break;
+            };
+            order.push(id.clone());
+            gate.release(&id);
+        }
+        assert_eq!(order, ["s1", "s2", "b1"]);
+    }
+
+    #[test]
+    fn normalize_class_keeps_old_headers_and_adds_serving() {
+        assert_eq!(normalize_class(Some("batch")), "batch");
+        assert_eq!(normalize_class(Some("low")), "batch");
+        assert_eq!(normalize_class(Some("background")), "batch");
+        assert_eq!(normalize_class(Some("serving")), "serving");
+        assert_eq!(normalize_class(None), "interactive");
+        assert_eq!(class_priority("interactive"), 2);
+        assert_eq!(class_priority("serving"), 1);
+        assert_eq!(class_priority("batch"), 0);
     }
 
     #[test]

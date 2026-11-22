@@ -191,6 +191,10 @@ def main() -> int:
             str(receipt),
             "--placement",
             args.server_placement,
+            "--job-class",
+            "serving",
+            "--reservation",
+            "exclusive",
         ],
         cwd=ROOT,
         stdin=subprocess.PIPE,
@@ -203,8 +207,17 @@ def main() -> int:
         print(f"server did not become ready: {ready}")
         return 1
     lease_ids = ready.get("leases") or []
-    if len(lease_ids) < 2:
+    if len(lease_ids) < 1:
         print(f"server did not register leases: {ready}")
+        return 1
+    if ready.get("reservation") != "exclusive":
+        print(f"server did not register an exclusive reservation: {ready}")
+        return 1
+    if ready.get("job_class") != "serving":
+        print(f"server did not use the serving job class: {ready}")
+        return 1
+    if not any("-hip-" in lease_id for lease_id in lease_ids):
+        print(f"server did not reserve HIP: {ready}")
         return 1
 
     # Warm the model path before the DOOM stream so a first-use build cannot
@@ -214,17 +227,19 @@ def main() -> int:
     live_dir = out / "live"
     live_receipt = out / "live-receipt"
     live_log = open(out / "live.log", "w")
+    live_cmd = deg.live_command(
+        args.cuda,
+        args.doom_hip,
+        args.token,
+        args.frames,
+        live_dir,
+        live_receipt,
+        stage_descriptor,
+        fleet,
+    )
+    live_cmd += ["--fleet-reservation", "exclusive", "--fleet-job-class", "interactive"]
     live = subprocess.Popen(
-        deg.live_command(
-            args.cuda,
-            args.doom_hip,
-            args.token,
-            args.frames,
-            live_dir,
-            live_receipt,
-            stage_descriptor,
-            fleet,
-        ),
+        live_cmd,
         cwd=ROOT,
         stdout=subprocess.PIPE,
         stderr=live_log,
@@ -266,14 +281,18 @@ def main() -> int:
     requests.append(("continue", r2))
     r3 = send(server, {"op": "generate", "session": "s1", "decode": 8})
     requests.append(("evict", r3))
+    # Let DOOM finish first: its exclusive CUDA lease releases, the export's
+    # CUDA stage admits, and its HIP stage then defers behind the model's
+    # exclusive HIP lease. The deferral record names the server lease.
+    live_out, _ = live.communicate(timeout=300)
+    live_log.close()
+    time.sleep(1.0)
     health = send(server, {"op": "health"})
     send(server, {"op": "shutdown"})
     server.wait(timeout=30)
     server_log.close()
 
     export_out, export_err = export.communicate(timeout=300)
-    live_out, _ = live.communicate(timeout=300)
-    live_log.close()
 
     ref1 = mdg.numpy_reference(checkpoint, prompt, 2)
     ref2 = mdg.numpy_reference(checkpoint, prompt, 4)
@@ -321,6 +340,7 @@ def main() -> int:
     )
     deferred = admitted = waited = 0
     saw_server_lease = False
+    saw_exclusive = False
     for entry in ((export_receipt.get("fleet") or {}).get("stages") or {}).values():
         admission = entry.get("admission") or {}
         if admission.get("decision") == "deferred" or int(admission.get("deferrals") or 0) > 0:
@@ -331,13 +351,23 @@ def main() -> int:
         for lease in admission.get("interactive_leases") or []:
             if lease.get("id") in lease_ids:
                 saw_server_lease = True
+            if lease.get("reservation") == "exclusive":
+                saw_exclusive = True
+        for lease in admission.get("exclusive_leases") or []:
+            if lease.get("reservation") == "exclusive":
+                saw_exclusive = True
     checks["export_deferred"] = deferred > 0
     checks["export_admitted_after_wait"] = admitted > 0 and waited > 0
     checks["export_saw_server_lease"] = saw_server_lease
+    checks["export_saw_exclusive"] = saw_exclusive
 
     live_summary_path = live_receipt / "summary.json"
     live_summary = (
         json.loads(live_summary_path.read_text()) if live_summary_path.exists() else {}
+    )
+    checks["doom_skipped_dead_hip"] = any(
+        skip.get("target") == "hip"
+        for skip in ((live_summary.get("fleet") or {}).get("skips") or [])
     )
     latency = live_summary.get("latency_ms") or {}
     p99 = latency.get("p99", 0)
@@ -363,6 +393,10 @@ def main() -> int:
         "fleet": {"dir": str(fleet), "capacity": args.fleet_slots, "lease_ms": args.lease_ms},
         "reserved_slot": {
             "model": args.server_placement,
+            "model_reservation": ready.get("reservation"),
+            "model_job_class": ready.get("job_class"),
+            "doom_reservation": "exclusive",
+            "doom_job_class": "interactive",
             "doom_cuda": args.cuda,
             "doom_hip": args.doom_hip,
             "note": "the model holds the HIP slot; DOOM runs its split with the HIP endpoint dead and fails over to CUDA",
@@ -390,6 +424,7 @@ def main() -> int:
             "admitted_stages": admitted,
             "max_waited_ms": waited,
             "saw_server_lease": saw_server_lease,
+            "saw_exclusive": saw_exclusive,
             "receipt": str(export_receipt_path),
             "stderr_tail": (export_err or "")[-1000:],
         },
@@ -403,10 +438,10 @@ def main() -> int:
         "checks": checks,
         "proves": [
             "the Rust server answered multiple JSONL requests from one long-lived process",
-            "the server held interactive leases for its lifetime and the export receipt names them",
+            "the server held an exclusive serving lease for its lifetime and the export receipt names it",
             "new-session and continuation outputs matched numpy exactly",
             "the max-context eviction re-prefilled the reset window and its next cached logits matched numpy",
-            "with the model on a reserved HIP slot and DOOM failing over to CUDA, the live DOOM stream kept p99 <= 66 ms with zero frames over budget",
+            "with the model on an exclusive HIP slot and DOOM failing over to CUDA, the live DOOM stream kept p99 <= 66 ms with zero frames over budget",
         ],
         "does_not_prove": [
             "model quality or a chat workload",

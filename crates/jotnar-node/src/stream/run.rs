@@ -11,7 +11,7 @@ use serde_json::{json, Value as Json};
 
 use crate::doom_pipeline::percentile;
 use crate::executor::{validate_binary_result, Executor, RemoteExecutor};
-use crate::fleet::{Fleet, LeaseGuard};
+use crate::fleet::{Fleet, JobClass, LeaseGuard, LeaseSpec, Reservation};
 
 use super::*;
 #[derive(Clone, Debug)]
@@ -33,6 +33,20 @@ impl GpuEndpoint {
     }
 }
 
+/// A bounded reachability probe before registering a lease. A lease on a dead
+/// endpoint is meaningless; the reserved-slot policy depends on not claiming a
+/// target another workload holds exclusively. The stream still fails over to
+/// the endpoint at run time if it comes back.
+fn endpoint_reachable(addr: &str, timeout: Duration) -> bool {
+    use std::net::ToSocketAddrs;
+    let Ok(addrs) = addr.to_socket_addrs() else {
+        return false;
+    };
+    addrs
+        .into_iter()
+        .any(|addr| std::net::TcpStream::connect_timeout(&addr, timeout).is_ok())
+}
+
 pub struct StreamRunConfig {
     pub frame_limit: Option<u64>,
     /// Frames processed through the full tile path before the measured run.
@@ -42,6 +56,11 @@ pub struct StreamRunConfig {
     pub reference_dir: Option<PathBuf>,
     pub fleet_dir: Option<PathBuf>,
     pub lease_ms: u64,
+    /// How the controller's lease consumes a target: shared (default) or
+    /// exclusive (target-wide).
+    pub fleet_reservation: Reservation,
+    /// Runner priority class for this stream's tile jobs.
+    pub fleet_job_class: JobClass,
     pub timeout_ms: u64,
     /// Per-request read/write deadline for submit/status/result. Keeps a
     /// blackholed target from holding a frame for the 60 s client default.
@@ -68,6 +87,8 @@ impl Default for StreamRunConfig {
             reference_dir: None,
             fleet_dir: None,
             lease_ms: 3_000,
+            fleet_reservation: Reservation::Shared,
+            fleet_job_class: JobClass::Interactive,
             timeout_ms: 10_000,
             request_timeout_ms: 1_000,
             quarantine_frames: 4,
@@ -104,6 +125,10 @@ pub(crate) fn run_tile_with_failover(
     timeout_ms: u64,
     request_timeout_ms: u64,
     skip_planned: bool,
+    job_class: JobClass,
+    reservation: Reservation,
+    lease_ids: BTreeMap<String, String>,
+    deadline_ms: Option<u64>,
 ) -> Result<(TileResult, u32, Option<String>, Vec<Json>), String> {
     let mut errors = Vec::new();
     let mut attempts = 0u32;
@@ -124,6 +149,10 @@ pub(crate) fn run_tile_with_failover(
             tile.clone(),
             timeout_ms,
             request_timeout,
+            job_class,
+            reservation,
+            lease_ids.get(&planned_target).cloned(),
+            deadline_ms,
         ) {
             Ok(result) => return Ok((result, attempts, None, errors)),
             Err(e) => errors.push(json!({
@@ -143,6 +172,10 @@ pub(crate) fn run_tile_with_failover(
             tile.clone(),
             timeout_ms,
             request_timeout,
+            job_class,
+            reservation,
+            lease_ids.get(&fallback.target).cloned(),
+            deadline_ms,
         ) {
             Ok(result) => {
                 return Ok((result, attempts, Some(planned_target), errors));
@@ -191,7 +224,10 @@ fn build_binary_body(listing: &str, tile: &TileInput) -> Result<Vec<u8>, String>
     Ok(body)
 }
 
-pub(crate) fn run_tile(
+/// Probe helper: a calibration tile is interactive stream work with no lease
+/// header. The measured tile path uses `run_tile` with the full job metadata.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_tile_default(
     executor: Arc<RemoteExecutor>,
     target: String,
     addr: String,
@@ -200,17 +236,54 @@ pub(crate) fn run_tile(
     timeout_ms: u64,
     request_timeout: Duration,
 ) -> Result<TileResult, String> {
+    run_tile(
+        executor,
+        target,
+        addr,
+        listing,
+        tile,
+        timeout_ms,
+        request_timeout,
+        JobClass::Interactive,
+        Reservation::Shared,
+        None,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_tile(
+    executor: Arc<RemoteExecutor>,
+    target: String,
+    addr: String,
+    listing: String,
+    tile: TileInput,
+    timeout_ms: u64,
+    request_timeout: Duration,
+    job_class: JobClass,
+    reservation: Reservation,
+    lease_id: Option<String>,
+    deadline_ms: Option<u64>,
+) -> Result<TileResult, String> {
     let submit_ms = now_ms();
     let body = build_binary_body(&listing, &tile)?;
-    let header = json!({
+    let mut header = json!({
         "type": "submit",
-        "class": "interactive",
+        "class": job_class.as_str(),
+        "job_class": job_class.as_str(),
+        "reservation": reservation.as_str(),
         "outputs": ["OUT"],
         "frames": 1,
         "output_format": "binary",
         "payload_format": "binary",
         "output_u8": true,
     });
+    if let Some(lease_id) = lease_id {
+        header["lease_id"] = json!(lease_id);
+    }
+    if let Some(deadline_ms) = deadline_ms {
+        header["deadline_ms"] = json!(deadline_ms);
+    }
     let submit_started = Instant::now();
     let mut submitted = None;
     for attempt in 0..2 {
@@ -544,6 +617,8 @@ pub fn run_stream_with(
     }
 
     let mut leases: Vec<LeaseGuard> = Vec::new();
+    let mut lease_ids: BTreeMap<String, String> = BTreeMap::new();
+    let mut lease_skips: Vec<Json> = Vec::new();
     if let Some(dir) = &cfg.fleet_dir {
         let fleet = Fleet::new(
             dir,
@@ -553,13 +628,25 @@ pub fn run_stream_with(
             cfg.lease_ms,
         );
         for endpoint in endpoints {
-            leases.push(fleet.register_lease(
-                "interactive",
+            if !endpoint_reachable(&endpoint.addr, Duration::from_millis(500)) {
+                lease_skips.push(json!({
+                    "target": endpoint.target,
+                    "addr": endpoint.addr,
+                    "reason": "unreachable",
+                }));
+                continue;
+            }
+            let spec = LeaseSpec::new(
+                cfg.fleet_reservation,
+                cfg.fleet_job_class,
                 &endpoint.target,
                 1,
                 cfg.lease_ms,
-                Some("jotnar-stream interactive wall"),
-            )?);
+            )
+            .with_note("jotnar-stream interactive wall");
+            let guard = fleet.register_lease(spec)?;
+            lease_ids.insert(endpoint.target.clone(), guard.lease().id.clone());
+            leases.push(guard);
         }
     }
 
@@ -677,6 +764,10 @@ pub fn run_stream_with(
                         tile.clone(),
                         cfg.timeout_ms,
                         request_timeout,
+                        cfg.fleet_job_class,
+                        cfg.fleet_reservation,
+                        lease_ids.get(&endpoint.target).cloned(),
+                        None,
                     );
                 }
             }
@@ -722,6 +813,9 @@ pub fn run_stream_with(
             let listing = listing.clone();
             let timeout = cfg.timeout_ms;
             let request_timeout = cfg.request_timeout_ms;
+            let job_class = cfg.fleet_job_class;
+            let reservation = cfg.fleet_reservation;
+            let tile_lease_ids = lease_ids.clone();
             handles.push(thread::spawn(move || {
                 run_tile_with_failover(
                     executor,
@@ -733,6 +827,10 @@ pub fn run_stream_with(
                     timeout,
                     request_timeout,
                     skip_planned,
+                    job_class,
+                    reservation,
+                    tile_lease_ids,
+                    None,
                 )
             }));
         }
@@ -999,6 +1097,13 @@ pub fn run_stream_with(
             None => Json::Null,
         },
         "leases": leases.iter().map(|l| l.lease()).collect::<Vec<_>>(),
+        "fleet": {
+            "enabled": cfg.fleet_dir.is_some(),
+            "reservation": cfg.fleet_reservation.as_str(),
+            "job_class": cfg.fleet_job_class.as_str(),
+            "lease_ids": lease_ids,
+            "skips": lease_skips,
+        },
         "receipt": receipt_path.display().to_string(),
     });
     let summary_path = receipt_dir.join("summary.json");

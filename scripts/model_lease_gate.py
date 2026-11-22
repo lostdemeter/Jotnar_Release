@@ -346,7 +346,18 @@ def main() -> int:
         if lease:
             model_leases[lease["id"]] = lease
     model_class = (model_receipt.get("fleet") or {}).get("class")
-    model_lease_ok = bool(model_class == "interactive" and model_leases and model_done)
+    model_reservation = (model_receipt.get("fleet") or {}).get("reservation")
+    model_lease_ok = bool(
+        model_class == "interactive"
+        and model_reservation == "shared"
+        and model_leases
+        and model_done
+        and all(
+            lease.get("job_class") == "interactive"
+            and lease.get("reservation") == "shared"
+            for lease in model_leases.values()
+        )
+    )
 
     first_logits = None
     if (model_ledger / "stages" / "head-00" / "LOGITS").exists():
@@ -402,6 +413,7 @@ def main() -> int:
         "model": {
             "copies": args.copies,
             "class": model_class,
+            "reservation": model_reservation,
             "leases": list(model_leases.values()),
             "stages": len(model_stages),
             "all_done": model_done,

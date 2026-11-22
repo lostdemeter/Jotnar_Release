@@ -29,20 +29,97 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as Json};
 
-pub const LEASE_SCHEMA: &str = "jotnar.lease/1";
+pub const LEASE_SCHEMA: &str = "jotnar.lease/2";
+pub const LEASE_SCHEMA_V1: &str = "jotnar.lease/1";
 pub const ADMISSION_SCHEMA: &str = "jotnar.fleet.admission/1";
 pub const WAITER_SCHEMA: &str = "jotnar.fleet.waiter/1";
-pub const ADMISSION_RECORD_SCHEMA: &str = "jotnar.fleet.admission_record/1";
+pub const ADMISSION_RECORD_SCHEMA: &str = "jotnar.fleet.admission_record/2";
 
-/// An interactive or batch reservation on one executor target.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// How a lease consumes the target: `exclusive` reserves the whole target,
+/// `shared` consumes `gpu_contexts` from the declared capacity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Reservation {
+    Exclusive,
+    Shared,
+}
+
+impl Reservation {
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "exclusive" => Some(Self::Exclusive),
+            "shared" => Some(Self::Shared),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Exclusive => "exclusive",
+            Self::Shared => "shared",
+        }
+    }
+}
+
+/// Runner priority class, independent of the reservation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum JobClass {
+    Interactive,
+    Serving,
+    Batch,
+}
+
+impl JobClass {
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "interactive" => Some(Self::Interactive),
+            "serving" => Some(Self::Serving),
+            "batch" | "low" | "background" => Some(Self::Batch),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Interactive => "interactive",
+            Self::Serving => "serving",
+            Self::Batch => "batch",
+        }
+    }
+}
+
+/// Placement hints recorded by the fleet; the controller still decides.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Affinity {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub prefer: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub avoid: Vec<String>,
+}
+
+/// A controller reservation on one executor target.
+///
+/// `jotnar.lease/2` separates the reservation (`exclusive|shared`) from the
+/// job priority (`job_class`). A `/1` file is read with defaults:
+/// `reservation=shared`, `job_class=class`, `gpu_contexts=slots`, no deadline,
+/// and empty affinity. Capacity is the controller's declaration, so an
+/// interactive `/1` lease is shared with its slot count, not exclusive.
+#[derive(Clone, Debug, Serialize)]
 pub struct Lease {
     pub schema: String,
     pub id: String,
     pub owner: String,
-    pub class: String,
+    pub reservation: Reservation,
+    pub job_class: JobClass,
     pub target: String,
-    pub slots: u32,
+    pub gpu_contexts: u32,
+    #[serde(default)]
+    pub cpu_slots: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadline_ms: Option<u64>,
+    #[serde(default)]
+    pub affinity: Affinity,
     pub created_ms: u64,
     pub renewed_ms: u64,
     pub expires_ms: u64,
@@ -52,12 +129,83 @@ pub struct Lease {
     pub note: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct LeaseWire {
+    #[serde(default)]
+    schema: Option<String>,
+    id: String,
+    owner: String,
+    #[serde(default)]
+    reservation: Option<String>,
+    #[serde(default)]
+    job_class: Option<String>,
+    #[serde(default)]
+    class: Option<String>,
+    target: String,
+    #[serde(default)]
+    gpu_contexts: Option<u32>,
+    #[serde(default)]
+    slots: Option<u32>,
+    #[serde(default)]
+    cpu_slots: u32,
+    #[serde(default)]
+    deadline_ms: Option<u64>,
+    #[serde(default)]
+    affinity: Affinity,
+    created_ms: u64,
+    renewed_ms: u64,
+    expires_ms: u64,
+    #[serde(default)]
+    pid: Option<u32>,
+    #[serde(default)]
+    note: Option<String>,
+}
+
+impl<'de> Deserialize<'de> for Lease {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let wire = LeaseWire::deserialize(deserializer)?;
+        let reservation = wire
+            .reservation
+            .as_deref()
+            .and_then(Reservation::parse)
+            .unwrap_or(Reservation::Shared);
+        let job_class = wire
+            .job_class
+            .as_deref()
+            .or(wire.class.as_deref())
+            .and_then(JobClass::parse)
+            .unwrap_or(JobClass::Batch);
+        Ok(Lease {
+            schema: wire.schema.unwrap_or_else(|| LEASE_SCHEMA.to_string()),
+            id: wire.id,
+            owner: wire.owner,
+            reservation,
+            job_class,
+            target: wire.target,
+            gpu_contexts: wire.gpu_contexts.or(wire.slots).unwrap_or(1).max(1),
+            cpu_slots: wire.cpu_slots,
+            deadline_ms: wire.deadline_ms,
+            affinity: wire.affinity,
+            created_ms: wire.created_ms,
+            renewed_ms: wire.renewed_ms,
+            expires_ms: wire.expires_ms,
+            pid: wire.pid,
+            note: wire.note,
+        })
+    }
+}
+
 /// The evidence for one stage's admission decision.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct AdmissionRecord {
     pub schema: String,
     pub target: String,
+    pub owner: String,
     pub class: String,
+    #[serde(default)]
+    pub reservation: String,
+    #[serde(default)]
+    pub job_class: String,
     pub decision: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub admission_id: Option<String>,
@@ -67,9 +215,23 @@ pub struct AdmissionRecord {
     pub reason: String,
     pub capacity: u32,
     pub interactive_slots: u32,
+    #[serde(default)]
+    pub reserved_contexts: u32,
+    #[serde(default)]
+    pub exclusive: bool,
     pub in_flight_batch: u32,
     #[serde(default)]
+    pub gpu_contexts: u32,
+    #[serde(default)]
+    pub cpu_slots: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadline_ms: Option<u64>,
+    #[serde(default)]
+    pub lease_ids: Vec<String>,
+    #[serde(default)]
     pub interactive_leases: Vec<Lease>,
+    #[serde(default)]
+    pub exclusive_leases: Vec<Lease>,
 }
 
 impl AdmissionRecord {
@@ -98,6 +260,7 @@ impl Drop for AdmissionGuard {
 }
 
 /// A renewal-capable lease held by this process.
+#[derive(Debug)]
 pub struct LeaseGuard {
     dir: PathBuf,
     lease: Lease,
@@ -167,6 +330,92 @@ pub struct Fleet {
     hold_ms: u64,
 }
 
+/// The description of a lease to register.
+#[derive(Clone, Debug)]
+pub struct LeaseSpec {
+    pub reservation: Reservation,
+    pub job_class: JobClass,
+    pub target: String,
+    pub gpu_contexts: u32,
+    pub cpu_slots: u32,
+    pub deadline_ms: Option<u64>,
+    pub affinity: Affinity,
+    pub lifetime_ms: u64,
+    pub note: Option<String>,
+}
+
+impl LeaseSpec {
+    pub fn new(
+        reservation: Reservation,
+        job_class: JobClass,
+        target: impl Into<String>,
+        gpu_contexts: u32,
+        lifetime_ms: u64,
+    ) -> Self {
+        Self {
+            reservation,
+            job_class,
+            target: target.into(),
+            gpu_contexts: gpu_contexts.max(1),
+            cpu_slots: 0,
+            deadline_ms: None,
+            affinity: Affinity::default(),
+            lifetime_ms: lifetime_ms.max(1),
+            note: None,
+        }
+    }
+
+    pub fn shared(
+        job_class: JobClass,
+        target: impl Into<String>,
+        gpu_contexts: u32,
+        lifetime_ms: u64,
+    ) -> Self {
+        Self::new(
+            Reservation::Shared,
+            job_class,
+            target,
+            gpu_contexts,
+            lifetime_ms,
+        )
+    }
+
+    pub fn exclusive(
+        job_class: JobClass,
+        target: impl Into<String>,
+        gpu_contexts: u32,
+        lifetime_ms: u64,
+    ) -> Self {
+        Self::new(
+            Reservation::Exclusive,
+            job_class,
+            target,
+            gpu_contexts,
+            lifetime_ms,
+        )
+    }
+
+    pub fn with_note(mut self, note: impl Into<String>) -> Self {
+        self.note = Some(note.into());
+        self
+    }
+
+    pub fn with_cpu_slots(mut self, cpu_slots: u32) -> Self {
+        self.cpu_slots = cpu_slots;
+        self
+    }
+
+    pub fn with_deadline(mut self, deadline_ms: Option<u64>) -> Self {
+        self.deadline_ms = deadline_ms;
+        self
+    }
+
+    pub fn with_affinity(mut self, affinity: Affinity) -> Self {
+        self.affinity = affinity;
+        self
+    }
+}
+
 impl Fleet {
     /// `capacity` is the controller's declared batch+interactive slot count per
     /// target. `max_wait_ms` turns indefinite deferral into a recorded
@@ -211,36 +460,41 @@ impl Fleet {
         Ok(())
     }
 
-    /// Register an interactive or batch lease and keep it until revoked or
-    /// dropped. The caller must renew it before it expires.
-    pub fn register_lease(
-        &self,
-        class: &str,
-        target: &str,
-        slots: u32,
-        lifetime_ms: u64,
-        note: Option<&str>,
-    ) -> Result<LeaseGuard, String> {
+    /// Register a reservation and keep it until revoked or dropped. Exclusive
+    /// reservations are target-wide: a second exclusive (or a shared lease
+    /// behind one) is refused with the holder in the error. Shared leases may
+    /// coexist within the controller's declared capacity.
+    pub fn register_lease(&self, spec: LeaseSpec) -> Result<LeaseGuard, String> {
         self.ensure_dirs()?;
+        let _lock = FileLock::acquire(&self.dir.join("fleet.lock"), Duration::from_secs(10))?;
         let now = now_ms();
+        let live = self.live_leases()?;
+        if let Some(conflict) = self.lease_conflict(&spec, &live) {
+            return Err(conflict);
+        }
         let lease = Lease {
             schema: LEASE_SCHEMA.to_string(),
             id: format!(
-                "{}-{}-{}-{}",
+                "{}-{}-{}-{}-{}",
                 safe_component(&self.owner),
-                target,
+                spec.target,
+                spec.reservation.as_str(),
                 std::process::id(),
                 now
             ),
             owner: self.owner.clone(),
-            class: class.to_string(),
-            target: target.to_string(),
-            slots: slots.max(1),
+            reservation: spec.reservation,
+            job_class: spec.job_class,
+            target: spec.target.clone(),
+            gpu_contexts: spec.gpu_contexts.max(1),
+            cpu_slots: spec.cpu_slots,
+            deadline_ms: spec.deadline_ms,
+            affinity: spec.affinity,
             created_ms: now,
             renewed_ms: now,
-            expires_ms: now.saturating_add(lifetime_ms.max(1)),
+            expires_ms: now.saturating_add(spec.lifetime_ms.max(1)),
             pid: Some(std::process::id()),
-            note: note.map(str::to_string),
+            note: spec.note,
         };
         write_json_atomic(&lease_path(&self.dir, &lease.id), &lease)?;
         Ok(LeaseGuard {
@@ -248,6 +502,108 @@ impl Fleet {
             lease,
             revoked: false,
         })
+    }
+
+    fn live_leases(&self) -> Result<Vec<Lease>, String> {
+        let now = now_ms();
+        let mut out = Vec::new();
+        for path in json_files(&self.dir.join("leases"))? {
+            match read_json::<Lease>(&path) {
+                Ok(lease) => {
+                    if lease.expires_ms <= now {
+                        let _ = fs::remove_file(&path);
+                    } else {
+                        out.push(lease);
+                    }
+                }
+                Err(_) => {
+                    let _ = fs::remove_file(&path);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    fn lease_conflict(&self, spec: &LeaseSpec, live: &[Lease]) -> Option<String> {
+        let same: Vec<&Lease> = live
+            .iter()
+            .filter(|lease| lease.target == spec.target)
+            .collect();
+        if spec.reservation == Reservation::Exclusive {
+            if let Some(other) = same.iter().find(|lease| lease.owner != self.owner) {
+                return Some(format!(
+                    "target {} is already reserved by {} ({}, lease {}, expires {})",
+                    spec.target,
+                    other.owner,
+                    other.reservation.as_str(),
+                    other.id,
+                    other.expires_ms
+                ));
+            }
+            return None;
+        }
+        if let Some(other) = same
+            .iter()
+            .find(|lease| lease.reservation == Reservation::Exclusive)
+        {
+            return Some(format!(
+                "target {} is exclusively reserved by {} (lease {}, expires {})",
+                spec.target, other.owner, other.id, other.expires_ms
+            ));
+        }
+        let used = same
+            .iter()
+            .fold(0u32, |sum, lease| sum.saturating_add(lease.gpu_contexts));
+        if used.saturating_add(spec.gpu_contexts) > self.capacity {
+            return Some(format!(
+                "target {} has {} of {} shared context(s) reserved; {} requested",
+                spec.target, used, self.capacity, spec.gpu_contexts
+            ));
+        }
+        None
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn make_record(
+        &self,
+        target: &str,
+        decision: &str,
+        admission_id: Option<String>,
+        waited_ms: u64,
+        attempts: u32,
+        deferrals: u32,
+        reason: String,
+        view: &Inspect,
+        max_reserved_contexts: u32,
+        seen_leases: &BTreeMap<String, Lease>,
+        seen_exclusive: &BTreeMap<String, Lease>,
+    ) -> AdmissionRecord {
+        let reserved = max_reserved_contexts.max(view.reserved_contexts);
+        AdmissionRecord {
+            schema: ADMISSION_RECORD_SCHEMA.to_string(),
+            target: target.to_string(),
+            owner: self.owner.clone(),
+            class: JobClass::Batch.as_str().to_string(),
+            reservation: Reservation::Shared.as_str().to_string(),
+            job_class: JobClass::Batch.as_str().to_string(),
+            decision: decision.to_string(),
+            admission_id,
+            waited_ms,
+            attempts,
+            deferrals,
+            reason,
+            capacity: self.capacity,
+            interactive_slots: reserved,
+            reserved_contexts: reserved,
+            exclusive: !seen_exclusive.is_empty(),
+            in_flight_batch: view.in_flight_batch,
+            gpu_contexts: 1,
+            cpu_slots: 0,
+            deadline_ms: None,
+            lease_ids: seen_leases.keys().cloned().collect(),
+            interactive_leases: seen_leases.values().cloned().collect(),
+            exclusive_leases: seen_exclusive.values().cloned().collect(),
+        }
     }
 
     /// Wait for a batch admission on `target`, or reject after the configured
@@ -267,7 +623,8 @@ impl Fleet {
         let mut deferrals = 0u32;
         let mut last_reason = "no batch slot available".to_string();
         let mut seen_leases: BTreeMap<String, Lease> = BTreeMap::new();
-        let mut max_interactive_slots = 0u32;
+        let mut seen_exclusive: BTreeMap<String, Lease> = BTreeMap::new();
+        let mut max_reserved_contexts = 0u32;
 
         loop {
             attempts += 1;
@@ -290,7 +647,10 @@ impl Fleet {
             for lease in &view.interactive_leases {
                 seen_leases.insert(lease.id.clone(), lease.clone());
             }
-            max_interactive_slots = max_interactive_slots.max(view.interactive_slots);
+            for lease in &view.exclusive_leases {
+                seen_exclusive.insert(lease.id.clone(), lease.clone());
+            }
+            max_reserved_contexts = max_reserved_contexts.max(view.reserved_contexts);
             if view.in_flight_batch < view.available_batch() && view.oldest_waiter(&waiter.id) {
                 let admission = Admission {
                     schema: ADMISSION_SCHEMA.to_string(),
@@ -310,25 +670,24 @@ impl Fleet {
                 }
                 let _ = fs::remove_file(&waiter_path);
                 drop(held);
-                let record = AdmissionRecord {
-                    schema: ADMISSION_RECORD_SCHEMA.to_string(),
-                    target: target.to_string(),
-                    class: "batch".to_string(),
-                    decision: "admitted".to_string(),
-                    admission_id: Some(admission.id.clone()),
-                    waited_ms: started.elapsed().as_millis() as u64,
+                let reason = if deferrals == 0 {
+                    "batch slot available".to_string()
+                } else {
+                    format!("batch slot available after {deferrals} deferral(s): {last_reason}")
+                };
+                let record = self.make_record(
+                    target,
+                    "admitted",
+                    Some(admission.id.clone()),
+                    started.elapsed().as_millis() as u64,
                     attempts,
                     deferrals,
-                    reason: if deferrals == 0 {
-                        "batch slot available".to_string()
-                    } else {
-                        format!("batch slot available after {deferrals} deferral(s): {last_reason}")
-                    },
-                    capacity: self.capacity,
-                    interactive_slots: max_interactive_slots.max(view.interactive_slots),
-                    in_flight_batch: view.in_flight_batch,
-                    interactive_leases: seen_leases.values().cloned().collect(),
-                };
+                    reason,
+                    &view,
+                    max_reserved_contexts,
+                    &seen_leases,
+                    &seen_exclusive,
+                );
                 self.sweep();
                 return Ok(AdmissionGuard { record, path });
             }
@@ -345,24 +704,22 @@ impl Fleet {
 
             if started.elapsed() >= self.max_wait {
                 let _ = fs::remove_file(&waiter_path);
-                let record = AdmissionRecord {
-                    schema: ADMISSION_RECORD_SCHEMA.to_string(),
-                    target: target.to_string(),
-                    class: "batch".to_string(),
-                    decision: "rejected".to_string(),
-                    admission_id: None,
-                    waited_ms: started.elapsed().as_millis() as u64,
+                let record = self.make_record(
+                    target,
+                    "rejected",
+                    None,
+                    started.elapsed().as_millis() as u64,
                     attempts,
                     deferrals,
-                    reason: format!(
+                    format!(
                         "admission wait exceeded {} ms: {last_reason}",
                         self.max_wait.as_millis()
                     ),
-                    capacity: self.capacity,
-                    interactive_slots: max_interactive_slots.max(view.interactive_slots),
-                    in_flight_batch: view.in_flight_batch,
-                    interactive_leases: seen_leases.values().cloned().collect(),
-                };
+                    &view,
+                    max_reserved_contexts,
+                    &seen_leases,
+                    &seen_exclusive,
+                );
                 self.sweep();
                 return Err(AdmissionError::Rejected(record));
             }
@@ -376,8 +733,9 @@ impl Fleet {
 
     fn inspect(&self, target: &str) -> Result<Inspect, String> {
         let now = now_ms();
-        let mut interactive_slots = 0u32;
+        let mut reserved_contexts = 0u32;
         let mut interactive_leases = Vec::new();
+        let mut exclusive_leases = Vec::new();
         for path in json_files(&self.dir.join("leases"))? {
             match read_json::<Lease>(&path) {
                 Ok(lease) => {
@@ -385,10 +743,15 @@ impl Fleet {
                         let _ = fs::remove_file(&path);
                         continue;
                     }
-                    if lease.class == "interactive" && lease.target == target {
-                        interactive_slots = interactive_slots.saturating_add(lease.slots);
-                        interactive_leases.push(lease);
+                    if lease.target != target {
+                        continue;
                     }
+                    if lease.reservation == Reservation::Exclusive {
+                        exclusive_leases.push(lease.clone());
+                    } else {
+                        reserved_contexts = reserved_contexts.saturating_add(lease.gpu_contexts);
+                    }
+                    interactive_leases.push(lease);
                 }
                 Err(_) => {
                     // A half-written or foreign file must not wedge admission.
@@ -436,8 +799,9 @@ impl Fleet {
             .sort_by(|a, b| (a.requested_ms, a.id.as_str()).cmp(&(b.requested_ms, b.id.as_str())));
         Ok(Inspect {
             capacity: self.capacity,
-            interactive_slots,
+            reserved_contexts,
             in_flight_batch,
+            exclusive_leases,
             interactive_leases,
             waiters,
         })
@@ -472,15 +836,20 @@ impl Fleet {
 
 struct Inspect {
     capacity: u32,
-    interactive_slots: u32,
+    reserved_contexts: u32,
     in_flight_batch: u32,
+    exclusive_leases: Vec<Lease>,
     interactive_leases: Vec<Lease>,
     waiters: Vec<Waiter>,
 }
 
 impl Inspect {
     fn available_batch(&self) -> u32 {
-        self.capacity.saturating_sub(self.interactive_slots)
+        if !self.exclusive_leases.is_empty() {
+            0
+        } else {
+            self.capacity.saturating_sub(self.reserved_contexts)
+        }
     }
 
     fn oldest_waiter(&self, id: &str) -> bool {
@@ -488,24 +857,30 @@ impl Inspect {
     }
 
     fn reason(&self, target: &str, id: &str) -> String {
-        if self.interactive_slots >= self.capacity {
+        if let Some(lease) = self.exclusive_leases.first() {
+            return format!(
+                "target {target} is exclusively reserved by {} (lease {}, {} context(s), expires {})",
+                lease.owner, lease.id, lease.gpu_contexts, lease.expires_ms
+            );
+        }
+        if self.reserved_contexts >= self.capacity {
             let owners = self
                 .interactive_leases
                 .iter()
-                .map(|l| format!("{}:{}", l.owner, l.slots))
+                .map(|l| format!("{}:{}", l.owner, l.gpu_contexts))
                 .collect::<Vec<_>>()
                 .join(",");
             return format!(
-                "target {target} has {} interactive slot(s) reserved by {owners}",
-                self.interactive_slots
+                "target {target} has {} of {} context(s) reserved by {owners}",
+                self.reserved_contexts, self.capacity
             );
         }
         if self.in_flight_batch >= self.available_batch() {
             return format!(
-                "target {target} batch slots full ({}/{} in flight, {} interactive)",
+                "target {target} batch slots full ({}/{} in flight, {} reserved)",
                 self.in_flight_batch,
                 self.available_batch(),
-                self.interactive_slots
+                self.reserved_contexts
             );
         }
         if !self.oldest_waiter(id) {
@@ -731,6 +1106,13 @@ struct TargetView {
     waiters: Vec<Waiter>,
 }
 
+#[derive(Default)]
+struct TargetCheck {
+    shared_contexts: u32,
+    exclusive: Vec<String>,
+    admissions: u32,
+}
+
 /// Read-only snapshot of a fleet directory. Expired artifacts are counted but
 /// not shown as live; malformed files are reported, never removed.
 pub fn status_json(dir: &Path, capacity: u32) -> Result<Json, String> {
@@ -820,18 +1202,33 @@ pub fn status_json(dir: &Path, capacity: u32) -> Result<Json, String> {
 
     let mut targets = Vec::new();
     for (target, view) in by_target {
-        let reserved_slots = view
+        let exclusive = view
             .leases
             .iter()
-            .fold(0u32, |sum, lease| sum.saturating_add(lease.slots));
+            .filter(|lease| lease.reservation == Reservation::Exclusive)
+            .count();
+        let shared_contexts = view
+            .leases
+            .iter()
+            .filter(|lease| lease.reservation == Reservation::Shared)
+            .fold(0u32, |sum, lease| sum.saturating_add(lease.gpu_contexts));
         let admissions = view.admissions.len() as u32;
         let waiters = view.waiters.len();
-        let available = capacity.saturating_sub(reserved_slots.saturating_add(admissions));
-        let verdict = if reserved_slots >= capacity {
+        let reserved_contexts = if exclusive > 0 {
+            capacity
+        } else {
+            shared_contexts
+        };
+        let available = if exclusive > 0 {
+            0
+        } else {
+            capacity.saturating_sub(shared_contexts.saturating_add(admissions))
+        };
+        let verdict = if exclusive > 0 {
             "reserved"
         } else if available == 0 {
             "saturated"
-        } else if reserved_slots == 0 && admissions == 0 {
+        } else if shared_contexts == 0 && admissions == 0 {
             if waiters > 0 {
                 "waiting"
             } else {
@@ -843,7 +1240,10 @@ pub fn status_json(dir: &Path, capacity: u32) -> Result<Json, String> {
         targets.push(json!({
             "target": target,
             "capacity": capacity,
-            "reserved_slots": reserved_slots,
+            "reserved_slots": reserved_contexts,
+            "reserved_contexts": reserved_contexts,
+            "shared_contexts": shared_contexts,
+            "exclusive": exclusive,
             "available": available,
             "verdict": verdict,
             "leases": view.leases,
@@ -916,7 +1316,7 @@ pub fn audit(dir: &Path, capacity: u32, reap: bool) -> Result<AuditReport, Strin
     let scan = scan_dir(dir)?;
     let mut anomalies = Vec::new();
     let mut ids: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let mut by_target: BTreeMap<String, (u32, u32)> = BTreeMap::new();
+    let mut by_target: BTreeMap<String, TargetCheck> = BTreeMap::new();
     let mut leases_n = 0u64;
     let mut admissions_n = 0u64;
     let mut waiters_n = 0u64;
@@ -931,7 +1331,7 @@ pub fn audit(dir: &Path, capacity: u32, reap: bool) -> Result<AuditReport, Strin
                     path,
                     Some(&lease.id),
                     &lease.schema,
-                    LEASE_SCHEMA,
+                    &[LEASE_SCHEMA, LEASE_SCHEMA_V1],
                 );
                 audit_stem(&mut anomalies, path, &lease.id);
                 if lease.owner.trim().is_empty() {
@@ -971,7 +1371,12 @@ pub fn audit(dir: &Path, capacity: u32, reap: bool) -> Result<AuditReport, Strin
                     );
                 } else {
                     let entry = by_target.entry(lease.target.clone()).or_default();
-                    entry.0 = entry.0.saturating_add(lease.slots);
+                    if lease.reservation == Reservation::Exclusive {
+                        entry.exclusive.push(lease.id.clone());
+                    } else {
+                        entry.shared_contexts =
+                            entry.shared_contexts.saturating_add(lease.gpu_contexts);
+                    }
                 }
             }
             Err(e) => {
@@ -989,7 +1394,7 @@ pub fn audit(dir: &Path, capacity: u32, reap: bool) -> Result<AuditReport, Strin
                     path,
                     Some(&admission.id),
                     &admission.schema,
-                    ADMISSION_SCHEMA,
+                    &[ADMISSION_SCHEMA],
                 );
                 audit_stem(&mut anomalies, path, &admission.id);
                 if admission.owner.trim().is_empty() {
@@ -1020,7 +1425,7 @@ pub fn audit(dir: &Path, capacity: u32, reap: bool) -> Result<AuditReport, Strin
                     );
                 } else {
                     let entry = by_target.entry(admission.target.clone()).or_default();
-                    entry.1 = entry.1.saturating_add(1);
+                    entry.admissions = entry.admissions.saturating_add(1);
                 }
             }
             Err(e) => {
@@ -1038,7 +1443,7 @@ pub fn audit(dir: &Path, capacity: u32, reap: bool) -> Result<AuditReport, Strin
                     path,
                     Some(&waiter.id),
                     &waiter.schema,
-                    WAITER_SCHEMA,
+                    &[WAITER_SCHEMA],
                 );
                 audit_stem(&mut anomalies, path, &waiter.id);
                 if waiter.owner.trim().is_empty() {
@@ -1085,14 +1490,49 @@ pub fn audit(dir: &Path, capacity: u32, reap: bool) -> Result<AuditReport, Strin
             });
         }
     }
-    for (target, (reserved, admissions)) in &by_target {
-        if reserved.saturating_add(*admissions) > capacity {
+    for (target, check) in &by_target {
+        if check.exclusive.len() > 1 {
+            anomalies.push(AuditAnomaly {
+                kind: "exclusive-conflict".to_string(),
+                path: None,
+                id: None,
+                detail: format!(
+                    "target {target} has {} exclusive leases: {:?}",
+                    check.exclusive.len(),
+                    check.exclusive
+                ),
+            });
+        }
+        if !check.exclusive.is_empty() && check.shared_contexts > 0 {
+            anomalies.push(AuditAnomaly {
+                kind: "exclusive-conflict".to_string(),
+                path: None,
+                id: None,
+                detail: format!(
+                    "target {target} has an exclusive lease and {} shared context(s)",
+                    check.shared_contexts
+                ),
+            });
+        }
+        if !check.exclusive.is_empty() && check.admissions > 0 {
+            anomalies.push(AuditAnomaly {
+                kind: "exclusive-conflict".to_string(),
+                path: None,
+                id: None,
+                detail: format!(
+                    "target {target} has an exclusive lease and {} in-flight admission(s)",
+                    check.admissions
+                ),
+            });
+        }
+        if check.shared_contexts.saturating_add(check.admissions) > capacity {
             anomalies.push(AuditAnomaly {
                 kind: "capacity-overflow".to_string(),
                 path: None,
                 id: None,
                 detail: format!(
-                    "target {target} has {reserved} reserved slot(s) and {admissions} admission(s), capacity {capacity}"
+                    "target {target} has {} shared context(s) and {} admission(s), capacity {capacity}",
+                    check.shared_contexts, check.admissions
                 ),
             });
         }
@@ -1146,15 +1586,15 @@ fn audit_schema(
     path: &Path,
     id: Option<&str>,
     got: &str,
-    want: &str,
+    want: &[&str],
 ) {
-    if got != want {
+    if !want.contains(&got) {
         audit_note(
             anomalies,
             "schema",
             path,
             id,
-            format!("schema is {got:?}, expected {want:?}"),
+            format!("schema is {got:?}, expected one of {want:?}"),
         );
     }
 }
@@ -1206,7 +1646,9 @@ mod tests {
         let dir = temp_fleet("lease");
         let fleet = Fleet::new(&dir, "test:1", 2, 500, 5_000);
         let mut guard = fleet
-            .register_lease("interactive", "cuda", 1, 5_000, Some("unit"))
+            .register_lease(
+                LeaseSpec::shared(JobClass::Interactive, "cuda", 1, 5_000).with_note("unit"),
+            )
             .unwrap();
         let path = lease_path(&dir, &guard.lease().id);
         assert!(path.is_file());
@@ -1222,7 +1664,7 @@ mod tests {
         let dir = temp_fleet("reserve");
         let fleet = Fleet::new(&dir, "batch:1", 2, 100, 5_000);
         let _lease = fleet
-            .register_lease("interactive", "cuda", 1, 30_000, None)
+            .register_lease(LeaseSpec::shared(JobClass::Interactive, "cuda", 1, 30_000))
             .unwrap();
         // One batch slot remains. The first admission is immediate.
         let first = fleet.acquire_batch("cuda", "gpu-a-00").unwrap();
@@ -1240,13 +1682,13 @@ mod tests {
         let dir = temp_fleet("reject");
         let fleet = Fleet::new(&dir, "batch:2", 1, 120, 5_000);
         let _lease = fleet
-            .register_lease("interactive", "cuda", 1, 30_000, None)
+            .register_lease(LeaseSpec::shared(JobClass::Interactive, "cuda", 1, 30_000))
             .unwrap();
         match fleet.acquire_batch("cuda", "gpu-a-00") {
             Err(AdmissionError::Rejected(record)) => {
                 assert_eq!(record.decision, "rejected");
                 assert_eq!(record.interactive_slots, 1);
-                assert!(record.reason.contains("interactive"));
+                assert!(record.reason.contains("reserved"));
             }
             other => panic!("expected rejection, got {other:?}"),
         }
@@ -1296,15 +1738,19 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    fn test_lease(id: &str, owner: &str, target: &str, slots: u32, expires_ms: u64) -> Lease {
+    fn test_lease(id: &str, owner: &str, target: &str, contexts: u32, expires_ms: u64) -> Lease {
         let now = now_ms();
         Lease {
             schema: LEASE_SCHEMA.to_string(),
             id: id.to_string(),
             owner: owner.to_string(),
-            class: "interactive".to_string(),
+            reservation: Reservation::Shared,
+            job_class: JobClass::Interactive,
             target: target.to_string(),
-            slots,
+            gpu_contexts: contexts,
+            cpu_slots: 0,
+            deadline_ms: None,
+            affinity: Affinity::default(),
             created_ms: now.saturating_sub(1_000),
             renewed_ms: now,
             expires_ms,
@@ -1318,7 +1764,7 @@ mod tests {
         let dir = temp_fleet("status");
         let fleet = Fleet::new(&dir, "status:1", 2, 500, 5_000);
         let _lease = fleet
-            .register_lease("interactive", "cuda", 1, 30_000, None)
+            .register_lease(LeaseSpec::shared(JobClass::Interactive, "cuda", 1, 30_000))
             .unwrap();
         let admission = fleet.acquire_batch("cuda", "stage-0").unwrap();
         let value = status_json(&dir, 2).unwrap();
@@ -1342,7 +1788,7 @@ mod tests {
         let dir = temp_fleet("audit-clean");
         let fleet = Fleet::new(&dir, "audit:1", 2, 500, 5_000);
         let _lease = fleet
-            .register_lease("interactive", "cuda", 1, 30_000, None)
+            .register_lease(LeaseSpec::shared(JobClass::Interactive, "cuda", 1, 30_000))
             .unwrap();
         let _admission = fleet.acquire_batch("cuda", "stage-0").unwrap();
         let report = audit(&dir, 2, false).unwrap();
@@ -1408,6 +1854,107 @@ mod tests {
         assert!(!lease_path(&dir, "expired").is_file());
         assert!(lease_path(&dir, "live").is_file());
         assert!(dir.join("leases").join("bad.json").is_file());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn lease_v1_reads_with_shared_defaults() {
+        let dir = temp_fleet("lease-v1");
+        fs::create_dir_all(dir.join("leases")).unwrap();
+        let value = json!({
+            "schema": "jotnar.lease/1",
+            "id": "legacy",
+            "owner": "legacy:1",
+            "class": "interactive",
+            "target": "cuda",
+            "slots": 1,
+            "created_ms": 1,
+            "renewed_ms": 2,
+            "expires_ms": now_ms() + 30_000,
+            "pid": 1,
+        });
+        let path = lease_path(&dir, "legacy");
+        fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
+        let lease = read_json::<Lease>(&path).unwrap();
+        assert_eq!(lease.reservation, Reservation::Shared);
+        assert_eq!(lease.job_class, JobClass::Interactive);
+        assert_eq!(lease.gpu_contexts, 1);
+        assert_eq!(lease.cpu_slots, 0);
+        assert!(lease.deadline_ms.is_none());
+        let report = audit(&dir, 1, false).unwrap();
+        assert!(
+            report.ok,
+            "v1 lease must remain readable: {:?}",
+            report.anomalies
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn second_exclusive_lease_is_rejected() {
+        let dir = temp_fleet("exclusive");
+        let first = Fleet::new(&dir, "model:1", 2, 100, 5_000);
+        let second = Fleet::new(&dir, "other:2", 2, 100, 5_000);
+        let _held = first
+            .register_lease(LeaseSpec::exclusive(JobClass::Serving, "hip", 1, 30_000))
+            .unwrap();
+        let error = second
+            .register_lease(LeaseSpec::exclusive(JobClass::Batch, "hip", 1, 30_000))
+            .unwrap_err();
+        assert!(error.contains("already reserved"), "{error}");
+        let shared_error = second
+            .register_lease(LeaseSpec::shared(JobClass::Batch, "hip", 1, 30_000))
+            .unwrap_err();
+        assert!(
+            shared_error.contains("exclusively reserved"),
+            "{shared_error}"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn exclusive_lease_defers_batch_admission() {
+        let dir = temp_fleet("exclusive-admit");
+        let exclusive = Fleet::new(&dir, "model:1", 2, 100, 5_000);
+        let batch = Fleet::new(&dir, "batch:2", 2, 120, 5_000);
+        let _held = exclusive
+            .register_lease(LeaseSpec::exclusive(JobClass::Serving, "hip", 1, 30_000))
+            .unwrap();
+        match batch.acquire_batch("hip", "stage") {
+            Err(AdmissionError::Rejected(record)) => {
+                assert_eq!(record.decision, "rejected");
+                assert!(record.exclusive);
+                assert!(
+                    record.reason.contains("exclusively reserved"),
+                    "{}",
+                    record.reason
+                );
+                assert_eq!(record.exclusive_leases.len(), 1);
+            }
+            other => panic!("expected rejection behind exclusive, got {other:?}"),
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn audit_flags_two_exclusive_leases() {
+        let dir = temp_fleet("audit-exclusive");
+        Fleet::new(&dir, "audit:5", 1, 10, 100)
+            .ensure_dirs()
+            .unwrap();
+        let now = now_ms();
+        let mut one = test_lease("one", "a", "cuda", 1, now + 30_000);
+        one.reservation = Reservation::Exclusive;
+        let mut two = test_lease("two", "b", "cuda", 1, now + 30_000);
+        two.reservation = Reservation::Exclusive;
+        write_json_atomic(&lease_path(&dir, "one"), &one).unwrap();
+        write_json_atomic(&lease_path(&dir, "two"), &two).unwrap();
+        let report = audit(&dir, 1, false).unwrap();
+        assert!(!report.ok);
+        assert!(report
+            .anomalies
+            .iter()
+            .any(|a| a.kind == "exclusive-conflict"));
         let _ = fs::remove_dir_all(&dir);
     }
 }

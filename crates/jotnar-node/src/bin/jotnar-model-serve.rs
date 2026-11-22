@@ -27,7 +27,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::{json, Value as Json};
 use sha2::{Digest, Sha256};
 
-use jotnar_node_tools::fleet::{Fleet, LeaseGuard};
+use jotnar_node_tools::fleet::{Fleet, JobClass, LeaseGuard, LeaseSpec, Reservation};
 use jotnar_node_tools::workload::{
     run_bundle, ArtifactRef, Bundle, ExecutorEndpoint, GpuStage, LoadedBundle, RunConfig,
     StageExecutor, StageRef, StageSpec,
@@ -396,6 +396,7 @@ struct Server {
     token: Option<String>,
     placement: String,
     job_class: String,
+    reservation: Reservation,
     work_dir: PathBuf,
     receipt: Option<fs::File>,
     leases: Vec<LeaseGuard>,
@@ -1176,6 +1177,7 @@ struct Args {
     receipt: Option<PathBuf>,
     placement: String,
     job_class: String,
+    reservation: String,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -1195,6 +1197,7 @@ fn parse_args() -> Result<Args, String> {
         receipt: None,
         placement: "pipeline".to_string(),
         job_class: "batch".to_string(),
+        reservation: "shared".to_string(),
     };
     let raw: Vec<String> = std::env::args().skip(1).collect();
     let mut it = raw.into_iter();
@@ -1222,10 +1225,17 @@ fn parse_args() -> Result<Args, String> {
             "--receipt" => args.receipt = Some(PathBuf::from(value("--receipt")?)),
             "--job-class" => {
                 let value = value("--job-class")?;
-                if !matches!(value.as_str(), "interactive" | "batch") {
-                    return Err("--job-class must be interactive or batch".to_string());
+                if !matches!(value.as_str(), "interactive" | "serving" | "batch") {
+                    return Err("--job-class must be interactive, serving, or batch".to_string());
                 }
                 args.job_class = value;
+            }
+            "--reservation" => {
+                let value = value("--reservation")?;
+                if Reservation::parse(&value).is_none() {
+                    return Err("--reservation must be shared or exclusive".to_string());
+                }
+                args.reservation = value;
             }
             "--placement" => {
                 let value = value("--placement")?;
@@ -1241,7 +1251,7 @@ fn parse_args() -> Result<Args, String> {
                     "jotnar-model-serve --checkpoint DIR [--cuda ADDR] [--hip ADDR]\n\
                      [--token T] [--fleet-dir DIR] [--lease-ms N] [--max-sessions N]\n\
                      [--work-dir DIR] [--receipt FILE] [--placement pipeline|single-hip|single-cuda]\n\
-                     [--job-class interactive|batch]\n\
+                     [--job-class interactive|serving|batch] [--reservation shared|exclusive]\n\
                      \n\
                      JSONL stdin: generate/health/shutdown. See the module docs."
                 );
@@ -1281,17 +1291,23 @@ fn real_main() -> Result<(), String> {
         None => None,
     };
     let owner = format!("jotnar-model-serve:{}:{}", std::process::id(), now_ms());
+    let reservation = Reservation::parse(&args.reservation).unwrap_or(Reservation::Shared);
+    let job_class = JobClass::parse(&args.job_class).unwrap_or(JobClass::Batch);
+    let lease_targets: &[&str] = match args.placement.as_str() {
+        "single-hip" => &["hip"],
+        "single-cuda" => &["cuda"],
+        _ => &["cuda", "hip"],
+    };
     let mut leases = Vec::new();
     if let Some(dir) = &args.fleet_dir {
         let fleet = Fleet::new(dir, &owner, 2, 60_000, args.lease_ms);
-        for target in ["cuda", "hip"] {
-            leases.push(fleet.register_lease(
-                "interactive",
-                target,
-                1,
-                args.lease_ms,
-                Some("jotnar-model-serve loop"),
-            )?);
+        for target in lease_targets {
+            leases.push(
+                fleet.register_lease(
+                    LeaseSpec::new(reservation, job_class, *target, 1, args.lease_ms)
+                        .with_note("jotnar-model-serve loop"),
+                )?,
+            );
         }
     }
     let mut server = Server {
@@ -1302,6 +1318,7 @@ fn real_main() -> Result<(), String> {
         token: args.token,
         placement: args.placement,
         job_class: args.job_class,
+        reservation,
         work_dir: args.work_dir,
         receipt,
         leases,
@@ -1320,6 +1337,8 @@ fn real_main() -> Result<(), String> {
             "context": server.checkpoint.context(),
             "d_model": server.checkpoint.d_model(),
             "leases": lease_ids,
+            "reservation": reservation.as_str(),
+            "job_class": job_class.as_str(),
         })
     );
     io::stdout().flush().ok();
@@ -1368,6 +1387,8 @@ fn real_main() -> Result<(), String> {
                     "ok": true,
                     "sessions": server.sessions.keys().cloned().collect::<Vec<_>>(),
                     "leases": server.leases.iter().map(|l| l.lease().id.clone()).collect::<Vec<_>>(),
+                    "reservation": server.reservation.as_str(),
+                    "job_class": server.job_class,
                     "work_dir": server.work_dir.display().to_string(),
                 })
             }

@@ -32,7 +32,7 @@ use jotnar_node_tools::doom_pipeline::{
     FB_W, OUT_H, OUT_W,
 };
 use jotnar_node_tools::executor::{validate_binary_result, Executor, RemoteExecutor};
-use jotnar_node_tools::fleet::{Fleet, LeaseGuard};
+use jotnar_node_tools::fleet::{Fleet, JobClass, LeaseGuard, LeaseSpec};
 use jotnar_node_tools::hud::{render as render_hud, HudInfo, HUD_BOTTOM, HUD_TOP};
 use jotnar_node_tools::job::JobClient;
 
@@ -1156,11 +1156,8 @@ fn run() -> Result<(), String> {
         let fleet = Fleet::new(dir, owner, 1, 1, cfg.lease_ms);
         for target in ["cuda", "hip"] {
             let guard = fleet.register_lease(
-                "interactive",
-                target,
-                1,
-                cfg.lease_ms,
-                Some("two-node DOOM frame loop"),
+                LeaseSpec::shared(JobClass::Interactive, target, 1, cfg.lease_ms)
+                    .with_note("two-node DOOM frame loop"),
             )?;
             eprintln!(
                 "fleet: interactive lease {} on {} for {} ms",

@@ -19,6 +19,7 @@ use serde_json::{json, Value as Json};
 
 use jotnar::rv32::Rv32;
 use jotnar_node_tools::doom_pipeline::{rgb_window, sha256_hex, FB_H, FB_W};
+use jotnar_node_tools::fleet::{JobClass, Reservation};
 use jotnar_node_tools::hud::{render as render_hud, HudInfo, HUD_BOTTOM, HUD_TOP};
 use jotnar_node_tools::stream::{
     run_stream_with, CalibrationSpec, ColumnSplit, Frame, FrameDirSink, FrameMeta, FrameSink,
@@ -408,6 +409,8 @@ struct Args {
     listen: String,
     receipt: Option<PathBuf>,
     fleet_dir: Option<PathBuf>,
+    fleet_reservation: String,
+    fleet_job_class: String,
     warmup_frames: u64,
     viewer: bool,
     calibrate: bool,
@@ -460,6 +463,8 @@ fn parse() -> Result<Args, String> {
     let mut listen = "127.0.0.1:9990".to_string();
     let mut receipt = None;
     let mut fleet_dir = None;
+    let mut fleet_reservation = "shared".to_string();
+    let mut fleet_job_class = "interactive".to_string();
     let mut warmup_frames = 0u64;
     let mut viewer = false;
     let mut calibrate = true;
@@ -513,6 +518,22 @@ fn parse() -> Result<Args, String> {
             "--viewer-listen" => listen = value("--viewer-listen")?,
             "--receipt" => receipt = Some(PathBuf::from(value("--receipt")?)),
             "--fleet-dir" => fleet_dir = Some(PathBuf::from(value("--fleet-dir")?)),
+            "--fleet-reservation" => {
+                let value = value("--fleet-reservation")?;
+                if Reservation::parse(&value).is_none() {
+                    return Err("--fleet-reservation must be shared or exclusive".to_string());
+                }
+                fleet_reservation = value;
+            }
+            "--fleet-job-class" => {
+                let value = value("--fleet-job-class")?;
+                if JobClass::parse(&value).is_none() {
+                    return Err(
+                        "--fleet-job-class must be interactive, serving, or batch".to_string()
+                    );
+                }
+                fleet_job_class = value;
+            }
             "--warmup-frames" => {
                 warmup_frames = value("--warmup-frames")?
                     .parse()
@@ -569,6 +590,8 @@ fn parse() -> Result<Args, String> {
         listen,
         receipt,
         fleet_dir,
+        fleet_reservation,
+        fleet_job_class,
         warmup_frames,
         viewer,
         calibrate,
@@ -720,6 +743,9 @@ fn real_main() -> Result<(), String> {
         reference_dir: None,
         fleet_dir: args.fleet_dir,
         lease_ms: 3_000,
+        fleet_reservation: Reservation::parse(&args.fleet_reservation)
+            .unwrap_or(Reservation::Shared),
+        fleet_job_class: JobClass::parse(&args.fleet_job_class).unwrap_or(JobClass::Interactive),
         timeout_ms: 10_000,
         request_timeout_ms: args.request_timeout_ms,
         quarantine_frames: args.quarantine_frames,
