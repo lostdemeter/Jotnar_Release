@@ -83,6 +83,8 @@ mod tests {
             result_ms: 0,
             worker_ms: None,
             done_ms: 0,
+            deadline_ms: None,
+            late_ms: None,
             sha256: String::new(),
             bytes: data.len(),
             data,

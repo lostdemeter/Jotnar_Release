@@ -75,13 +75,32 @@ struct PriorityGate {
     batch_quantum: u64,
 }
 
+#[derive(Clone, Debug)]
+struct QueuedJob {
+    id: String,
+    deadline_ms: Option<u64>,
+    seq: u64,
+}
+
+/// Interactive jobs are ordered by earliest deadline first; jobs without a
+/// deadline sort after jobs with one, and insertion order breaks ties.
+fn edf_before(a: &QueuedJob, b: &QueuedJob) -> bool {
+    match (a.deadline_ms, b.deadline_ms) {
+        (Some(x), Some(y)) => (x, a.seq) < (y, b.seq),
+        (Some(_), None) => true,
+        (None, Some(_)) => false,
+        (None, None) => a.seq < b.seq,
+    }
+}
+
 struct GateState {
-    interactive: VecDeque<String>,
-    serving: VecDeque<String>,
-    batch: VecDeque<String>,
+    interactive: VecDeque<QueuedJob>,
+    serving: VecDeque<QueuedJob>,
+    batch: VecDeque<QueuedJob>,
     running: Option<String>,
     served_interactive: u64,
     pending: usize,
+    next_seq: u64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -111,6 +130,7 @@ impl PriorityGate {
                 running: None,
                 served_interactive: 0,
                 pending: 0,
+                next_seq: 1,
             }),
             cond: Condvar::new(),
             limit: limit.max(1),
@@ -119,14 +139,37 @@ impl PriorityGate {
     }
 
     fn try_enqueue(&self, class: &str, job_id: &str) -> Result<QueueView, QueueView> {
+        self.try_enqueue_with(class, job_id, None)
+    }
+
+    fn try_enqueue_with(
+        &self,
+        class: &str,
+        job_id: &str,
+        deadline_ms: Option<u64>,
+    ) -> Result<QueueView, QueueView> {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if state.pending >= self.limit {
             return Err(gate_view(&state));
         }
+        let seq = state.next_seq;
+        state.next_seq = state.next_seq.wrapping_add(1);
+        let job = QueuedJob {
+            id: job_id.to_string(),
+            deadline_ms,
+            seq,
+        };
         match class {
-            "batch" => state.batch.push_back(job_id.to_string()),
-            "serving" => state.serving.push_back(job_id.to_string()),
-            _ => state.interactive.push_back(job_id.to_string()),
+            "batch" => state.batch.push_back(job),
+            "serving" => state.serving.push_back(job),
+            _ => {
+                let position = state
+                    .interactive
+                    .iter()
+                    .position(|queued| edf_before(&job, queued))
+                    .unwrap_or(state.interactive.len());
+                state.interactive.insert(position, job);
+            }
         }
         state.pending += 1;
         self.cond.notify_all();
@@ -189,15 +232,18 @@ fn pick_next(state: &mut GateState, batch_quantum: u64) -> Option<String> {
     } else {
         None
     };
-    if let Some(id) = next.clone() {
-        state.running = Some(id);
+    if let Some(job) = next {
+        let id = job.id;
+        state.running = Some(id.clone());
         if pick_interactive || pick_serving {
             state.served_interactive += 1;
         } else {
             state.served_interactive = 0;
         }
+        Some(id)
+    } else {
+        None
     }
-    next
 }
 
 /// Releases the execution lane if the job thread exits, even on a panic.
@@ -863,6 +909,10 @@ fn send_health(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), St
                 (Some(started), None) => Some(now.saturating_sub(started)),
                 _ => None,
             };
+            let late_ms = match (job.finished_ms, job.deadline_ms) {
+                (Some(finished), Some(deadline)) => Some(finished as i64 - deadline as i64),
+                _ => None,
+            };
             jobs.push(json!({
                 "id": job.id,
                 "class": job.class,
@@ -871,6 +921,7 @@ fn send_health(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), St
                 "reservation": job.reservation,
                 "lease_id": job.lease_id,
                 "deadline_ms": job.deadline_ms,
+                "late_ms": late_ms,
                 "state": job.state,
                 "created_ms": job.created_ms as u64,
                 "started_ms": job.started_ms.map(|v| v as u64),
@@ -1045,7 +1096,7 @@ fn submit_job(
         let mut store = cfg.jobs.lock().unwrap_or_else(|e| e.into_inner());
         store.next_id()
     };
-    let view = match cfg.gate.try_enqueue(class, &job_id) {
+    let view = match cfg.gate.try_enqueue_with(class, &job_id, deadline_ms) {
         Ok(view) => view,
         Err(view) => {
             return send_error(
@@ -2331,6 +2382,53 @@ mod job_store_tests {
             gate.release(&id);
         }
         assert_eq!(order, ["s1", "s2", "b1"]);
+    }
+
+    #[test]
+    fn priority_gate_orders_interactive_by_earliest_deadline() {
+        let gate = PriorityGate::new(16, 100);
+        gate.try_enqueue_with("interactive", "later", Some(2_000))
+            .unwrap();
+        gate.try_enqueue_with("interactive", "none", None).unwrap();
+        gate.try_enqueue_with("interactive", "earlier", Some(1_000))
+            .unwrap();
+        gate.try_enqueue_with("interactive", "middle", Some(1_500))
+            .unwrap();
+        let mut order = Vec::new();
+        loop {
+            let next = {
+                let mut state = gate.state.lock().unwrap_or_else(|e| e.into_inner());
+                pick_next(&mut state, 100)
+            };
+            let Some(id) = next else {
+                break;
+            };
+            order.push(id.clone());
+            gate.release(&id);
+        }
+        assert_eq!(order, ["earlier", "middle", "later", "none"]);
+    }
+
+    #[test]
+    fn priority_gate_deadline_ties_keep_fifo() {
+        let gate = PriorityGate::new(16, 100);
+        for id in ["first", "second", "third"] {
+            gate.try_enqueue_with("interactive", id, Some(1_000))
+                .unwrap();
+        }
+        let mut order = Vec::new();
+        loop {
+            let next = {
+                let mut state = gate.state.lock().unwrap_or_else(|e| e.into_inner());
+                pick_next(&mut state, 100)
+            };
+            let Some(id) = next else {
+                break;
+            };
+            order.push(id.clone());
+            gate.release(&id);
+        }
+        assert_eq!(order, ["first", "second", "third"]);
     }
 
     #[test]

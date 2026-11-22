@@ -116,6 +116,8 @@ pub struct TileResult {
     pub(crate) result_ms: u64,
     pub(crate) worker_ms: Option<u64>,
     pub(crate) done_ms: u64,
+    pub(crate) deadline_ms: Option<u64>,
+    pub(crate) late_ms: Option<i64>,
     pub(crate) sha256: String,
     pub(crate) bytes: usize,
     pub(crate) data: Vec<u8>,
@@ -377,6 +379,8 @@ pub(crate) fn run_tile(
         .get("frame_ms")
         .and_then(|x| x.as_u64())
         .or_else(|| header.get("run_ms").and_then(|x| x.as_u64()));
+    let done_ms = now_ms();
+    let late_ms = deadline_ms.map(|deadline| done_ms as i64 - deadline as i64);
     Ok(TileResult {
         row: tile.row,
         col: tile.col,
@@ -388,7 +392,9 @@ pub(crate) fn run_tile(
         status_ms,
         result_ms,
         worker_ms,
-        done_ms: now_ms(),
+        done_ms,
+        deadline_ms,
+        late_ms,
         sha256: sha256_hex(&body),
         bytes,
         data: body,
@@ -800,7 +806,7 @@ pub fn run_stream_with(
                         cfg.fleet_job_class,
                         cfg.fleet_reservation,
                         lease_ids.get(&endpoint.target).cloned(),
-                        None,
+                        Some(now_ms().saturating_add(frame_budget)),
                     );
                 }
             }
@@ -813,6 +819,7 @@ pub fn run_stream_with(
                 lease.renew(cfg.lease_ms)?;
             }
         }
+        let frame_deadline_ms = now_ms().saturating_add(frame_budget);
         let tile_inputs = if let Some(split) = &active_split {
             column_tiles(&frame, split)?
         } else {
@@ -852,6 +859,7 @@ pub fn run_stream_with(
             let job_class = cfg.fleet_job_class;
             let reservation = cfg.fleet_reservation;
             let tile_lease_ids = lease_ids.clone();
+            let tile_deadline_ms = frame_deadline_ms;
             handles.push(thread::spawn(move || {
                 run_tile_with_failover(
                     executor,
@@ -866,7 +874,7 @@ pub fn run_stream_with(
                     job_class,
                     reservation,
                     tile_lease_ids,
-                    None,
+                    Some(tile_deadline_ms),
                 )
             }));
         }
@@ -1043,6 +1051,8 @@ pub fn run_stream_with(
             "p50_ms": p50_ms,
             "p95_ms": p95_ms,
             "p99_ms": p99_ms,
+            "deadline_ms": frame_deadline_ms,
+            "late_ms": work as i64 - frame_budget as i64,
             "failovers": failover_count,
             "recoveries": recovery_count,
             "failed_targets": failed_targets,
@@ -1063,6 +1073,8 @@ pub fn run_stream_with(
                 "result_ms": r.result_ms,
                 "worker_ms": r.worker_ms,
                 "done_ms": r.done_ms,
+                "deadline_ms": r.deadline_ms,
+                "late_ms": r.late_ms,
                 "sha256": r.sha256,
                 "bytes": r.bytes,
                 "cols": tile_cols(&active_split, r.col),

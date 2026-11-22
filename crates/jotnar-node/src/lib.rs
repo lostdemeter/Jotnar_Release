@@ -1,4 +1,5 @@
 //! Shared pieces for the JotnarOS node daemon and payload supervisor.
+#![recursion_limit = "256"]
 
 pub mod capability;
 pub mod doom_pipeline;
