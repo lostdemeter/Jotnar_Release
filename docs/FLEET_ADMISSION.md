@@ -22,6 +22,7 @@ jotnar-gpu-runner     target-aware GPU execution; reports health
 jotnar-native-runner  model-blind process execution; reports health
 jotnar-workload       planning, leases, admission, ledger, receipt
 jotnar-doom-coord     interactive streaming coordinator; registers leases
+jotnar-fleet          read-only status/audit of the shared directory
 ```
 
 Discovery stays static inventory. Live telemetry is a request/response call.
@@ -44,7 +45,10 @@ existing token:
   "ts_ms": 1763700000000, "uptime_ms": 812345,
   "limits": {"workers": null, "queue": null, "max_frame": 67108864},
   "activity": {"queued": 0, "running": 1, "retained": 14,
-               "warm_workers": 2, "warm_artifacts": 2},
+               "warm_workers": 2, "warm_artifacts": 2,
+               "queued_interactive": 0, "queued_serving": 0,
+               "queued_batch": 0, "served_interactive": 0,
+               "batch_quantum": 8},
   "jobs": [{"id": "gpu-...-41", "state": "running",
             "created_ms": 0, "started_ms": 0, "finished_ms": null,
             "elapsed_ms": 90}]
@@ -66,57 +70,99 @@ A lease is a reservation, not a lock, VM, or container. All participants share
 one `--fleet-dir`; the controller and the DOOM coordinator write the same
 directory.
 
-`jotnar.lease/1`:
+`jotnar.lease/2` separates **what is reserved** (`reservation`) from **how the
+owner's jobs are prioritized** (`job_class`). That split is the phase-2 fix:
+the model server holds an exclusive interactive-class reservation while its
+stage jobs run as `serving`, so DOOM's `interactive` frames still win on any
+target they share.
 
 ```json
 {
-  "schema": "jotnar.lease/1",
-  "id": "doom-23142-cuda-1763700000000",
-  "owner": "jotnar-doom-coord:23142",
-  "class": "interactive",
-  "target": "cuda",
-  "slots": 1,
+  "schema": "jotnar.lease/2",
+  "id": "jotnar-model-serve_12345-hip-exclusive-12345-1763700000000",
+  "owner": "jotnar-model-serve:12345:1763700000000",
+  "reservation": "exclusive",
+  "job_class": "serving",
+  "target": "hip",
+  "gpu_contexts": 1,
+  "cpu_slots": 0,
+  "deadline_ms": null,
+  "affinity": {"prefer": [], "avoid": ["cuda"]},
   "created_ms": 0, "renewed_ms": 0, "expires_ms": 0,
-  "pid": 23142,
-  "note": "two-node DOOM frame loop"
+  "pid": 12345,
+  "note": "jotnar-model-serve loop"
 }
 ```
 
+- `reservation` is `exclusive` or `shared`. An exclusive lease is target-wide:
+  a second exclusive lease, or a shared lease behind it, is refused with the
+  holder named in the error. A shared lease consumes `gpu_contexts` from the
+  controller's declared capacity and can coexist within it.
+- `job_class` is `interactive`, `serving`, or `batch`. Runner priority is
+  interactive → serving → batch; the batch quantum still bounds batch
+  starvation. Old clients that send only `class` are read as `job_class`.
+- `gpu_contexts` is the unit (1 today; explicit for a future partitioned GPU).
+  `cpu_slots` is recorded for the controller host in B. `deadline_ms` is
+  carried and recorded now; ordering is C. `affinity` is recorded, not planned
+  by the fleet.
 - Expiry is mandatory. A lease that is not renewed is gone; a killed owner
   leaks at most one expiry interval.
 - The DOOM coordinator registers one interactive lease per GPU target before
   its frame loop (before `frames.jsonl` exists), renews it each frame, and
-  revokes it on exit. The contention script does not fabricate leases.
+  revokes it on exit. Streams skip a lease on an unreachable endpoint and
+  record the skip, so a dead endpoint does not claim a target another workload
+  reserves exclusively.
 - The batch controller holds an expiring admission per in-flight GPU stage.
 - Enforcement is **advisory**: the controller refuses to over-admit, but the
   runner still accepts what it is given. The receipt says so.
-- DOOM calibration uses 7 probes by default. Three probes produced splits from
-  69 to 115 CUDA columns across runs because the CUDA samples were noisy;
-  7 kept the interactive p99 under budget in consecutive alone runs.
+- `jotnar.lease/1` files are read with defaults: `reservation=shared`,
+  `job_class=class`, `gpu_contexts=slots`, `cpu_slots=0`, no deadline, and
+  empty affinity. Capacity is the controller's declaration, so an interactive
+  `/1` lease keeps its slot count; it is not silently made exclusive.
+  New writers emit `/2`.
+
+DOOM calibration uses 7 probes by default. Three probes produced splits from
+69 to 115 CUDA columns across runs because the CUDA samples were noisy; 7 kept
+the interactive p99 under budget in consecutive alone runs.
 
 ## Priority and admission
 
-| class | work | policy |
+A reservation decides *whether* a target is available; the job class decides
+*which queued job runs next*.
+
+| reservation | work | policy |
 |---|---|---|
-| interactive | DOOM frames, deadline-bound | holds the declared slot for its lease duration |
-| batch | GPU pipeline stages, deferrable | admitted only into capacity not reserved by a live interactive lease |
+| exclusive | model serving on its reserved GPU | consumes the whole target; a second exclusive or a shared lease behind it is refused; batch admissions defer with the holder named |
+| shared | DOOM/stream interactive leases, model workload leases | consumes `gpu_contexts`; batch is admitted only into capacity not reserved by live shared leases |
+
+| job class | work | runner policy |
+|---|---|---|
+| interactive | DOOM frames, deadline-bound in C | first |
+| serving | model decode/serving stages | after interactive, before batch |
+| batch | GPU pipeline stages, export chunks | idle windows plus the batch quantum |
 
 `--fleet-slots` is the controller's declared capacity per target (default `1`).
-An interactive lease with `slots = 1` therefore consumes the target while the
-lease is live; batch work defers rather than sharing the GPU. This is a
+A shared interactive lease with `gpu_contexts = 1` therefore consumes one slot
+while it is live; batch work defers rather than sharing the GPU. This is a
 measured choice: on the current fleet one co-resident batch stage pushed DOOM
-p99 from ~58 ms to ~71 ms against a 66 ms budget. With exclusive reservation,
-the batch load no longer causes interactive misses. The batch work is deferred,
+p99 from ~58 ms to ~71 ms against a 66 ms budget. The batch work is deferred,
 not rejected, and proceeds FIFO when the lease ends.
 
 Algorithm (under one fleet lock):
 
 1. reap expired leases, admissions, and waiters;
-2. sum live interactive slots for the target;
-3. grant if `in_flight_batch < capacity - interactive_slots` and this waiter is
+2. if a live exclusive lease exists on the target, `available = 0` and the
+   reason names the exclusive holder;
+3. otherwise sum live shared `gpu_contexts`;
+4. grant if `in_flight_batch < capacity - shared_contexts` and this waiter is
    the oldest waiter for the target;
-4. otherwise refresh the waiter and retry with a short backoff;
-5. after `--fleet-max-wait-ms` reject with a recorded reason.
+5. otherwise refresh the waiter and retry with a short backoff;
+6. after `--fleet-max-wait-ms` reject with a recorded reason.
+
+Lease registration is checked under the same lock: an exclusive lease is
+refused if another owner holds anything on the target; a shared lease is
+refused behind an exclusive one or beyond the declared capacity. Registration
+does not wait; batch admission keeps the FIFO waiters.
 
 Waiters are ordered by original `requested_ms` (tie: id), which gives FIFO and
 round-robin across independent clients. A dead waiter expires in 2 s; an
@@ -127,44 +173,82 @@ Per-stage receipt record:
 
 ```json
 {
-  "target": "cuda", "class": "batch",
-  "decision": "admitted",
-  "waited_ms": 10893, "attempts": 220, "deferrals": 219,
-  "reason": "batch slot available after 219 deferral(s): target cuda has 1 interactive slot(s) reserved by ...",
-  "capacity": 1, "interactive_slots": 1, "in_flight_batch": 0,
-  "interactive_leases": [{"id": "...", "owner": "...", "expires_ms": 0}]
+  "target": "hip", "class": "batch",
+  "reservation": "shared", "job_class": "batch",
+  "decision": "rejected",
+  "waited_ms": 812, "attempts": 18, "deferrals": 18,
+  "reason": "admission wait exceeded 800 ms: target hip is exclusively reserved by jotnar-model-serve:12345 (lease ..., 1 context(s), expires ...)",
+  "capacity": 2, "interactive_slots": 0, "reserved_contexts": 0,
+  "exclusive": true, "in_flight_batch": 0,
+  "gpu_contexts": 1, "cpu_slots": 0, "deadline_ms": null,
+  "lease_ids": ["jotnar-model-serve_12345-hip-exclusive-..."],
+  "exclusive_leases": [{"id": "...", "reservation": "exclusive", "job_class": "serving"}],
+  "interactive_leases": [{"id": "...", "reservation": "exclusive", "job_class": "serving"}]
 }
 ```
 
 The record keeps the leases seen during deferral even if they expired before
-the grant, so the receipt shows *why* the work waited.
+the grant, so the receipt shows *why* the work waited. `interactive_leases` is
+the legacy name for all live leases on the target; `exclusive_leases` is the
+subset that reserved it exclusively. The stage entry also carries a `lease`
+object with the id/owner/reservation/job class/contexts.
 
 ## Runner-side priority (D1b)
 
-Controller admission alone defers all batch work while an interactive lease is
-live. To let an export make progress on the same fleet, the GPU runner now
+Controller admission alone defers all batch work while a lease reserves the
+target. To let an export make progress on the same fleet, the GPU runner
 enforces its own execution bound:
 
 - one execution lane per runner (`workers: 1`);
-- interactive jobs are served first;
-- batch jobs run in the idle window between interactive frames;
+- interactive jobs are served first, then serving, then batch;
+- batch jobs run in the idle window when both higher queues are empty;
 - `--batch-quantum N` (default 8) forces a batch turn after that many
-  interactive jobs if the stream never idles, so batch cannot starve;
+  higher-priority jobs if the stream never idles, so batch cannot starve;
 - `--queue-limit N` (default 64) bounds the queue and reports `queue-full`.
 
+The job header carries `job_class`, `reservation`, `lease_id`, and
+`deadline_ms`. Old headers that only carry `class` keep working; `serving` is
+the only new class. `health` reports `queued_interactive`, `queued_serving`,
+`queued_batch`, and `served_interactive` (the count of higher-priority turns
+since the last batch turn).
+
 The controller reserves the extra slot with `--fleet-slots 2` (1 interactive +
-1 batch). The admission record shows capacity 2, one interactive slot, and the
+1 batch). The admission record shows capacity 2, one shared context, and the
 leases seen; the runner health shows the class queue counts and the quantum.
 The interactive SLO still holds because the batch job is small enough to fit
 the inter-frame gap; the export gate uses 64x64x3 chunks for DOOM.
 
+## Fleet status and audit
+
+`jotnar-fleet` reads the same directory and makes it legible:
+
+```sh
+jotnar-fleet status --fleet-dir DIR [--capacity N] [--json]
+jotnar-fleet audit  --fleet-dir DIR [--capacity N] [--json] [--reap]
+```
+
+`status` prints per-target capacity, live leases (owner, reservation, job class,
+contexts, expiry), in-flight batch admissions, waiters, available contexts, and
+a verdict. `audit` checks schema, expiry, owner, id/file-stem agreement,
+duplicate ids, timestamp order, capacity math, and exclusive conflicts; it
+exits nonzero on an anomaly. `--reap` is the only mutation and removes expired
+leases/admissions/waiters; malformed and duplicate files are always reported,
+never deleted. `--capacity` is the controller's declaration because the shared
+directory does not store one.
+
+`scripts/fleet_audit_gate.py` creates a clean directory, a real controller's
+leases, and one crafted-bad directory per invariant; `scripts/fleet_reservation_gate.py`
+proves exclusive refusal, shared-behind-exclusive refusal, batch deferral with
+the exclusive lease named, and admission after release.
+
 ## Interactive model serving (phase 2)
 
-`jotnar-workload --fleet-class interactive` holds one interactive lease per GPU
-target for the whole run instead of taking per-stage batch admissions. The
-stage header class is `interactive`, so the runner's priority gate serves it
-with the same rule as DOOM. A concurrent batch export sees the lease in the
-shared table, defers, and records the model lease id in the admission record.
+`jotnar-workload --fleet-class interactive` holds one shared interactive lease
+per GPU target for the whole run instead of taking per-stage batch admissions.
+The stage header job class is `interactive`, so the runner's priority gate
+serves it with the same rule as DOOM. A concurrent batch export sees the lease
+in the shared table, defers, and records the model lease id in the admission
+record.
 
 The model serving batch is a bounded graph of cached decode steps, not a
 long-running server. It exists to hold the lease while the export waits and to
@@ -175,9 +259,10 @@ model's warm workers and the DOOM tile workers alternate GPU contexts, and the
 DOOM status wait grows to 100-450 ms even though the tile worker time is 0-1 ms.
 The serving policy is therefore a **reserved slot**: the model runs on HIP and
 DOOM runs its split with the HIP endpoint dead, failing the right tile over to
-CUDA. The two workloads keep separate GPU contexts; the export defers behind
-the leases. The model's stage jobs use class `batch` so DOOM's interactive
-frames come first on any target they still share. The serving gate:
+CUDA. The model registers an **exclusive serving** lease on HIP; DOOM registers
+an exclusive interactive lease on CUDA (and skips the dead HIP endpoint). The
+two workloads keep separate GPU contexts; the export defers behind the leases.
+The serving gate:
 
 ```sh
 python3 scripts/model_serve_gate.py --no-build \
@@ -185,9 +270,9 @@ python3 scripts/model_serve_gate.py --no-build \
 ```
 
 ```text
-server     new/continuation/eviction exact vs numpy; post-evict 3.8e-6
-DOOM       p99 59-62, max 59-62, 0 over 66 (HIP dead, right tile on CUDA)
-export     deferred, waited ~2.1 s, server lease named
+server     exclusive serving lease on HIP; new/continuation/eviction exact
+DOOM       exclusive interactive lease on CUDA; p99 59, 0 over 66
+export     deferred behind both exclusive leases, waited ~3.9 s, server lease named
 ```
 
 This is coexistence with a reserved GPU, not a claim that the two can share one
@@ -200,7 +285,7 @@ python3 scripts/model_lease_gate.py --no-build \
 
 ```text
 model        causal checkpoint, 8 cached steps in one run
-             interactive lease per target, logits 2.4e-6 vs numpy
+             shared interactive leases per target, logits 2.4e-6 vs numpy
 export       deferred stages, waited ~0.4 s, receipt names the model lease
 DOOM live    p99 56-61 ms, max 56-61, 0 over 66 (two consecutive runs)
 ```
@@ -237,6 +322,10 @@ so an `exact` verdict is a stronger outcome than a `float-agreement` claim.
 ## Commands
 
 ```sh
+# Inspect / check a shared directory (read-only; --reap is explicit).
+jotnar-fleet status --fleet-dir /tmp/opencode/fleet --capacity 2
+jotnar-fleet audit  --fleet-dir /tmp/opencode/fleet --capacity 2 --json
+
 # One shared directory for the coordinator and all batch clients.
 python3 scripts/doom_gpu_contention_gate.py --no-build \
   --items 16 --size 128x128x3 --clients 4 \
@@ -247,6 +336,10 @@ jotnar-doom-coord ... --fleet-dir /tmp/opencode/fleet --lease-ms 3000
 jotnar-workload --token test run ... \
   --fleet-dir /tmp/opencode/fleet --fleet-slots 1 \
   --fleet-max-wait-ms 60000
+
+# New phase-2 gates.
+python3 scripts/fleet_audit_gate.py --no-build --out /tmp/opencode/fleet-audit
+python3 scripts/fleet_reservation_gate.py --no-build --out /tmp/opencode/fleet-reservation
 ```
 
 Without `--fleet-dir`, behavior is unchanged (best effort).
@@ -257,20 +350,24 @@ Without `--fleet-dir`, behavior is unchanged (best effort).
   not honor the lease table. The token is trusted-LAN, not identity.
 - The fleet directory must be on shared storage visible to all controllers and
   the coordinator; timestamps assume roughly synchronized clocks.
-- Capacity is an integer concurrency budget, not GPU memory or bandwidth.
-  There is no preemption of a running GPU kernel.
+- Capacity is an integer context count, not GPU memory or bandwidth. There is
+  no preemption of a running GPU kernel. An exclusive lease reserves the target
+  in the table, not in the driver.
 - A co-resident batch stage on the current CUDA/HIP pair materially degrades
   the interactive tail; the implemented policy reserves one batch slot and the
-  runner time-slices with interactive priority. GPU partitioning or preemption
-  of a running kernel is not implemented.
+  runner time-slices with interactive > serving > batch priority. GPU
+  partitioning or preemption of a running kernel is not implemented.
 - Rare 200 ms+ executor stalls were present even in the DOOM-alone baseline
   on an idle-clock GPU. On the current CUDA host, persistence mode plus a
   210 MHz clock floor removed them (three consecutive post-fix gates had zero
   stalls over the ceiling). The receipt records any stall above the ceiling
   separately if the host is allowed to idle again.
-- CPU stages are not yet admitted through the lease table; the current
-  interactive competitor is GPU-only.
+- CPU stages are not yet admitted through the lease table; the controller host
+  lease is slice B and external CPU admission follows it.
+- `deadline_ms` is recorded but does not order jobs yet; EDF and lateness are
+  slice C. `affinity` is recorded, not planned by the fleet.
 
-See the phase artifacts (`PROPOSAL.md` and `RESULTS.md` under
-`artifacts/jotnar-fleet/`) for the design decision record and measurements.
-Those files live with the phase evidence, outside this repository.
+See the phase artifacts (`PROPOSAL_PHASE2.md`, `PROPOSAL_F_A.md`, and
+`RESULTS.md` under `artifacts/jotnar-fleet/`) for the design decision record and
+measurements. Those files live with the phase evidence, outside this
+repository.
