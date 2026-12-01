@@ -445,3 +445,27 @@ fn reserved_generated_names_are_refused() {
         .unwrap_err();
     assert!(err.to_string().contains("reserved '__'"), "{err}");
 }
+
+#[test]
+fn t2_formal_requires_config_and_matches_t2_call_site() {
+    let ok = "\
+CONFIG t2 24
+IN a AS T2:HW
+DEF f(x AS T2:HW) -> (y)
+y = MUL(x, x)
+END
+OUT = CALL f(a)
+";
+    let bound = asm::assemble(ok, &opts()).unwrap();
+    assert_eq!(bound.instrs.len(), 1);
+
+    let no_config = "\
+DEF f(x AS T2:HW) -> (y)
+y = MUL(x, x)
+END
+IN a AS T:HW
+OUT = CALL f(a)
+";
+    let err = asm::assemble(no_config, &opts()).unwrap_err();
+    assert!(err.to_string().contains("CONFIG t2"), "{err}");
+}

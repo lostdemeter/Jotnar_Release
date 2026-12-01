@@ -30,6 +30,7 @@ struct Def {
     fout_lay: BTreeMap<String, Option<String>>,
     body: Vec<Entry>,
     origin: String,
+    used_t2: bool,
 }
 
 type Defs = BTreeMap<String, Def>;
@@ -404,6 +405,12 @@ fn expand_into(
                     let lay = rest[idx + 4..].trim();
                     let lay = if lay.is_empty() {
                         None
+                    } else if lay
+                        .get(..3)
+                        .map(|p| p.eq_ignore_ascii_case("T2:"))
+                        .unwrap_or(false)
+                    {
+                        Some(format!("T:{}", &lay[3..]))
                     } else {
                         Some(lay.to_string())
                     };
@@ -468,6 +475,8 @@ fn expand_into(
                 let name = caps[1].to_string();
                 let fins = parse_formals(&caps[2], "formal", &org)?;
                 let fouts = parse_formals(&caps[3], "return", &org)?;
+                let used_t2 = caps[2].to_ascii_uppercase().contains("T2:")
+                    || caps[3].to_ascii_uppercase().contains("T2:");
                 if defs.contains_key(&name) {
                     return Err(Error::asm(format!("{org}: duplicate DEF '{name}'")));
                 }
@@ -516,6 +525,7 @@ fn expand_into(
                         fout_lay,
                         body,
                         origin: org,
+                        used_t2,
                     },
                 );
             }
@@ -1298,6 +1308,13 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
                 "STATE {nm} is never assigned as OUT (no carry)"
             )));
         }
+    }
+
+    if defs.values().any(|d| d.used_t2) && config.get_i64("t2").is_none() {
+        return Err(Error::asm(
+            "T2: layout in a DEF formal requires CONFIG t2 <mantissa bits>; \
+             T2 is an opt-in representation, not a second kind",
+        ));
     }
 
     Ok(Program {
