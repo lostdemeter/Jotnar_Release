@@ -6,7 +6,7 @@ lede: The registry is the authority. Every mnemonic has an arity, a signature, a
 columns: 1
 ---
 
-This is the full register. It is generated from the same data the manual uses for the per-family chapters, and it is checked against the Rust registry’s 106 entries.
+This is the full register. It is generated from the same data the manual uses for the per-family chapters, and it is checked against the Rust registry’s 124 entries.
 
 Read the columns as follows:
 

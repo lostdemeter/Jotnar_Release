@@ -10,7 +10,7 @@
 //!   and exists as the bit-for-bit regression oracle for the table renderer.
 //!
 //! Step-1 loss must match `emit-train` exactly. The table renderer also carries
-//! the plan-file runtime used by `scripts/dav2_train.py`.
+//! the plan-file runtime used by the host training driver.
 
 use crate::asm;
 use crate::codegen::infer::infer_shapes;

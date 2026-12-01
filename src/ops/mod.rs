@@ -97,25 +97,135 @@ fn build_registry() -> Registry {
 
     // --- training-step ops (F only; acceptance lane) ----------------------
     // VJPs reuse `grad::vjp`, so the listing and the emitted trainer share one
-    // definition. Signatures are dynamic, so they carry no static layout.
-    add("ADD_BWD", 1, 2, None, Some(op_add_bwd));
-    add("SUB_BWD", 1, 2, None, Some(op_sub_bwd));
-    add("MUL_BWD", 3, 2, None, Some(op_mul_bwd));
-    add("GELU_BWD", 2, 1, None, Some(op_gelu_bwd));
-    add("SILU_BWD", 2, 1, None, Some(op_silu_bwd));
-    add("RELU_BWD", 2, 1, None, Some(op_relu_bwd));
-    add("MATMUL_BWD", 3, 2, None, Some(op_matmul_bwd));
-    add("MATMUL_BIAS_BWD", 4, 3, None, Some(op_matmul_bias_bwd));
-    add("LAYERNORM_BWD", 3, 3, None, Some(op_layernorm_bwd));
-    add("SOFTMAX_BWD", 2, 1, None, Some(op_softmax_bwd));
-    add("TRANSPOSE_BWD", 1, 1, None, Some(op_transpose_bwd));
-    add("CONCAT_BWD", 4, 2, None, Some(op_concat_bwd));
-    add("SLICE_BWD", 5, 1, None, Some(op_slice_bwd));
-    add("RESHAPE_BWD", 2, 1, None, Some(op_reshape_bwd));
-    add("CONV2D_BWD", 5, 3, None, Some(op_conv2d_bwd));
-    add("DECONV2D_BWD", 5, 3, None, Some(op_deconv2d_bwd));
-    add("RESIZE2D_BWD", 5, 1, None, Some(op_resize2d_bwd));
-    add("ADAM", 8, 3, None, Some(op_adam));
+    // definition. The shape mappings mirror `codegen::infer::infer_shapes`;
+    // matrix/conv/Adam operands stay wildcarded because their dimensions are
+    // not expressible as a single static layout.
+    add(
+        "ADD_BWD",
+        1,
+        2,
+        sig(&["$A"], &["$A", "$A"]),
+        Some(op_add_bwd),
+    );
+    add(
+        "SUB_BWD",
+        1,
+        2,
+        sig(&["$A"], &["$A", "$A"]),
+        Some(op_sub_bwd),
+    );
+    add(
+        "MUL_BWD",
+        3,
+        2,
+        sig(&["$A", "$A", "$A"], &["$A", "$A"]),
+        Some(op_mul_bwd),
+    );
+    add(
+        "GELU_BWD",
+        2,
+        1,
+        sig(&["$A", "$A"], &["$A"]),
+        Some(op_gelu_bwd),
+    );
+    add(
+        "SILU_BWD",
+        2,
+        1,
+        sig(&["$A", "$A"], &["$A"]),
+        Some(op_silu_bwd),
+    );
+    add(
+        "RELU_BWD",
+        2,
+        1,
+        sig(&["$A", "$A"], &["$A"]),
+        Some(op_relu_bwd),
+    );
+    add(
+        "MATMUL_BWD",
+        3,
+        2,
+        sig(&["*", "*", "*"], &["*", "*"]),
+        Some(op_matmul_bwd),
+    );
+    add(
+        "MATMUL_BIAS_BWD",
+        4,
+        3,
+        sig(&["*", "*", "*", "*"], &["*", "*", "*"]),
+        Some(op_matmul_bias_bwd),
+    );
+    add(
+        "LAYERNORM_BWD",
+        3,
+        3,
+        sig(&["$X", "$W", "$X"], &["$X", "$W", "$W"]),
+        Some(op_layernorm_bwd),
+    );
+    add(
+        "SOFTMAX_BWD",
+        2,
+        1,
+        sig(&["$A", "$A"], &["$A"]),
+        Some(op_softmax_bwd),
+    );
+    add(
+        "TRANSPOSE_BWD",
+        1,
+        1,
+        sig(&["$A"], &["$A^T"]),
+        Some(op_transpose_bwd),
+    );
+    add(
+        "CONCAT_BWD",
+        4,
+        2,
+        sig(&["$A", "$B", "$D", "F:SCALAR"], &["$A", "$B"]),
+        Some(op_concat_bwd),
+    );
+    add(
+        "SLICE_BWD",
+        5,
+        1,
+        sig(&["$A", "$B", "F:SCALAR", "F:SCALAR", "F:SCALAR"], &["$A"]),
+        Some(op_slice_bwd),
+    );
+    add(
+        "RESHAPE_BWD",
+        2,
+        1,
+        sig(&["$A", "$B"], &["$A"]),
+        Some(op_reshape_bwd),
+    );
+    add(
+        "CONV2D_BWD",
+        5,
+        3,
+        sig(&["*", "*", "*", "F:SCALAR", "F:SCALAR"], &["*", "*", "*"]),
+        Some(op_conv2d_bwd),
+    );
+    add(
+        "DECONV2D_BWD",
+        5,
+        3,
+        sig(&["*", "*", "*", "F:SCALAR", "F:SCALAR"], &["*", "*", "*"]),
+        Some(op_deconv2d_bwd),
+    );
+    add(
+        "RESIZE2D_BWD",
+        5,
+        1,
+        sig(&["*", "*", "F:SCALAR", "F:SCALAR", "F:SCALAR"], &["*"]),
+        Some(op_resize2d_bwd),
+    );
+    add(
+        "ADAM",
+        8,
+        3,
+        sig(&["*", "*", "*", "*", "*", "*", "*", "*"], &["*", "*", "*"]),
+        Some(op_adam),
+    );
 
     // --- image / holo path ---
     add(
@@ -257,7 +367,13 @@ fn build_registry() -> Registry {
 
     // --- triples arithmetic / transformer ---
     add("MATMUL", 2, 1, sig(&["*", "*"], &["*"]), Some(op_matmul));
-    add("MATMUL_T", 2, 1, sig(&["*", "*"], &["*"]), Some(op_matmul_t));
+    add(
+        "MATMUL_T",
+        2,
+        1,
+        sig(&["*", "*"], &["*"]),
+        Some(op_matmul_t),
+    );
     add(
         "MATMUL_BIAS",
         3,
@@ -356,13 +472,7 @@ fn build_registry() -> Registry {
         ),
         Some(op_self_attn),
     );
-    add(
-        "LINEAR_ATTN",
-        14,
-        1,
-        None,
-        Some(op_linear_attn),
-    );
+    add("LINEAR_ATTN", 14, 1, None, Some(op_linear_attn));
     add("BMMV", 13, 1, None, Some(op_bmmv));
 
     // --- exact moves / gather / masks ---

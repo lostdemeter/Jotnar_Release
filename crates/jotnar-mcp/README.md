@@ -92,11 +92,11 @@ Stop at the first failing stage and repair it. A refusal is a result.
   the emission added no spurious error — not that the evaluation was
   rounding-free.
 - **This crate follows the linked core.** The registry is whatever the checkout
-  provides; today that is 106 mnemonics. The training/autodiff surface (`ADAM`
-  and the `*_BWD` ops) is not in the language yet.
+  provides; today that is 124 mnemonics. The training/autodiff surface (`ADAM`
+  and the `*_BWD` ops) is part of the language core.
 - **`step`** works on the interpreter lane. The `rust-step` realization needs
-  `--features train` and a core that provides the `RustStep` target; without it
-  the tool refuses by name rather than falling back.
+  the MCP `train` feature at runtime; without it the tool refuses by name
+  rather than falling back.
 - **Emitted C/Rust is not the integration surface.** `publish` is.
 
 ## Tests

@@ -18,7 +18,7 @@
 //! forward streams (including L).
 use std::collections::{HashMap, HashSet};
 use std::env;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use jotnar::asm::{self, AsmOptions};
 

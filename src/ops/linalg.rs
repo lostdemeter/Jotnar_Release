@@ -270,9 +270,9 @@ pub fn op_matmul_bias_residual(args: &[Arg], _config: &Config) -> Result<Vec<Val
             bias.len()
         )));
     }
-    let bc = bias.broadcast(c.raw_dim()).ok_or_else(|| {
-        Error::runtime("MATMUL_BIAS_RESIDUAL: bias is not broadcastable")
-    })?;
+    let bc = bias
+        .broadcast(c.raw_dim())
+        .ok_or_else(|| Error::runtime("MATMUL_BIAS_RESIDUAL: bias is not broadcastable"))?;
     Ok(vec![Value::F64(&(&c + &bc) + &residual)])
 }
 
@@ -289,9 +289,9 @@ pub fn op_matmul_bias_gelu(args: &[Arg], _config: &Config) -> Result<Vec<Value>>
             bias.len()
         )));
     }
-    let bc = bias.broadcast(c.raw_dim()).ok_or_else(|| {
-        Error::runtime("MATMUL_BIAS_GELU: bias is not broadcastable")
-    })?;
+    let bc = bias
+        .broadcast(c.raw_dim())
+        .ok_or_else(|| Error::runtime("MATMUL_BIAS_GELU: bias is not broadcastable"))?;
     let v = &c + &bc;
     Ok(vec![Value::F64(v.mapv(gelu_approx_f64))])
 }
@@ -331,9 +331,9 @@ pub fn op_matmul_bias(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
             bias.len()
         )));
     }
-    let bc = bias.broadcast(c.raw_dim()).ok_or_else(|| {
-        Error::runtime("MATMUL_BIAS: bias is not broadcastable to output")
-    })?;
+    let bc = bias
+        .broadcast(c.raw_dim())
+        .ok_or_else(|| Error::runtime("MATMUL_BIAS: bias is not broadcastable to output"))?;
     Ok(vec![Value::F64(&c + &bc)])
 }
 
@@ -701,8 +701,7 @@ fn erf_approx_f64(x: f64) -> f64 {
     let x = x.abs();
     let t = 1.0 / (1.0 + 0.3275911 * x);
     let y = 1.0
-        - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736)
-            * t
+        - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t
             + 0.254829592)
             * t
             * (-x * x).exp();
@@ -1759,8 +1758,7 @@ fn gelu_approx_f64(x: f64) -> f64 {
     let ax = x.abs();
     let t = 1.0 / (1.0 + 0.3275911 * ax);
     let y = 1.0
-        - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736)
-            * t
+        - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t
             + 0.254829592)
             * t
             * (-ax * ax).exp();
@@ -1877,9 +1875,13 @@ pub fn op_linear_attn(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
                         hq += qn[d] * w;
                         hk += kn[d] * w;
                     }
-                    aq += 0.5 * hq * (1.0 + gelu_approx_f64(hq / std::f64::consts::SQRT_2))
+                    aq += 0.5
+                        * hq
+                        * (1.0 + gelu_approx_f64(hq / std::f64::consts::SQRT_2))
                         * w2f[j * m + mm];
-                    ak += 0.5 * hk * (1.0 + gelu_approx_f64(hk / std::f64::consts::SQRT_2))
+                    ak += 0.5
+                        * hk
+                        * (1.0 + gelu_approx_f64(hk / std::f64::consts::SQRT_2))
                         * w2f[j * m + mm];
                 }
                 fq[i * m + mm] = softplus_f64(aq) + 1e-3;
@@ -2038,9 +2040,7 @@ mod linear_attn_tests {
     use super::*;
 
     fn f(v: Vec<f64>, shape: &[usize]) -> Arg {
-        Arg::Stream(Value::F64(
-            ArrayD::from_shape_vec(IxDyn(shape), v).unwrap(),
-        ))
+        Arg::Stream(Value::F64(ArrayD::from_shape_vec(IxDyn(shape), v).unwrap()))
     }
 
     #[test]
@@ -2057,11 +2057,25 @@ mod linear_attn_tests {
         let lnb = f(vec![0.0; dh], &[dh]);
         let temp = f(vec![0.0; nh], &[nh]);
         let args = vec![
-            q, k, v, w1, b1, w2, b2, lnw.clone(), lnb.clone(), lnw, lnb, temp,
-            Arg::Literal(nh as f64), Arg::Literal(dh as f64),
+            q,
+            k,
+            v,
+            w1,
+            b1,
+            w2,
+            b2,
+            lnw.clone(),
+            lnb.clone(),
+            lnw,
+            lnb,
+            temp,
+            Arg::Literal(nh as f64),
+            Arg::Literal(dh as f64),
         ];
         let out = op_linear_attn(&args, &Config::new()).unwrap();
-        let Value::F64(a) = &out[0] else { panic!("not F64") };
+        let Value::F64(a) = &out[0] else {
+            panic!("not F64")
+        };
         for row in 0..n {
             assert!((a[[row, 0]] - 2.0).abs() < 1e-9);
             assert!((a[[row, 1]] - 3.0).abs() < 1e-9);

@@ -63,6 +63,16 @@ fn read_f32(p: &str) -> Vec<f32> {
         .collect()
 }
 
+fn write_f32(dir: &std::path::Path, name: &str, v: &[f32]) -> String {
+    let p = dir.join(name);
+    let mut b = Vec::new();
+    for x in v {
+        b.extend_from_slice(&x.to_le_bytes());
+    }
+    fs::write(&p, b).unwrap();
+    p.to_string_lossy().into_owned()
+}
+
 #[test]
 fn rust_emitter_matches_interpreter() {
     let listing = "\
@@ -946,5 +956,134 @@ P_W, M_W_N, V_W_N = ADAM(W, G_W, M_W, V_W, STEP, LR, 0.1, 0.2)
     // After two steps W = 2.0 -> 1.9 -> ~1.80409 (Adam f32 arithmetic).
     let trained = read_f32(dir.join("trained_W.f32").to_str().unwrap());
     assert!((trained[0] as f64 - 1.80409).abs() < 1e-4, "{trained:?}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn emit_train_drives_two_adam_steps() {
+    // The standalone `train.rs` renderer: a forward listing, its VJPs, and
+    // Adam over a directory of f32 inputs. This is the `jotnar-emit-train`
+    // path; it derives the backward pass from the forward graph.
+    let listing = "\
+CONFIG train W
+IN X AS F:W
+IN T AS F:W
+IN W AS F:W
+Y = MUL(W, X)
+D = SUB(Y, T)
+L = MUL(D, D)
+";
+    let f = feeds(&[
+        ("X", fvalue(&[1], &[3.0])),
+        ("T", fvalue(&[1], &[5.0])),
+        ("W", fvalue(&[1], &[2.0])),
+    ]);
+    let opts = CompileOptions {
+        target: Target::Rust,
+        outputs: vec!["L".into()],
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let src = jotnar::codegen::train::emit_train(listing, &opts, f).unwrap();
+    assert!(src.contains("fn main()"), "emit_train must emit a program");
+
+    let dir = std::env::temp_dir().join(format!(
+        "jotnar-train-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&dir).unwrap();
+    write_f32(&dir, "X.f32", &[3.0]);
+    write_f32(&dir, "T.f32", &[5.0]);
+    write_f32(&dir, "W.f32", &[2.0]);
+    let exe = build(&src, &dir, "train", Target::Rust).unwrap();
+    let out = Command::new(&exe)
+        .arg(&dir)
+        .arg("2")
+        .arg("0.1")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "train failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let first_loss: f64 = stdout
+        .lines()
+        .find_map(|l| l.strip_prefix("step 1 loss "))
+        .and_then(|v| v.parse().ok())
+        .unwrap_or_else(|| panic!("no step-1 loss in {stdout}"));
+    assert!((first_loss - 1.0).abs() < 1e-6, "{first_loss}");
+    let trained = read_f32(dir.join("trained_W.f32").to_str().unwrap());
+    assert!((trained[0] as f64 - 1.8024).abs() < 2e-3, "{trained:?}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn emit_plan_legacy_drives_two_adam_steps() {
+    // The indexed-stream renderer's legacy directory mode. The plan-file
+    // runtime shares the same OPS/backward table; this gates the table math
+    // and the parameter state transitions.
+    let listing = "\
+CONFIG train W
+IN X AS F:W
+IN T AS F:W
+IN W AS F:W
+Y = MUL(W, X)
+D = SUB(Y, T)
+L = MUL(D, D)
+";
+    let f = feeds(&[
+        ("X", fvalue(&[1], &[3.0])),
+        ("T", fvalue(&[1], &[5.0])),
+        ("W", fvalue(&[1], &[2.0])),
+    ]);
+    let opts = CompileOptions {
+        target: Target::Rust,
+        outputs: vec!["L".into()],
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let src = jotnar::codegen::train_plan::emit_plan(listing, &opts, f).unwrap();
+    assert!(src.contains("static OPS") || src.contains("const OPS"));
+    assert!(src.contains("fn run_legacy"));
+
+    let dir = std::env::temp_dir().join(format!(
+        "jotnar-plan-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&dir).unwrap();
+    write_f32(&dir, "X.f32", &[3.0]);
+    write_f32(&dir, "T.f32", &[5.0]);
+    write_f32(&dir, "W.f32", &[2.0]);
+    let exe = build(&src, &dir, "plan", Target::Rust).unwrap();
+    let out = Command::new(&exe)
+        .arg(&dir)
+        .arg("2")
+        .arg("0.1")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "plan failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let first_loss: f64 = stdout
+        .lines()
+        .find_map(|l| l.strip_prefix("step 1 loss "))
+        .and_then(|v| v.parse().ok())
+        .unwrap_or_else(|| panic!("no step-1 loss in {stdout}"));
+    assert!((first_loss - 1.0).abs() < 1e-6, "{first_loss}");
+    let trained = read_f32(dir.join("trained_W.f32").to_str().unwrap());
+    assert!((trained[0] as f64 - 1.8024).abs() < 2e-3, "{trained:?}");
     let _ = fs::remove_dir_all(&dir);
 }

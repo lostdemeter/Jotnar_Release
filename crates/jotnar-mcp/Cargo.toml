@@ -19,8 +19,7 @@ sha2 = "0.10"
 
 [features]
 default = []
-# The training/autodiff backend (the `RustStep` and `Frame` codegen targets,
-# the backward ops, ADAM) is not in the language core yet. The `step` tool's
-# interpreter lane works without it; the `rust-step` realization and the
-# `frame` target need this feature once the backend lands.
+# The language core now provides the training/autodiff ops and targets
+# (ADAM, the *_BWD ops, RustStep, Frame). This feature still gates the MCP
+# `rust-step` executor at runtime; the interpreter lane works without it.
 train = []

@@ -88,4 +88,51 @@ fn mnemonic_count_is_documented() {
         porting.contains(&format!("all {count} mnemonics")),
         "docs/PORTING.md must state the registry count ({count})"
     );
+    assert!(
+        porting.contains(&format!("all {count} op semantics")),
+        "docs/PORTING.md must state the runtime-parity count ({count})"
+    );
+    let backlog = read("docs/PORT_BACKLOG.md");
+    assert!(
+        backlog.contains(&format!("registry extends to {count}")),
+        "docs/PORT_BACKLOG.md must state the registry count ({count})"
+    );
+    let register_body = read("manual/content/12-register.md");
+    assert!(
+        register_body.contains(&format!("registry’s {count} entries")),
+        "manual register body must state the registry count ({count})"
+    );
+    let toolchain = read("manual/content/15-toolchain.md");
+    assert!(
+        toolchain.contains(&format!("all {count} names")),
+        "manual toolchain chapter must state the registry count ({count})"
+    );
+    let book = read("manual/book.toml");
+    assert!(
+        book.contains("One hundred and twenty-four mnemonics, six families"),
+        "manual book deck must state 124 mnemonics and six families"
+    );
+    let mcp_readme = read("crates/jotnar-mcp/README.md");
+    assert!(
+        mcp_readme.contains(&format!("today that is {count} mnemonics")),
+        "MCP README must state the registry count ({count})"
+    );
+    assert!(
+        press.contains("\"train\""),
+        "press must render the train family; a hardcoded family list will drop the training ops"
+    );
+    let html = read("manual/out/manual.html");
+    let rows = html.matches("class=\"op-name\"").count();
+    assert_eq!(
+        rows, count,
+        "generated manual register must render every mnemonic (regenerate the press)"
+    );
+    assert!(
+        !html.contains("One hundred and one"),
+        "generated manual must not carry the old 101-mnemonic deck"
+    );
+    assert!(
+        !html.contains("106 entries") && !html.contains("106 names"),
+        "generated manual must not carry a stale 106 count"
+    );
 }

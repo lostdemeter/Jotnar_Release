@@ -7,7 +7,10 @@ use crate::ir::Config;
 use crate::lattice::{self, BIAS, NLVL};
 use crate::value::{Arg, Triple, Value};
 
-use super::{arg_f64, arg_f64_array, arg_i64, arg_triple, beta, scales, triple_binop, triple_map, triple_where};
+use super::{
+    arg_f64, arg_f64_array, arg_i64, arg_triple, beta, scales, triple_binop, triple_map,
+    triple_where,
+};
 
 pub fn tmul(a: &Triple, b: &Triple) -> Result<Triple> {
     triple_binop(a, b, "MUL", |as_, ae, az, bs, be, bz| {
@@ -249,7 +252,6 @@ pub fn op_addc(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
     Ok(vec![Value::Triple(binop_fixed(a, &bf, m, m, "add")?)])
 }
 
-
 /// Broadcast two float arrays (scalar or equal shapes) and apply `f`.
 fn f_binop(
     a: &ArrayD<f64>,
@@ -258,17 +260,28 @@ fn f_binop(
     f: impl Fn(f64, f64) -> f64,
 ) -> Result<ArrayD<f64>> {
     let (sa, sb) = (a.shape().to_vec(), b.shape().to_vec());
-    let shape = if sa == sb { sa } else if a.len() == 1 { sb } else if b.len() == 1 { sa } else {
+    let shape = if sa == sb {
+        sa
+    } else if a.len() == 1 {
+        sb
+    } else if b.len() == 1 {
+        sa
+    } else {
         return Err(Error::runtime(format!(
             "{op}: shapes {sa:?} and {sb:?} differ (no general broadcast)"
         )));
     };
-    let av = a.broadcast(shape.clone())
+    let av = a
+        .broadcast(shape.clone())
         .ok_or_else(|| Error::runtime(format!("{op}: lhs not broadcastable")))?;
-    let bv = b.broadcast(shape.clone())
+    let bv = b
+        .broadcast(shape.clone())
         .ok_or_else(|| Error::runtime(format!("{op}: rhs not broadcastable")))?;
     let mut out = ArrayD::zeros(ndarray::IxDyn(&shape));
-    Zip::from(&mut out).and(&av).and(&bv).for_each(|o, &x, &y| *o = f(x, y));
+    Zip::from(&mut out)
+        .and(&av)
+        .and(&bv)
+        .for_each(|o, &x, &y| *o = f(x, y));
     Ok(out)
 }
 

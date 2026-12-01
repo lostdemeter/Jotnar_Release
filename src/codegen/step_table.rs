@@ -3,8 +3,8 @@
 //!
 //! The listing is the definition: every instruction becomes one `Op` record
 //! and `main` runs a bounded loop over `OPS`. This keeps the emitted `main`
-//! small. The straight-line Rust emitter is correct but emits a 2096-line
-//! `main` for the student step, which takes more than 30 minutes to compile;
+//! small. The straight-line Rust emitter is correct but emits a very large
+//! `main` for a large step listing, which can take many minutes to compile;
 //! the same graph as a table builds in seconds.
 //!
 //! Semantics are the f64 acceptance lane: forward ops use the same f64 helpers

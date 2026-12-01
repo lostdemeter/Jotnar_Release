@@ -232,7 +232,8 @@ window.PagedConfig = {{
         root.join(&out_pdf)
     };
     if let Some(parent) = abs_pdf.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
     }
     let print_script = root.join("press/print_pdf.py");
     let status = Command::new("python3")
@@ -277,8 +278,8 @@ impl Part {
 }
 
 fn load_ops(path: &Path) -> R<Vec<Op>> {
-    let text = fs::read_to_string(path)
-        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let text =
+        fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     let mut out = Vec::new();
     for (n, line) in text.lines().enumerate() {
         if line.trim().is_empty() {
@@ -587,7 +588,7 @@ fn render_block(
 }
 
 fn render_ops_table(ops: &[Op], family: &str) -> String {
-    let families = ["int", "linalg", "move", "image", "bytes"];
+    let families = ["int", "linalg", "move", "image", "bytes", "train"];
     let mut out = String::from(r#"<div class="op-register">"#);
     for fam in families {
         if family != "all" && family != fam {
@@ -624,6 +625,7 @@ fn family_title(fam: &str) -> &'static str {
         "move" => "MOVES, MASKS & SHAPES",
         "image" => "IMAGES & FIELDS",
         "bytes" => "BYTES & CONTAINERS",
+        "train" => "TRAINING & AUTOGRAD",
         _ => "MNEMONICS",
     }
 }
@@ -987,7 +989,10 @@ fn chapter_html(ch: &Chapter, part: &Part, book: &Book) -> String {
         let art = if f.art.is_empty() {
             String::new()
         } else {
-            format!(r#"<img class="opener-art" src="{}" alt="">"#, escape(&f.art))
+            format!(
+                r#"<img class="opener-art" src="{}" alt="">"#,
+                escape(&f.art)
+            )
         };
         let stamp = if f.stamp.is_empty() {
             format!("{} / {}", book.book.issue, book.book.edition)

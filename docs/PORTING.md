@@ -37,7 +37,7 @@ between the two codebases explicit so the port stays reviewable.
    `Triple`, exact compare/clip/bin helpers, and the core numpy-style ops.
    Jotnar consumes it through re-exports; image-specific substrate helpers
    are the next migration pass.
-1. **Runtime parity**: frontend + interpreter + all 106 op semantics.
+1. **Runtime parity**: frontend + interpreter + all 124 op semantics.
    The 86 historical ops are gated by `scripts/parity_ops.py` and
    `scripts/parity_programs.py`; Rust-side extensions are gated by the Rust
    reference tests.

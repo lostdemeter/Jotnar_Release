@@ -41,7 +41,7 @@ Open:
 
 - [x] `asm.py`: IMPORT, DEF/CALL, REPEAT/BREAK, parse, assemble, verify
 - [x] `asm_ops.py`: the 86 historical opcodes and signatures (the Rust
-  registry extends to 106)
+  registry extends to 124)
 - [x] `run()` / `repeat()` reference interpreter
 - [ ] `builder.py`: programmatic listing construction
 - [ ] `debugger.py`: breakpoints, watch, step, lesion

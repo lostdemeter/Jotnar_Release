@@ -3,7 +3,7 @@
 //! specialised code with no interpreter dispatch. Helpers are f32 and mirror
 //! the math that `grad.rs` gates against finite differences in f64.
 
-use crate::asm::{self, AsmOptions};
+use crate::asm;
 use crate::codegen::infer::infer_shapes;
 use crate::codegen::CompileOptions;
 use crate::error::{Error, Result};

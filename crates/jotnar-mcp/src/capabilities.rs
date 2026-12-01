@@ -54,9 +54,9 @@ pub const F64_TRIPLE_ONLY: &[&str] = &["SQUARE"];
 
 /// Ops with an explicit F64/F32 interpreter path in the current core.
 ///
-/// The training names (`ADAM`, `*_BWD`) are listed so the matrix can report
-/// them when the `train` feature is on; `lookup` still consults the registry,
-/// so they are unavailable in a default build.
+/// The training names (`ADAM`, `*_BWD`) are in the core; `lookup` consults the
+/// registry, so they are available in a default build. They are F-only; the
+/// T/T2 branches refuse them explicitly.
 pub const F64_INTERPRETER: &[&str] = &[
     "ADD",
     "ADD_BWD",
@@ -123,6 +123,30 @@ pub const F64_INTERPRETER: &[&str] = &[
     "TOPK",
     "TRANSPOSE",
     "TRANSPOSE_BWD",
+];
+
+/// The F-only training lane: 17 VJPs plus Adam. These never accept T, T2, I,
+/// U8, or Bool streams, even though the registry has a reference pattern for
+/// them.
+pub const TRAINING_OPS: &[&str] = &[
+    "ADD_BWD",
+    "SUB_BWD",
+    "MUL_BWD",
+    "GELU_BWD",
+    "SILU_BWD",
+    "RELU_BWD",
+    "MATMUL_BWD",
+    "MATMUL_BIAS_BWD",
+    "LAYERNORM_BWD",
+    "SOFTMAX_BWD",
+    "TRANSPOSE_BWD",
+    "CONCAT_BWD",
+    "SLICE_BWD",
+    "RESHAPE_BWD",
+    "CONV2D_BWD",
+    "DECONV2D_BWD",
+    "RESIZE2D_BWD",
+    "ADAM",
 ];
 
 pub const TARGETS: &[&str] = &[
@@ -416,6 +440,9 @@ pub fn lookup(op: &str, kind: KindClass, target: &str) -> Availability {
         return Availability::no(&[], format!("unknown mnemonic '{op}'"));
     }
     let target = target.trim().to_ascii_lowercase();
+    if TRAINING_OPS.contains(&op.as_str()) && kind != KindClass::F {
+        return Availability::no(&[], format!("{op} is F-only (training lane)"));
+    }
     match kind {
         KindClass::T2 => match target.as_str() {
             "interpreter" => {
@@ -701,10 +728,31 @@ mod tests {
         let sq = lookup("SQUARE", KindClass::F, "interpreter");
         assert!(!sq.available, "SQUARE must still be Triple-only");
         assert!(sq.reason.contains("Triple-only"), "{}", sq.reason);
-        // Training-step ops (VJP + Adam) are in the linked core now that the
-        // training backend is part of the language.
-        for op in ["ADAM", "MATMUL_BIAS_BWD", "GELU_BWD", "MUL_BWD"] {
-            assert!(lookup(op, KindClass::F, "interpreter").available, "{op}");
+        // Training-step ops are in the linked core. Derive the set from the
+        // registry so the matrix and the registry move together.
+        let training: Vec<&str> = jotnar::ops::registry()
+            .iter()
+            .map(|d| d.name)
+            .filter(|n| *n == "ADAM" || n.ends_with("_BWD"))
+            .collect();
+        assert_eq!(training.len(), 18, "training op count");
+        for op in training {
+            assert!(
+                lookup(op, KindClass::F, "interpreter").available,
+                "{op} must be available on F/interpreter"
+            );
+            assert!(
+                !lookup(op, KindClass::T, "interpreter").available,
+                "{op} is F-only; T must refuse"
+            );
+            assert!(
+                !lookup(op, KindClass::T2, "interpreter").available,
+                "{op} is F-only; T2 must refuse"
+            );
+            assert!(
+                !lookup(op, KindClass::I, "interpreter").available,
+                "{op} is F-only; I must refuse"
+            );
         }
         // ARGMAX is unavailable on both exact paths in this core.
         assert!(!lookup("ARGMAX", KindClass::T2, "interpreter").available);

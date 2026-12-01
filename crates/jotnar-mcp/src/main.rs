@@ -1105,8 +1105,8 @@ fn t_step(args: &Json) -> Result<Json, String> {
 }
 
 /// Emit, build, and drive the table-driven Rust realization of the step
-/// Absent the training backend, `rust-step` is a typed refusal rather than a
-/// silent fallback to the interpreter.
+/// listing. Without the MCP `train` feature this is a typed refusal rather
+/// than a silent fallback to the interpreter.
 #[cfg(not(feature = "train"))]
 fn run_rust_step(
     _step_text: &str,
@@ -1118,7 +1118,7 @@ fn run_rust_step(
     _save_dir: Option<&str>,
 ) -> Result<(Vec<f64>, Map<String, Json>), String> {
     Err(
-        "step: target 'rust-step' needs the training backend (feature `train`, not in this build); use target=interpreter"
+        "step: target 'rust-step' needs the MCP `train` feature (this server was built without it); use target=interpreter or rebuild with --features train"
             .to_string(),
     )
 }
@@ -1345,14 +1345,8 @@ fn t_run_values(args: &Json) -> Result<Json, String> {
     }))
 }
 
-#[cfg(feature = "train")]
 fn is_frame(t: Target) -> bool {
     t == Target::Frame
-}
-
-#[cfg(not(feature = "train"))]
-fn is_frame(_t: Target) -> bool {
-    false
 }
 
 fn t_emit(args: &Json) -> Result<Json, String> {
@@ -1582,7 +1576,7 @@ fn tool_defs() -> Json {
                     "payload": {"type": "object"},
                     "payload_path": {"type": "string"},
                     "outputs": {"type": "array", "items": {"type": "string"}},
-                    "target": {"type": "string", "enum": ["c", "nonfpu", "cuda", "hip", "rust", "vulkan", "frame"], "description": "Lowering target. 'frame' requires the 'train' feature and a core with the Frame target; without both it refuses by name."},
+                    "target": {"type": "string", "enum": ["c", "nonfpu", "cuda", "hip", "rust", "rust-step", "vulkan", "frame"], "description": "Lowering target. 'rust-step' emits the table-driven step realization; 'frame' reuses the Rust emitter with the f32 acceptance profile."},
                     "out": {"type": "string"},
                     "include_source": {"type": "boolean"},
                     "fp16": {"type": "boolean"}
@@ -1812,7 +1806,7 @@ fn tool_defs() -> Json {
                     "steps": {"type": "integer", "description": "Optimizer steps (default 1)."},
                     "lr": {"type": "number", "description": "Learning rate (default 2e-4)."},
                     "loss": {"type": "string", "description": "Loss stream (default L)."},
-                    "target": {"type": "string", "enum": ["interpreter", "rust-step"], "description": "Executor: the interpreter (default, the oracle) or the table-driven Rust realization (requires the 'train' feature and a core with the RustStep target; refuses by name otherwise)."},
+                    "target": {"type": "string", "enum": ["interpreter", "rust-step"], "description": "Executor: the interpreter (default, the oracle) or the table-driven Rust realization (requires the MCP `train` feature at runtime; refuses by name otherwise)."},
                     "params": {"type": "array", "items": {"type": "string"}, "description": "Trainable streams; defaults to CONFIG train in the step listing."},
                     "save_dir": {"type": "string", "description": "Optional directory for final P_*.f32 files."},
                     "out": {"type": "string", "description": "Optional path for run.json."}

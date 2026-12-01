@@ -106,19 +106,19 @@ IREDUCE_SUM	1	1	I:* -> I:SCALAR	int	Exact sum of every element of an integer str
 LINEAR_ATTN	14	1	$A,$A,$A,$A,$A,$A,$A,$A,$A,$A,$A,$A,F:SCALAR,F:SCALAR -> $A	linalg	Per-head normalized-key linear attention with a positive feature MLP; O(N) memory.
 ADD_BWD	1	2	$A -> $A, $A	train	VJP of ADD: dA = d, dB = d. F only; acceptance lane.
 SUB_BWD	1	2	$A -> $A, $A	train	VJP of SUB: dA = d, dB = -d. F only; acceptance lane.
-MUL_BWD	3	2	$A,$A,$A -> $A,$A	train	VJP of MUL: dA = d*B, dB = d*A. F only; acceptance lane.
-GELU_BWD	2	1	$A,$A -> $A	train	VJP of GELU from the input and the upstream gradient. F only.
-SILU_BWD	2	1	$A,$A -> $A	train	VJP of SILU from the input and the upstream gradient. F only.
-RELU_BWD	2	1	$A,$A -> $A	train	VJP of RELU: d * (x > 0). F only.
-MATMUL_BWD	3	2	$A,$A,$A -> $A,$A	train	VJP of MATMUL: dA = d*B^T, dB = A^T*d. F only.
-MATMUL_BIAS_BWD	4	3	$A,$A,$A,$A -> $A,$A,$A	train	VJP of MATMUL_BIAS: dA, dB, dbias. F only.
-LAYERNORM_BWD	3	3	$A,$A,$A -> $A,$A,$A	train	VJP of LAYERNORM: dx, dweight, dbias. F only.
-SOFTMAX_BWD	2	1	$A,$A -> $A	train	VJP of SOFTMAX from its output and the upstream gradient. F only.
-TRANSPOSE_BWD	1	1	$A -> $A	train	VJP of TRANSPOSE: transpose the upstream gradient. F only.
-CONCAT_BWD	4	2	$A,$A,$A,$A -> $A,$A	train	VJP of CONCAT: split the gradient at the concat axis. F only.
-SLICE_BWD	5	1	$A,$A,$A,$A,$A -> $A	train	VJP of SLICE: scatter the gradient into a zero base. F only.
-RESHAPE_BWD	2	1	$A,$A -> $A	train	VJP of RESHAPE: restore the input shape. F only.
-CONV2D_BWD	5	3	$A,$A,$A,$A,$A -> $A,$A,$A	train	VJP of CONV2D: dinput, dweight, dbias. F only.
-DECONV2D_BWD	5	3	$A,$A,$A,$A,$A -> $A,$A,$A	train	VJP of DECONV2D: dinput, dweight, dbias. F only.
-RESIZE2D_BWD	5	1	$A,$A,$A,$A,$A -> $A	train	VJP of RESIZE2D: adjoint of the resize weights. F only.
-ADAM	8	3	$A,$A,$A,$A,$A,$A,$A,$A -> $A,$A,$A	train	Adam: P_NEW, M_NEW, V_NEW = ADAM(P, G, M, V, STEP, LR, B1, B2). F only.
+MUL_BWD	3	2	$A, $A, $A -> $A, $A	train	VJP of MUL: dA = d*B, dB = d*A. F only; acceptance lane.
+GELU_BWD	2	1	$A, $A -> $A	train	VJP of GELU from the input and the upstream gradient. F only.
+SILU_BWD	2	1	$A, $A -> $A	train	VJP of SILU from the input and the upstream gradient. F only.
+RELU_BWD	2	1	$A, $A -> $A	train	VJP of RELU: d * (x > 0). F only.
+MATMUL_BWD	3	2	*, *, * -> *, *	train	VJP of MATMUL: dA = d*B^T, dB = A^T*d. F only.
+MATMUL_BIAS_BWD	4	3	*, *, *, * -> *, *, *	train	VJP of MATMUL_BIAS: dA, dB, dbias. F only.
+LAYERNORM_BWD	3	3	$X, $W, $X -> $X, $W, $W	train	VJP of LAYERNORM: dx, dweight, dbias. F only.
+SOFTMAX_BWD	2	1	$A, $A -> $A	train	VJP of SOFTMAX from its output and the upstream gradient. F only.
+TRANSPOSE_BWD	1	1	$A -> $A^T	train	VJP of TRANSPOSE: transpose the upstream gradient. F only.
+CONCAT_BWD	4	2	$A, $B, $D, F:SCALAR -> $A, $B	train	VJP of CONCAT: split the gradient at the concat axis. F only.
+SLICE_BWD	5	1	$A, $B, F:SCALAR, F:SCALAR, F:SCALAR -> $A	train	VJP of SLICE: scatter the gradient into a zero base. F only.
+RESHAPE_BWD	2	1	$A, $B -> $A	train	VJP of RESHAPE: restore the input shape. F only.
+CONV2D_BWD	5	3	*, *, *, F:SCALAR, F:SCALAR -> *, *, *	train	VJP of CONV2D: dinput, dweight, dbias. F only.
+DECONV2D_BWD	5	3	*, *, *, F:SCALAR, F:SCALAR -> *, *, *	train	VJP of DECONV2D: dinput, dweight, dbias. F only.
+RESIZE2D_BWD	5	1	*, *, F:SCALAR, F:SCALAR, F:SCALAR -> *	train	VJP of RESIZE2D: adjoint of the resize weights. F only.
+ADAM	8	3	*, *, *, *, *, *, *, * -> *, *, *	train	Adam: P_NEW, M_NEW, V_NEW = ADAM(P, G, M, V, STEP, LR, B1, B2). F only.

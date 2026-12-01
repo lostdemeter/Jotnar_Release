@@ -54,10 +54,6 @@ fn erf_approx(x: f64) -> f64 {
     s * y
 }
 
-fn gelu(x: f64) -> f64 {
-    0.5 * x * (1.0 + erf_approx(x / std::f64::consts::SQRT_2))
-}
-
 fn gelu_grad(x: f64) -> f64 {
     let cdf = 0.5 * (1.0 + erf_approx(x / std::f64::consts::SQRT_2));
     let pdf = (-0.5 * x * x).exp() / (2.0 * std::f64::consts::PI).sqrt();
@@ -271,7 +267,7 @@ pub(crate) fn vjp(
                 .get(2)
                 .and_then(|a| a.parse().ok())
                 .ok_or_else(|| Error::runtime("grad: CONCAT needs a literal axis"))?;
-            let (a, b) = (&x[0], &x[1]);
+            let a = &x[0];
             if a.ndim() == 1 {
                 let na = a.len();
                 let da = dout.slice(ndarray::s![..na]).to_owned().into_dyn();
@@ -460,7 +456,7 @@ pub(crate) fn vjp(
         "RESHAPE2" | "RESHAPE3" => {
             let dx = dout
                 .clone()
-                .into_shape(x[0].raw_dim())
+                .into_shape_with_order(x[0].raw_dim())
                 .map_err(|e| Error::runtime(format!("grad: {mn}: {e}")))?;
             Ok(vec![d(dx)])
         }

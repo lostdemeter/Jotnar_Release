@@ -162,23 +162,31 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
             // Training-step VJP/Adam ops: outputs mirror their forward operands.
             "ADD_BWD" | "SUB_BWD" => {
                 let d = get(&streams, a(0))?.clone();
-                for out in &ins.outs { streams.insert(out.clone(), d.clone()); }
+                for out in &ins.outs {
+                    streams.insert(out.clone(), d.clone());
+                }
             }
             "MUL_BWD" => {
                 let x = get(&streams, a(0))?.clone();
                 let y = get(&streams, a(1))?.clone();
-                if ins.outs.len() != 2 { return Err(Error::asm(format!("{where_}: MUL_BWD needs 2 outs"))); }
+                if ins.outs.len() != 2 {
+                    return Err(Error::asm(format!("{where_}: MUL_BWD needs 2 outs")));
+                }
                 streams.insert(ins.outs[0].clone(), x);
                 streams.insert(ins.outs[1].clone(), y);
             }
             "GELU_BWD" | "SILU_BWD" | "RELU_BWD" => {
                 let x = get(&streams, a(0))?.clone();
-                for out in &ins.outs { streams.insert(out.clone(), x.clone()); }
+                for out in &ins.outs {
+                    streams.insert(out.clone(), x.clone());
+                }
             }
             "MATMUL_BWD" => {
                 let x = get(&streams, a(0))?.clone();
                 let y = get(&streams, a(1))?.clone();
-                if ins.outs.len() != 2 { return Err(Error::asm(format!("{where_}: MATMUL_BWD needs 2 outs"))); }
+                if ins.outs.len() != 2 {
+                    return Err(Error::asm(format!("{where_}: MATMUL_BWD needs 2 outs")));
+                }
                 streams.insert(ins.outs[0].clone(), x);
                 streams.insert(ins.outs[1].clone(), y);
             }
@@ -186,7 +194,11 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                 let x = get(&streams, a(0))?.clone();
                 let y = get(&streams, a(1))?.clone();
                 let bias = get(&streams, a(2))?.clone();
-                if ins.outs.len() != 3 { return Err(Error::asm(format!("{where_}: MATMUL_BIAS_BWD needs 3 outs"))); }
+                if ins.outs.len() != 3 {
+                    return Err(Error::asm(format!(
+                        "{where_}: MATMUL_BIAS_BWD needs 3 outs"
+                    )));
+                }
                 streams.insert(ins.outs[0].clone(), x);
                 streams.insert(ins.outs[1].clone(), y);
                 streams.insert(ins.outs[2].clone(), bias);
@@ -194,45 +206,64 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
             "LAYERNORM_BWD" => {
                 let x = get(&streams, a(0))?.clone();
                 let w = get(&streams, a(1))?.clone();
-                if ins.outs.len() != 3 { return Err(Error::asm(format!("{where_}: LAYERNORM_BWD needs 3 outs"))); }
+                if ins.outs.len() != 3 {
+                    return Err(Error::asm(format!("{where_}: LAYERNORM_BWD needs 3 outs")));
+                }
                 streams.insert(ins.outs[0].clone(), x);
                 streams.insert(ins.outs[1].clone(), w.clone());
                 streams.insert(ins.outs[2].clone(), w);
             }
             "SOFTMAX_BWD" => {
                 let y = get(&streams, a(0))?.clone();
-                for out in &ins.outs { streams.insert(out.clone(), y.clone()); }
+                for out in &ins.outs {
+                    streams.insert(out.clone(), y.clone());
+                }
             }
             "TRANSPOSE_BWD" => {
                 let d = get(&streams, a(0))?.clone();
                 let mut shape = d.shape.clone();
-                if shape.len() == 2 { shape.reverse(); }
-                let info = StreamInfo { kind: d.kind, shape };
-                for out in &ins.outs { streams.insert(out.clone(), info.clone()); }
+                if shape.len() == 2 {
+                    shape.reverse();
+                }
+                let info = StreamInfo {
+                    kind: d.kind,
+                    shape,
+                };
+                for out in &ins.outs {
+                    streams.insert(out.clone(), info.clone());
+                }
             }
             "CONCAT_BWD" => {
                 let x = get(&streams, a(0))?.clone();
                 let y = get(&streams, a(1))?.clone();
-                if ins.outs.len() != 2 { return Err(Error::asm(format!("{where_}: CONCAT_BWD needs 2 outs"))); }
+                if ins.outs.len() != 2 {
+                    return Err(Error::asm(format!("{where_}: CONCAT_BWD needs 2 outs")));
+                }
                 streams.insert(ins.outs[0].clone(), x);
                 streams.insert(ins.outs[1].clone(), y);
             }
             "SLICE_BWD" | "RESHAPE_BWD" | "RESIZE2D_BWD" => {
                 let x = get(&streams, a(0))?.clone();
-                for out in &ins.outs { streams.insert(out.clone(), x.clone()); }
+                for out in &ins.outs {
+                    streams.insert(out.clone(), x.clone());
+                }
             }
             "CONV2D_BWD" | "DECONV2D_BWD" => {
                 let x = get(&streams, a(0))?.clone();
                 let w = get(&streams, a(1))?.clone();
                 let cout = w.shape.first().copied().unwrap_or(None);
-                if ins.outs.len() != 3 { return Err(Error::asm(format!("{where_}: conv backward needs 3 outs"))); }
+                if ins.outs.len() != 3 {
+                    return Err(Error::asm(format!("{where_}: conv backward needs 3 outs")));
+                }
                 streams.insert(ins.outs[0].clone(), x);
                 streams.insert(ins.outs[1].clone(), w);
                 streams.insert(ins.outs[2].clone(), StreamInfo::f(vec![cout]));
             }
             "ADAM" => {
                 let p = get(&streams, a(0))?.clone();
-                for out in &ins.outs { streams.insert(out.clone(), p.clone()); }
+                for out in &ins.outs {
+                    streams.insert(out.clone(), p.clone());
+                }
             }
             "GATHER" => {
                 let t = get(&streams, a(0))?;
@@ -860,7 +891,11 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                 let y = get(&streams, a(1))?;
                 let b = get(&streams, a(2))?;
                 let r = get(&streams, a(3))?;
-                if x.kind != CKind::F || y.kind != CKind::F || b.kind != CKind::F || r.kind != CKind::F {
+                if x.kind != CKind::F
+                    || y.kind != CKind::F
+                    || b.kind != CKind::F
+                    || r.kind != CKind::F
+                {
                     return Err(Error::unimplemented(format!(
                         "{where_}: MATMUL_BIAS_RESIDUAL needs F inputs"
                     )));
@@ -904,7 +939,9 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                         "{where_}: MATMUL_BIAS_GELU needs static 2D shapes"
                     )));
                 };
-                if x.shape.len() != 2 || y.shape.len() != 2 || y.shape[0] != Some(k)
+                if x.shape.len() != 2
+                    || y.shape.len() != 2
+                    || y.shape[0] != Some(k)
                     || b.elems() != Some(n)
                 {
                     return Err(Error::asm(format!(
@@ -1068,9 +1105,15 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                 let lnk_b = get(&streams, a(10))?;
                 let temp = get(&streams, a(11))?;
                 for (name, s) in [
-                    ("W1", w1), ("B1", b1), ("W2", w2), ("B2", b2),
-                    ("LNQ_W", lnq_w), ("LNQ_B", lnq_b),
-                    ("LNK_W", lnk_w), ("LNK_B", lnk_b), ("TEMP", temp),
+                    ("W1", w1),
+                    ("B1", b1),
+                    ("W2", w2),
+                    ("B2", b2),
+                    ("LNQ_W", lnq_w),
+                    ("LNQ_B", lnq_b),
+                    ("LNK_W", lnk_w),
+                    ("LNK_B", lnk_b),
+                    ("TEMP", temp),
                 ] {
                     if s.kind != CKind::F {
                         return Err(Error::asm(format!(
@@ -1091,9 +1134,8 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                         "{where_}: LINEAR_ATTN W2 must be (hid,m)"
                     )));
                 }
-                let m = w2.shape[1].ok_or_else(|| {
-                    Error::asm(format!("{where_}: LINEAR_ATTN W2 needs baked m"))
-                })?;
+                let m = w2.shape[1]
+                    .ok_or_else(|| Error::asm(format!("{where_}: LINEAR_ATTN W2 needs baked m")))?;
                 if b1.shape != vec![Some(hid)]
                     || b2.shape != vec![Some(m)]
                     || lnq_w.shape != vec![Some(dh as usize)]
@@ -1209,7 +1251,7 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                         "{where_}: PERMUTE3 needs T 3D"
                     )));
                 }
-                let mut perm: Vec<usize> = (1..=3)
+                let perm: Vec<usize> = (1..=3)
                     .map(|i| int_lit(a(i), &format!("{where_} perm")).map(|v| v as usize))
                     .collect::<Result<_>>()?;
                 let mut sorted = perm.clone();
@@ -1654,10 +1696,7 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                     )));
                 }
                 if x.shape.len() == 2 && y.shape.len() == 2 && ax == Some(1) {
-                    if x.shape[0] != y.shape[0]
-                        || x.shape[1].is_none()
-                        || y.shape[1].is_none()
-                    {
+                    if x.shape[0] != y.shape[0] || x.shape[1].is_none() || y.shape[1].is_none() {
                         return Err(Error::unimplemented(format!(
                             "{where_}: 2D CONCAT needs same rows and baked widths"
                         )));

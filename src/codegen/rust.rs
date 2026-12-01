@@ -582,8 +582,9 @@ pub fn compile_rust(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     // Explicit acceptance mode. The default Rust realization is f64; a
     // listing opts into the less accurate f32 path with `CONFIG accept f32`.
     // The non-FPU/T2 targets remain the exact verification path.
-    // `--target frame` is sugar for the f32 acceptance realization on the
-    // Steam Frame: same IR, same declared acceptance, NEON + threads.
+    // `--target frame` is sugar for the f32 acceptance realization on a
+    // host-defined frame profile: same IR, same declared acceptance, NEON +
+    // threads.
     let frame = opts.target == super::Target::Frame;
     let accept_f32 = match bound.config.get("accept") {
         None => frame,
@@ -625,15 +626,15 @@ pub fn compile_rust(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     } else {
         HELPERS.to_string()
     };
-    let io_helpers = if accept_f32 { IO_HELPERS_F32 } else { IO_HELPERS };
+    let io_helpers = if accept_f32 {
+        IO_HELPERS_F32
+    } else {
+        IO_HELPERS
+    };
     let profile = match bound.config.get("profile") {
         None => false,
         Some("1") | Some("true") => true,
-        Some(other) => {
-            return Err(Error::asm(format!(
-                "CONFIG profile '{other}': use 1/true"
-            )))
-        }
+        Some(other) => return Err(Error::asm(format!("CONFIG profile '{other}': use 1/true"))),
     };
 
     // Load body: reads raw argv files (F as f64 or the explicit f32
@@ -739,10 +740,7 @@ pub fn compile_rust(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
                 let stmt = pattern_rust(&ins.mn, &ins.outs, &ins.args, &streams, &bound.config)?;
                 if profile {
                     let out = ins.outs.first().cloned().unwrap_or_default();
-                    let prof = format!(
-                        "jotnar-prof,{},{},{},",
-                        ins.line, ins.mn, out
-                    );
+                    let prof = format!("jotnar-prof,{},{},{},", ins.line, ins.mn, out);
                     ops.push(format!(
                         "    /* L{}: {} */\n    let __pt_{} = std::time::Instant::now();\n    {}\n    eprintln!(\"{}{{:.9}}\", __pt_{}.elapsed().as_secs_f64());",
                         ins.line,
@@ -774,7 +772,7 @@ pub fn compile_rust(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
         }
     }
 
-    let mut normal_ops = |body: &mut Vec<String>| {
+    let normal_ops = |body: &mut Vec<String>| {
         body.extend(ops.iter().cloned());
         for o in &outputs {
             let kind = streams.get(o).map(|s| s.kind).unwrap_or(CKind::F);
@@ -1001,7 +999,7 @@ fn matmul_f32_neon(a: &[f32], b: &[f32], m: usize, k: usize, n: usize) -> Vec<f3
 // NEON conv2d/softmax for the same f32 acceptance mode. 8 output channels per
 // pass reuse each input vector 8x; softmax uses a vector exp (degree-6 Horner
 // over 2^n scaling). Both are differential-tested against the scalar helpers
-// on the Frame (worst conv 7.4e-6, softmax 1.5e-8).
+// in the frame profile's f32 acceptance lane.
 const NEON_CONV_F32: &str = r#"
 #[cfg(target_arch = "aarch64")]
 #[inline]
@@ -1449,8 +1447,14 @@ fn pattern_rust(
             let (a, b, bias) = (args[0].as_str(), args[1].as_str(), args[2].as_str());
             let ash = get(a)?.shape.clone();
             let bsh = get(b)?.shape.clone();
-            let (Some(m), Some(k), Some(n)) = (ash.first().copied().flatten(), ash.get(1).copied().flatten(), bsh.get(1).copied().flatten()) else {
-                return Err(Error::unimplemented("Rust backend: dynamic dim in MATMUL_BIAS"));
+            let (Some(m), Some(k), Some(n)) = (
+                ash.first().copied().flatten(),
+                ash.get(1).copied().flatten(),
+                bsh.get(1).copied().flatten(),
+            ) else {
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic dim in MATMUL_BIAS",
+                ));
             };
             Ok(format!("{o} = matmul(&{a}, &{b}, {m}, {k}, {n}); for i in 0..{m} {{ for j in 0..{n} {{ {o}[i * {n} + j] += {bias}[j]; }} }}"))
         }
@@ -1723,8 +1727,7 @@ fn pattern_rust(
                 .parse::<i64>()
                 .map_err(|_| Error::unimplemented("Rust backend: CONCAT axis"))?;
             if ash.len() == 2 && bsh.len() == 2 && axis == 0 {
-                let (Some(ra), Some(wa), Some(rb), Some(wb)) =
-                    (ash[0], ash[1], bsh[0], bsh[1])
+                let (Some(ra), Some(wa), Some(rb), Some(wb)) = (ash[0], ash[1], bsh[0], bsh[1])
                 else {
                     return Err(Error::unimplemented("Rust backend: dynamic dim in CONCAT"));
                 };
@@ -1750,8 +1753,7 @@ fn pattern_rust(
                     da + db,
                 ))
             } else if ash.len() == 3 && bsh.len() == 3 && axis == 2 {
-                let (Some(h), Some(w), Some(ca), Some(cb)) =
-                    (ash[0], ash[1], ash[2], bsh[2])
+                let (Some(h), Some(w), Some(ca), Some(cb)) = (ash[0], ash[1], ash[2], bsh[2])
                 else {
                     return Err(Error::unimplemented("Rust backend: dynamic dim in CONCAT"));
                 };
@@ -1783,12 +1785,16 @@ fn pattern_rust(
         "SUB_BWD" => {
             let d = args[0].as_str();
             let (o0, o1) = (outs[0].as_str(), outs[1].as_str());
-            Ok(format!("{o0} = {d}.clone(); {o1} = {d}.iter().map(|&x| -x).collect();"))
+            Ok(format!(
+                "{o0} = {d}.clone(); {o1} = {d}.iter().map(|&x| -x).collect();"
+            ))
         }
         "MUL_BWD" => {
             let (a, b, d) = (args[0].as_str(), args[1].as_str(), args[2].as_str());
             let (o0, o1) = (outs[0].as_str(), outs[1].as_str());
-            Ok(format!("let (da, db) = mul_bwd(&{a}, &{b}, &{d}); {o0} = da; {o1} = db;"))
+            Ok(format!(
+                "let (da, db) = mul_bwd(&{a}, &{b}, &{d}); {o0} = da; {o1} = db;"
+            ))
         }
         "GELU_BWD" => {
             let (x, d) = (args[0].as_str(), args[1].as_str());
@@ -1804,18 +1810,39 @@ fn pattern_rust(
         }
         "MATMUL_BWD" => {
             let (a, b, d) = (args[0].as_str(), args[1].as_str(), args[2].as_str());
-            let ash = get(a)?.shape.clone(); let bsh = get(b)?.shape.clone();
-            let (Some(m), Some(k), Some(n)) = (ash.first().copied().flatten(), ash.get(1).copied().flatten(), bsh.get(1).copied().flatten()) else {
-                return Err(Error::unimplemented("Rust backend: dynamic dim in MATMUL_BWD"));
+            let ash = get(a)?.shape.clone();
+            let bsh = get(b)?.shape.clone();
+            let (Some(m), Some(k), Some(n)) = (
+                ash.first().copied().flatten(),
+                ash.get(1).copied().flatten(),
+                bsh.get(1).copied().flatten(),
+            ) else {
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic dim in MATMUL_BWD",
+                ));
             };
             let (o0, o1) = (outs[0].as_str(), outs[1].as_str());
-            Ok(format!("let (da, db) = mm_bwd(&{a}, &{b}, &{d}, {m}, {k}, {n}); {o0} = da; {o1} = db;"))
+            Ok(format!(
+                "let (da, db) = mm_bwd(&{a}, &{b}, &{d}, {m}, {k}, {n}); {o0} = da; {o1} = db;"
+            ))
         }
         "MATMUL_BIAS_BWD" => {
-            let (a, b, bias, d) = (args[0].as_str(), args[1].as_str(), args[2].as_str(), args[3].as_str());
-            let ash = get(a)?.shape.clone(); let bsh = get(b)?.shape.clone();
-            let (Some(m), Some(k), Some(n)) = (ash.first().copied().flatten(), ash.get(1).copied().flatten(), bsh.get(1).copied().flatten()) else {
-                return Err(Error::unimplemented("Rust backend: dynamic dim in MATMUL_BIAS_BWD"));
+            let (a, b, bias, d) = (
+                args[0].as_str(),
+                args[1].as_str(),
+                args[2].as_str(),
+                args[3].as_str(),
+            );
+            let ash = get(a)?.shape.clone();
+            let bsh = get(b)?.shape.clone();
+            let (Some(m), Some(k), Some(n)) = (
+                ash.first().copied().flatten(),
+                ash.get(1).copied().flatten(),
+                bsh.get(1).copied().flatten(),
+            ) else {
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic dim in MATMUL_BIAS_BWD",
+                ));
             };
             let (o0, o1, o2) = (outs[0].as_str(), outs[1].as_str(), outs[2].as_str());
             let _ = bias;
@@ -1824,94 +1851,195 @@ fn pattern_rust(
         "LAYERNORM_BWD" => {
             let (x, w, d) = (args[0].as_str(), args[1].as_str(), args[2].as_str());
             let sh = get(x)?.shape.clone();
-            let (Some(rows), Some(cols)) = (sh.first().copied().flatten(), sh.get(1).copied().flatten()) else {
-                return Err(Error::unimplemented("Rust backend: dynamic dim in LAYERNORM_BWD"));
+            let (Some(rows), Some(cols)) =
+                (sh.first().copied().flatten(), sh.get(1).copied().flatten())
+            else {
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic dim in LAYERNORM_BWD",
+                ));
             };
-            let eps = config.get_f64("eps_ln").ok_or_else(|| Error::asm("Rust LAYERNORM_BWD needs CONFIG eps_ln"))?;
+            let eps = config
+                .get_f64("eps_ln")
+                .ok_or_else(|| Error::asm("Rust LAYERNORM_BWD needs CONFIG eps_ln"))?;
             let (o0, o1, o2) = (outs[0].as_str(), outs[1].as_str(), outs[2].as_str());
             Ok(format!("let (dx, dw, db) = ln_bwd(&{x}, &{w}, &{d}, {rows}, {cols}, {eps:?}); {o0} = dx; {o1} = dw; {o2} = db;"))
         }
         "SOFTMAX_BWD" => {
             let (y, d) = (args[0].as_str(), args[1].as_str());
             let sh = get(y)?.shape.clone();
-            let (Some(rows), Some(cols)) = (sh.first().copied().flatten(), sh.get(1).copied().flatten()) else {
-                return Err(Error::unimplemented("Rust backend: dynamic dim in SOFTMAX_BWD"));
+            let (Some(rows), Some(cols)) =
+                (sh.first().copied().flatten(), sh.get(1).copied().flatten())
+            else {
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic dim in SOFTMAX_BWD",
+                ));
             };
             Ok(format!("{o} = sm_bwd(&{y}, &{d}, {rows}, {cols});"))
         }
         "TRANSPOSE_BWD" => {
             let d = args[0].as_str();
             let sh = get(d)?.shape.clone();
-            let (Some(r), Some(c)) = (sh.first().copied().flatten(), sh.get(1).copied().flatten()) else {
-                return Err(Error::unimplemented("Rust backend: dynamic dim in TRANSPOSE_BWD"));
+            let (Some(r), Some(c)) = (sh.first().copied().flatten(), sh.get(1).copied().flatten())
+            else {
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic dim in TRANSPOSE_BWD",
+                ));
             };
             Ok(format!("{o} = transpose2(&{d}, {r}, {c});"))
         }
         "CONCAT_BWD" => {
             let (a, b, d) = (args[0].as_str(), args[1].as_str(), args[2].as_str());
-            let axis: i64 = args[3].parse().map_err(|_| Error::unimplemented("Rust backend: CONCAT_BWD axis"))?;
-            let ash = get(a)?.shape.clone(); let bsh = get(b)?.shape.clone();
-            let (ra, ca) = if ash.len() == 1 { (Some(1), ash[0]) } else { (ash[0], ash[1]) };
-            let (rb, cb) = if bsh.len() == 1 { (Some(1), bsh[0]) } else { (bsh[0], bsh[1]) };
+            let axis: i64 = args[3]
+                .parse()
+                .map_err(|_| Error::unimplemented("Rust backend: CONCAT_BWD axis"))?;
+            let ash = get(a)?.shape.clone();
+            let bsh = get(b)?.shape.clone();
+            let (ra, ca) = if ash.len() == 1 {
+                (Some(1), ash[0])
+            } else {
+                (ash[0], ash[1])
+            };
+            let (rb, cb) = if bsh.len() == 1 {
+                (Some(1), bsh[0])
+            } else {
+                (bsh[0], bsh[1])
+            };
             let (Some(ra), Some(ca), Some(rb), Some(cb)) = (ra, ca, rb, cb) else {
-                return Err(Error::unimplemented("Rust backend: dynamic dim in CONCAT_BWD"));
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic dim in CONCAT_BWD",
+                ));
             };
             let (o0, o1) = (outs[0].as_str(), outs[1].as_str());
             Ok(format!("let (da, db) = cat_bwd(&{d}, {ra}, {ca}, {rb}, {cb}, {axis}); {o0} = da; {o1} = db;"))
         }
         "SLICE_BWD" => {
             let (x, d) = (args[0].as_str(), args[1].as_str());
-            let axis: i64 = args[2].parse().map_err(|_| Error::unimplemented("Rust backend: SLICE_BWD axis"))?;
-            let start: i64 = args[3].parse().map_err(|_| Error::unimplemented("Rust backend: SLICE_BWD start"))?;
-            let end: i64 = args[4].parse().map_err(|_| Error::unimplemented("Rust backend: SLICE_BWD end"))?;
+            let axis: i64 = args[2]
+                .parse()
+                .map_err(|_| Error::unimplemented("Rust backend: SLICE_BWD axis"))?;
+            let start: i64 = args[3]
+                .parse()
+                .map_err(|_| Error::unimplemented("Rust backend: SLICE_BWD start"))?;
+            let end: i64 = args[4]
+                .parse()
+                .map_err(|_| Error::unimplemented("Rust backend: SLICE_BWD end"))?;
             let sh = get(x)?.shape.clone();
-            let (ra, ca) = if sh.len() == 1 { (Some(1), sh[0]) } else { (sh[0], sh[1]) };
-            let (Some(ra), Some(ca)) = (ra, ca) else {
-                return Err(Error::unimplemented("Rust backend: dynamic dim in SLICE_BWD"));
+            let (ra, ca) = if sh.len() == 1 {
+                (Some(1), sh[0])
+            } else {
+                (sh[0], sh[1])
             };
-            Ok(format!("{o} = slice_bwd(&{d}, {axis}, {start}, {end}, {ra}, {ca});"))
+            let (Some(ra), Some(ca)) = (ra, ca) else {
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic dim in SLICE_BWD",
+                ));
+            };
+            Ok(format!(
+                "{o} = slice_bwd(&{d}, {axis}, {start}, {end}, {ra}, {ca});"
+            ))
         }
         "RESHAPE_BWD" => {
-            let x = args[0].as_str(); let d = args[1].as_str();
+            let x = args[0].as_str();
+            let d = args[1].as_str();
             let n = elems(x)?;
             Ok(format!("{o} = {d}[..{n}].to_vec();"))
         }
         "CONV2D_BWD" => {
             let (x, w, d) = (args[0].as_str(), args[1].as_str(), args[2].as_str());
-            let stride: i64 = args[3].parse().map_err(|_| Error::unimplemented("Rust backend: CONV2D_BWD stride"))?;
-            let pad: i64 = args[4].parse().map_err(|_| Error::unimplemented("Rust backend: CONV2D_BWD pad"))?;
-            let xsh = get(x)?.shape.clone(); let wsh = get(w)?.shape.clone(); let dsh = get(d)?.shape.clone();
-            let (Some(h), Some(ww), Some(cin)) = (xsh[0], xsh[1], xsh[2]) else { return Err(Error::unimplemented("Rust backend: dynamic CONV2D_BWD input")); };
-            let (Some(cout), Some(kh), Some(kw)) = (wsh[0], wsh[1], wsh[2]) else { return Err(Error::unimplemented("Rust backend: dynamic CONV2D_BWD weight")); };
-            let (Some(ho), Some(wo)) = (dsh[0], dsh[1]) else { return Err(Error::unimplemented("Rust backend: dynamic CONV2D_BWD dout")); };
+            let stride: i64 = args[3]
+                .parse()
+                .map_err(|_| Error::unimplemented("Rust backend: CONV2D_BWD stride"))?;
+            let pad: i64 = args[4]
+                .parse()
+                .map_err(|_| Error::unimplemented("Rust backend: CONV2D_BWD pad"))?;
+            let xsh = get(x)?.shape.clone();
+            let wsh = get(w)?.shape.clone();
+            let dsh = get(d)?.shape.clone();
+            let (Some(h), Some(ww), Some(cin)) = (xsh[0], xsh[1], xsh[2]) else {
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic CONV2D_BWD input",
+                ));
+            };
+            let (Some(cout), Some(kh), Some(kw)) = (wsh[0], wsh[1], wsh[2]) else {
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic CONV2D_BWD weight",
+                ));
+            };
+            let (Some(ho), Some(wo)) = (dsh[0], dsh[1]) else {
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic CONV2D_BWD dout",
+                ));
+            };
             let (o0, o1, o2) = (outs[0].as_str(), outs[1].as_str(), outs[2].as_str());
             Ok(format!("let (dx, dw, db) = conv2d_bwd(&{x}, &{w}, &{d}, {h}, {ww}, {cin}, {cout}, {kh}, {kw}, {ho}, {wo}, {stride}, {pad}); {o0} = dx; {o1} = dw; {o2} = db;"))
         }
         "DECONV2D_BWD" => {
             let (x, w, d) = (args[0].as_str(), args[1].as_str(), args[2].as_str());
-            let stride: i64 = args[3].parse().map_err(|_| Error::unimplemented("Rust backend: DECONV2D_BWD stride"))?;
-            let pad: i64 = args[4].parse().map_err(|_| Error::unimplemented("Rust backend: DECONV2D_BWD pad"))?;
-            let xsh = get(x)?.shape.clone(); let wsh = get(w)?.shape.clone(); let dsh = get(d)?.shape.clone();
-            let (Some(h), Some(ww), Some(cin)) = (xsh[0], xsh[1], xsh[2]) else { return Err(Error::unimplemented("Rust backend: dynamic DECONV2D_BWD input")); };
-            let (Some(cout), Some(kh), Some(kw)) = (wsh[0], wsh[1], wsh[2]) else { return Err(Error::unimplemented("Rust backend: dynamic DECONV2D_BWD weight")); };
-            let (Some(ho), Some(wo)) = (dsh[0], dsh[1]) else { return Err(Error::unimplemented("Rust backend: dynamic DECONV2D_BWD dout")); };
+            let stride: i64 = args[3]
+                .parse()
+                .map_err(|_| Error::unimplemented("Rust backend: DECONV2D_BWD stride"))?;
+            let pad: i64 = args[4]
+                .parse()
+                .map_err(|_| Error::unimplemented("Rust backend: DECONV2D_BWD pad"))?;
+            let xsh = get(x)?.shape.clone();
+            let wsh = get(w)?.shape.clone();
+            let dsh = get(d)?.shape.clone();
+            let (Some(h), Some(ww), Some(cin)) = (xsh[0], xsh[1], xsh[2]) else {
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic DECONV2D_BWD input",
+                ));
+            };
+            let (Some(cout), Some(kh), Some(kw)) = (wsh[0], wsh[1], wsh[2]) else {
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic DECONV2D_BWD weight",
+                ));
+            };
+            let (Some(ho), Some(wo)) = (dsh[0], dsh[1]) else {
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic DECONV2D_BWD dout",
+                ));
+            };
             let (o0, o1, o2) = (outs[0].as_str(), outs[1].as_str(), outs[2].as_str());
             Ok(format!("let (dx, dw, db) = deconv2d_bwd(&{x}, &{w}, &{d}, {h}, {ww}, {cin}, {cout}, {kh}, {kw}, {ho}, {wo}, {stride}, {pad}); {o0} = dx; {o1} = dw; {o2} = db;"))
         }
         "RESIZE2D_BWD" => {
             let (x, d) = (args[0].as_str(), args[1].as_str());
-            let ho: i64 = args[2].parse().map_err(|_| Error::unimplemented("Rust backend: RESIZE2D_BWD ho"))?;
-            let wo: i64 = args[3].parse().map_err(|_| Error::unimplemented("Rust backend: RESIZE2D_BWD wo"))?;
+            let ho: i64 = args[2]
+                .parse()
+                .map_err(|_| Error::unimplemented("Rust backend: RESIZE2D_BWD ho"))?;
+            let wo: i64 = args[3]
+                .parse()
+                .map_err(|_| Error::unimplemented("Rust backend: RESIZE2D_BWD wo"))?;
             let align: i64 = args[4].parse().unwrap_or(0);
             let xsh = get(x)?.shape.clone();
-            let (Some(h), Some(ww), Some(c)) = (xsh[0], xsh[1], xsh[2]) else { return Err(Error::unimplemented("Rust backend: dynamic RESIZE2D_BWD input")); };
-            Ok(format!("{o} = resize2d_bwd(&{d}, {h}, {ww}, {c}, {ho}, {wo}, {align} != 0);"))
+            let (Some(h), Some(ww), Some(c)) = (xsh[0], xsh[1], xsh[2]) else {
+                return Err(Error::unimplemented(
+                    "Rust backend: dynamic RESIZE2D_BWD input",
+                ));
+            };
+            Ok(format!(
+                "{o} = resize2d_bwd(&{d}, {h}, {ww}, {c}, {ho}, {wo}, {align} != 0);"
+            ))
         }
         "ADAM" => {
-            let (p, g, m, v) = (args[0].as_str(), args[1].as_str(), args[2].as_str(), args[3].as_str());
-            let step = if is_literal(args[4].as_str()) { args[4].to_string() } else { format!("{}[0]", args[4]) };
-            let lr = if is_literal(args[5].as_str()) { args[5].to_string() } else { format!("{}[0]", args[5]) };
-            let b1 = args[6].as_str(); let b2 = args[7].as_str();
+            let (p, g, m, v) = (
+                args[0].as_str(),
+                args[1].as_str(),
+                args[2].as_str(),
+                args[3].as_str(),
+            );
+            let step = if is_literal(args[4].as_str()) {
+                args[4].to_string()
+            } else {
+                format!("{}[0]", args[4])
+            };
+            let lr = if is_literal(args[5].as_str()) {
+                args[5].to_string()
+            } else {
+                format!("{}[0]", args[5])
+            };
+            let b1 = args[6].as_str();
+            let b2 = args[7].as_str();
             let (o0, o1, o2) = (outs[0].as_str(), outs[1].as_str(), outs[2].as_str());
             Ok(format!("let (p2, m2, v2) = adam2(&{p}, &{g}, &{m}, &{v}, {step}, {lr}, {b1}, {b2}); {o0} = p2; {o1} = m2; {o2} = v2;"))
         }
