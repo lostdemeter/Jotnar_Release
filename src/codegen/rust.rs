@@ -871,7 +871,11 @@ pub fn compile_rust(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     full.push('\n');
     full.push_str(io_helpers);
     full.push('\n');
-    if neon {
+    if accept_f32 {
+        // The f32 definitions are required whenever the lane is selected; the
+        // vector path inside them is opt-in and falls back to the f32 scalar
+        // helpers when NEON_ENABLED is false or the host is not aarch64.
+        full.push_str(&format!("const NEON_ENABLED: bool = {neon};\n"));
         full.push_str(NEON_MATMUL_F32);
         full.push('\n');
         full.push_str(NEON_CONV_F32);
@@ -928,6 +932,107 @@ const IO_HELPERS_F32: &str = r#"
 fn read_f32_file(p: &str) -> Vec<f32> {
     let raw = std::fs::read(p).expect("read input");
     raw.chunks_exact(4).map(|c| f32::from_le_bytes([c[0],c[1],c[2],c[3]])).collect()
+}
+fn erf_approx_f32(x: f32) -> f32 {
+    let s = if x < 0.0 { -1.0 } else { 1.0 };
+    let x = x.abs();
+    let t = 1.0 / (1.0 + 0.3275911 * x);
+    let y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * (-x * x).exp();
+    s * y
+}
+fn gelu_f32(x: f32) -> f32 { 0.5 * x * (1.0 + erf_approx_f32(x / std::f32::consts::SQRT_2)) }
+fn gelu_rows_f32(x: &[f32]) -> Vec<f32> { x.iter().map(|v| gelu_f32(*v)).collect() }
+fn softmax_rows_f32(x: &[f32], rows: usize, cols: usize) -> Vec<f32> {
+    assert_eq!(x.len(), rows * cols, "softmax_f32: length");
+    let mut o = vec![0f32; x.len()];
+    for r in 0..rows {
+        let row = &x[r * cols..(r + 1) * cols];
+        let mx = row.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        let mut sum = 0f32;
+        for j in 0..cols { let e = (row[j] - mx).exp(); o[r * cols + j] = e; sum += e; }
+        if sum == 0.0 { continue; }
+        for j in 0..cols { o[r * cols + j] /= sum; }
+    }
+    o
+}
+fn matmul_f32(a: &[f32], b: &[f32], m: usize, k: usize, n: usize) -> Vec<f32> {
+    assert_eq!(a.len(), m * k, "matmul_f32: A length");
+    assert_eq!(b.len(), k * n, "matmul_f32: B length");
+    let mut o = vec![0f32; m * n];
+    for i in 0..m {
+        for kk in 0..k {
+            let aik = a[i * k + kk];
+            for j in 0..n { o[i * n + j] += aik * b[kk * n + j]; }
+        }
+    }
+    o
+}
+#[allow(clippy::too_many_arguments)]
+fn conv2d_rows_f32(x: &[f32], wt: &[f32], b: &[f32], h: usize, w: usize,
+                   cin: usize, cout: usize, kh: usize, kw: usize,
+                   ho: usize, wo: usize, stride: i64, pad: i64,
+                   row0: usize, row1: usize, out: &mut [f32]) {
+    for co in 0..cout {
+        for oy in row0..row1 {
+            for ox in 0..wo {
+                let mut acc = b[co];
+                for ky in 0..kh {
+                    let iy = oy as i64 * stride + ky as i64 - pad;
+                    if iy < 0 || iy >= h as i64 { continue; }
+                    for kx in 0..kw {
+                        let ix = ox as i64 * stride + kx as i64 - pad;
+                        if ix < 0 || ix >= w as i64 { continue; }
+                        for ci in 0..cin {
+                            acc += x[(iy as usize * w + ix as usize) * cin + ci]
+                                 * wt[((co * kh + ky) * kw + kx) * cin + ci];
+                        }
+                    }
+                }
+                out[((oy - row0) * wo + ox) * cout + co] = acc;
+            }
+        }
+    }
+}
+#[allow(clippy::too_many_arguments)]
+fn conv2d_hwc_f32(x: &[f32], wt: &[f32], b: &[f32], h: usize, w: usize, cin: usize,
+                  cout: usize, kh: usize, kw: usize, ho: usize, wo: usize,
+                  stride: i64, pad: i64) -> Vec<f32> {
+    assert_eq!(x.len(), h * w * cin, "conv2d_f32: X length");
+    assert_eq!(wt.len(), cout * kh * kw * cin, "conv2d_f32: W length");
+    assert_eq!(b.len(), cout, "conv2d_f32: B length");
+    let mut o = vec![0f32; ho * wo * cout];
+    conv2d_rows_f32(x, wt, b, h, w, cin, cout, kh, kw, ho, wo, stride, pad, 0, ho, &mut o);
+    o
+}
+#[allow(clippy::too_many_arguments)]
+fn deconv2d_hwc_f32(x: &[f32], wt: &[f32], b: &[f32], h: usize, w: usize, cin: usize,
+                    cout: usize, kh: usize, kw: usize, ho: usize, wo: usize,
+                    stride: i64, pad: i64) -> Vec<f32> {
+    assert_eq!(x.len(), h * w * cin, "deconv2d_f32: X length");
+    assert_eq!(wt.len(), cout * kh * kw * cin, "deconv2d_f32: W length");
+    assert_eq!(b.len(), cout, "deconv2d_f32: B length");
+    let mut o = vec![0f32; ho * wo * cout];
+    for ch in 0..cout {
+        for iy in 0..h {
+            for ix in 0..w {
+                for ky in 0..kh {
+                    let oy = iy as i64 * stride - pad + ky as i64;
+                    if oy < 0 || oy >= ho as i64 { continue; }
+                    for kx in 0..kw {
+                        let ox = ix as i64 * stride - pad + kx as i64;
+                        if ox < 0 || ox >= wo as i64 { continue; }
+                        for ci in 0..cin {
+                            o[(oy as usize * wo + ox as usize) * cout + ch] +=
+                                x[(iy * w + ix) * cin + ci]
+                                * wt[((ch * kh + ky) * kw + kx) * cin + ci];
+                        }
+                    }
+                }
+            }
+        }
+        for i in 0..ho * wo { o[i * cout + ch] += b[ch]; }
+    }
+    o
 }
 fn read_i64_file(p: &str) -> Vec<i64> {
     let raw = std::fs::read(p).expect("read input");
@@ -1022,6 +1127,9 @@ unsafe fn matmul_f32_rows(a: &[f32], b: &[f32], o: &mut [f32], m: usize, k: usiz
 
 #[cfg(target_arch = "aarch64")]
 fn matmul_f32_neon(a: &[f32], b: &[f32], m: usize, k: usize, n: usize) -> Vec<f32> {
+    if !NEON_ENABLED {
+        return matmul_f32(a, b, m, k, n);
+    }
     let mut o = vec![0f32; m * n];
     if m == 0 || k == 0 || n == 0 {
         return o;
@@ -1046,7 +1154,7 @@ fn matmul_f32_neon(a: &[f32], b: &[f32], m: usize, k: usize, n: usize) -> Vec<f3
 
 #[cfg(not(target_arch = "aarch64"))]
 fn matmul_f32_neon(a: &[f32], b: &[f32], m: usize, k: usize, n: usize) -> Vec<f32> {
-    matmul(a, b, m, k, n)
+    matmul_f32(a, b, m, k, n)
 }
 "#;
 
@@ -1084,6 +1192,10 @@ unsafe fn conv2d_rows_neon(x: &[f32], wt: &[f32], b: &[f32], h: usize, w: usize,
                            ho: usize, wo: usize, stride: i64, pad: i64,
                            row0: usize, row1: usize, out: &mut [f32]) {
     use std::arch::aarch64::*;
+    assert_eq!(x.len(), h * w * cin, "NEON conv: X length");
+    assert_eq!(wt.len(), cout * kh * kw * cin, "NEON conv: W length");
+    assert_eq!(b.len(), cout, "NEON conv: B length");
+    assert_eq!(out.len(), (row1 - row0) * wo * cout, "NEON conv: out length");
     let wstride = kh * kw * cin;
     for oy in row0..row1 {
         for ox in 0..wo {
@@ -1178,6 +1290,9 @@ unsafe fn conv2d_rows_neon(x: &[f32], wt: &[f32], b: &[f32], h: usize, w: usize,
 fn conv2d_hwc_neon(x: &[f32], wt: &[f32], b: &[f32], h: usize, w: usize, cin: usize,
                    cout: usize, kh: usize, kw: usize, ho: usize, wo: usize,
                    stride: i64, pad: i64) -> Vec<f32> {
+    if !NEON_ENABLED {
+        return conv2d_hwc_f32(x, wt, b, h, w, cin, cout, kh, kw, ho, wo, stride, pad);
+    }
     let mut o = vec![0f32; ho * wo * cout];
     let nt = conv_threads(ho);
     let chunk = (ho + nt - 1) / nt;
@@ -1206,11 +1321,15 @@ fn conv2d_hwc_neon(x: &[f32], wt: &[f32], b: &[f32], h: usize, w: usize, cin: us
 fn conv2d_hwc_neon(x: &[f32], wt: &[f32], b: &[f32], h: usize, w: usize, cin: usize,
                    cout: usize, kh: usize, kw: usize, ho: usize, wo: usize,
                    stride: i64, pad: i64) -> Vec<f32> {
-    conv2d_hwc(x, wt, b, h, w, cin, cout, kh, kw, ho, wo, stride, pad)
+    conv2d_hwc_f32(x, wt, b, h, w, cin, cout, kh, kw, ho, wo, stride, pad)
 }
 
 #[cfg(target_arch = "aarch64")]
 fn softmax_rows_neon(x: &[f32], rows: usize, cols: usize) -> Vec<f32> {
+    if !NEON_ENABLED {
+        return softmax_rows_f32(x, rows, cols);
+    }
+    assert_eq!(x.len(), rows * cols, "NEON softmax: length");
     use std::arch::aarch64::*;
     let mut o = vec![0f32; x.len()];
     for r in 0..rows {
@@ -1264,7 +1383,7 @@ fn softmax_rows_neon(x: &[f32], rows: usize, cols: usize) -> Vec<f32> {
 
 #[cfg(not(target_arch = "aarch64"))]
 fn softmax_rows_neon(x: &[f32], rows: usize, cols: usize) -> Vec<f32> {
-    softmax_rows(x, rows, cols)
+    softmax_rows_f32(x, rows, cols)
 }
 #[cfg(target_arch = "aarch64")]
 #[inline]
@@ -1288,6 +1407,9 @@ unsafe fn gelu_neon(x: std::arch::aarch64::float32x4_t) -> std::arch::aarch64::f
 
 #[cfg(target_arch = "aarch64")]
 fn gelu_rows_neon(x: &[f32]) -> Vec<f32> {
+    if !NEON_ENABLED {
+        return gelu_rows_f32(x);
+    }
     use std::arch::aarch64::*;
     let mut o = vec![0f32; x.len()];
     let mut i = 0usize;
@@ -1303,7 +1425,7 @@ fn gelu_rows_neon(x: &[f32]) -> Vec<f32> {
 
 #[cfg(not(target_arch = "aarch64"))]
 fn gelu_rows_neon(x: &[f32]) -> Vec<f32> {
-    x.iter().map(|v| gelu(*v)).collect()
+    gelu_rows_f32(x)
 }
 
 // Deconv with k == stride and pad 0: exactly one tap per output pixel, so the
@@ -1313,7 +1435,13 @@ fn gelu_rows_neon(x: &[f32]) -> Vec<f32> {
 fn deconv2d_hwc_neon(x: &[f32], wt: &[f32], b: &[f32], h: usize, w: usize,
                      cin: usize, cout: usize, kh: usize, kw: usize,
                      ho: usize, wo: usize, stride: i64) -> Vec<f32> {
+    if !NEON_ENABLED {
+        return deconv2d_hwc_f32(x, wt, b, h, w, cin, cout, kh, kw, ho, wo, stride, 0);
+    }
     use std::arch::aarch64::*;
+    assert_eq!(x.len(), h * w * cin, "NEON deconv: X length");
+    assert_eq!(wt.len(), cout * kh * kw * cin, "NEON deconv: W length");
+    assert_eq!(b.len(), cout, "NEON deconv: B length");
     let mut o = vec![0f32; ho * wo * cout];
     let wstride = kh * kw * cin;
     unsafe {
@@ -1384,7 +1512,8 @@ fn deconv2d_hwc_neon(x: &[f32], wt: &[f32], b: &[f32], h: usize, w: usize,
                 while ch < cout {
                     let mut acc = b[ch];
                     for ci in 0..cin {
-                        acc += *xp.add(ci) * *wt.get_unchecked(((ch * kh + ky) * kw + kx) * cin + ci);
+                        acc += x[((iy as usize) * w + (ix as usize)) * cin + ci]
+                            * wt[((ch * kh + ky) * kw + kx) * cin + ci];
                     }
                     *op.add(ch) = acc;
                     ch += 1;
@@ -1400,7 +1529,7 @@ fn deconv2d_hwc_neon(x: &[f32], wt: &[f32], b: &[f32], h: usize, w: usize,
 fn deconv2d_hwc_neon(x: &[f32], wt: &[f32], b: &[f32], h: usize, w: usize,
                      cin: usize, cout: usize, kh: usize, kw: usize,
                      ho: usize, wo: usize, stride: i64) -> Vec<f32> {
-    deconv2d_hwc(x, wt, b, h, w, cin, cout, kh, kw, ho, wo, stride, 0)
+    deconv2d_hwc_f32(x, wt, b, h, w, cin, cout, kh, kw, ho, wo, stride, 0)
 }
 "#;
 

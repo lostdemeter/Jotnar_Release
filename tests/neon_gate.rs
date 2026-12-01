@@ -52,6 +52,117 @@ fn neon_requires_f32_acceptance() {
 }
 
 #[test]
+fn f32_matmul_runs_with_and_without_neon() {
+    // The f32 lane must be a coherent scalar program on x86; NEON only changes
+    // the path taken on aarch64. This is the test the deferral never had.
+    let base = "CONFIG accept f32\nIN A AS F:HW\nIN B AS F:WK\nO = MATMUL(A, B)\n";
+    let mut f = Feeds::new();
+    f.insert(
+        "A".into(),
+        Value::F64(
+            ArrayD::from_shape_vec(IxDyn(&[2, 3]), vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]).unwrap(),
+        ),
+    );
+    f.insert(
+        "B".into(),
+        Value::F64(
+            ArrayD::from_shape_vec(IxDyn(&[3, 2]), vec![7.0, 8.0, 9.0, 10.0, 11.0, 12.0]).unwrap(),
+        ),
+    );
+    let want = [58.0f32, 64.0, 139.0, 154.0];
+
+    for (name, listing) in [
+        ("scalar", base.to_string()),
+        ("neon", format!("CONFIG neon on\n{base}")),
+    ] {
+        let opts = CompileOptions {
+            target: Target::Rust,
+            outputs: vec!["O".into()],
+            asm: AsmOptions::new(PathBuf::from(".")),
+            use_fp16: false,
+        };
+        let art = compile_program(&listing, &opts, f.clone()).expect("compile");
+        let dir = tempfile::tempdir().unwrap();
+        let exe = build(&art.source, dir.path(), "m_f32", Target::Rust).expect("build");
+
+        let a = dir.path().join("A.f32");
+        let b = dir.path().join("B.f32");
+        let o = dir.path().join("O.f32");
+        write_f32(&a, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+        write_f32(&b, &[7.0, 8.0, 9.0, 10.0, 11.0, 12.0]);
+        let status = Command::new(&exe)
+            .args([a.as_os_str(), b.as_os_str(), o.as_os_str()])
+            .status()
+            .expect("run");
+        assert!(status.success(), "{name}: program failed");
+
+        let raw = std::fs::read(&o).expect("output");
+        let got: Vec<f32> = raw
+            .chunks_exact(4)
+            .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+            .collect();
+        assert_eq!(got.len(), 4, "{name}: output length");
+        for (g, w) in got.iter().zip(want) {
+            assert!((g - w).abs() < 1e-4, "{name}: {g} vs {w}");
+        }
+    }
+}
+
+fn write_f32(p: &std::path::Path, v: &[f32]) {
+    let mut b = Vec::new();
+    for x in v {
+        b.extend_from_slice(&x.to_le_bytes());
+    }
+    std::fs::write(p, b).unwrap();
+}
+
+#[test]
+fn f32_conv_and_softmax_compile_off_aarch64() {
+    // These were the call sites that referenced NEON-only functions while the
+    // f32 fallback called the f64 helpers. Building proves the lane is whole.
+    let cases = [
+        (
+            "CONFIG accept f32\nIN X AS F:HW\nO = SOFTMAX(X)\n",
+            "X",
+            vec![2usize, 2],
+            vec![0.1, 0.2, 0.3, 0.4],
+        ),
+        (
+            "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:CONV\nIN B AS F:SEQ\nO = CONV2D(X, W, B, 1, 0)\n",
+            "X",
+            vec![1usize, 4, 1],
+            vec![1.0, 2.0, 3.0, 4.0],
+        ),
+    ];
+    for (listing, name, shape, data) in cases {
+        let mut f = Feeds::new();
+        f.insert(
+            name.into(),
+            Value::F64(ArrayD::from_shape_vec(IxDyn(&shape), data).unwrap()),
+        );
+        if listing.contains("CONV2D") {
+            f.insert(
+                "W".into(),
+                Value::F64(ArrayD::from_shape_vec(IxDyn(&[1, 1, 1, 1]), vec![1.0]).unwrap()),
+            );
+            f.insert(
+                "B".into(),
+                Value::F64(ArrayD::from_shape_vec(IxDyn(&[1]), vec![0.0]).unwrap()),
+            );
+        }
+        let opts = CompileOptions {
+            target: Target::Rust,
+            outputs: vec!["O".into()],
+            asm: AsmOptions::new(PathBuf::from(".")),
+            use_fp16: false,
+        };
+        let art = compile_program(listing, &opts, f).expect("compile");
+        let dir = tempfile::tempdir().unwrap();
+        build(&art.source, dir.path(), "f32_lane", Target::Rust).expect("build f32 lane");
+    }
+}
+
+#[test]
 fn emitted_program_refuses_a_short_input() {
     let art = compile_program(LISTING, &opts(), feeds()).expect("compile");
     assert!(
