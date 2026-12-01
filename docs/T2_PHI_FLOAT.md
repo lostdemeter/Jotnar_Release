@@ -98,7 +98,7 @@ acc  = q(a) ± q(b)
 out  = (sign(acc), E, |acc| − 2^M, 0)
 ```
 
-The declared range widens from the canonical `[0.5,2)` to `[0,2)`
+The declared range widens from the canonical `[0.5,1.5)` to `[0,2)`
 (`m ∈ [−2^M, 2^M−1]`), which is what lets an offset and its residual live at one
 exponent. Resolution is uniform at the step
 
@@ -106,18 +106,20 @@ exponent. Resolution is uniform at the step
 Δ = φ^((E−32768)/512) / 2^M
 ```
 
-so a value below `Δ` in magnitude is representable only at the edge of the
-range; the encoder does not invent digits below the step. Callers that need a
-minimum relative precision must refuse such values themselves.
+A nonzero magnitude at or below `Δ/2` rounds to the canonical zero (`z = 1`);
+the encoder never emits the `z = 0, m = −2^M` alias. Values above `Δ/2` use the
+nearest step. Callers that need a minimum relative precision must refuse values
+below their floor before encoding.
 
-Everything is refused rather than rounded:
+Everything outside the representable set is refused rather than rounded:
 
+- a non-finite value (NaN or ±Inf);
 - an operand whose nonzero exponent is not `E`;
 - an operand or result outside `[0,2)`;
 - a result with a mantissa outside `[−2^M, 2^M−1]`.
 
 Boundary encoding is `phi_core::t2::encode_at(v, m_bits, E)`; the canonical
-encoder still uses `[0.5,2)`.
+encoder still uses `[0.5,1.5)`.
 
 This mode is **ADD/SUB only**. `MATMUL` still canonicalizes its dot product at
 `from_fixed`; a general rotation is not made exact by a common exponent. Signed

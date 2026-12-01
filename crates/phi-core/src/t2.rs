@@ -210,17 +210,23 @@ pub fn encode(v: f64, m_bits: i64) -> T2 {
 
 /// Encode `v` at a forced common exponent `e`.
 ///
-/// The value must lie in the `(0, 2)` window at that exponent; otherwise the
-/// declared common-exponent range is exceeded and the encode is refused. This
-/// is the boundary half of a common-exponent exact-add path: all operands are
-/// stored at the same `e`, so ADD/SUB is integer mantissa arithmetic.
+/// Zero encodes as [`T2::zero()`]. A nonzero value must be finite and lie in
+/// the `(0, 2)` window at that exponent; otherwise the declared
+/// common-exponent range is exceeded and the encode is refused. This is the
+/// boundary half of a common-exponent exact-add path: all operands are stored
+/// at the same `e`, so ADD/SUB is integer mantissa arithmetic.
 pub fn encode_at(v: f64, m_bits: i64, e: i32) -> Result<T2> {
-    if v == 0.0 || !v.is_finite() {
-        return Ok(T2::zero());
-    }
     if !(0..=65535).contains(&e) {
         return Err(Error::runtime(format!(
             "T2 encode_at: exponent {e} is outside 0..=65535"
+        )));
+    }
+    if v == 0.0 {
+        return Ok(T2::zero());
+    }
+    if !v.is_finite() {
+        return Err(Error::runtime(format!(
+            "T2 encode_at: non-finite value {v} at common_e {e} (refused, not folded to zero)"
         )));
     }
     let unit = lattice::PHI.powf((e as i64 - BIAS as i64) as f64 / K as f64);
@@ -234,12 +240,16 @@ pub fn encode_at(v: f64, m_bits: i64, e: i32) -> Result<T2> {
     let s = if q < 0.0 { -1 } else { 1 };
     let scale = (1i64 << m_bits) as f64;
     // Common-exponent range: [0,2), i.e. m in [-2^M, 2^M-1]. The canonical
-    // T2 encoder uses [0.5,2); the wider range is what makes an exact
+    // T2 encoder uses [0.5,1.5); the wider range is what makes an exact
     // translation round trip fit at one exponent.
     let half = 1i64 << m_bits;
     let mut m = lattice::round_half_even((aq - 1.0) * scale) as i64;
-    if m < -half {
-        m = -half;
+    // The common-exponent range includes q = 0 at m = -2^M. A nonzero
+    // magnitude below half a step rounds there; emit the canonical zero
+    // (`z = 1`) rather than a `z = 0, m = -2^M` alias. Callers that need to
+    // distinguish sub-step values must refuse them before encoding.
+    if m <= -half {
+        return Ok(T2::zero());
     }
     if m > half - 1 {
         m = half - 1;

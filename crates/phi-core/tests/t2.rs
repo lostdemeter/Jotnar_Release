@@ -450,3 +450,31 @@ fn common_exponent_refuses_out_of_range_result() {
         "a sum above 2*unit must be refused, not wrapped"
     );
 }
+
+#[test]
+fn common_exponent_refuses_non_finite() {
+    let m = 24;
+    let e = 38905;
+    assert!(t2::encode_at(f64::NAN, m, e).is_err());
+    assert!(t2::encode_at(f64::INFINITY, m, e).is_err());
+    assert!(t2::encode_at(f64::NEG_INFINITY, m, e).is_err());
+}
+
+#[test]
+fn common_exponent_sub_step_is_canonical_zero() {
+    let m = 24;
+    let e = 38905;
+    let u = unit_at(e, m);
+    let step = u / (1i64 << m) as f64;
+    let at_half = t2::encode_at(0.5 * step, m, e).expect("encode_at");
+    assert_eq!(
+        at_half,
+        T2::zero(),
+        "at half a step the encoder must emit canonical zero"
+    );
+    let above_half = t2::encode_at(0.75 * step, m, e).expect("encode_at");
+    assert!(
+        !above_half.is_zero(),
+        "above half a step the value must stay nonzero"
+    );
+}
