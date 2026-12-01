@@ -51,6 +51,13 @@ pub const T2_INTERPRETER: &[&str] = &[
 /// which already carries the mantissa plane when `CONFIG t2` is set.
 pub const T2_NONFPU: &[&str] = T2_INTERPRETER;
 
+/// Ops the Vulkan backend lowers with four-plane T2 support. The GPU path is
+/// integer-only here: MUL/SQUARE are the ladder identity, ADD/SUB use the
+/// baked bridge tables, and MATMUL is the tiled four-plane dot product.
+/// Structural T2 ops (TRANSPOSE/SLICE/CONCAT) and the transcendentals are not
+/// yet lowered on Vulkan and keep refusing with a typed error.
+pub const T2_VULKAN: &[&str] = &["ADD", "SUB", "MUL", "SQUARE", "MATMUL"];
+
 /// Elementwise/structural ops whose reference implementation is still
 /// Triple-only (`arg_triple` in `jotnar/src/ops`). The current core has F
 /// paths for ADD/SUB/MUL/DIV/TRANSPOSE/SIGMOID/SILU/SOFTMAX, so only SQUARE
@@ -523,10 +530,17 @@ pub fn lookup(op: &str, kind: KindClass, target: &str) -> Availability {
                     Availability::no(T2_NONFPU, format!("nonfpu T2: no pattern for {op}"))
                 }
             }
+            "vulkan" => {
+                if T2_VULKAN.contains(&op.as_str()) {
+                    Availability::yes(T2_VULKAN, "Vulkan four-plane T2 lowering exists")
+                } else {
+                    Availability::no(T2_VULKAN, format!("vulkan T2: no lowering for {op}"))
+                }
+            }
             other => Availability::no(
-                T2_NONFPU,
+                T2_VULKAN,
                 format!(
-                    "T2 lowers only on target 'nonfpu' (CONFIG t2); '{other}' has no T2 backend"
+                    "T2 lowers only on targets 'nonfpu' and 'vulkan' (CONFIG t2); '{other}' has no T2 backend"
                 ),
             ),
         },
@@ -663,7 +677,8 @@ pub fn matrix_json() -> Json {
         "t2": {
             "interpreter": T2_INTERPRETER,
             "nonfpu": T2_NONFPU,
-            "other_targets": "T2 lowers only on nonfpu"
+            "vulkan": T2_VULKAN,
+            "other_targets": "T2 lowers only on nonfpu and vulkan"
         },
         "f": {
             "interpreter_triple_only": F64_TRIPLE_ONLY,
@@ -790,6 +805,17 @@ mod tests {
                 "{op} must be available on T2/nonfpu"
             );
         }
+        // Vulkan carries the four-plane T2 arithmetic subset.
+        for op in ["MUL", "SQUARE", "ADD", "SUB", "MATMUL"] {
+            assert!(
+                lookup(op, KindClass::T2, "vulkan").available,
+                "{op} must be available on T2/vulkan"
+            );
+        }
+        assert!(
+            !lookup("SELECT", KindClass::T2, "vulkan").available,
+            "SELECT T2 is not lowered on Vulkan yet"
+        );
         // F64 elementwise/transpose are available in the current core; SQUARE
         // is still Triple-only.
         for op in [

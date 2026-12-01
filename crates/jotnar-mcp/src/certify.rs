@@ -1222,7 +1222,11 @@ fn emit_target(
     }
     let manifest_json = json!({
         "target": target.as_str(),
-        "dtype": target.dtype(),
+        "dtype": if art.config.get_i64("t2").is_some() && target == Target::Vulkan {
+            "t2"
+        } else {
+            target.dtype()
+        },
         "inputs": art.source_inputs,
         "outputs": art.source_outputs,
         "shapes": shapes,
@@ -2037,15 +2041,17 @@ pub fn certify(args: &Json) -> Result<Json, String> {
     // Early failure: an op/kind/target with no reference, or an input
     // rebound to a different layout. Do not let `run` discover it.
     let t2 = capabilities::has_t2_config(&text);
-    // T2 lowers only on the non-FPU exact target in this build. A default
-    // target list such as `nonfpu,rust` must not turn a valid T2 listing into a
-    // target-capability failure; skip the targets that cannot represent T2 and
-    // record that they were skipped. An explicit request still refuses.
+    // T2 lowers on the non-FPU exact target and, in this build, on Vulkan
+    // (four integer planes, no float staging). A default target list such as
+    // `nonfpu,rust` must not turn a valid T2 listing into a target-capability
+    // failure; skip the targets that cannot represent T2 and record that they
+    // were skipped. An explicit request still refuses.
+    let t2_supported = |t: &str| t == "nonfpu" || t == "vulkan";
     let mut skipped_targets: Vec<String> = Vec::new();
     if t2 {
         let unsupported: Vec<String> = targets
             .iter()
-            .filter(|t| t.as_str() != "nonfpu")
+            .filter(|t| !t2_supported(t))
             .cloned()
             .collect();
         if !unsupported.is_empty() {
@@ -2055,13 +2061,13 @@ pub fn certify(args: &Json) -> Result<Json, String> {
                     "stage": "capability",
                     "target": unsupported[0],
                     "error": format!(
-                        "T2 lowers only on target 'nonfpu'; requested target(s) {} cannot carry the mantissa plane",
+                        "T2 lowers only on targets 'nonfpu' and 'vulkan'; requested target(s) {} cannot carry the mantissa plane",
                         unsupported.join(", ")
                     ),
-                    "hint": "drop 'targets' or pass targets: [\"nonfpu\"] for a T2 listing"
+                    "hint": "drop 'targets', or pass targets: [\"nonfpu\"] or [\"vulkan\"] for a T2 listing"
                 }));
             }
-            targets.retain(|t| t.as_str() == "nonfpu");
+            targets.retain(|t| t2_supported(t));
             skipped_targets = unsupported;
             if targets.is_empty() {
                 targets.push("nonfpu".into());
@@ -2782,7 +2788,7 @@ pub fn certify(args: &Json) -> Result<Json, String> {
     }
     if !skipped_targets.is_empty() {
         assumptions.push(format!(
-            "T2 listing: skipped target(s) {}; T2 lowers only on 'nonfpu' in this build",
+            "T2 listing: skipped target(s) {}; T2 lowers only on 'nonfpu' and 'vulkan' in this build",
             skipped_targets.join(", ")
         ));
         does_not_prove.push(format!(
@@ -2818,13 +2824,15 @@ pub fn certify(args: &Json) -> Result<Json, String> {
         ));
     }
 
+    let other_gpu_parity = match executed {
+        "vulkan" => "CUDA/HIP parity was not tested here",
+        "cuda" => "HIP/Vulkan parity was not tested here",
+        "hip" => "CUDA/Vulkan parity was not tested here",
+        _ => "CUDA/HIP/Vulkan parity was not tested here",
+    };
     let mut unknowns = vec![
         "the behaviour of this listing on inputs the payload did not include".to_string(),
-        if executed == "cuda" {
-            "HIP/Vulkan parity was not tested here".to_string()
-        } else {
-            "CUDA/HIP/Vulkan parity was not tested here".to_string()
-        },
+        other_gpu_parity.to_string(),
     ];
     unknowns.extend(claim_unknowns);
     if !emit_errors.is_empty() {

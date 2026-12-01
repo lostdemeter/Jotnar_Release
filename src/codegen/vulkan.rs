@@ -257,6 +257,12 @@ pub fn compile_vulkan(text: &str, opts: &CompileOptions, sample: Feeds) -> Resul
         ));
     }
     let mut bound = crate::asm::assemble(text, &opts.asm)?;
+    if bound.config.get_i64("t2").is_some() && bound.config.get_i64("common_e").is_some() {
+        return Err(Error::unimplemented(
+            "Vulkan T2: CONFIG common_e changes ADD/SUB alignment, and the GPU ADD/SUB path \
+             implements only the bridge form; drop CONFIG common_e or gate on nonfpu",
+        ));
+    }
     let source_inputs: Vec<String> = bound.inputs.iter().map(|d| d.name.clone()).collect();
     let source_outputs = opts.outputs.clone();
     let mut sample = sample;
@@ -1762,6 +1768,11 @@ void main()
 
 /// T2I: decode the ladder to an exact integer through the t2i table.
 fn t2i(ins: &BoundInstr, ctx: &Ctx, tabs: &mut Tables, out_ord: usize) -> Result<Lowered> {
+    if ctx.t2.is_some() {
+        return Err(Error::unimplemented(
+            "Vulkan: T2I is the frozen-T decode and ignores the mantissa plane; it is not lowered for T2",
+        ));
+    }
     let in_ord = ctx.ordinal(&ins.args[0])?;
     let out_n = ctx.elems(out_ord)?;
     if ctx.elems(in_ord)? != out_n {
@@ -2867,12 +2878,56 @@ pub fn build_vulkan(
     let src = workdir.join(format!("{name}.c"));
     let exe = workdir.join(name);
     std::fs::write(&src, source)?;
-    let out = std::process::Command::new("cc")
-        .args(["-O2", "-std=c99", "-o"])
-        .arg(&exe)
-        .arg(&src)
-        .args(["-lvulkan", "-lm"])
-        .output()?;
+    // Vulkan headers/import library are not always installed system-wide.
+    // Accept an explicit SDK root, then fall back to the user cache prepared
+    // for this toolchain.
+    let mut include: Option<std::path::PathBuf> = None;
+    let mut lib: Option<std::path::PathBuf> = None;
+    if let Some(root) = std::env::var_os("JOTNAR_VULKAN_SDK") {
+        let root = std::path::PathBuf::from(root);
+        if root.join("include/vulkan/vulkan.h").exists() {
+            include = Some(root.join("include"));
+        }
+        if root.join("lib").exists() {
+            lib = Some(root.join("lib"));
+        }
+    }
+    if include.is_none() {
+        if let Some(root) = std::env::var_os("JOTNAR_VULKAN_INCLUDE") {
+            let p = std::path::PathBuf::from(root);
+            if p.join("vulkan/vulkan.h").exists() {
+                include = Some(p);
+            }
+        }
+    }
+    if lib.is_none() {
+        if let Some(root) = std::env::var_os("JOTNAR_VULKAN_LIB") {
+            let p = std::path::PathBuf::from(root);
+            if p.exists() {
+                lib = Some(p);
+            }
+        }
+    }
+    if include.is_none() || lib.is_none() {
+        if let Some(home) = std::env::var_os("HOME") {
+            let cache = std::path::PathBuf::from(home).join(".cache/jotnar-vulkan");
+            if include.is_none() && cache.join("include/vulkan/vulkan.h").exists() {
+                include = Some(cache.join("include"));
+            }
+            if lib.is_none() && cache.join("lib").exists() {
+                lib = Some(cache.join("lib"));
+            }
+        }
+    }
+    let mut cmd = std::process::Command::new("cc");
+    cmd.args(["-O2", "-std=c99", "-o"]).arg(&exe).arg(&src);
+    if let Some(inc) = include {
+        cmd.arg("-I").arg(inc);
+    }
+    if let Some(l) = lib {
+        cmd.arg("-L").arg(l);
+    }
+    let out = cmd.args(["-lvulkan", "-lm"]).output()?;
     if !out.status.success() {
         return Err(Error::asm(format!(
             "Vulkan C build failed:\n{}",
