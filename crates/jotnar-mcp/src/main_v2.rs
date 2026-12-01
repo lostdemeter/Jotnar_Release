@@ -459,15 +459,12 @@ fn t_scope(args: &Json) -> Result<Json, String> {
     match verdict {
         "jotnar" => {
             record_scope(request, "jotnar", reason);
-            let shape = v2::parse_shape(
-                args.get("shape")
-                    .and_then(|v| v.as_str())
-                    .ok_or_else(|| {
-                        "v2: missing 'shape' for a Jotnar task. Say what kind of problem this is: \
+            let shape =
+                v2::parse_shape(args.get("shape").and_then(|v| v.as_str()).ok_or_else(|| {
+                    "v2: missing 'shape' for a Jotnar task. Say what kind of problem this is: \
                          map, section, retraction, or inference."
-                            .to_string()
-                    })?,
-            )?;
+                        .to_string()
+                })?)?;
             let lower = request.to_ascii_lowercase();
             let hits: Vec<&&str> = OUT_HINTS.iter().filter(|h| lower.contains(**h)).collect();
             let mut out = json!({
@@ -1433,6 +1430,7 @@ fn t_certify(args: &Json) -> Result<Json, String> {
     v2::postcheck_certify(&decl, &out)?;
     out["declaration_sha256"] = json!(v2::declaration_hash(&decl));
     out["shape"] = decl["shape"].clone();
+    out["declaration"] = decl.clone();
     Ok(out)
 }
 

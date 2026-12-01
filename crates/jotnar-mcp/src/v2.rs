@@ -46,9 +46,7 @@ pub fn declaration_hash(d: &Json) -> String {
 
 /// Canonical form of a declaration, with every v2 rule applied.
 pub fn normalize_declaration(d: &Json) -> Result<Json, String> {
-    let obj = d
-        .as_object()
-        .ok_or("declaration must be an object")?;
+    let obj = d.as_object().ok_or("declaration must be an object")?;
     let shape = parse_shape(
         obj.get("shape")
             .and_then(|v| v.as_str())
@@ -74,12 +72,81 @@ pub fn normalize_declaration(d: &Json) -> Result<Json, String> {
             .collect::<Result<_, _>>()?,
         None => Vec::new(),
     };
-    let identify = obj.get("identify_sha256").and_then(|v| v.as_str());
+    let identify = obj.get("identify");
     if is_reverse(shape) && identify.is_none() {
         return Err(format!(
-            "declaration.shape = '{shape}' is a reverse; it requires declaration.identify_sha256 \
+            "declaration.shape = '{shape}' is a reverse; it requires declaration.identify, the report \
              from the `identify` call. A reverse without a fiber declaration is an assumed inverse."
         ));
+    }
+    let mut identify_hash: Option<String> = None;
+    if let Some(report) = identify {
+        let report = report.as_object().ok_or_else(|| {
+            "declaration.identify must be the object returned by `identify`".to_string()
+        })?;
+        if report.get("refused").and_then(|v| v.as_bool()) == Some(true) {
+            let msg = report
+                .get("refusal")
+                .and_then(|r| r.get("message"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("the identifiability report refused this intent");
+            return Err(format!("declaration refused by identify: {msg}"));
+        }
+        let h = match report.get("analysis_sha256").and_then(|v| v.as_str()) {
+            Some(h) => h.to_string(),
+            None => {
+                let mut h = Sha256::new();
+                h.update(canonical(&Json::Object(report.clone())).as_bytes());
+                format!("{:x}", h.finalize())
+            }
+        };
+        if let Some(claimed) = obj.get("identify_sha256").and_then(|v| v.as_str()) {
+            if claimed != h {
+                return Err(format!(
+                    "identify hash mismatch: the report is {h}, declared {claimed}. The report was edited after `identify`."
+                ));
+            }
+        }
+        let free = report.get("free").and_then(|v| v.as_array());
+        let dropped = report
+            .get("dropped")
+            .and_then(|v| v.as_array())
+            .map(|a| a.len())
+            .unwrap_or(0);
+        let lossy = report
+            .get("lossy_ops")
+            .and_then(|v| v.as_array())
+            .map(|a| a.len())
+            .unwrap_or(0);
+        match shape {
+            "retraction" => {
+                if lossy > 0 || dropped > 0 {
+                    return Err(format!(
+                        "shape 'retraction' requires an injective path; identify reports {lossy} lossy op(s) \
+                         and {dropped} dropped input(s). Use a section, or an acceptance claim."
+                    ));
+                }
+            }
+            "inference" => {
+                if free.map(|a| a.is_empty()).unwrap_or(true) {
+                    return Err(
+                        "shape 'inference' requires free inputs; identify reports none. If every input \
+                         is determined, the claim is a map or a retraction, not an inference."
+                            .to_string(),
+                    );
+                }
+                match obj.get("assumptions").and_then(|v| v.as_array()) {
+                    Some(a) if !a.is_empty() => {}
+                    _ => return Err(
+                        "shape 'inference' requires declaration.assumptions: the priors that bind \
+                             each free input. An inference without declared priors is a guess."
+                            .to_string(),
+                    ),
+                }
+            }
+            _ => {}
+        }
+        identify_hash = Some(h);
     }
     let mut out = Map::new();
     out.insert("shape".into(), Json::String(shape.to_string()));
@@ -88,8 +155,14 @@ pub fn normalize_declaration(d: &Json) -> Result<Json, String> {
         "claims".into(),
         Json::Array(claims.into_iter().map(Json::String).collect()),
     );
-    if let Some(i) = identify {
-        out.insert("identify_sha256".into(), Json::String(i.to_string()));
+    if let Some(i) = identify_hash {
+        out.insert("identify_sha256".into(), Json::String(i));
+    }
+    if let Some(report) = identify {
+        out.insert("identify".into(), report.clone());
+    }
+    if let Some(a) = obj.get("assumptions") {
+        out.insert("assumptions".into(), a.clone());
     }
     if let Some(b) = obj.get("bounds") {
         if !b.is_object() {
@@ -121,7 +194,11 @@ pub fn precheck_certify(args: &Json) -> Result<Json, String> {
 
     let declared: Vec<String> = decl["claims"]
         .as_array()
-        .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default();
     let actual: Vec<(String, String)> = args
         .get("claims")
@@ -145,19 +222,19 @@ pub fn precheck_certify(args: &Json) -> Result<Json, String> {
             ));
         }
         if pred == "assert_max_abs" {
-            let spec = decl
-                .get("bounds")
-                .and_then(|b| b.get(id))
-                .ok_or_else(|| {
-                    format!(
-                        "claim '{id}' is assert_max_abs but the declaration has no bounds.{id} \
+            let spec = decl.get("bounds").and_then(|b| b.get(id)).ok_or_else(|| {
+                format!(
+                    "claim '{id}' is assert_max_abs but the declaration has no bounds.{id} \
                          {{bound, source}}. A bound chosen after the run is a fit, not a claim."
-                    )
-                })?;
+                )
+            })?;
             let post = args
                 .get("claims")
                 .and_then(|v| v.as_array())
-                .and_then(|a| a.iter().find(|c| c.get("id").and_then(|v| v.as_str()) == Some(id)))
+                .and_then(|a| {
+                    a.iter()
+                        .find(|c| c.get("id").and_then(|v| v.as_str()) == Some(id))
+                })
                 .and_then(|c| c.get("bound"))
                 .and_then(|v| v.as_f64());
             let want = spec.get("bound").and_then(|v| v.as_f64());
@@ -183,20 +260,26 @@ pub fn precheck_certify(args: &Json) -> Result<Json, String> {
 
 /// Rules checked after the engine returns.
 pub fn postcheck_certify(decl: &Json, out: &Json) -> Result<(), String> {
-    let rows = out
-        .get("claims")
-        .and_then(|v| v.as_array())
-        .ok_or("certify returned no claims array; v2 cannot reconcile the declaration")?;
     let declared: Vec<&str> = decl["claims"]
         .as_array()
         .map(|a| a.iter().filter_map(|v| v.as_str()).collect())
         .unwrap_or_default();
+    if declared.is_empty() {
+        return Ok(());
+    }
+    let rows = out
+        .get("claims")
+        .and_then(|v| v.as_array())
+        .ok_or("certify returned no claims array; v2 cannot reconcile the declaration")?;
     for id in declared {
         let row = rows
             .iter()
             .find(|r| r.get("id").and_then(|v| v.as_str()) == Some(id))
             .ok_or_else(|| format!("declared claim '{id}' is absent from the certificate"))?;
-        let status = row.get("status").and_then(|v| v.as_str()).unwrap_or("unknown");
+        let status = row
+            .get("status")
+            .and_then(|v| v.as_str())
+            .unwrap_or("unknown");
         if status != "pass" {
             return Err(format!(
                 "declared claim '{id}' is '{status}', not a pass. The run does not satisfy the declared invariant."
@@ -215,7 +298,56 @@ mod tests {
     fn reverse_requires_identify() {
         let d = json!({"shape": "section", "invariant": "f(s(y)) = y", "claims": ["law"]});
         let err = normalize_declaration(&d).unwrap_err();
-        assert!(err.contains("identify_sha256"), "{err}");
+        assert!(err.contains("declaration.identify"), "{err}");
+    }
+
+    fn report(free: &[&str], lossy: &[&str], dropped: &[&str], refused: bool) -> Json {
+        json!({
+            "ok": !refused,
+            "refused": refused,
+            "status": if refused { "refused" } else { "analyzed" },
+            "free": free,
+            "dropped": dropped,
+            "lossy_ops": lossy.iter().map(|op| json!({"op": op, "line": "1"})).collect::<Vec<_>>(),
+            "analysis_sha256": "abc123"
+        })
+    }
+
+    #[test]
+    fn refused_identify_blocks_the_declaration() {
+        let d = json!({
+            "shape": "section",
+            "invariant": "f(s(y)) = y",
+            "identify": report(&[], &["ARGMAX"], &["D"], true)
+        });
+        let err = normalize_declaration(&d).unwrap_err();
+        assert!(err.contains("refused by identify"), "{err}");
+    }
+
+    #[test]
+    fn retraction_over_a_lossy_path_is_refused() {
+        let d = json!({
+            "shape": "retraction",
+            "invariant": "r(f(x)) = x",
+            "identify": report(&[], &["ARGMAX"], &["D"], false)
+        });
+        let err = normalize_declaration(&d).unwrap_err();
+        assert!(err.contains("injective"), "{err}");
+    }
+
+    #[test]
+    fn inference_requires_free_inputs_and_priors() {
+        let base = json!({
+            "shape": "inference",
+            "invariant": "consistent with y under the declared prior",
+            "identify": report(&["Z"], &[], &[], false)
+        });
+        let err = normalize_declaration(&base).unwrap_err();
+        assert!(err.contains("assumptions"), "{err}");
+
+        let mut ok = base;
+        ok["assumptions"] = json!(["depth from a stereo prior"]);
+        assert!(normalize_declaration(&ok).is_ok());
     }
 
     #[test]

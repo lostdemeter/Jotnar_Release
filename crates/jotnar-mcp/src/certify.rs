@@ -2718,6 +2718,27 @@ pub fn certify(args: &Json) -> Result<Json, String> {
         sha256_hex(&std::fs::read(&toolchain_path).map_err(|e| e.to_string())?),
     );
 
+    // v2: the declaration is intent, sealed beside the claims and the
+    // toolchain. v1 never passes it, so v1 certificates are unchanged.
+    let declaration = args.get("declaration").cloned();
+    if let Some(decl) = &declaration {
+        let decl_path = dir.join("declaration.json");
+        std::fs::write(
+            &decl_path,
+            serde_json::to_string_pretty(decl).unwrap_or_default(),
+        )
+        .map_err(|e| format!("cannot write {}: {e}", decl_path.display()))?;
+        artifacts.push(file_artifact(
+            "declaration",
+            &decl_path,
+            "declaration.json",
+        )?);
+        space_hashes.insert(
+            "declaration.json".to_string(),
+            sha256_hex(&std::fs::read(&decl_path).map_err(|e| e.to_string())?),
+        );
+    }
+
     let mut assumptions = vec![
         "the payload streams match the listing's declared inputs".to_string(),
         "the host's cc/rustc are deterministic for this run".to_string(),
