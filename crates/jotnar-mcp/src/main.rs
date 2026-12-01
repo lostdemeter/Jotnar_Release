@@ -67,6 +67,13 @@ declare streams and layouts, `check` that it assembles, `verify` that layouts \
 resolve, `run` it on a payload, then `certify` it. Stop at the first failing \
 stage and fix it.\n\
 \n\
+Expressions nest: `DIV(SUB(A, B), C)` is one instruction plus a synthetic \
+temporary, so readings do not need artificial names. `CONST NAME = 1.0` and \
+`LET NAME = OTHER` / `NAME = OTHER` expand textually at parse time and add no \
+stream kind. `T2:` is a spelling alias for `T:` plus `CONFIG t2`; it is not a \
+second numeric universe. `verify` reports the resolved representation and names \
+any layout left unresolved.\n\
+\n\
 Work stays in Jotnar by default. Only when the user explicitly asks to integrate \
 the feature or use it from a program, call `publish`. It freezes a certified run \
 as a host-facing binding; the emitted C/Rust is never the integration surface. Do \
@@ -860,12 +867,32 @@ fn t_verify(args: &Json) -> Result<Json, String> {
                     }),
                 );
             }
+            let mut unresolved: Vec<String> = report
+                .layouts
+                .iter()
+                .filter(|(_, v)| v.as_str() == "UNKNOWN")
+                .map(|(k, _)| k.clone())
+                .collect();
+            unresolved.sort();
+            let resolved_note = if unresolved.is_empty() {
+                format!("all {} declared layouts resolved", report.total)
+            } else {
+                format!(
+                    "{} of {} layouts resolved; {} stream(s) have no literal layout and are not counted as resolved ({})",
+                    report.resolved,
+                    report.total,
+                    unresolved.len(),
+                    unresolved.join(", ")
+                )
+            };
             Ok(json!({
                 "ok": errors.is_empty(),
                 "stage": if errors.is_empty() { Json::Null } else { json!("capability") },
                 "errors": errors,
                 "resolved": report.resolved,
                 "total": report.total,
+                "unresolved": unresolved,
+                "resolved_note": resolved_note,
                 "layouts": report.layouts,
                 "defs": defs,
                 "target": target,

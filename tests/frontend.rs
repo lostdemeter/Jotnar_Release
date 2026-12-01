@@ -286,3 +286,76 @@ SE = ISELECT(c, a, b)
     assert_eq!(i("LT"), vec![1, 0, 0, 1]);
     assert_eq!(i("SE"), vec![2, -1, i64::MAX, -1]);
 }
+
+#[test]
+fn nested_calls_expand_innermost_first() {
+    let text = "IN a AS F:COL\nIN b AS F:COL\nIN c AS F:COL\nOUT = DIV(SUB(a, b), c)\n";
+    let bound = asm::assemble(text, &opts()).unwrap();
+    let mns: Vec<&str> = bound.instrs.iter().map(|i| i.mn.as_str()).collect();
+    assert_eq!(mns, vec!["SUB", "DIV"]);
+    assert_eq!(bound.instrs[1].args[0], bound.instrs[0].outs[0]);
+    assert_eq!(bound.instrs[1].outs, vec!["OUT"]);
+    let report = asm::verify(text, &opts()).unwrap();
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+}
+
+#[test]
+fn constants_and_aliases_expand_without_a_stream() {
+    let text = "\
+CONST K = 2.0
+IN X AS F:HW
+LET TWO = K
+OUT = RESCALE(X, TWO)
+";
+    let bound = asm::assemble(text, &opts()).unwrap();
+    // The constant and alias add no instructions and no streams.
+    assert_eq!(bound.instrs.len(), 1);
+    assert_eq!(bound.instrs[0].args[1], "2.0");
+    assert_eq!(bound.input_names(), vec!["X"]);
+
+    let aliased = "\
+CONFIG t2 24
+IN TAU AS T2:HW
+TAU_ALIAS = TAU
+OUT = MUL(TAU, TAU_ALIAS)
+";
+    let bound = asm::assemble(aliased, &opts()).unwrap();
+    assert_eq!(bound.instrs.len(), 1);
+    assert_eq!(bound.instrs[0].args[1], "TAU");
+    assert_eq!(bound.input_names(), vec!["TAU"]);
+}
+
+#[test]
+fn t2_layout_is_an_alias_for_t_plus_config() {
+    let text = "CONFIG t2 24\nIN A AS T2:HW\nIN B AS T2:HW\nOUT = MUL(A, B)\n";
+    let report = asm::verify(text, &opts()).unwrap();
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    assert_eq!(report.layouts.get("A").map(String::as_str), Some("T:HW"));
+    assert_eq!(report.layouts.get("OUT").map(String::as_str), Some("T:HW"));
+
+    let err = asm::assemble("IN A AS T2:HW\nOUT = MUL(A, A)\n", &opts()).unwrap_err();
+    assert!(err.to_string().contains("CONFIG t2"), "{err}");
+}
+
+#[test]
+fn gather_infers_literal_output_geometry() {
+    let text = "IN T AS T:[5,3]\nIN I AS I:[4]\nOUT = GATHER(T, I)\n";
+    let report = asm::verify(text, &opts()).unwrap();
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    assert_eq!(report.layouts.get("OUT").map(String::as_str), Some("T:[4,3]"));
+    assert_eq!(report.resolved, report.total);
+}
+
+#[test]
+fn gather_symbolic_geometry_is_reported_as_unresolved() {
+    let text = "IN T AS T:HW\nIN I AS I:IDX\nOUT = GATHER(T, I)\n";
+    let report = asm::verify(text, &opts()).unwrap();
+    assert_eq!(report.layouts.get("OUT").map(String::as_str), Some("UNKNOWN"));
+    assert!(report.resolved < report.total);
+}
+
+#[test]
+fn unknown_mnemonic_suggests_a_neighbour() {
+    let err = asm::assemble("IN a\nOUT = AD(a, a)\n", &opts()).unwrap_err();
+    assert!(err.to_string().contains("did you mean ADD"), "{err}");
+}

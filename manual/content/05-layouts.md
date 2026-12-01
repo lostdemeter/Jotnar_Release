@@ -13,9 +13,14 @@ F:SCALAR      a float scalar
 F:SEQ         a float vector
 F:HWC         a float image with channels
 T:HW          a triple field
+T2:HW         the same field in the T2 representation (needs CONFIG t2 M)
 I:*           an integer stream of any shape
 U8:HWC        a byte image
 ```
+
+`T2:HW` is a **spelling alias**, not a second numeric kind. It assembles to
+`T:HW` and requires `CONFIG t2 <mantissa bits>`; both forms check and verify
+identically, and `verify` reports the resolved representation.
 
 The registry gives every mnemonic a **layout signature**: one pattern per input, one per output. The assembler tries to unify the patterns against the actual layouts. If it cannot, the program is rejected. If it can, every output gets a resolved layout, or `UNKNOWN` when the information is not there.
 
@@ -27,6 +32,39 @@ The registry gives every mnemonic a **layout signature**: one pattern per input,
 | `$VAR` | Unifies a whole layout string. The same variable must get the same layout everywhere. |
 | `$VAR^T` | The transpose-derived form of `$VAR`. |
 | `KIND:GEOM` | A literal layout. Must match exactly. |
+
+## Expressions, constants, and aliases
+
+Calls nest. The assembler expands the innermost call into a synthetic temporary
+first, so the dataflow still has one operation per line:
+
+```asm
+OUT = DIV(SUB(A, B), C)
+```
+
+is the same graph as:
+
+```asm
+__expr1 = SUB(A, B)
+OUT = DIV(__expr1, C)
+```
+
+Use `CONST` for a numeric literal and `LET` (or a bare name-to-name assignment)
+for an alias. Both expand textually at parse time; neither adds a stream kind or
+changes the listing hash:
+
+```asm
+CONST K = 2.0
+IN X AS F:HW
+LET TWO = K
+OUT = RESCALE(X, TWO)
+```
+
+A constant is a scalar argument, not an implicit broadcast: `SUB(ONE, TAU)`
+still needs `ONE` to be a stream with `TAU`'s layout. An alias must name
+something already defined. A nested call that produces more than one output must
+be bound as a named instruction, because there is no single temporary to
+substitute.
 
 A simple elementwise operation uses one variable for all three positions:
 
@@ -100,7 +138,11 @@ IN X AS I:SEQ
 IN Y AS I:SEQ
 ```
 
-Then `verify` can resolve all five.
+Then `verify` can resolve all five. The MCP `verify` response also lists every
+`UNKNOWN` stream under `unresolved` and prints a `resolved_note`, so a partial
+ratio is never mistaken for a silent pass. `GATHER` infers its output geometry
+when the table and index carry literal shapes (`T:[5,3]` with `I:[4]` gives
+`T:[4,3]`); symbolic geometry stays `UNKNOWN` rather than inventing a shape.
 
 ::: note [UNKNOWN IS HONEST]
 `UNKNOWN` means the assembler does not have enough information. It is not a wildcard, and it is not a failure by itself. A program can run with unknown layouts; it just gets less static checking. The runtime shape checks are still active.

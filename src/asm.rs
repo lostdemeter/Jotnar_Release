@@ -106,6 +106,215 @@ fn line_of(entry: &Entry) -> String {
     }
 }
 
+fn is_plain_ident(s: &str) -> bool {
+    let s = s.trim();
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(c) if c.is_ascii_alphabetic() || c == '_' => {}
+        _ => return false,
+    }
+    chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Split a comma-separated argument list without splitting inside nested
+/// calls. `DIV(SUB(A,B), C)` has two arguments, not three.
+fn split_top_level(s: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    let mut depth = 0i32;
+    let mut start = 0usize;
+    for (i, c) in s.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            ',' if depth == 0 => {
+                let part = s[start..i].trim();
+                if !part.is_empty() {
+                    parts.push(part.to_string());
+                }
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    let part = s[start..].trim();
+    if !part.is_empty() {
+        parts.push(part.to_string());
+    }
+    parts
+}
+
+/// Split `NAME(args)` into the mnemonic and the argument text. The closing
+/// paren must end the expression; trailing text is a syntax error, not an
+/// argument.
+fn call_parts(expr: &str) -> Option<(&str, &str)> {
+    let expr = expr.trim();
+    let open = expr.find('(')?;
+    let mut depth = 0i32;
+    let mut close = None;
+    for (i, c) in expr[open..].char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    close = Some(open + i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    let close = close?;
+    if close != expr.len() - 1 {
+        return None;
+    }
+    Some((expr[..open].trim(), expr[open + 1..close].trim()))
+}
+
+/// Resolve an alias chain. Constants are stored in the same table, so
+/// `TAU = ONE` with `CONST ONE = 1.0` resolves to the literal.
+fn resolve_token(token: &str, subs: &HashMap<String, String>) -> String {
+    let mut cur = token.trim().to_string();
+    let mut seen = std::collections::HashSet::new();
+    while let Some(next) = subs.get(&cur) {
+        if !seen.insert(cur.clone()) {
+            break;
+        }
+        cur = next.clone();
+    }
+    cur
+}
+
+fn substitute(text: &str, subs: &HashMap<String, String>) -> String {
+    if subs.is_empty() {
+        return text.to_string();
+    }
+    let re = ident_re();
+    re.replace_all(text, |caps: &regex::Captures| {
+        let word = &caps[0];
+        resolve_token(word, subs)
+    })
+    .into_owned()
+}
+
+fn resolve_alias(
+    token: &str,
+    subs: &HashMap<String, String>,
+    defined: &std::collections::HashSet<String>,
+) -> Result<String> {
+    let token = token.trim();
+    if is_literal(token) {
+        return Ok(token.to_string());
+    }
+    if !is_plain_ident(token) {
+        return Err(Error::asm(format!("bad alias target '{token}'")));
+    }
+    let resolved = resolve_token(token, subs);
+    if resolved != token || defined.contains(token) {
+        Ok(resolved)
+    } else {
+        Err(Error::asm(format!(
+            "alias target '{token}' is not defined yet; bind it before the alias"
+        )))
+    }
+}
+
+/// Expand a nested call into a synthetic temporary and return its name.
+/// Evaluation order is innermost first, so the instruction list reads like
+/// the expression.
+#[allow(clippy::too_many_arguments)]
+fn parse_expression(
+    expr: &str,
+    line: &str,
+    instrs: &mut Vec<Instr>,
+    counter: &mut usize,
+    subs: &HashMap<String, String>,
+) -> Result<String> {
+    let expr = substitute(expr.trim(), subs);
+    if expr.is_empty() {
+        return Err(Error::asm(format!("line {line}: empty expression")));
+    }
+    // An atom is a stream reference, a namespaced DEF stream, or a literal.
+    // Only a `NAME(...)` form is a nested call.
+    if !expr.contains('(') {
+        return Ok(expr);
+    }
+    let (name, inside) = call_parts(&expr).ok_or_else(|| {
+        Error::asm(format!(
+            "line {line}: bad expression {expr:?} (nested calls use NAME(arg, ...))"
+        ))
+    })?;
+    let mn = name.trim().to_ascii_uppercase();
+    if mn.is_empty() {
+        return Err(Error::asm(format!("line {line}: missing mnemonic in {expr:?}")));
+    }
+    let def = ops::registry().get(&mn).ok_or_else(|| {
+        Error::asm(format!(
+            "line {line}: unknown mnemonic: {mn}{}",
+            nearest_hint(&mn)
+        ))
+    })?;
+    if def.arity_out != 1 {
+        return Err(Error::asm(format!(
+            "line {line}: nested {mn} produces {} outputs; bind it as a named instruction",
+            def.arity_out
+        )));
+    }
+    let mut args = Vec::new();
+    for part in split_top_level(inside) {
+        args.push(parse_expression(&part, line, instrs, counter, subs)?);
+    }
+    if args.len() != def.arity_in {
+        return Err(Error::asm(format!(
+            "line {line}: nested {mn} wants {} args, got {}",
+            def.arity_in,
+            args.len()
+        )));
+    }
+    *counter += 1;
+    let temp = format!("__expr{counter}");
+    instrs.push(Instr {
+        outs: vec![temp.clone()],
+        mn,
+        args,
+        line: line.to_string(),
+    });
+    Ok(temp)
+}
+
+fn nearest_hint(name: &str) -> String {
+    let registry = ops::registry();
+    let mut best: Option<(usize, &str)> = None;
+    for cand in registry.names() {
+        let d = edit_distance(&name.to_ascii_uppercase(), cand);
+        if best.map(|(bd, _)| d < bd).unwrap_or(true) {
+            best = Some((d, cand));
+        }
+    }
+    match best {
+        Some((d, cand)) if d <= 3 => format!(" (did you mean {cand}?)"),
+        _ => String::new(),
+    }
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    let mut cur = vec![0usize; b.len() + 1];
+    for (i, ca) in a.iter().enumerate() {
+        cur[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let cost = if ca == cb { 0 } else { 1 };
+            cur[j + 1] = (prev[j + 1] + 1)
+                .min(cur[j] + 1)
+                .min(prev[j] + cost);
+        }
+        std::mem::swap(&mut prev, &mut cur);
+    }
+    prev[b.len()]
+}
+
 fn default_stdlib(basedir: &Path) -> Option<PathBuf> {
     // Python resolves `chain/../stdlib`. For the standalone crate, search the
     // listing directory, then its ancestors (so `programs/x.asm` finds the
@@ -331,6 +540,12 @@ fn parse_formals(spec: &str, what: &str, org: &str) -> Result<Vec<(String, Optio
                 nm,
                 if lay.is_empty() {
                     None
+                } else if lay
+                    .get(..3)
+                    .map(|p| p.eq_ignore_ascii_case("T2:"))
+                    .unwrap_or(false)
+                {
+                    Some(format!("T:{}", &lay[3..]))
                 } else {
                     Some(lay.to_string())
                 },
@@ -351,6 +566,24 @@ fn parse_formals(spec: &str, what: &str, org: &str) -> Result<Vec<(String, Optio
         out.push((nm.to_string(), lay));
     }
     Ok(out)
+}
+
+fn rewrite_formals(text: &str, mapping: &HashMap<String, String>, pre: &str) -> String {
+    let re = ident_re();
+    re.replace_all(text, |caps: &regex::Captures| {
+        let word = &caps[0];
+        if let Some(actual) = mapping.get(word) {
+            actual.clone()
+        } else if ops::registry()
+            .get(&word.to_ascii_uppercase())
+            .is_some()
+        {
+            word.to_string()
+        } else {
+            format!("{pre}{word}")
+        }
+    })
+    .into_owned()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -483,30 +716,11 @@ fn expand_call(
                 continue;
             }
 
-            let (head, mut args) = if let Some(open) = right.find('(') {
-                let head = right[..open].trim().to_string();
-                let inside = &right[open + 1..];
-                let inside = inside.strip_suffix(')').unwrap_or(inside);
-                (
-                    head,
-                    inside
-                        .split(',')
-                        .map(str::trim)
-                        .filter(|s| !s.is_empty())
-                        .map(str::to_string)
-                        .collect::<Vec<_>>(),
-                )
+            let (head, mut args) = if let Some((head, inside)) = call_parts(right) {
+                (head.trim().to_string(), split_top_level(inside))
             } else {
                 let (head, rest) = split_head(right);
-                let args = rest
-                    .map(|r| {
-                        r.split(',')
-                            .map(str::trim)
-                            .filter(|s| !s.is_empty())
-                            .map(str::to_string)
-                            .collect::<Vec<_>>()
-                    })
-                    .unwrap_or_default();
+                let args = rest.map(split_top_level).unwrap_or_default();
                 (head, args)
             };
 
@@ -527,12 +741,7 @@ fn expand_call(
             }
 
             for a in args.iter_mut() {
-                if !is_literal(a) {
-                    *a = mapping
-                        .get(a)
-                        .cloned()
-                        .unwrap_or_else(|| format!("{pre}{a}"));
-                }
+                *a = rewrite_formals(a, &mapping, &pre);
             }
             let new_code = format!("{} = {}({})", lo.join(", "), head, args.join(", "));
             out.push(Entry {
@@ -701,6 +910,21 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
     let mut inputs: Vec<InDecl> = Vec::new();
     let mut instrs: Vec<Instr> = Vec::new();
     let mut state: Vec<String> = Vec::new();
+    // Textual sugar: constants and aliases expand at parse time. They do not
+    // add a stream kind, so the listing hash still covers the source and the
+    // numeric semantics are unchanged.
+    let mut subs: HashMap<String, String> = HashMap::new();
+    let mut defined: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut expr_counter = 0usize;
+    let mut used_t2_alias = false;
+    let t2_configured = text.lines().any(|l| {
+        let l = l.trim();
+        l.starts_with("CONFIG")
+            && l.split_whitespace()
+                .nth(1)
+                .map(|k| k.eq_ignore_ascii_case("t2"))
+                .unwrap_or(false)
+    });
 
     for entry in &flat {
         let line = line_of(entry);
@@ -810,54 +1034,142 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
                 if names.is_empty() {
                     return Err(Error::asm(format!("line {ln}: IN needs a name")));
                 }
+                let lay = lay.map(|l| {
+                    let t = l.trim();
+                    if t.get(..3)
+                        .map(|p| p.eq_ignore_ascii_case("T2:"))
+                        .unwrap_or(false)
+                    {
+                        used_t2_alias = true;
+                        format!("T:{}", &t[3..])
+                    } else {
+                        t.to_string()
+                    }
+                });
                 for nm in names {
                     if inputs.iter().any(|d| d.name == nm) {
                         return Err(Error::asm(format!("line {ln}: duplicate IN {nm}")));
                     }
+                    defined.insert(nm.clone());
                     inputs.push(InDecl {
                         name: nm,
                         layout: lay.clone(),
                     });
                 }
             }
+            "CONST" | "LET" | "ALIAS" => {
+                let rest = rest.unwrap_or("").trim();
+                let eq = rest.find('=').ok_or_else(|| {
+                    Error::asm(format!(
+                        "line {ln}: {head} needs NAME = value (for example: CONST ONE = 1.0)"
+                    ))
+                })?;
+                let name = rest[..eq].trim();
+                let value = rest[eq + 1..].trim();
+                if !is_plain_ident(name) {
+                    return Err(Error::asm(format!(
+                        "line {ln}: {head} name '{name}' is not an identifier"
+                    )));
+                }
+                if head == "CONST" {
+                    if !is_literal(value) {
+                        return Err(Error::asm(format!(
+                            "line {ln}: CONST {name} must be a numeric literal; use LET for a stream alias"
+                        )));
+                    }
+                    subs.insert(name.to_string(), value.to_string());
+                    continue;
+                }
+                if head == "ALIAS" {
+                    if value.contains('(') || !is_plain_ident(value) {
+                        return Err(Error::asm(format!(
+                            "line {ln}: ALIAS {name} must name another stream or constant"
+                        )));
+                    }
+                    let resolved = resolve_alias(value, &subs, &defined)
+                        .map_err(|e| Error::asm(format!("line {ln}: {e}")))?;
+                    subs.insert(name.to_string(), resolved);
+                    continue;
+                }
+                // LET: a plain alias when the value is a name or literal,
+                // otherwise a named instruction (`LET OUT = ADD(A, B)`).
+                if !value.contains('(') {
+                    let resolved = resolve_alias(value, &subs, &defined)
+                        .map_err(|e| Error::asm(format!("line {ln}: {e}")))?;
+                    subs.insert(name.to_string(), resolved);
+                    continue;
+                }
+                let (mn, inside) = call_parts(value).ok_or_else(|| {
+                    Error::asm(format!("line {ln}: bad LET expression {value:?}"))
+                })?;
+                let mn = mn.to_ascii_uppercase();
+                let mut args = Vec::new();
+                for part in split_top_level(inside) {
+                    args.push(parse_expression(
+                        &part,
+                        &ln,
+                        &mut instrs,
+                        &mut expr_counter,
+                        &subs,
+                    )?);
+                }
+                defined.insert(name.to_string());
+                instrs.push(Instr {
+                    outs: vec![name.to_string()],
+                    mn,
+                    args,
+                    line: ln,
+                });
+            }
             _ => {
                 if let Some(eq) = line.find('=') {
                     let left = &line[..eq];
                     let right = line[eq + 1..].trim();
-                    let outs: Vec<String> = left
-                        .split(',')
-                        .map(str::trim)
-                        .filter(|s| !s.is_empty())
-                        .map(str::to_string)
-                        .collect();
-                    let (mn, args) = if let Some(open) = right.find('(') {
-                        let mn = right[..open].trim().to_ascii_uppercase();
-                        let rest = &right[open + 1..];
-                        if !rest.ends_with(')') {
-                            return Err(Error::asm(format!("line {ln}: unbalanced parens")));
+                    let outs: Vec<String> = split_top_level(left);
+                    if outs.is_empty() || right.is_empty() {
+                        return Err(Error::asm(format!("line {ln}: bad instruction")));
+                    }
+
+                    // A bare right-hand side is an alias or a constant, not an
+                    // op with zero arguments. `TAU = ONE` and `ONE = 1.0`
+                    // both expand textually at parse time.
+                    if !right.contains('(') {
+                        let (first, trailer) = split_head(right);
+                        let known_op = ops::registry().get(&first).is_some();
+                        if trailer.is_none() && !known_op {
+                            let resolved = resolve_alias(&first, &subs, &defined)
+                                .map_err(|e| Error::asm(format!("line {ln}: {e}")))?;
+                            if outs.len() != 1 {
+                                return Err(Error::asm(format!(
+                                    "line {ln}: an alias binds exactly one name"
+                                )));
+                            }
+                            subs.insert(outs[0].clone(), resolved);
+                            continue;
                         }
-                        let args = rest[..rest.len() - 1]
-                            .split(',')
-                            .map(str::trim)
-                            .filter(|s| !s.is_empty())
-                            .map(str::to_string)
-                            .collect::<Vec<_>>();
-                        (mn, args)
+                    }
+
+                    let (mn, inside) = if let Some((name, inside)) = call_parts(right) {
+                        (name.to_ascii_uppercase(), inside.to_string())
                     } else {
                         let (mn, rest) = split_head(right);
-                        let args = rest
-                            .map(|r| {
-                                r.split(',')
-                                    .map(str::trim)
-                                    .filter(|s| !s.is_empty())
-                                    .map(str::to_string)
-                                    .collect()
-                            })
-                            .unwrap_or_default();
-                        (mn, args)
+                        (mn, rest.unwrap_or("").to_string())
                     };
-                    if outs.is_empty() || mn.is_empty() {
+                    if mn.is_empty() {
                         return Err(Error::asm(format!("line {ln}: bad instruction")));
+                    }
+                    let mut args = Vec::new();
+                    for part in split_top_level(&inside) {
+                        args.push(parse_expression(
+                            &part,
+                            &ln,
+                            &mut instrs,
+                            &mut expr_counter,
+                            &subs,
+                        )?);
+                    }
+                    for o in &outs {
+                        defined.insert(o.clone());
                     }
                     instrs.push(Instr {
                         outs,
@@ -873,6 +1185,12 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
                 }
             }
         }
+    }
+
+    if used_t2_alias && !t2_configured {
+        return Err(Error::asm(
+            "T2: layout needs CONFIG t2 <mantissa bits>; T2 is an opt-in representation, not a second kind",
+        ));
     }
 
     if inputs.is_empty() {
@@ -983,8 +1301,9 @@ pub fn assemble(text: &str, opts: &AsmOptions) -> Result<BoundProgram> {
             mn => {
                 let def = registry.get(mn).ok_or_else(|| {
                     Error::asm(format!(
-                        "line {}: unknown mnemonic: {mn} (known: {} ops)",
+                        "line {}: unknown mnemonic: {mn}{} (known: {} ops)",
                         ins.line,
+                        nearest_hint(mn),
                         registry.len()
                     ))
                 })?;

@@ -136,12 +136,58 @@ pub fn check_layouts(
             };
             out_lays.push(lay);
         }
+        // GATHER selects rows from a table. When both the table and the index
+        // carry literal geometry, the output geometry is `[len(ids), trailing
+        // table dims]`. Symbolic layouts stay UNKNOWN rather than inventing a
+        // shape; `verify` reports those as unresolved.
+        if mn == "GATHER" && out_lays.len() == 1 && out_lays[0] == UNKNOWN && args.len() == 2 {
+            if let (Some(table), Some(ids)) = (layouts.get(&args[0]), layouts.get(&args[1])) {
+                if let Some(inferred) = infer_gather_layout(table, ids) {
+                    out_lays[0] = inferred;
+                }
+            }
+        }
         Ok(outs.iter().cloned().zip(out_lays).collect())
     };
     attempt().map_err(|e| match e {
         Error::Asm(msg) => at(line, mn, msg),
         other => other,
     })
+}
+
+/// Infer a GATHER output layout from literal layouts only. `T:[V,C]` with ids
+/// `I:[K]` produces `T:[K,C]`; `T:[V]` with ids `I:[K]` produces `T:[K]`.
+fn infer_gather_layout(table: &str, ids: &str) -> Option<String> {
+    let (table_kind, table_geom) = table.split_once(':')?;
+    let (ids_kind, ids_geom) = ids.split_once(':')?;
+    if ids_kind != "I" && ids_kind != "I64" {
+        return None;
+    }
+    let tshape = parse_geom(table_geom)?;
+    let ishape = parse_geom(ids_geom)?;
+    if tshape.is_empty() || ishape.len() != 1 {
+        return None;
+    }
+    let mut out = vec![ishape[0]];
+    out.extend_from_slice(&tshape[1..]);
+    Some(format!(
+        "{table_kind}:[{}]",
+        out.iter()
+            .map(|x| x.to_string())
+            .collect::<Vec<_>>()
+            .join(",")
+    ))
+}
+
+fn parse_geom(geom: &str) -> Option<Vec<usize>> {
+    let inner = geom.strip_prefix('[')?.strip_suffix(']')?.trim();
+    if inner.is_empty() {
+        return Some(Vec::new());
+    }
+    inner
+        .split(',')
+        .map(|x| x.trim().parse::<usize>().ok())
+        .collect()
 }
 
 /// `KIND` prefix of a layout, if it has one.

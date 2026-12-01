@@ -433,11 +433,46 @@ fn has_pattern(op: &str) -> bool {
         .unwrap_or(false)
 }
 
+fn edit_distance(a: &str, b: &str) -> usize {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    let mut cur = vec![0usize; b.len() + 1];
+    for (i, ca) in a.iter().enumerate() {
+        cur[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let cost = if ca == cb { 0 } else { 1 };
+            cur[j + 1] = (prev[j + 1] + 1).min(cur[j] + 1).min(prev[j] + cost);
+        }
+        std::mem::swap(&mut prev, &mut cur);
+    }
+    prev[b.len()]
+}
+
+/// The nearest name in `candidates`, if it is close enough to be a useful
+/// hint rather than noise.
+fn nearest<'a>(op: &str, candidates: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    let op = op.to_ascii_uppercase();
+    let mut best: Option<(usize, &str)> = None;
+    for cand in candidates {
+        let d = edit_distance(&op, &cand.to_ascii_uppercase());
+        if best.map(|(bd, _)| d < bd).unwrap_or(true) {
+            best = Some((d, cand));
+        }
+    }
+    best.filter(|(d, _)| *d <= 3).map(|(_, c)| c)
+}
+
 /// The answer for one (op, kind, target).
 pub fn lookup(op: &str, kind: KindClass, target: &str) -> Availability {
     let op = op.trim().to_ascii_uppercase();
     if jotnar::ops::registry().get(&op).is_none() {
-        return Availability::no(&[], format!("unknown mnemonic '{op}'"));
+        let hint = nearest(&op, jotnar::ops::registry().names());
+        let reason = match hint {
+            Some(h) => format!("unknown mnemonic '{op}' (did you mean {h}?)"),
+            None => format!("unknown mnemonic '{op}'"),
+        };
+        return Availability::no(&[], reason);
     }
     let target = target.trim().to_ascii_lowercase();
     if TRAINING_OPS.contains(&op.as_str()) && kind != KindClass::F {
@@ -652,14 +687,18 @@ pub fn check_listing(
                     } else {
                         a.supported.join(", ")
                     };
+                    let hint = nearest(&ins.mn, a.supported.iter().map(String::as_str))
+                        .map(|n| format!(" (nearest supported: {n})"))
+                        .unwrap_or_default();
                     errors.push(format!(
-                        "line {} ({}): {} is not available for kind {} on target {}: {}. supported: {}",
+                        "line {} ({}): {} is not available for kind {} on target {}: {}{}. supported: {}",
                         ins.line,
                         ins.mn,
                         ins.mn,
                         kind.as_str(),
                         t,
                         a.reason,
+                        hint,
                         supported
                     ));
                 }
