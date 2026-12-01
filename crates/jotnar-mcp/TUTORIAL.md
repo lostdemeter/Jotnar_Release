@@ -4,6 +4,9 @@ This is the front door for the v2 MCP. It walks one small problem from a listing
 to a sealed certificate. The reference files for the same problem live under
 `crates/jotnar-mcp/acceptance/canonical-section/`.
 
+If this file is outside your session's readable workspace, call `jotnar_help`;
+it returns the same syntax rules and trust loop from inside the MCP.
+
 The short version:
 
 ```text
@@ -85,6 +88,16 @@ A single-name shorthand is accepted: `IN OBS T2:[6,1]` or
 `IN OBS: T2:[6,1]`. A multi-name declaration still needs `AS`:
 `IN A, B AS F:HW`. A missing `AS` is an error, not a set of junk names.
 
+Outputs are implicit on the left of `=`:
+
+```asm
+OUT = ADD(A, B)
+```
+
+`OUT NAME AS KIND:GEOM` is **not** a declaration; it is an unparseable line.
+Layouts are declared on inputs. Shape and axis parameters are bare integer
+literals, for example `RESHAPE2(X, 20, 1)`.
+
 `KIND` is `F`, `T`, `I`, `U8`, or `Bool`. `T2` is a **spelling alias** for `T`
 plus `CONFIG t2 <bits>`; it is not a second numeric universe. When `CONFIG t2`
 is active, `verify` displays resolved `T:GEOM` layouts as `T2:GEOM` so the
@@ -104,6 +117,12 @@ OUT = DIV(SUB(A, B), C)
 textually at parse time. They add no stream kind. A constant is a scalar
 argument, not an implicit broadcast: elementwise ops still require matching
 stream layouts.
+
+A bare alias also adds no instruction; it is not a stream. If you need a
+declared output that is a real stream, use an identity op such as `RESHAPE2`,
+or name the input directly. This matters for non-vacuity controls: a control
+that copies an input through an alias is not the same graph as one that copies
+it through an instruction.
 
 ### T2 rules
 

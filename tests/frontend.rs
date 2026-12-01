@@ -386,3 +386,12 @@ fn bad_in_name_names_the_as_form() {
     assert!(msg.contains("bad IN name"), "{msg}");
     assert!(msg.contains("IN NAME AS KIND:GEOM"), "{msg}");
 }
+
+#[test]
+fn out_declaration_names_the_implicit_output_rule() {
+    let err = asm::assemble("IN A AS F:HW\nOUT RES AS F:HW\n", &opts()).unwrap_err();
+    let msg = err.to_string();
+    assert!(msg.contains("OUT is not a declaration"), "{msg}");
+    assert!(msg.contains("left of '='"), "{msg}");
+    assert!(msg.contains("IN NAME AS KIND:GEOM"), "{msg}");
+}

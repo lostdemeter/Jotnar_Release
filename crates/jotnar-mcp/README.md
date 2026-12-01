@@ -9,8 +9,9 @@ typed into a chat.
 
 `TUTORIAL.md` walks one section problem from a listing to a sealed certificate,
 including the v2 declaration, the pass/fail gates, the T2 spelling, and the
-common error surfaces. `V2.md` documents the v2 protocol; the acceptance test
-under `acceptance/canonical-section/` is the worked example.
+common error surfaces. The `help` tool returns the same front door from inside
+the MCP when the file is not readable. `V2.md` documents the v2 protocol; the
+acceptance tests under `acceptance/` are the worked examples.
 
 ## Build and run
 

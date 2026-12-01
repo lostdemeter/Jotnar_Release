@@ -1152,6 +1152,13 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
                 });
             }
             _ => {
+                if head == "OUT" && !line.contains('=') {
+                    return Err(Error::asm(format!(
+                        "line {ln}: OUT is not a declaration; write outputs on the left of '=' \
+                         (for example RES = ...). Layouts are declared on inputs with \
+                         IN NAME AS KIND:GEOM."
+                    )));
+                }
                 if let Some(eq) = line.find('=') {
                     let left = &line[..eq];
                     let right = line[eq + 1..].trim();

@@ -3,7 +3,8 @@
 You are testing the **Jotnar v2 MCP** on a small exact problem. This is a test
 of the tool's workflow and gates, not of your ability to do arithmetic by hand.
 Use the Jotnar MCP tools for every numeric claim. Do not hand-write C, Rust, or
-Python to compute a result.
+Python to compute a result. If listing syntax is unfamiliar, call `jotnar_help`
+or read `crates/jotnar-mcp/TUTORIAL.md`.
 
 ## Fixed paths
 

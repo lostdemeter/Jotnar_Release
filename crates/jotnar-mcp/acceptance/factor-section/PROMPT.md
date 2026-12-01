@@ -12,6 +12,9 @@ and listing syntax are documented in:
 /home/balrog/jotnar-integration/mcp-v2/repo/crates/jotnar-mcp/TUTORIAL.md
 ```
 
+If that path is outside your readable workspace, call `jotnar_help`; it returns
+the listing syntax and the trust loop from inside the MCP.
+
 Use the Jotnar MCP tools for every numeric claim. Do not hand-write C, Rust, or
 Python to compute a result.
 
@@ -81,7 +84,9 @@ all of the following hold.
   `TABLE_B`, `IDX`) in `determined`.
 - A deliberately vacuous control that copies `OBS` instead of using the table
   must leave `TABLE_A`, `TABLE_B`, and `IDX` in `free`. Report the free set.
-  Do not certify the control.
+  Do not certify the control. A bare alias is textual and does not create a
+  stream; use a real identity op if you want the copied stream to appear as an
+  output.
 
 ### Pass certificate
 

@@ -498,6 +498,7 @@ fn t_scope(args: &Json) -> Result<Json, String> {
             out["is_reverse"] = json!(v2::is_reverse(shape));
             out["mcp_variant"] = json!("v2");
             out["mcp_version"] = json!(SERVER_VERSION);
+            out["front_door"] = json!("call help for listing syntax and the trust loop");
             out["next"] = json!(if v2::is_reverse(shape) {
                 "call identify, then declare {shape, invariant, claims, identify: <full report>, identify_sha256}"
             } else {
@@ -533,6 +534,46 @@ fn t_scope(args: &Json) -> Result<Json, String> {
             "verdict must be \"jotnar\" or \"outside\", got \"{other}\""
         )),
     }
+}
+
+/// Tool-accessible front door. The tutorial file may be outside a session's
+/// readable workspace, so the essential syntax and loop must be available
+/// from the MCP itself.
+fn t_help(_args: &Json) -> Result<Json, String> {
+    Ok(json!({
+        "ok": true,
+        "variant": "v2",
+        "version": SERVER_VERSION,
+        "tutorial": "crates/jotnar-mcp/TUTORIAL.md",
+        "listing": {
+            "inputs": "IN NAME AS KIND:GEOM. The one-name shorthand IN NAME KIND:GEOM is accepted.",
+            "outputs": "Write outputs on the left of '='. OUT is not a declaration; it produces the unparseable error.",
+            "expressions": "Calls nest: DIV(SUB(A, B), C) expands the inner call to a synthetic temporary.",
+            "constants": "CONST NAME = 1.0; LET NAME = OTHER; NAME = OTHER is a textual alias.",
+            "aliases": "A bare alias adds no instruction and is not a stream. Use a real identity op (for example RESHAPE2) for a non-vacuity control.",
+            "literals": "Shape and axis parameters are bare integers: RESHAPE2(X, 20, 1).",
+            "t2": "T2: is a spelling alias for T: plus CONFIG t2 <m_bits>. verify displays T2 when the representation is active."
+        },
+        "trust_loop": [
+            "scope with a shape",
+            "numeric_model for T2 or precision work",
+            "check and verify",
+            "run or run_values for inspection",
+            "identify (reverse shapes), then declare with the full identify report",
+            "certify with machine-checkable claims",
+            "verify_claims to re-evaluate from the artifact"
+        ],
+        "rules": [
+            "A claim is admissible only if a gate produced it; a gate that cannot say no is not a gate.",
+            "parity.exact is emission parity, not a rounding-free evaluation.",
+            "A declared claim that fails is a certified negative, not a tool error.",
+            "A section is not an inverse; do not claim the original input was recovered."
+        ],
+        "acceptance": {
+            "canonical_section": "crates/jotnar-mcp/acceptance/canonical-section/PROMPT.md",
+            "factor_section": "crates/jotnar-mcp/acceptance/factor-section/PROMPT.md"
+        }
+    }))
 }
 
 // ---------------------------------------------------------------------------
@@ -1522,6 +1563,15 @@ fn tool_defs() -> Json {
             }
         },
         {
+            "name": "help",
+            "description": "Front door for v2: listing syntax (inputs, implicit outputs, nested calls, constants, literals, T2 spelling), the trust loop, and the acceptance tests. Use this when TUTORIAL.md is not readable from the session.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        },
+        {
             "name": "declare",
             "description": "v2: state the problem before authoring. Records the shape, the invariant that must survive the map, the claim ids that must pass, and (for a reverse) the full identify report and its hash. Returns a canonical declaration and its SHA-256; certify refuses a run without that hash and refuses a pass that does not match it.",
             "inputSchema": {
@@ -1923,6 +1973,7 @@ fn tool_defs() -> Json {
 fn dispatch(name: &str, args: &Json) -> Result<Json, String> {
     match name {
         "scope" => t_scope(args),
+        "help" => t_help(args),
         "declare" => t_declare(args),
         "numeric_model" => t_numeric_model(args),
         "t2_encode" => t_t2_encode(args),
