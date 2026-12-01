@@ -902,12 +902,20 @@ pub fn compile_rust(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
 }
 
 const IO_HELPERS: &str = r#"
-fn read_f64_file(p: &str) -> Vec<f64> {
+fn __checked_bytes(p: &str, width: usize) -> Vec<u8> {
     let raw = std::fs::read(p).expect("read input");
+    if raw.len() % width != 0 {
+        eprintln!("input '{p}' has {} bytes, not a multiple of {width}; refusing", raw.len());
+        std::process::exit(2);
+    }
+    raw
+}
+fn read_f64_file(p: &str) -> Vec<f64> {
+    let raw = __checked_bytes(p, 8);
     raw.chunks_exact(8).map(|c| f64::from_le_bytes([c[0],c[1],c[2],c[3],c[4],c[5],c[6],c[7]])).collect()
 }
 fn read_i64_file(p: &str) -> Vec<i64> {
-    let raw = std::fs::read(p).expect("read input");
+    let raw = __checked_bytes(p, 8);
     raw.chunks_exact(8).map(|c| i64::from_le_bytes([c[0],c[1],c[2],c[3],c[4],c[5],c[6],c[7]])).collect()
 }
 fn write_f64_file(p: &str, v: &[f64]) {
@@ -929,8 +937,16 @@ fn __expect_len(actual: usize, expected: usize, name: &str) {
 "#;
 
 const IO_HELPERS_F32: &str = r#"
-fn read_f32_file(p: &str) -> Vec<f32> {
+fn __checked_bytes(p: &str, width: usize) -> Vec<u8> {
     let raw = std::fs::read(p).expect("read input");
+    if raw.len() % width != 0 {
+        eprintln!("input '{p}' has {} bytes, not a multiple of {width}; refusing", raw.len());
+        std::process::exit(2);
+    }
+    raw
+}
+fn read_f32_file(p: &str) -> Vec<f32> {
+    let raw = __checked_bytes(p, 4);
     raw.chunks_exact(4).map(|c| f32::from_le_bytes([c[0],c[1],c[2],c[3]])).collect()
 }
 fn erf_approx_f32(x: f32) -> f32 {
@@ -1035,7 +1051,7 @@ fn deconv2d_hwc_f32(x: &[f32], wt: &[f32], b: &[f32], h: usize, w: usize, cin: u
     o
 }
 fn read_i64_file(p: &str) -> Vec<i64> {
-    let raw = std::fs::read(p).expect("read input");
+    let raw = __checked_bytes(p, 8);
     raw.chunks_exact(8).map(|c| i64::from_le_bytes([c[0],c[1],c[2],c[3],c[4],c[5],c[6],c[7]])).collect()
 }
 fn write_f32_file(p: &str, v: &[f32]) {
