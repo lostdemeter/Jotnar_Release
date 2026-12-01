@@ -121,3 +121,28 @@ Re-verify:
 
 The section-law outcomes, the certified negative, and the vacuous control are
 unchanged.
+
+## Round 3 verification result
+
+Verified independently on 2026-12-01 against the redeployed v2 server.
+
+```text
+mcp_variant: v2
+listing_sha256: 587c69a69ac4243ed5c0e55a4e4bf06e67c3f6030dd887647022b6832bb48dfc
+payload_sha256 pass: ac136ef48c501e6e020f80f4e8951a10d7b2c336c61666f2c763d2f7c889c5e1
+payload_sha256 fail: 7be53710b1350c8a5d50c0f7a7b3a188460da448abed063249464badb7f3dc11
+pass_certificate_sha256: a70d30e172b225cb8e28bc37a088ca7ddbb6d6fb356e8eade8ca241de4efdcbb
+fail_certificate_sha256: 0104b51f0df6a6a7d2d57f318eb60a005c8fc773383b04ea76c04c778d748a77
+pass: verdict pass / verify PASS / parity.exact true / claim 0 of 6
+fail: verdict fail / certified_negative true / claim 1 of 6 / index 2 / decoded -0.2500000005533339
+vacuous free set: {HALF, IDX, ONE, TABLE_BG, TABLE_TAU}
+```
+
+The round-3 checks passed:
+
+- `IN OBS T2:[6,1]` and `IN OBS: T2:[6,1]` assemble as one input.
+- `IN A, B F:HW` is refused and names the canonical `IN NAME AS KIND:GEOM` form.
+- Both certify responses expose `listing_sha256` and `payload_sha256`.
+- The pass/fail section-law behavior and the vacuous control are unchanged.
+
+No acceptance gate was refused or left unverified.
