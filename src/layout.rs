@@ -147,6 +147,16 @@ pub fn check_layouts(
                 }
             }
         }
+        // MATMUL [M,K] x [K,N] -> [M,N] when both operand geometries are
+        // literal. TRANSPOSE outputs carry the `^T` suffix; normalize it before
+        // multiplying. Symbolic or rank>2 cases stay UNKNOWN.
+        if mn == "MATMUL" && out_lays.len() == 1 && out_lays[0] == UNKNOWN && args.len() == 2 {
+            if let (Some(a), Some(b)) = (layouts.get(&args[0]), layouts.get(&args[1])) {
+                if let Some(inferred) = infer_matmul_layout(a, b) {
+                    out_lays[0] = inferred;
+                }
+            }
+        }
         Ok(outs.iter().cloned().zip(out_lays).collect())
     };
     attempt().map_err(|e| match e {
@@ -190,6 +200,34 @@ fn parse_geom(geom: &str) -> Option<Vec<usize>> {
         .collect()
 }
 
+/// A literal layout as `(kind, effective shape)`. A `^T` suffix is the
+/// transpose-derived form, so its geometry is reversed.
+fn effective_layout(layout: &str) -> Option<(&str, Vec<usize>)> {
+    let (kind, geom) = layout.split_once(':')?;
+    let (geom, transposed) = match geom.strip_suffix("^T") {
+        Some(g) => (g, true),
+        None => (geom, false),
+    };
+    let mut shape = parse_geom(geom)?;
+    if transposed {
+        shape.reverse();
+    }
+    Some((kind, shape))
+}
+
+/// Infer a 2-D MATMUL output from literal operand layouts.
+fn infer_matmul_layout(left: &str, right: &str) -> Option<String> {
+    let (lk, lshape) = effective_layout(left)?;
+    let (rk, rshape) = effective_layout(right)?;
+    if lk != rk || lshape.len() != 2 || rshape.len() != 2 {
+        return None;
+    }
+    if lshape[1] != rshape[0] {
+        return None;
+    }
+    Some(format!("{lk}:[{},{}]", lshape[0], rshape[1]))
+}
+
 /// `KIND` prefix of a layout, if it has one.
 pub fn layout_kind(layout: &str) -> Option<&str> {
     layout.split_once(':').map(|(kind, _)| kind)
@@ -206,4 +244,53 @@ pub fn kind_matches(layout: &str, value_kind: Kind) -> bool {
 /// Python's `_is_literal`: a bare number in argument position.
 pub fn is_literal(a: &str) -> bool {
     a.trim().parse::<f64>().is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    #[test]
+    fn matmul_infers_a_plain_literal_product() {
+        assert_eq!(
+            infer_matmul_layout("T2:[6,1]", "T2:[1,1]").as_deref(),
+            Some("T2:[6,1]")
+        );
+    }
+
+    #[test]
+    fn matmul_normalizes_a_transposed_operand() {
+        assert_eq!(
+            infer_matmul_layout("T2:[6,1]^T", "T2:[6,1]").as_deref(),
+            Some("T2:[1,1]")
+        );
+    }
+
+    #[test]
+    fn matmul_refuses_an_inner_dimension_mismatch() {
+        assert_eq!(infer_matmul_layout("T2:[6,2]", "T2:[6,1]"), None);
+    }
+
+    #[test]
+    fn matmul_refuses_symbolic_geometry() {
+        assert_eq!(infer_matmul_layout("T2:[N,1]", "T2:[1,1]"), None);
+    }
+
+    #[test]
+    fn check_layouts_fills_a_matmul_output() {
+        let mut layouts = HashMap::new();
+        layouts.insert("A".to_string(), "T2:[6,1]^T".to_string());
+        layouts.insert("B".to_string(), "T2:[6,1]".to_string());
+        let outs = check_layouts(
+            &["C".to_string()],
+            "MATMUL",
+            &["A".to_string(), "B".to_string()],
+            "test",
+            None,
+            &layouts,
+        )
+        .unwrap();
+        assert_eq!(outs, vec![("C".to_string(), "T2:[1,1]".to_string())]);
+    }
 }
