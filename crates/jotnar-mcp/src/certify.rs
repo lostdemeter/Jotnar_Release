@@ -1851,7 +1851,8 @@ pub fn certify(args: &Json) -> Result<Json, String> {
         .map(|_| crate::str_list(args, "does_not_prove").unwrap_or_default())
         .unwrap_or_default();
     let parity_on = args.get("parity").and_then(|v| v.as_bool()).unwrap_or(true);
-    let targets = if args.get("targets").is_some() {
+    let targets_explicit = args.get("targets").is_some();
+    let mut targets = if targets_explicit {
         crate::str_list(args, "targets")?
     } else {
         crate::ctx().targets.clone()
@@ -2036,6 +2037,37 @@ pub fn certify(args: &Json) -> Result<Json, String> {
     // Early failure: an op/kind/target with no reference, or an input
     // rebound to a different layout. Do not let `run` discover it.
     let t2 = capabilities::has_t2_config(&text);
+    // T2 lowers only on the non-FPU exact target in this build. A default
+    // target list such as `nonfpu,rust` must not turn a valid T2 listing into a
+    // target-capability failure; skip the targets that cannot represent T2 and
+    // record that they were skipped. An explicit request still refuses.
+    let mut skipped_targets: Vec<String> = Vec::new();
+    if t2 {
+        let unsupported: Vec<String> = targets
+            .iter()
+            .filter(|t| t.as_str() != "nonfpu")
+            .cloned()
+            .collect();
+        if !unsupported.is_empty() {
+            if targets_explicit {
+                return Ok(json!({
+                    "ok": false,
+                    "stage": "capability",
+                    "target": unsupported[0],
+                    "error": format!(
+                        "T2 lowers only on target 'nonfpu'; requested target(s) {} cannot carry the mantissa plane",
+                        unsupported.join(", ")
+                    ),
+                    "hint": "drop 'targets' or pass targets: [\"nonfpu\"] for a T2 listing"
+                }));
+            }
+            targets.retain(|t| t.as_str() == "nonfpu");
+            skipped_targets = unsupported;
+            if targets.is_empty() {
+                targets.push("nonfpu".into());
+            }
+        }
+    }
     let cap_errors = capabilities::preflight(&bound, &report.layouts, "interpreter", t2);
     if !cap_errors.is_empty() {
         return Ok(json!({
@@ -2747,6 +2779,16 @@ pub fn certify(args: &Json) -> Result<Json, String> {
         assumptions.push(
             "host assets are supplied out of band and hashed into this certificate".to_string(),
         );
+    }
+    if !skipped_targets.is_empty() {
+        assumptions.push(format!(
+            "T2 listing: skipped target(s) {}; T2 lowers only on 'nonfpu' in this build",
+            skipped_targets.join(", ")
+        ));
+        does_not_prove.push(format!(
+            "execution on skipped target(s) {} (no T2 representation there)",
+            skipped_targets.join(", ")
+        ));
     }
     if let Some(e) = bound.config.get_i64("common_e") {
         assumptions.push(format!(

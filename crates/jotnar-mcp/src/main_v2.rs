@@ -1454,6 +1454,12 @@ fn t_declare(args: &Json) -> Result<Json, String> {
 fn t_certify(args: &Json) -> Result<Json, String> {
     let decl = v2::precheck_certify(args)?;
     let mut out = certify::certify(args)?;
+    // An early stage failure is already a structured result. Do not mask it
+    // behind the post-run claim reconciliation, which would report a missing
+    // claims array instead of the real capability/run error.
+    if out.get("ok").and_then(|v| v.as_bool()) == Some(false) {
+        return Ok(out);
+    }
     v2::postcheck_certify(&decl, &out)?;
     out["declaration_sha256"] = json!(v2::declaration_hash(&decl));
     out["shape"] = decl["shape"].clone();
