@@ -191,10 +191,14 @@ fn run(name: &str, args: &[Arg], config: &Config) -> Result<Vec<Value>> {
         }
         "TRANSPOSE" => one(transpose(triple(args, 0, name)?)?),
         "CONCAT" => one(concat(triple(args, 0, name)?, triple(args, 1, name)?)?),
+        // GATHER selects whole rows. The general reference copies all four
+        // planes when the table carries a mantissa, so delegate rather than
+        // dropping `m` here.
+        "GATHER" => super::linalg::op_gather(args, config),
         other => Err(Error::unimplemented(format!(
             "T2: no non-FPU reference for {other} (supported: MUL, SQUARE, ADD, SUB, \
              MATMUL, LAYERNORM, GELU, SILU, SOFTMAX, SOFTMAX_WIDE, RELU, CONV2D, \
-             DECONV2D, RESIZE2D, SLICE, RESHAPE2, RESHAPE3, TRANSPOSE, CONCAT, DIV)"
+             DECONV2D, RESIZE2D, SLICE, RESHAPE2, RESHAPE3, TRANSPOSE, CONCAT, DIV, GATHER)"
         ))),
     }
 }

@@ -1062,6 +1062,10 @@ fn gather_triple(t: &Triple, ids: &ArrayD<i64>) -> Result<Triple> {
     let ts = flat(&t.s);
     let te = flat(&t.e);
     let tz = flat(&t.z);
+    // T2 tables carry a mantissa plane. GATHER must move it with the other
+    // three planes; dropping it would silently turn a T2 row into a T row.
+    let tm = t.m.as_ref().map(|mm| flat(mm));
+    let mut mo = tm.as_ref().map(|_| vec![0i32; n * c]);
     for (nidx, &id) in ids.iter().enumerate() {
         if id < 0 || id as usize >= v {
             return Err(Error::runtime(format!("GATHER: ids out of range [0,{v})")));
@@ -1071,10 +1075,16 @@ fn gather_triple(t: &Triple, ids: &ArrayD<i64>) -> Result<Triple> {
             s[nidx * c + j] = ts[row * c + j];
             e[nidx * c + j] = te[row * c + j];
             z[nidx * c + j] = tz[row * c + j];
+            if let (Some(tm), Some(mo)) = (&tm, mo.as_mut()) {
+                mo[nidx * c + j] = tm[row * c + j];
+            }
         }
     }
     ishape.clear();
-    Triple::from_vecs(&oshape, s, e, z)
+    match mo {
+        Some(mo) => Triple::from_vecs_opt(&oshape, s, e, z, Some(mo)),
+        None => Triple::from_vecs(&oshape, s, e, z),
+    }
 }
 
 fn gather_rows<T: Copy>(t: &ArrayD<T>, ids: &ArrayD<i64>, op: &str) -> Result<ArrayD<T>> {

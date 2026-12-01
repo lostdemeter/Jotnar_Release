@@ -128,6 +128,27 @@ pub(crate) fn pattern_c(mn: &str, outs: &[String], args: &[String], ctx: &mut Ct
             let w = ctx.width(t, &format!("GATHER {o}"))?;
             match tk {
                 CKind::T => {
+                    if ctx.t2_m.is_some() {
+                        let body = r#"/* {o} = GATHER({t}, {ids}) T2 materialized rows */
+for (int64_t g_i = 0; g_i < {ids}_N; ++g_i) {
+  memcpy(&{o}_s[g_i * {w}], &{t}_s[{ids}[g_i] * {w}], {w} * sizeof({o}_s[0]));
+  memcpy(&{o}_e[g_i * {w}], &{t}_e[{ids}[g_i] * {w}], {w} * sizeof({o}_e[0]));
+  memcpy(&{o}_m[g_i * {w}], &{t}_m[{ids}[g_i] * {w}], {w} * sizeof({o}_m[0]));
+  memcpy(&{o}_z[g_i * {w}], &{t}_z[{ids}[g_i] * {w}], {w} * sizeof({o}_z[0]));
+}"#;
+                        return Ok((
+                            fill(
+                                body,
+                                &[
+                                    ("o", o.into()),
+                                    ("t", t.into()),
+                                    ("ids", ids.into()),
+                                    ("w", w.to_string()),
+                                ],
+                            ),
+                            None,
+                        ));
+                    }
                     let body = r#"/* {o} = GATHER({t}, {ids}) materialized + row views */
 for (int64_t g_i = 0; g_i < {ids}_N; ++g_i) {
   memcpy(&{o}_s[g_i * {w}], &{t}_s[{ids}[g_i] * {w}], {w} * sizeof({o}_s[0]));

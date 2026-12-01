@@ -24,6 +24,7 @@ pub const T2_INTERPRETER: &[&str] = &[
     "CONV2D",
     "DECONV2D",
     "DIV",
+    "GATHER",
     "GELU",
     "LAYERNORM",
     "MATMUL",
@@ -809,6 +810,10 @@ mod tests {
         assert!(lookup("CONCAT", KindClass::T2, "interpreter").available);
         assert!(lookup("CONCAT", KindClass::T2, "nonfpu").available);
         assert!(lookup("TRANSPOSE", KindClass::T2, "nonfpu").available);
+        // GATHER selects rows; T2 must carry the mantissa with the other
+        // planes, not silently drop it.
+        assert!(lookup("GATHER", KindClass::T2, "interpreter").available);
+        assert!(lookup("GATHER", KindClass::T2, "nonfpu").available);
     }
 
     #[test]

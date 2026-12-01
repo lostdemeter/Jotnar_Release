@@ -574,3 +574,70 @@ fn invalid_threads_is_a_typed_error() {
     let err = compile_program(listing, &opts, single_feed()).expect_err("threads 0 must refuse");
     assert!(err.to_string().contains("threads"), "{err}");
 }
+
+#[test]
+fn nonfpu_t2_gather_preserves_all_four_planes() {
+    let listing = "\
+CONFIG t2 24
+IN T
+IN IDS
+OUT = GATHER(T, IDS)
+";
+    let mut f = Feeds::new();
+    f.insert(
+        "T".into(),
+        Value::Triple(arr(&[3, 2], &[0.5, -1.25, 2.0, -0.75, 3.5, 0.125])),
+    );
+    f.insert(
+        "IDS".into(),
+        Value::I64(ArrayD::from_shape_vec(IxDyn(&[2]), vec![2i64, 0]).unwrap()),
+    );
+    let expected = jotnar::run_text(listing, &AsmOptions::new("."), &f).expect("interpreter");
+    let opts = CompileOptions {
+        target: Target::NonFpu,
+        outputs: vec!["OUT".into()],
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let art = compile_program(listing, &opts, f.clone()).expect("compile T2 GATHER");
+    let dir = tempfile::tempdir().unwrap();
+    let exe = build(&art.source, dir.path(), "nft2gather", Target::NonFpu).expect("build");
+
+    let mut argv: Vec<String> = Vec::new();
+    let t = match f.get("T").unwrap() {
+        Value::Triple(t) => t,
+        _ => unreachable!(),
+    };
+    argv.extend(write_planes(dir.path(), "T", t));
+    let ids = dir.path().join("IDS.bin");
+    let mut bytes = Vec::new();
+    for v in [2i64, 0] {
+        bytes.extend_from_slice(&v.to_le_bytes());
+    }
+    fs::write(&ids, bytes).unwrap();
+    argv.push(ids.to_string_lossy().into_owned());
+    for comp in ["s", "e", "m", "z"] {
+        argv.push(
+            dir.path()
+                .join(format!("OUT_{comp}.bin"))
+                .to_string_lossy()
+                .into_owned(),
+        );
+    }
+    let status = Command::new(&exe).args(&argv).status().expect("run");
+    assert!(status.success());
+
+    let got = read_planes(dir.path(), "OUT", &[2, 2]);
+    let want = match expected.get("OUT").unwrap() {
+        Value::Triple(t) => t,
+        _ => unreachable!(),
+    };
+    assert_eq!(&got.s, &want.s, "sign");
+    assert_eq!(&got.e, &want.e, "exponent");
+    assert_eq!(
+        got.m.as_ref().expect("T2 output must keep the mantissa"),
+        want.m.as_ref().expect("T2 reference must keep the mantissa"),
+        "mantissa"
+    );
+    assert_eq!(&got.z, &want.z, "zero");
+}
