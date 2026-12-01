@@ -412,6 +412,8 @@ pub struct Availability {
     /// The target was actually checked against a declared set (not just a
     /// registry-pattern guess).
     pub checked: bool,
+    /// The descriptor has no claim for this cell. Unknown is not available.
+    pub unknown: bool,
     pub supported: Vec<String>,
     pub reason: String,
 }
@@ -421,6 +423,7 @@ impl Availability {
         Availability {
             available: true,
             checked: true,
+            unknown: false,
             supported: supported.iter().map(|s| s.to_string()).collect(),
             reason: reason.into(),
         }
@@ -430,7 +433,18 @@ impl Availability {
         Availability {
             available: false,
             checked: true,
+            unknown: false,
             supported: supported.iter().map(|s| s.to_string()).collect(),
+            reason: reason.into(),
+        }
+    }
+
+    fn unknown(reason: impl Into<String>) -> Self {
+        Availability {
+            available: false,
+            checked: true,
+            unknown: true,
+            supported: Vec::new(),
             reason: reason.into(),
         }
     }
@@ -439,6 +453,7 @@ impl Availability {
         Availability {
             available: true,
             checked: false,
+            unknown: false,
             supported: Vec::new(),
             reason: reason.into(),
         }
@@ -448,6 +463,7 @@ impl Availability {
         json!({
             "available": self.available,
             "checked": self.checked,
+            "unknown": self.unknown,
             "supported": self.supported,
             "reason": self.reason,
         })
@@ -499,8 +515,29 @@ fn nearest<'a>(op: &str, candidates: impl IntoIterator<Item = &'a str>) -> Optio
     .map(|(_, c)| c)
 }
 
-/// The answer for one (op, kind, target).
+/// The answer for one (op, kind, target), using the target's default width for
+/// float kinds. A width-aware caller uses [`lookup_width`].
 pub fn lookup(op: &str, kind: KindClass, target: &str) -> Availability {
+    let target_l = target.trim().to_ascii_lowercase();
+    let width = match kind {
+        KindClass::F => Some(match target_l.as_str() {
+            "cuda" | "hip" | "vulkan" => jotnar::capability::Width::F32,
+            _ => jotnar::capability::Width::F64,
+        }),
+        _ => None,
+    };
+    lookup_width(op, kind, width, target)
+}
+
+/// Width-aware lookup. A descriptor hit is authoritative; an `unknown` hit is
+/// a non-claim (not available). A miss on an emitter float target is also
+/// unknown, rather than the old blanket yes.
+pub fn lookup_width(
+    op: &str,
+    kind: KindClass,
+    width: Option<jotnar::capability::Width>,
+    target: &str,
+) -> Availability {
     let op = op.trim().to_ascii_uppercase();
     if jotnar::ops::registry().get(&op).is_none() {
         let hint = nearest(&op, jotnar::ops::registry().names());
@@ -511,17 +548,18 @@ pub fn lookup(op: &str, kind: KindClass, target: &str) -> Availability {
         return Availability::no(&[], reason);
     }
     let target = target.trim().to_ascii_lowercase();
-    // The executable descriptor is the authority for the cells it covers. A
-    // descriptor hit returns the witnessed reason; a miss falls through to the
-    // existing declared sets (the deferred part of the matrix).
-    if let Some((status, reason)) =
-        jotnar::capability::descriptor_status(&op, kind.as_str(), &target)
-    {
-        if status == jotnar::capability::Status::Supported {
-            return Availability::yes(&[], reason);
-        }
-        if status == jotnar::capability::Status::Refused {
-            return Availability::no(&[], reason);
+    // The executable descriptor is the authority for the cells it covers.
+    let descriptor = match width {
+        Some(w) => jotnar::capability::descriptor_status_for(&op, kind.as_str(), w, &target),
+        None => jotnar::capability::descriptor_status(&op, kind.as_str(), &target),
+    };
+    if let Some((status, reason)) = descriptor {
+        match status {
+            jotnar::capability::Status::Supported => return Availability::yes(&[], reason),
+            jotnar::capability::Status::Refused => return Availability::no(&[], reason),
+            jotnar::capability::Status::Unknown => {
+                return Availability::unknown(format!("descriptor: unknown — {reason}"))
+            }
         }
     }
     if TRAINING_OPS.contains(&op.as_str()) && kind != KindClass::F {
@@ -570,19 +608,24 @@ pub fn lookup(op: &str, kind: KindClass, target: &str) -> Availability {
                         "{op} is Triple-only in the interpreter (arg_triple); use MATMUL or a T/T2 stream"
                     ),
                 ),
-                _ if !has_pattern(&op) => Availability::no(
-                    f_supported,
-                    format!("{op}: no reference pattern yet"),
-                ),
                 "interpreter" if !f_supported.contains(&op.as_str()) => Availability::no(
                     f_supported,
                     format!("{op} is not in the declared F64 interpreter set"),
                 ),
+                "interpreter" if !has_pattern(&op) => {
+                    Availability::no(f_supported, format!("{op}: no reference pattern yet"))
+                }
                 "interpreter" => Availability::default_yes(
                     "float reference path exists; exactness is an agreement class, not equality",
                 ),
-                _ => Availability::default_yes(format!(
-                    "'{target}' has a float emitter path; execution is not gated by certify"
+                // Every emitter float cell is either witnessed by the
+                // descriptor or explicitly unknown. The old blanket yes is
+                // gone: the emitters are the drift surface this gate closes.
+                _ if !has_pattern(&op) => {
+                    Availability::no(f_supported, format!("{op}: no reference pattern yet"))
+                }
+                _ => Availability::unknown(format!(
+                    "no witnessed capability for {op} F on '{target}' in this slice; not claimed"
                 )),
             }
         }
@@ -722,6 +765,9 @@ pub fn check_listing(
     } else {
         vec![target]
     };
+    let f32_lane =
+        bound.config.get("accept") == Some("f32") || bound.config.get("f_width") == Some("32");
+    let t2_m = bound.config.get_i64("t2");
     for ins in &bound.instrs {
         // Literal arguments (axes, sizes) are not streams.
         let mut kinds: Vec<KindClass> = Vec::new();
@@ -737,7 +783,16 @@ pub fn check_listing(
         // A mixed listing is checked per kind; every used kind must work.
         for kind in kinds {
             for t in &targets {
-                let a = lookup(&ins.mn, kind, t);
+                let width = match kind {
+                    KindClass::F => Some(match *t {
+                        "cuda" | "hip" | "vulkan" => jotnar::capability::Width::F32,
+                        _ if f32_lane => jotnar::capability::Width::F32,
+                        _ => jotnar::capability::Width::F64,
+                    }),
+                    KindClass::T2 => t2_m.map(jotnar::capability::Width::T2),
+                    _ => None,
+                };
+                let a = lookup_width(&ins.mn, kind, width, t);
                 if !a.available {
                     let supported = if a.supported.is_empty() {
                         "see the op registry; this kind has no declared set".to_string()
@@ -777,16 +832,22 @@ pub fn preflight(
     layouts: &HashMap<String, String>,
     target: &str,
     t2: bool,
+    payload_float: bool,
 ) -> Vec<String> {
     let mut errors = check_listing(bound, layouts, target, t2);
     // Lane/width is part of the preflight, not a late emitter error. The
     // residual classes are not needed here; only the refusal is.
-    let has_float = layouts.values().any(|l| jotnar::lane::layout_is_float(l))
+    let has_float = payload_float
+        || layouts.values().any(|l| jotnar::lane::layout_is_float(l))
         || bound
             .inputs
             .iter()
             .filter_map(|d| d.layout.as_deref())
-            .any(jotnar::lane::layout_is_float);
+            .any(jotnar::lane::layout_is_float)
+        || bound
+            .instrs
+            .iter()
+            .any(|i| i.mn == "ADAM" || i.mn.ends_with("_BWD"));
     if let Err(e) = jotnar::lane::resolve(&bound.config, t2, has_float, target) {
         errors.push(e.to_string());
     }
@@ -802,6 +863,42 @@ pub fn preflight(
                 "input '{}' is declared {} and is rebound to {}; use a new output name \
                  (the interpreter rebinds names, the emitter resolves one shape per name)",
                 input.name, decl, final_layout
+            ));
+        }
+    }
+    errors
+}
+
+#[cfg(test)]
+fn t2_drift_errors(cells: &[jotnar::capability::Cell]) -> Vec<String> {
+    use jotnar::capability::{Kind, Status};
+    let mut errors = Vec::new();
+    for op in T2_VULKAN {
+        let hit = cells
+            .iter()
+            .find(|c| c.op == *op && c.kind == Kind::T2 && c.target == "vulkan");
+        if !matches!(hit.map(|c| c.status), Some(Status::Supported)) {
+            errors.push(format!(
+                "{op} is in T2_VULKAN but has no supported descriptor cell"
+            ));
+        }
+    }
+    for c in cells {
+        if c.kind != Kind::T2 || c.status != Status::Supported {
+            continue;
+        }
+        let declared = match c.target {
+            "interpreter" => T2_INTERPRETER,
+            "nonfpu" => T2_NONFPU,
+            "vulkan" => T2_VULKAN,
+            _ => continue,
+        };
+        if !declared.contains(&c.op) {
+            errors.push(format!(
+                "descriptor claims {}/{} on {} but the declared set does not include it",
+                c.op,
+                c.kind.as_str(),
+                c.target
             ));
         }
     }
@@ -899,38 +996,71 @@ mod tests {
 
     #[test]
     fn descriptor_and_declared_t2_sets_do_not_drift() {
-        use jotnar::capability::{slice_cells, Kind, Status};
-        // Everything the descriptor claims on a T2 target must be in the
-        // declared set for that target, and every declared Vulkan T2 op must
-        // have a descriptor cell. This is the tie between the witnessed slice
-        // and the hand sets; the deferred rest is not asserted as covered.
-        for op in T2_VULKAN {
-            let hit = slice_cells()
-                .into_iter()
-                .find(|c| c.op == *op && c.kind == Kind::T2 && c.target == "vulkan");
+        let errors = t2_drift_errors(&jotnar::capability::slice_cells());
+        assert!(errors.is_empty(), "{}", errors.join("\n"));
+    }
+
+    #[test]
+    fn drift_gate_can_say_no() {
+        use jotnar::capability::{Cell, Kind, Status, Width};
+        let broken = vec![Cell {
+            op: "NOT_IN_T2_VULKAN",
+            kind: Kind::T2,
+            width: Width::T2(24),
+            target: "vulkan",
+            status: Status::Supported,
+            reason: "synthetic",
+            witness: None,
+        }];
+        let errors = t2_drift_errors(&broken);
+        assert!(
+            !errors.is_empty(),
+            "the drift gate must reject a foreign cell"
+        );
+    }
+
+    #[test]
+    fn descriptor_width_is_part_of_the_key() {
+        use jotnar::capability::Width;
+        // CUDA is f32-only: an F64 request must not be answered by the f32 cell.
+        assert!(lookup("MATMUL", KindClass::F, "cuda").available);
+        assert!(
+            !lookup_width("MATMUL", KindClass::F, Some(Width::F64), "cuda").available,
+            "F64/CUDA must not be supported by the f32 cell"
+        );
+        // C writes double: an F32 request must not be answered by the f64 cell.
+        assert!(!lookup_width("MATMUL", KindClass::F, Some(Width::F32), "c").available);
+        assert!(lookup_width("MATMUL", KindClass::F, Some(Width::F64), "c").available);
+    }
+
+    #[test]
+    fn emitter_refusals_are_not_blanket_yes() {
+        // The emitters refuse these; the matrix must not claim them.
+        for (op, target) in [
+            ("SQUARE", "c"),
+            ("SQUARE", "rust"),
+            ("GATHER", "rust"),
+            ("GT", "c"),
+            ("GT", "rust"),
+            ("CONV2D", "vulkan"),
+            ("DECONV2D", "vulkan"),
+            ("SOFTMAX", "vulkan"),
+            ("GELU", "vulkan"),
+        ] {
+            let a = lookup(op, KindClass::F, target);
             assert!(
-                matches!(hit.map(|c| c.status), Some(Status::Supported)),
-                "{op} is in T2_VULKAN but has no supported descriptor cell"
+                !a.available,
+                "{op} on {target} must not be available: {}",
+                a.reason
             );
         }
-        for c in slice_cells() {
-            if c.kind != Kind::T2 || c.status != Status::Supported {
-                continue;
-            }
-            let declared = match c.target {
-                "interpreter" => T2_INTERPRETER,
-                "nonfpu" => T2_NONFPU,
-                "vulkan" => T2_VULKAN,
-                _ => continue,
-            };
-            assert!(
-                declared.contains(&c.op),
-                "descriptor claims {}/{} on {} but the declared set does not include it",
-                c.op,
-                c.kind.as_str(),
-                c.target
-            );
-        }
+        // An op with no descriptor cell on an emitter is unknown, not yes.
+        let a = lookup("ATTN", KindClass::F, "rust");
+        assert!(
+            a.unknown,
+            "unwitnessed emitter float must be unknown: {a:?}"
+        );
+        assert!(!a.available);
     }
 
     #[test]

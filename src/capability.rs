@@ -13,12 +13,15 @@
 //! [`SLICE_BOUNDARY`]; the tests refuse to treat deferred as covered.
 
 use crate::asm::AsmOptions;
-use crate::codegen::{compile_program, CompileOptions, Target};
+use crate::codegen::{build, compile_program, CompileOptions, Target};
 use crate::payload::Feeds;
 use crate::runtime;
 use crate::t2;
 use crate::value::Value;
+use crate::Triple;
 use ndarray::{ArrayD, IxDyn};
+use std::path::Path;
+use std::process::Command;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -118,6 +121,14 @@ pub enum Body {
         build: fn() -> Feeds,
         target: &'static str,
         must_contain: &'static [&'static str],
+    },
+    /// Emit, build and run the target, then compare the emitted bytes with the
+    /// interpreter for the same listing. Used for the non-FPU T2 lane, where a
+    /// compile-only witness would miss an emitter regression.
+    EmitsParity {
+        build: fn() -> Feeds,
+        target: &'static str,
+        m_bits: i64,
     },
     /// A refused cell: emission must fail with a message containing the marker.
     Refuses {
@@ -228,6 +239,12 @@ fn unary_build() -> Feeds {
 fn t2_unary_build() -> Feeds {
     feed_t2(&[("A", &[2, 3], &A)])
 }
+fn t2_binary_build() -> Feeds {
+    feed_t2(&[("A", &[2, 3], &A), ("B", &[2, 3], &B)])
+}
+fn t2_matmul_build() -> Feeds {
+    feed_t2(&[("A", &[2, 3], &MM_A), ("B", &[3, 2], &MM_B)])
+}
 fn matmul_build() -> Feeds {
     feed_f(&[("A", &[2, 3], &MM_A), ("B", &[3, 2], &MM_B)])
 }
@@ -293,6 +310,14 @@ fn conv_build() -> Feeds {
         ("W", &[1, 1, 1, 1], &[1.0]),
         ("B", &[1], &[0.5]),
     ])
+}
+fn gather_build() -> Feeds {
+    let mut f = feed_f(&[("A", &[2, 3], &A)]);
+    f.insert(
+        "I".into(),
+        Value::I64(ndarray::ArrayD::from_shape_vec(IxDyn(&[2]), vec![0i64, 1]).unwrap()),
+    );
+    f
 }
 fn conv_check(f: &Feeds) -> Result<(), String> {
     check_one(
@@ -379,6 +404,9 @@ const L_SOFTMAX: &str = "IN A AS F:HW\nO = SOFTMAX(A)\n";
 const L_GELU: &str = "IN A AS F:HW\nO = GELU(A)\n";
 const L_CONV: &str = "IN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = CONV2D(X, W, B, 1, 0)\n";
 const L_DECONV: &str = "IN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = DECONV2D(X, W, B, 1, 0)\n";
+const L_F_SQUARE: &str = "IN A AS F:HW\nO = SQUARE(A)\n";
+const L_F_GT: &str = "IN A AS F:HW\nIN B AS F:HW\nO = GT(A, B)\n";
+const L_F_GATHER: &str = "IN A AS F:HW\nIN I AS I:H\nO = GATHER(A, I)\n";
 
 const L_T2_ADD: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN A\nIN B\nO = ADD(A, B)\n";
 const L_T2_SUB: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN A\nIN B\nO = SUB(A, B)\n";
@@ -482,6 +510,151 @@ pub static WITNESSES: &[Witness] = &[
         body: Body::Values {
             build: t2idx_build,
             check: check_t2idx,
+        },
+    },
+    // Target-specific T2 witnesses. The interpreter witness above is not a
+    // witness for the non-FPU emitter; these build and run it and compare bytes.
+    Witness {
+        id: "t2_nonfpu_add",
+        listing: L_T2_ADD,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_binary_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_sub",
+        listing: L_T2_SUB,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_binary_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_mul",
+        listing: L_T2_MUL,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_binary_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_square",
+        listing: L_T2_SQUARE,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_unary_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_matmul",
+        listing: L_T2_MATMUL,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_matmul_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_gt",
+        listing: L_T2_GT,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_sel_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_select",
+        listing: L_T2_SELECT,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_sel_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_const",
+        listing: L_T2_CONST,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_unary_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_idx",
+        listing: L_T2_IDX,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2idx_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    // Vulkan T2: the source is compiled locally (glslc); execution is the
+    // external parity law. The witness still exercises the Vulkan lowering, so
+    // a missing/refused lowering fails locally.
+    Witness {
+        id: "t2_vulkan_mul",
+        listing: L_T2_MUL,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: t2_binary_build,
+            target: "vulkan",
+            must_contain: &["N_SHADER"],
+        },
+    },
+    Witness {
+        id: "t2_vulkan_square",
+        listing: L_T2_SQUARE,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: t2_unary_build,
+            target: "vulkan",
+            must_contain: &["N_SHADER"],
+        },
+    },
+    Witness {
+        id: "t2_vulkan_add",
+        listing: L_T2_ADD,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: t2_binary_build,
+            target: "vulkan",
+            must_contain: &["N_SHADER"],
+        },
+    },
+    Witness {
+        id: "t2_vulkan_sub",
+        listing: L_T2_SUB,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: t2_binary_build,
+            target: "vulkan",
+            must_contain: &["N_SHADER"],
+        },
+    },
+    Witness {
+        id: "t2_vulkan_matmul",
+        listing: L_T2_MATMUL,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: t2_matmul_build,
+            target: "vulkan",
+            must_contain: &["N_SHADER"],
         },
     },
     Witness {
@@ -707,6 +880,16 @@ pub static WITNESSES: &[Witness] = &[
         },
     },
     Witness {
+        id: "e_gather_c_f64",
+        listing: L_F_GATHER,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: gather_build,
+            target: "c",
+            must_contain: &["double"],
+        },
+    },
+    Witness {
         id: "e_matmul_c_f64",
         listing: L_MATMUL,
         outputs: &["O"],
@@ -847,6 +1030,116 @@ pub static WITNESSES: &[Witness] = &[
         },
     },
     Witness {
+        id: "r_square_c",
+        listing: L_F_SQUARE,
+        outputs: &["O"],
+        body: Body::Refuses {
+            build: unary_build,
+            target: "c",
+            must_contain: "SQUARE needs T",
+        },
+    },
+    Witness {
+        id: "r_square_rust",
+        listing: L_F_SQUARE,
+        outputs: &["O"],
+        body: Body::Refuses {
+            build: unary_build,
+            target: "rust",
+            must_contain: "SQUARE needs T",
+        },
+    },
+    Witness {
+        id: "r_square_vulkan",
+        listing: L_F_SQUARE,
+        outputs: &["O"],
+        body: Body::Refuses {
+            build: unary_build,
+            target: "vulkan",
+            must_contain: "SQUARE needs T",
+        },
+    },
+    Witness {
+        id: "r_gt_c",
+        listing: L_F_GT,
+        outputs: &["O"],
+        body: Body::Refuses {
+            build: binary_build,
+            target: "c",
+            must_contain: "GT needs same-shape T",
+        },
+    },
+    Witness {
+        id: "r_gt_rust",
+        listing: L_F_GT,
+        outputs: &["O"],
+        body: Body::Refuses {
+            build: binary_build,
+            target: "rust",
+            must_contain: "GT needs same-shape T",
+        },
+    },
+    Witness {
+        id: "r_gt_vulkan",
+        listing: L_F_GT,
+        outputs: &["O"],
+        body: Body::Refuses {
+            build: binary_build,
+            target: "vulkan",
+            must_contain: "GT needs same-shape T",
+        },
+    },
+    Witness {
+        id: "r_gather_rust",
+        listing: L_F_GATHER,
+        outputs: &["O"],
+        body: Body::Refuses {
+            build: gather_build,
+            target: "rust",
+            must_contain: "GATHER not yet",
+        },
+    },
+    Witness {
+        id: "r_conv_vulkan",
+        listing: L_CONV,
+        outputs: &["O"],
+        body: Body::Refuses {
+            build: conv_build,
+            target: "vulkan",
+            must_contain: "no lowering for CONV2D on F",
+        },
+    },
+    Witness {
+        id: "r_deconv_vulkan",
+        listing: L_DECONV,
+        outputs: &["O"],
+        body: Body::Refuses {
+            build: conv_build,
+            target: "vulkan",
+            must_contain: "no lowering for DECONV2D on F",
+        },
+    },
+    Witness {
+        id: "r_softmax_vulkan",
+        listing: L_SOFTMAX,
+        outputs: &["O"],
+        body: Body::Refuses {
+            build: unary_build,
+            target: "vulkan",
+            must_contain: "no lowering for SOFTMAX on F",
+        },
+    },
+    Witness {
+        id: "r_gelu_vulkan",
+        listing: L_GELU,
+        outputs: &["O"],
+        body: Body::Refuses {
+            build: unary_build,
+            target: "vulkan",
+            must_contain: "no lowering for GELU on F",
+        },
+    },
+    Witness {
         id: "r_t2_vulkan_select",
         listing: L_T2_SELECT,
         outputs: &["O"],
@@ -901,11 +1194,11 @@ pub fn slice_cells() -> Vec<Cell> {
     // T2 on Vulkan: the four-plane arithmetic subset. A witness per cell, and
     // falsifiers for the structural/selection ops that are not lowered.
     for (op, id) in [
-        ("MUL", "t2_mul"),
-        ("SQUARE", "t2_square"),
-        ("ADD", "t2_add"),
-        ("SUB", "t2_sub"),
-        ("MATMUL", "t2_matmul"),
+        ("MUL", "t2_vulkan_mul"),
+        ("SQUARE", "t2_vulkan_square"),
+        ("ADD", "t2_vulkan_add"),
+        ("SUB", "t2_vulkan_sub"),
+        ("MATMUL", "t2_vulkan_matmul"),
     ] {
         push(
             op,
@@ -932,19 +1225,20 @@ pub fn slice_cells() -> Vec<Cell> {
         );
     }
 
-    // T2 on the reference interpreter and the non-FPU emitter.
-    for target in ["interpreter", "nonfpu"] {
-        for (op, id) in [
-            ("ADD", "t2_add"),
-            ("SUB", "t2_sub"),
-            ("MUL", "t2_mul"),
-            ("SQUARE", "t2_square"),
-            ("MATMUL", "t2_matmul"),
-            ("GT", "t2_gt"),
-            ("SELECT", "t2_select"),
-            ("T2CONST", "t2_const"),
-            ("T2IDX", "t2_idx"),
-        ] {
+    // T2 on the reference interpreter and the non-FPU emitter. The non-FPU
+    // cells cite target-specific parity witnesses, not the interpreter witness.
+    for (op, interp_id, nonfpu_id) in [
+        ("ADD", "t2_add", "t2_nonfpu_add"),
+        ("SUB", "t2_sub", "t2_nonfpu_sub"),
+        ("MUL", "t2_mul", "t2_nonfpu_mul"),
+        ("SQUARE", "t2_square", "t2_nonfpu_square"),
+        ("MATMUL", "t2_matmul", "t2_nonfpu_matmul"),
+        ("GT", "t2_gt", "t2_nonfpu_gt"),
+        ("SELECT", "t2_select", "t2_nonfpu_select"),
+        ("T2CONST", "t2_const", "t2_nonfpu_const"),
+        ("T2IDX", "t2_idx", "t2_nonfpu_idx"),
+    ] {
+        for (target, id) in [("interpreter", interp_id), ("nonfpu", nonfpu_id)] {
             push(
                 op,
                 Kind::T2,
@@ -1077,15 +1371,51 @@ pub fn slice_cells() -> Vec<Cell> {
         "Vulkan f32 lowering exists",
         Some("e_matmul_vulkan_f32"),
     );
+    // Emitters that refuse an op must be Refused in the descriptor, not left to
+    // the old fallback. These are the drift cases named by the review.
+    for (op, target, id) in [
+        ("SQUARE", "c", "r_square_c"),
+        ("SQUARE", "rust", "r_square_rust"),
+        ("SQUARE", "vulkan", "r_square_vulkan"),
+        ("GT", "c", "r_gt_c"),
+        ("GT", "rust", "r_gt_rust"),
+        ("GT", "vulkan", "r_gt_vulkan"),
+        ("GATHER", "rust", "r_gather_rust"),
+        ("CONV2D", "vulkan", "r_conv_vulkan"),
+        ("DECONV2D", "vulkan", "r_deconv_vulkan"),
+        ("SOFTMAX", "vulkan", "r_softmax_vulkan"),
+        ("GELU", "vulkan", "r_gelu_vulkan"),
+    ] {
+        push(
+            op,
+            Kind::F,
+            Width::F64,
+            target,
+            Status::Refused,
+            "the emitter refuses this op on F",
+            Some(id),
+        );
+    }
+    push(
+        "GATHER",
+        Kind::F,
+        Width::F64,
+        "c",
+        Status::Supported,
+        "portable C double gather",
+        Some("e_gather_c_f64"),
+    );
+    // CUDA/HIP execution of these ops is not locally witnessed. They are
+    // Unknown (a non-claim), not supported.
     for op in ["CONV2D", "DECONV2D", "SOFTMAX", "GELU"] {
-        for target in ["cuda", "hip", "vulkan"] {
+        for target in ["cuda", "hip"] {
             push(
                 op,
                 Kind::F,
                 Width::F32,
                 target,
                 Status::Unknown,
-                "device execution not locally witnessed in this slice",
+                "device execution and lowering are not locally witnessed in this slice",
                 None,
             );
         }
@@ -1093,8 +1423,36 @@ pub fn slice_cells() -> Vec<Cell> {
     cells
 }
 
-/// Descriptor-first answer for the MCP matrix. Width-agnostic: a cell is
-/// supported if any declared width for it is supported.
+/// Width-aware descriptor answer. The width is part of the key: an F64 cell
+/// does not answer an F32 request, and a T2 cell names its mantissa width.
+pub fn descriptor_status_for(
+    op: &str,
+    kind: &str,
+    width: Width,
+    target: &str,
+) -> Option<(Status, String)> {
+    let op = op.trim().to_ascii_uppercase();
+    let target = target.trim().to_ascii_lowercase();
+    let kind = Kind::parse(kind)?;
+    slice_cells()
+        .into_iter()
+        .find(|c| c.op == op && c.kind == kind && c.target == target && c.width == width)
+        .map(|c| {
+            let reason = if c.status == Status::Supported {
+                format!(
+                    "capability witness '{}': {}",
+                    c.witness.unwrap_or("none"),
+                    c.reason
+                )
+            } else {
+                c.reason.to_string()
+            };
+            (c.status, reason)
+        })
+}
+
+/// Width-agnostic descriptor answer. Kept for callers that do not know the
+/// width; a width-aware caller must use [`descriptor_status_for`].
 pub fn descriptor_status(op: &str, kind: &str, target: &str) -> Option<(Status, String)> {
     let op = op.trim().to_ascii_uppercase();
     let target = target.trim().to_ascii_lowercase();
@@ -1120,9 +1478,144 @@ pub fn descriptor_status(op: &str, kind: &str, target: &str) -> Option<(Status, 
     found.map(|c| (c.status, c.reason.to_string()))
 }
 
-/// Every supported cell must have a witness; every refused cell must have a
-/// falsifier. Returns the violations, so the test can also run a negative
-/// control against a deliberately broken cell list.
+fn is_ident(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+/// True when the listing calls `op` as a mnemonic (the token is followed by
+/// `(`). This is what stops a cell borrowing an unrelated witness.
+pub fn listing_calls_op(listing: &str, op: &str) -> bool {
+    let up = listing.to_ascii_uppercase();
+    let want = op.to_ascii_uppercase();
+    for (i, _) in up.match_indices(&want) {
+        let before = up[..i].chars().next_back();
+        if before.map(is_ident).unwrap_or(false) {
+            continue;
+        }
+        if up[i + want.len()..].trim_start().starts_with('(') {
+            return true;
+        }
+    }
+    false
+}
+
+/// Static binding: a cell must cite a witness for its own op/kind/width/target,
+/// and the witness body must match the cell status. Returns the reason it does
+/// not.
+pub fn binding_error(c: &Cell, w: &Witness) -> Option<String> {
+    if !listing_calls_op(w.listing, c.op) {
+        return Some(format!(
+            "cell {}/{} on {} cites witness '{}' which does not call {}",
+            c.op,
+            c.kind.as_str(),
+            c.target,
+            w.id,
+            c.op
+        ));
+    }
+    let listing_t2 = w.listing.to_ascii_uppercase().contains("CONFIG T2");
+    if c.kind == Kind::T2 && !listing_t2 {
+        return Some(format!(
+            "witness '{}' is an F listing, not a T2 listing",
+            w.id
+        ));
+    }
+    if c.kind != Kind::T2 && listing_t2 {
+        return Some(format!(
+            "witness '{}' is a T2 listing, not an F listing",
+            w.id
+        ));
+    }
+    match (c.status, &w.body) {
+        (Status::Supported, Body::Refuses { .. }) => {
+            Some(format!("supported cell cites refusal witness '{}'", w.id))
+        }
+        (Status::Refused, Body::Refuses { target, .. }) => {
+            if *target != c.target {
+                Some(format!(
+                    "refusal witness '{}' targets '{}', not '{}'",
+                    w.id, target, c.target
+                ))
+            } else {
+                None
+            }
+        }
+        (Status::Refused, _) => Some(format!(
+            "refused cell must cite a Refuses witness, not '{}'",
+            w.id
+        )),
+        (Status::Unknown, _) => Some(format!("unknown cell must not cite a witness ('{}')", w.id)),
+        (Status::Supported, Body::Values { .. }) => {
+            if c.target != "interpreter" {
+                Some(format!(
+                    "interpreter witness '{}' cannot witness target '{}'",
+                    w.id, c.target
+                ))
+            } else {
+                None
+            }
+        }
+        (
+            Status::Supported,
+            Body::Emits {
+                target,
+                must_contain,
+                ..
+            },
+        ) => {
+            if *target != c.target {
+                return Some(format!(
+                    "emit witness '{}' targets '{}', not '{}'",
+                    w.id, target, c.target
+                ));
+            }
+            if c.kind == Kind::F {
+                let want = match c.width {
+                    Width::F32 => "f32",
+                    Width::F64 => {
+                        if *target == "c" {
+                            "double"
+                        } else {
+                            "f64"
+                        }
+                    }
+                    _ => return None,
+                };
+                let ok = must_contain
+                    .iter()
+                    .any(|m| m.contains(want) || (want == "f32" && m.contains("float")));
+                if !ok {
+                    return Some(format!(
+                        "witness '{}' has no '{want}' width marker for the cell",
+                        w.id
+                    ));
+                }
+            }
+            None
+        }
+        (Status::Supported, Body::EmitsParity { target, m_bits, .. }) => {
+            if *target != c.target {
+                return Some(format!(
+                    "parity witness '{}' targets '{}', not '{}'",
+                    w.id, target, c.target
+                ));
+            }
+            match c.width {
+                Width::T2(m) if m == *m_bits => None,
+                Width::T2(m) => Some(format!(
+                    "parity witness '{}' uses m_bits={m_bits}, cell declares {m}",
+                    w.id
+                )),
+                _ => Some(format!("parity witness '{}' is T2-only", w.id)),
+            }
+        }
+        _ => None,
+    }
+}
+
+/// Every supported cell must have a bound witness; every refused cell must have
+/// a bound falsifier. Returns the violations, so the test can also run a
+/// negative control against a deliberately broken cell list.
 pub fn coverage_errors(cells: &[Cell]) -> Vec<String> {
     let mut errors = Vec::new();
     for c in cells {
@@ -1134,13 +1627,24 @@ pub fn coverage_errors(cells: &[Cell]) -> Vec<String> {
                     c.kind.as_str(),
                     c.target
                 )),
-                Some(id) if witness(id).is_none() => errors.push(format!(
-                    "{}/{} on {} cites missing witness '{id}'",
-                    c.op,
-                    c.kind.as_str(),
-                    c.target
-                )),
-                _ => {}
+                Some(id) => match witness(id) {
+                    None => errors.push(format!(
+                        "{}/{} on {} cites missing witness '{id}'",
+                        c.op,
+                        c.kind.as_str(),
+                        c.target
+                    )),
+                    Some(w) => {
+                        if let Some(e) = binding_error(c, w) {
+                            errors.push(format!(
+                                "{}/{} on {}: {e}",
+                                c.op,
+                                c.kind.as_str(),
+                                c.target
+                            ));
+                        }
+                    }
+                },
             },
             Status::Refused => match c.witness {
                 None => errors.push(format!(
@@ -1149,13 +1653,24 @@ pub fn coverage_errors(cells: &[Cell]) -> Vec<String> {
                     c.kind.as_str(),
                     c.target
                 )),
-                Some(id) if witness(id).is_none() => errors.push(format!(
-                    "{}/{} on {} cites missing falsifier '{id}'",
-                    c.op,
-                    c.kind.as_str(),
-                    c.target
-                )),
-                _ => {}
+                Some(id) => match witness(id) {
+                    None => errors.push(format!(
+                        "{}/{} on {} cites missing falsifier '{id}'",
+                        c.op,
+                        c.kind.as_str(),
+                        c.target
+                    )),
+                    Some(w) => {
+                        if let Some(e) = binding_error(c, w) {
+                            errors.push(format!(
+                                "{}/{} on {}: {e}",
+                                c.op,
+                                c.kind.as_str(),
+                                c.target
+                            ));
+                        }
+                    }
+                },
             },
             Status::Unknown => {
                 if c.reason.trim().is_empty() {
@@ -1166,10 +1681,36 @@ pub fn coverage_errors(cells: &[Cell]) -> Vec<String> {
                         c.target
                     ));
                 }
+                if c.witness.is_some() {
+                    errors.push(format!(
+                        "{}/{} on {} is unknown but cites a witness",
+                        c.op,
+                        c.kind.as_str(),
+                        c.target
+                    ));
+                }
             }
         }
     }
     errors
+}
+
+/// Run a cell: check the binding first, then run the witness. This is the only
+/// entry point the tests use, so a borrowed or mistyped witness cannot pass.
+pub fn run_cell(cell: &Cell) -> Result<(), String> {
+    let id = cell.witness.ok_or_else(|| {
+        format!(
+            "{}/{} on {} has no witness",
+            cell.op,
+            cell.kind.as_str(),
+            cell.target
+        )
+    })?;
+    let w = witness(id).ok_or_else(|| format!("missing witness '{id}'"))?;
+    if let Some(e) = binding_error(cell, w) {
+        return Err(format!("binding: {e}"));
+    }
+    run_witness(w)
 }
 
 /// Run one witness. The gate is the comparison or refusal, not the exit code.
@@ -1203,6 +1744,14 @@ pub fn run_witness(w: &Witness) -> Result<(), String> {
             }
             Ok(())
         }
+        Body::EmitsParity {
+            build: build_feeds,
+            target,
+            m_bits,
+        } => {
+            let feeds = build_feeds();
+            run_emits_parity(w, &feeds, target, *m_bits)
+        }
         Body::Refuses {
             build,
             target,
@@ -1231,6 +1780,157 @@ pub fn run_witness(w: &Witness) -> Result<(), String> {
                 }
             }
         }
+    }
+}
+
+/// Emit, build and run a non-FPU T2 listing, then compare the output bytes with
+/// the interpreter on the same payload. This is the target-specific T2 witness:
+/// a nonfpu regression that the interpreter-only witness cannot see fails here.
+fn run_emits_parity(
+    w: &Witness,
+    feeds: &Feeds,
+    target_name: &str,
+    m_bits: i64,
+) -> Result<(), String> {
+    let target = Target::parse(target_name).map_err(|e| e.to_string())?;
+    if target != Target::NonFpu {
+        return Err(format!(
+            "{}: EmitsParity is implemented for nonfpu, not {target_name}",
+            w.id
+        ));
+    }
+    let reference = runtime::run_text(w.listing, &AsmOptions::new("."), feeds)
+        .map_err(|e| format!("{}: interpreter refused: {e}", w.id))?;
+    let opts = CompileOptions {
+        target,
+        outputs: w.outputs.iter().map(|s| s.to_string()).collect(),
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let art = compile_program(w.listing, &opts, feeds.clone())
+        .map_err(|e| format!("{}: emission failed: {e}", w.id))?;
+    let dir = scratch_dir(w.id);
+    let exe = build(&art.source, &dir, "witness", target)
+        .map_err(|e| format!("{}: build failed: {e}", w.id))?;
+
+    let mut argv: Vec<std::path::PathBuf> = Vec::new();
+    for name in &art.source_inputs {
+        let v = feeds
+            .get(name)
+            .ok_or_else(|| format!("{}: payload missing input '{name}'", w.id))?;
+        argv.extend(write_planes(&dir, name, v)?);
+    }
+    let mut out_specs: Vec<(String, Vec<(String, Vec<u8>)>, Vec<std::path::PathBuf>)> = Vec::new();
+    for name in w.outputs {
+        let refv = reference
+            .get(*name)
+            .ok_or_else(|| format!("{}: no interpreter output '{name}'", w.id))?;
+        let want = plain_bytes(refv)?;
+        let paths: Vec<std::path::PathBuf> = want
+            .iter()
+            .map(|(suffix, _)| {
+                if suffix.is_empty() {
+                    dir.join(format!("{name}.bin"))
+                } else {
+                    dir.join(format!("{name}_{suffix}.bin"))
+                }
+            })
+            .collect();
+        argv.extend(paths.iter().cloned());
+        out_specs.push(((*name).to_string(), want, paths));
+    }
+    let status = Command::new(&exe)
+        .args(&argv)
+        .status()
+        .map_err(|e| format!("{}: run failed: {e}", w.id))?;
+    if !status.success() {
+        let _ = std::fs::remove_dir_all(&dir);
+        return Err(format!(
+            "{}: emitted {} program exited {:?}",
+            w.id,
+            target_name,
+            status.code()
+        ));
+    }
+    for (name, want, paths) in out_specs {
+        for ((suffix, want_bytes), path) in want.iter().zip(paths.iter()) {
+            let got = std::fs::read(path)
+                .map_err(|e| format!("{}: read {}: {e}", w.id, path.display()))?;
+            if &got != want_bytes {
+                let _ = std::fs::remove_dir_all(&dir);
+                return Err(format!(
+                    "{}: {name}{} bytes differ from the interpreter ({} vs {} bytes)",
+                    w.id,
+                    if suffix.is_empty() {
+                        String::new()
+                    } else {
+                        format!("[{suffix}]")
+                    },
+                    got.len(),
+                    want_bytes.len()
+                ));
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = m_bits;
+    Ok(())
+}
+
+fn scratch_dir(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "jotnar-witness-{}-{}-{}",
+        std::process::id(),
+        tag.replace(|c: char| !c.is_ascii_alphanumeric(), "_"),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn write_planes(dir: &Path, name: &str, v: &Value) -> Result<Vec<std::path::PathBuf>, String> {
+    let mut out = Vec::new();
+    for (suffix, bytes) in plain_bytes(v)? {
+        let p = if suffix.is_empty() {
+            dir.join(format!("{name}.bin"))
+        } else {
+            dir.join(format!("{name}_{suffix}.bin"))
+        };
+        std::fs::write(&p, &bytes).map_err(|e| format!("write {}: {e}", p.display()))?;
+        out.push(p);
+    }
+    Ok(out)
+}
+
+/// The emitted nonfpu argv wire for one value: T2 is four planes in s,e,m,z
+/// order; I64/Bool are 8-byte little-endian; U8 is one byte.
+fn plain_bytes(v: &Value) -> Result<Vec<(String, Vec<u8>)>, String> {
+    match v {
+        Value::Triple(t) => {
+            let m = t.m.as_ref().ok_or("T2 value has no mantissa plane")?;
+            Ok(vec![
+                ("s".into(), t.s.iter().map(|x| *x as u8).collect()),
+                (
+                    "e".into(),
+                    t.e.iter().flat_map(|x| x.to_le_bytes()).collect(),
+                ),
+                ("m".into(), m.iter().flat_map(|x| x.to_le_bytes()).collect()),
+                ("z".into(), t.z.iter().copied().collect()),
+            ])
+        }
+        Value::I64(a) => Ok(vec![(
+            String::new(),
+            a.iter().flat_map(|x| x.to_le_bytes()).collect(),
+        )]),
+        Value::Bool(a) => Ok(vec![(
+            String::new(),
+            a.iter().flat_map(|x| (*x as i64).to_le_bytes()).collect(),
+        )]),
+        Value::U8(a) => Ok(vec![(String::new(), a.iter().copied().collect())]),
+        other => Err(format!("unsupported parity output {other:?}")),
     }
 }
 
@@ -1273,13 +1973,61 @@ mod tests {
     }
 
     #[test]
-    fn every_witness_runs() {
+    fn every_witness_runs_on_its_cell() {
         let mut failures = Vec::new();
-        for w in WITNESSES {
-            if let Err(e) = run_witness(w) {
-                failures.push(e);
+        for c in slice_cells() {
+            if c.status == Status::Unknown {
+                continue;
+            }
+            if let Err(e) = run_cell(&c) {
+                failures.push(format!("{}/{} on {}: {e}", c.op, c.kind.as_str(), c.target));
             }
         }
         assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    fn find_cell(op: &str, target: &str) -> Cell {
+        slice_cells()
+            .into_iter()
+            .find(|c| c.op == op && c.target == target && c.kind == Kind::F)
+            .expect("cell")
+    }
+
+    #[test]
+    fn borrowed_witness_is_rejected() {
+        // MATMUL/Rust/F64 must not accept the ADD witness.
+        let mut c = find_cell("MATMUL", "rust");
+        c.witness = Some("e_add_rust_f64");
+        let errors = coverage_errors(&[c.clone()]);
+        assert!(
+            errors.iter().any(|e| e.contains("does not call MATMUL")),
+            "{errors:?}"
+        );
+        let err = run_cell(&c).unwrap_err();
+        assert!(err.contains("does not call MATMUL"), "{err}");
+    }
+
+    #[test]
+    fn supported_cell_citing_a_refusal_is_rejected() {
+        let mut c = find_cell("MATMUL", "rust");
+        c.witness = Some("r_nonfpu_matmul");
+        let errors = coverage_errors(&[c.clone()]);
+        assert!(
+            errors.iter().any(|e| e.contains("refusal witness")),
+            "{errors:?}"
+        );
+        assert!(run_cell(&c).is_err());
+    }
+
+    #[test]
+    fn width_marker_is_bound_to_the_cell() {
+        // An f64 cell cannot use the f32 emit witness.
+        let mut c = find_cell("MATMUL", "rust");
+        c.witness = Some("e_matmul_rust_f32");
+        let errors = coverage_errors(&[c.clone()]);
+        assert!(
+            errors.iter().any(|e| e.contains("width marker")),
+            "{errors:?}"
+        );
     }
 }
