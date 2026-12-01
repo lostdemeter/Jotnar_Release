@@ -132,8 +132,8 @@ the codes the claim will exercise.
 `SELECT(mask, A, B)` copies all four T2 planes exactly, so a T2 branch keeps its
 residual. `GT(A, B)` compares T2 values numerically (`negative < zero <
 positive`) and returns an integer `0/1` mask (`I:*`). The comparison is exact
-within the phi-ladder integer model; when the bridge-scale comparison ties, the
-larger exponent is treated as larger, which is a deterministic tie-break.
+at the bridge scale; when two values tie there, the larger exponent is treated
+as larger, which is a deterministic tie-break.
 
 There is no separate `CANON` op. `T2IDX` + `GATHER` already covers dense
 code-level selection; a `CANON` would only duplicate that seam.

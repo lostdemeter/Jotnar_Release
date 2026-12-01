@@ -126,12 +126,14 @@ pub(crate) fn pattern_c(mn: &str, outs: &[String], args: &[String], ctx: &mut Ct
             let o = outs[0].as_str();
             let tk = ctx.s(t)?.kind;
             let w = ctx.width(t, &format!("GATHER {o}"))?;
+            let rows = if w == 0 { 0 } else { ctx.elems(t)? / w };
+            let guard = format!("if ({ids}[g_i] < 0 || {ids}[g_i] >= {rows}) return 3;\n  ");
             match tk {
                 CKind::T => {
                     if ctx.t2_m.is_some() {
                         let body = r#"/* {o} = GATHER({t}, {ids}) T2 materialized rows */
 for (int64_t g_i = 0; g_i < {ids}_N; ++g_i) {
-  memcpy(&{o}_s[g_i * {w}], &{t}_s[{ids}[g_i] * {w}], {w} * sizeof({o}_s[0]));
+  {guard}memcpy(&{o}_s[g_i * {w}], &{t}_s[{ids}[g_i] * {w}], {w} * sizeof({o}_s[0]));
   memcpy(&{o}_e[g_i * {w}], &{t}_e[{ids}[g_i] * {w}], {w} * sizeof({o}_e[0]));
   memcpy(&{o}_m[g_i * {w}], &{t}_m[{ids}[g_i] * {w}], {w} * sizeof({o}_m[0]));
   memcpy(&{o}_z[g_i * {w}], &{t}_z[{ids}[g_i] * {w}], {w} * sizeof({o}_z[0]));
@@ -144,6 +146,7 @@ for (int64_t g_i = 0; g_i < {ids}_N; ++g_i) {
                                     ("t", t.into()),
                                     ("ids", ids.into()),
                                     ("w", w.to_string()),
+                                    ("guard", guard.clone()),
                                 ],
                             ),
                             None,
@@ -151,7 +154,7 @@ for (int64_t g_i = 0; g_i < {ids}_N; ++g_i) {
                     }
                     let body = r#"/* {o} = GATHER({t}, {ids}) materialized + row views */
 for (int64_t g_i = 0; g_i < {ids}_N; ++g_i) {
-  memcpy(&{o}_s[g_i * {w}], &{t}_s[{ids}[g_i] * {w}], {w} * sizeof({o}_s[0]));
+  {guard}memcpy(&{o}_s[g_i * {w}], &{t}_s[{ids}[g_i] * {w}], {w} * sizeof({o}_s[0]));
   memcpy(&{o}_e[g_i * {w}], &{t}_e[{ids}[g_i] * {w}], {w} * sizeof({o}_e[0]));
   memcpy(&{o}_z[g_i * {w}], &{t}_z[{ids}[g_i] * {w}], {w} * sizeof({o}_z[0]));
 }
@@ -171,6 +174,7 @@ for (int64_t g_i = 0; g_i < {ids}_N; ++g_i) {
                                 ("t", t.into()),
                                 ("ids", ids.into()),
                                 ("w", w.to_string()),
+                                ("guard", guard.clone()),
                             ],
                         ),
                         Some((o.to_string(), w, format!("gr_{o}"))),
@@ -178,8 +182,9 @@ for (int64_t g_i = 0; g_i < {ids}_N; ++g_i) {
                 }
                 CKind::F => {
                     let body = r#"/* {o} = GATHER({t}, {ids}) materialized rows */
-for (int64_t g_i = 0; g_i < {ids}_N; ++g_i)
-  memcpy(&{o}[g_i * {w}], &{t}[{ids}[g_i] * {w}], {w} * sizeof(double));"#;
+for (int64_t g_i = 0; g_i < {ids}_N; ++g_i) {
+  {guard}memcpy(&{o}[g_i * {w}], &{t}[{ids}[g_i] * {w}], {w} * sizeof(double));
+}"#;
                     Ok((
                         fill(
                             body,
@@ -188,6 +193,7 @@ for (int64_t g_i = 0; g_i < {ids}_N; ++g_i)
                                 ("t", t.into()),
                                 ("ids", ids.into()),
                                 ("w", w.to_string()),
+                                ("guard", guard.clone()),
                             ],
                         ),
                         None,
@@ -195,8 +201,9 @@ for (int64_t g_i = 0; g_i < {ids}_N; ++g_i)
                 }
                 CKind::I => {
                     let body = r#"/* {o} = GATHER({t}, {ids}) materialized rows */
-for (int64_t g_i = 0; g_i < {ids}_N; ++g_i)
-  memcpy(&{o}[g_i * {w}], &{t}[{ids}[g_i] * {w}], {w} * sizeof(int64_t));"#;
+for (int64_t g_i = 0; g_i < {ids}_N; ++g_i) {
+  {guard}memcpy(&{o}[g_i * {w}], &{t}[{ids}[g_i] * {w}], {w} * sizeof(int64_t));
+}"#;
                     Ok((
                         fill(
                             body,
@@ -205,6 +212,7 @@ for (int64_t g_i = 0; g_i < {ids}_N; ++g_i)
                                 ("t", t.into()),
                                 ("ids", ids.into()),
                                 ("w", w.to_string()),
+                                ("guard", guard.clone()),
                             ],
                         ),
                         None,

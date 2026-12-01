@@ -686,8 +686,8 @@ fn read_i64_output(dir: &Path, name: &str) -> Vec<i64> {
 #[test]
 fn nonfpu_t2_selection_matches_interpreter() {
     let mut f = Feeds::new();
-    let x = arr(&[2, 3], &[0.5, -1.25, 2.0, -0.75, 3.5, 0.125]);
-    let y = arr(&[2, 3], &[-0.25, 0.0, -1.0, 4.0, 0.5, -2.0]);
+    let x = arr(&[2, 3], &[0.5, 0.0, 2.0, -0.75, 3.5, 0.125]);
+    let y = arr(&[2, 3], &[-0.25, 0.0, -1.0, -4.0, 0.5, -2.0]);
     let codes: Vec<i64> = (0..6).map(|i| pack_code(&x, i)).collect();
     f.insert("X".into(), Value::Triple(x.clone()));
     f.insert("Y".into(), Value::Triple(y.clone()));
@@ -768,4 +768,75 @@ fn nonfpu_t2_selection_matches_interpreter() {
         _ => unreachable!(),
     };
     assert_eq!(idx, idx_want, "T2IDX");
+}
+
+const T2_GATHER_MISS: &str = "\
+CONFIG t2 24
+IN X
+IN CODES
+IN TABLE
+IDX = T2IDX(X, CODES)
+OUT = GATHER(TABLE, IDX)
+";
+
+#[test]
+fn nonfpu_t2_gather_refuses_a_missing_code() {
+    let x = arr(&[2, 3], &[0.5, -1.25, 2.0, -0.75, 3.5, 0.125]);
+    let mut codes: Vec<i64> = (0..6).map(|i| pack_code(&x, i)).collect();
+    codes.remove(2); // x[2] is absent from the table
+    let table = arr(&[6, 1], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+
+    let mut f = Feeds::new();
+    f.insert("X".into(), Value::Triple(x.clone()));
+    f.insert(
+        "CODES".into(),
+        Value::I64(ArrayD::from_shape_vec(IxDyn(&[5]), codes.clone()).unwrap()),
+    );
+    f.insert("TABLE".into(), Value::Triple(table.clone()));
+
+    // The interpreter refuses the negative index from T2IDX's -1 sentinel.
+    let err = jotnar::run_text(T2_GATHER_MISS, &AsmOptions::new("."), &f).unwrap_err();
+    assert!(
+        format!("{err:?}").contains("ids out of range"),
+        "unexpected interpreter error: {err:?}"
+    );
+
+    // The emitted nonfpu C must refuse the same -1 instead of reading before
+    // the table.
+    let opts = CompileOptions {
+        target: Target::NonFpu,
+        outputs: vec!["OUT".into()],
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let art = compile_program(T2_GATHER_MISS, &opts, f).expect("compile nonfpu gather");
+    let dir = tempfile::tempdir().unwrap();
+    let exe = build(&art.source, dir.path(), "nft2gather", Target::NonFpu).expect("build");
+
+    let mut argv: Vec<String> = Vec::new();
+    argv.extend(write_planes(dir.path(), "X", &x));
+    argv.push(write_i64_input(dir.path(), "CODES", &codes));
+    argv.extend(write_planes(dir.path(), "TABLE", &table));
+    let out_s = dir.path().join("OUT_s.bin");
+    for comp in ["s", "e", "m", "z"] {
+        argv.push(
+            dir.path()
+                .join(format!("OUT_{comp}.bin"))
+                .to_string_lossy()
+                .into_owned(),
+        );
+    }
+
+    let out = Command::new(&exe).args(&argv).output().expect("run");
+    assert_eq!(
+        out.status.code(),
+        Some(3),
+        "negative GATHER index must exit 3, got {:?}: {}",
+        out.status.code(),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        !out_s.exists(),
+        "a refused GATHER must not write an output row"
+    );
 }

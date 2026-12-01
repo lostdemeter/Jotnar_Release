@@ -14,7 +14,7 @@ use crate::error::{Error, Result};
 use crate::ir::Config;
 use crate::value::{Arg, Triple, Value};
 
-use super::{arg_f64, arg_i64, arg_i64_array};
+use super::arg_i64;
 
 /// The lattice LUT pair depends only on `f`. Building it costs ~210 KB, and it
 /// was being rebuilt for every T2 instruction. One process-wide table per `f`
@@ -40,9 +40,22 @@ fn eps(config: &Config) -> f64 {
 
 /// Typed T2 constant: fill an `[rows, cols]` T2 array with `value`.
 pub fn op_t2const(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
-    let value = arg_f64(args, 0, "T2CONST", "value")?;
-    let rows = arg_i64(args, 1, "T2CONST", "rows")?;
-    let cols = arg_i64(args, 2, "T2CONST", "cols")?;
+    let literal = |i: usize, what: &str| -> Result<f64> {
+        match args.get(i) {
+            Some(Arg::Literal(v)) => Ok(*v),
+            _ => Err(Error::runtime(format!(
+                "T2CONST: {what} must be a numeric literal"
+            ))),
+        }
+    };
+    let value = literal(0, "value")?;
+    if !value.is_finite() {
+        return Err(Error::runtime(
+            "T2CONST: value must be finite; a typed constant is not a sensor boundary",
+        ));
+    }
+    let rows = literal(1, "rows")? as i64;
+    let cols = literal(2, "cols")? as i64;
     if rows <= 0 || cols <= 0 {
         return Err(Error::runtime(
             "T2CONST: rows and cols must be positive integers",
@@ -68,7 +81,15 @@ fn pack_t2_code(s: i8, e: i32, m: i32, z: u8) -> i64 {
 /// code cannot silently select a row.
 pub fn op_t2idx(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
     let src = triple(args, 0, "T2IDX")?;
-    let codes = arg_i64_array(args, 1, "T2IDX")?;
+    let codes = match args.get(1).and_then(|a| a.value()) {
+        Some(Value::I64(a)) => a.clone(),
+        other => {
+            return Err(Error::runtime(format!(
+                "T2IDX: CODES must be an I64 stream, got {}",
+                other.map(|v| v.kind().as_str()).unwrap_or("missing")
+            )))
+        }
+    };
     let m_plane = src
         .m
         .as_ref()

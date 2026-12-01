@@ -279,8 +279,8 @@ this is a **speed-only** profile: no accuracy waiver. It is the
   have no T2 lowering yet and refuse with a typed `Unimplemented` error.
 - `SELECT` copies all four planes exactly, so a T2 branch keeps its residual.
   `GT` compares T2 values numerically (negative < zero < positive). The
-  comparison is exact within the phi-ladder integer model; if the bridge-scale
-  comparison ties, the larger exponent wins as a deterministic tie-break.
+  comparison is exact at the bridge scale; if two values tie there, the larger
+  exponent wins as a deterministic tie-break.
 - T2 emission-vs-interpreter is bit-identical on all four planes
   (`tests/nonfpu_t2.rs`); the frozen T gate is unchanged
   (`tests/nonfpu_t.rs`).

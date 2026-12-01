@@ -1481,6 +1481,9 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i) {
                     args[0]
                 ))
             })?;
+            if !value.is_finite() {
+                return Err(Error::asm("T2CONST: value must be finite"));
+            }
             let rows = int_lit(&args[1], "T2CONST rows")?;
             let cols = int_lit(&args[2], "T2CONST cols")?;
             if rows <= 0 || cols <= 0 {

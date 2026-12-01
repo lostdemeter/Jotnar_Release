@@ -54,8 +54,8 @@ pub const T2_NONFPU: &[&str] = T2_INTERPRETER;
 /// Ops the Vulkan backend lowers with four-plane T2 support. The GPU path is
 /// integer-only here: MUL/SQUARE are the ladder identity, ADD/SUB use the
 /// baked bridge tables, and MATMUL is the tiled four-plane dot product.
-/// Structural T2 ops (TRANSPOSE/SLICE/CONCAT) and the transcendentals are not
-/// yet lowered on Vulkan and keep refusing with a typed error.
+/// TRANSPOSE/SLICE and the transcendentals are not in this allow-list;
+/// CONCAT has a lowering but is not certified here yet.
 pub const T2_VULKAN: &[&str] = &["ADD", "SUB", "MUL", "SQUARE", "MATMUL"];
 
 /// Elementwise/structural ops whose reference implementation is still
