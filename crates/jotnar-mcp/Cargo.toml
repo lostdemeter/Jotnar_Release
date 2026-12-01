@@ -1,0 +1,26 @@
+[package]
+name = "jotnar-mcp"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "MCP server: the only output channel for the Jotnar agent"
+
+[[bin]]
+name = "jotnar-mcp"
+path = "src/main.rs"
+
+[dependencies]
+jotnar = { path = "../.." }
+jotnar-lab = { path = "../jotnar-lab" }
+fs2 = "0.4"
+ndarray = "0.16"
+serde_json = "1"
+sha2 = "0.10"
+
+[features]
+default = []
+# The training/autodiff backend (the `RustStep` and `Frame` codegen targets,
+# the backward ops, ADAM) is not in the language core yet. The `step` tool's
+# interpreter lane works without it; the `rust-step` realization and the
+# `frame` target need this feature once the backend lands.
+train = []

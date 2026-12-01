@@ -1,0 +1,117 @@
+# Mnemonics
+
+Snapshot of the registry at build time. **Prefer the live `jotnar_ops`
+and `jotnar_explain` tools**; this file is a fallback for orientation.
+
+`105` mnemonics; `105` have a reference pattern in this build.
+
+| mnemonic | in | out | pattern |
+| --- | ---: | ---: | --- |
+| `ADD` | 2 | 1 | yes |
+| `ADDC` | 2 | 1 | yes |
+| `ARGMAX` | 2 | 1 | yes |
+| `ATTN` | 8 | 1 | yes |
+| `BATCH_MATMUL` | 2 | 1 | yes |
+| `BETA` | 1 | 1 | yes |
+| `BETA_V5` | 2 | 1 | yes |
+| `BMMV` | 13 | 1 | yes |
+| `CLIP` | 3 | 1 | yes |
+| `CONCAT` | 3 | 1 | yes |
+| `CONV` | 2 | 1 | yes |
+| `CONV2D` | 5 | 1 | yes |
+| `CONV2D_RELU` | 5 | 1 | yes |
+| `DECONV` | 4 | 1 | yes |
+| `DECONV2D` | 5 | 1 | yes |
+| `DIV` | 2 | 1 | yes |
+| `F2I` | 1 | 1 | yes |
+| `GAIN` | 3 | 1 | yes |
+| `GATHER` | 2 | 1 | yes |
+| `GATHER3` | 3 | 1 | yes |
+| `GAUSS` | 3 | 1 | yes |
+| `GELU` | 1 | 1 | yes |
+| `GT` | 2 | 1 | yes |
+| `I2F` | 1 | 1 | yes |
+| `IADD` | 2 | 1 | yes |
+| `IAND` | 2 | 1 | yes |
+| `IASSEMBLE` | 3 | 1 | yes |
+| `ICRC32` | 1 | 1 | yes |
+| `ICRC32C` | 2 | 1 | yes |
+| `IDIV` | 2 | 1 | yes |
+| `IDIVU` | 2 | 1 | yes |
+| `IEQ` | 2 | 1 | yes |
+| `IFIND` | 2 | 1 | yes |
+| `IGATHER1` | 2 | 1 | yes |
+| `IGET` | 2 | 1 | yes |
+| `IINFLATE` | 2 | 1 | yes |
+| `ILT` | 2 | 1 | yes |
+| `IMAD` | 3 | 1 | yes |
+| `IMATMUL` | 2 | 1 | yes |
+| `IMAX` | 2 | 1 | yes |
+| `IMOD` | 2 | 1 | yes |
+| `IMODU` | 2 | 1 | yes |
+| `IMUL` | 2 | 1 | yes |
+| `INTERP` | 3 | 1 | yes |
+| `IOR` | 2 | 1 | yes |
+| `IREDUCE_SUM` | 1 | 1 | yes |
+| `ISAR` | 2 | 1 | yes |
+| `ISCATTER1` | 3 | 1 | yes |
+| `ISELECT` | 3 | 1 | yes |
+| `ISHL` | 2 | 1 | yes |
+| `ISHR` | 2 | 1 | yes |
+| `ISO_BLUR` | 1 | 1 | yes |
+| `ISUB` | 2 | 1 | yes |
+| `ISUM` | 3 | 1 | yes |
+| `IVARINT` | 2 | 2 | yes |
+| `IWINDOW` | 3 | 1 | yes |
+| `IXOR` | 2 | 1 | yes |
+| `LAYERNORM` | 3 | 1 | yes |
+| `LINEAR_ATTN` | 14 | 1 | yes |
+| `LUMA` | 1 | 1 | yes |
+| `MATMUL` | 2 | 1 | yes |
+| `MATMUL_BIAS` | 3 | 1 | yes |
+| `MATMUL_BIAS_GELU` | 3 | 1 | yes |
+| `MATMUL_BIAS_RESIDUAL` | 4 | 1 | yes |
+| `MATMUL_T` | 2 | 1 | yes |
+| `MIXDYAD` | 3 | 1 | yes |
+| `MUL` | 2 | 1 | yes |
+| `MULC` | 2 | 1 | yes |
+| `PERMUTE3` | 4 | 1 | yes |
+| `POOLAVG` | 1 | 1 | yes |
+| `POOLAVG2D` | 7 | 1 | yes |
+| `POOLMAX2D` | 7 | 1 | yes |
+| `PRELU` | 2 | 1 | yes |
+| `RELU` | 1 | 1 | yes |
+| `RESCALE` | 2 | 1 | yes |
+| `RESHAPE2` | 3 | 1 | yes |
+| `RESHAPE3` | 4 | 1 | yes |
+| `RESIZE2D` | 4 | 1 | yes |
+| `RMSNORM` | 2 | 1 | yes |
+| `ROPE` | 4 | 1 | yes |
+| `ROTARY` | 2 | 1 | yes |
+| `SADD` | 2 | 1 | yes |
+| `SCAN` | 3 | 1 | yes |
+| `SCATTER` | 3 | 1 | yes |
+| `SELECT` | 3 | 1 | yes |
+| `SELF_ATTN` | 6 | 1 | yes |
+| `SIGMOID` | 1 | 1 | yes |
+| `SILU` | 1 | 1 | yes |
+| `SLICE` | 4 | 1 | yes |
+| `SOFTMAX` | 1 | 1 | yes |
+| `SOFTMAX_WIDE` | 1 | 1 | yes |
+| `SPLAT_BLUR` | 1 | 2 | yes |
+| `SQRT` | 1 | 1 | yes |
+| `SQUARE` | 1 | 1 | yes |
+| `SRGB_DECODE` | 1 | 1 | yes |
+| `SRGB_ENCODE` | 1 | 1 | yes |
+| `STATIC` | 1 | 1 | yes |
+| `SUB` | 2 | 1 | yes |
+| `SWIGLU` | 2 | 1 | yes |
+| `T2I` | 1 | 1 | yes |
+| `TBETA` | 1 | 1 | yes |
+| `TOPK` | 2 | 2 | yes |
+| `TRANSPOSE` | 1 | 1 | yes |
+| `TSHIFT` | 1 | 1 | yes |
+| `WARP` | 2 | 1 | yes |
+
+An op without a reference pattern is registered but unported. The
+interpreter and some targets will refuse it; that refusal is a result.

@@ -1,6 +1,7 @@
 /target
 /artifacts
 /runs
+/published
 **/*.rs.bk
 __pycache__/
 *.pyc

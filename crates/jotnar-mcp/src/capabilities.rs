@@ -1,0 +1,746 @@
+//! Op × kind × target availability.
+//!
+//! The registry is flat: an op can have a Rust reference pattern and still be
+//! unusable on the kind in the listing. T2 is the sharpest case (the
+//! interpreter intercepts a fixed set) and non-FPU is the second (it refuses
+//! floats and has its own T2 subset). This module is the single place that
+//! answers "can this op run on this kind/target?" so `explain` and `verify`
+//! fail before `run` guesses.
+//!
+//! The T2 sets mirror `jotnar/src/ops/t2.rs` and
+//! `jotnar/src/codegen/nonfpu.rs` at `JOTNAR_REV` 75450cd plus the
+//! improvements patch (T2 DIV and T2 nonfpu TRANSPOSE). When upstream moves,
+//! update the sets and the `capability_matrix_matches_pilot_blockers` test.
+
+use std::collections::{BTreeSet, HashMap};
+
+use serde_json::{json, Value as Json};
+
+use jotnar::ir::BoundProgram;
+
+/// Ops the T2 interpreter reference implements.
+pub const T2_INTERPRETER: &[&str] = &[
+    "ADD",
+    "CONCAT",
+    "CONV2D",
+    "DECONV2D",
+    "DIV",
+    "GELU",
+    "LAYERNORM",
+    "MATMUL",
+    "MUL",
+    "RELU",
+    "RESHAPE2",
+    "RESHAPE3",
+    "RESIZE2D",
+    "SILU",
+    "SLICE",
+    "SOFTMAX",
+    "SOFTMAX_WIDE",
+    "SQUARE",
+    "SUB",
+    "TRANSPOSE",
+];
+
+/// Ops the NonFpu T2 emitter implements. FX ops use the dedicated T2 pattern;
+/// structural ops (CONCAT/SLICE/RESHAPE/TRANSPOSE) use the shared C pattern,
+/// which already carries the mantissa plane when `CONFIG t2` is set.
+pub const T2_NONFPU: &[&str] = T2_INTERPRETER;
+
+/// Elementwise/structural ops whose reference implementation is still
+/// Triple-only (`arg_triple` in `jotnar/src/ops`). The float-interp patch
+/// added F paths for ADD/SUB/MUL/DIV/TRANSPOSE/SIGMOID/SILU/SOFTMAX, so only
+/// SQUARE remains here.
+pub const F64_TRIPLE_ONLY: &[&str] = &["SQUARE"];
+
+/// Ops with an explicit F64/F32 interpreter path (the pilot's float matrix
+/// plus the float-interp patch's elementwise/linalg arms).
+pub const F64_INTERPRETER: &[&str] = &[
+    "ADD",
+    "ADD_BWD",
+    "ADAM",
+    "ARGMAX",
+    "ATTN",
+    "BATCH_MATMUL",
+    "BMMV",
+    "CONCAT",
+    "CONCAT_BWD",
+    "CONV",
+    "CONV2D",
+    "CONV2D_RELU",
+    "CONV2D_BWD",
+    "DECONV2D_BWD",
+    "DECONV2D",
+    "DIV",
+    "F2I",
+    "GATHER",
+    "GATHER3",
+    "GELU",
+    "GELU_BWD",
+    "I2F",
+    "INTERP",
+    "LAYERNORM",
+    "LAYERNORM_BWD",
+    "LINEAR_ATTN",
+    "LUMA",
+    "MATMUL",
+    "MATMUL_BIAS",
+    "MATMUL_BIAS_BWD",
+    "MATMUL_BIAS_GELU",
+    "MATMUL_BIAS_RESIDUAL",
+    "MATMUL_BWD",
+    "MATMUL_T",
+    "MUL",
+    "MUL_BWD",
+    "POOLAVG2D",
+    "POOLMAX2D",
+    "RELU",
+    "RELU_BWD",
+    "RESHAPE2",
+    "RESHAPE3",
+    "RESHAPE_BWD",
+    "RESIZE2D",
+    "RESIZE2D_BWD",
+    "RMSNORM",
+    "ROPE",
+    "ROTARY",
+    "SCATTER",
+    "SELECT",
+    "SELF_ATTN",
+    "SIGMOID",
+    "SILU",
+    "SILU_BWD",
+    "SLICE",
+    "SLICE_BWD",
+    "SOFTMAX",
+    "SOFTMAX_BWD",
+    "SUB",
+    "SUB_BWD",
+    "SWIGLU",
+    "T2I",
+    "TOPK",
+    "TRANSPOSE",
+    "TRANSPOSE_BWD",
+];
+
+pub const TARGETS: &[&str] = &[
+    "interpreter",
+    "nonfpu",
+    "c",
+    "rust",
+    "rust-step",
+    "cuda",
+    "hip",
+    "vulkan",
+];
+
+/// T/T2 ops that route through the fixed-point bridge (`bridge_f` tables).
+/// Each result can lose at most one ladder rung (~0.094%). A graph containing
+/// any of these is **not** rounding-free, even when non-FPU parity is exact.
+pub const BRIDGE_QUANTIZED: &[&str] = &[
+    "ADD",
+    "SUB",
+    "DIV",
+    "MATMUL",
+    "SQRT",
+    "LAYERNORM",
+    "GELU",
+    "SILU",
+    "SOFTMAX",
+    "SOFTMAX_WIDE",
+    "CONV2D",
+    "DECONV2D",
+    "RESIZE2D",
+    "RMSNORM",
+    "ROPE",
+    "ROTARY",
+    "TSHIFT",
+    "SIGMOID",
+    "SWIGLU",
+];
+
+/// T/T2 ops that are closed on the integer planes: no fixed-point bridge.
+/// Structural ops, TMUL, RELU, and the integer lane.
+pub const LATTICE_CLOSED: &[&str] = &[
+    "MUL",
+    "SQUARE",
+    "CONCAT",
+    "SLICE",
+    "RESHAPE2",
+    "RESHAPE3",
+    "TRANSPOSE",
+    "RELU",
+    "GATHER",
+    "IADD",
+    "ISUB",
+    "IMUL",
+    "IDIVU",
+    "IMODU",
+    "IAND",
+    "IOR",
+    "IXOR",
+    "ISHL",
+    "ISHR",
+    "IEQ",
+    "INE",
+    "ILT",
+    "ILE",
+    "IGT",
+    "IGE",
+    "ISELECT",
+    "I2F",
+    "F2I",
+];
+
+/// Ops that preserve a T2 common exponent. Structural ops and the
+/// common-exponent ADD/SUB path keep `e` fixed. `MUL`, `DIV`, `MATMUL`, and the
+/// transcendentals change or canonicalize `e`, so a common-exponent stream must
+/// not silently pass through them.
+pub const COMMON_E_PRESERVING: &[&str] = &[
+    "ADD",
+    "SUB",
+    "CONCAT",
+    "SLICE",
+    "RESHAPE2",
+    "RESHAPE3",
+    "TRANSPOSE",
+    "RELU",
+    "GATHER",
+];
+
+pub const COMMON_E_NONPRESERVING: &[&str] = &[
+    "MUL",
+    "DIV",
+    "MATMUL",
+    "SQUARE",
+    "SQRT",
+    "LAYERNORM",
+    "GELU",
+    "SILU",
+    "SOFTMAX",
+    "SOFTMAX_WIDE",
+    "CONV2D",
+    "DECONV2D",
+    "RESIZE2D",
+    "ROPE",
+    "ROTARY",
+    "TSHIFT",
+    "SIGMOID",
+    "SWIGLU",
+    "RMSNORM",
+];
+
+/// `Some(true)` preserves `common_e`, `Some(false)` does not, `None` is unknown
+/// and must be refused by the guard rather than silently canonicalized.
+pub fn preserves_common_e(op: &str) -> Option<bool> {
+    let op = op.trim().to_ascii_uppercase();
+    if COMMON_E_PRESERVING.contains(&op.as_str()) {
+        Some(true)
+    } else if COMMON_E_NONPRESERVING.contains(&op.as_str()) {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// Classify the arithmetic residual of one op on a kind.
+///
+/// `lattice_closed` / `integer_exact` mean the evaluation is exact on the
+/// declared lattice. `bridge_quantized` means the op can lose a rung. Float is
+/// always `float_agreement`; it is never exact.
+pub fn residual_class(op: &str, kind: KindClass) -> &'static str {
+    let op = op.trim().to_ascii_uppercase();
+    match kind {
+        KindClass::F => "float_agreement",
+        KindClass::T2 | KindClass::T => {
+            if BRIDGE_QUANTIZED.contains(&op.as_str()) {
+                "bridge_quantized"
+            } else if LATTICE_CLOSED.contains(&op.as_str()) {
+                "lattice_closed"
+            } else {
+                "unclassified"
+            }
+        }
+        KindClass::I | KindClass::U8 | KindClass::Bool => {
+            if LATTICE_CLOSED.contains(&op.as_str()) {
+                "integer_exact"
+            } else {
+                "unclassified"
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KindClass {
+    T2,
+    T,
+    F,
+    I,
+    U8,
+    Bool,
+}
+
+impl KindClass {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            KindClass::T2 => "T2",
+            KindClass::T => "T",
+            KindClass::F => "F",
+            KindClass::I => "I",
+            KindClass::U8 => "U8",
+            KindClass::Bool => "Bool",
+        }
+    }
+
+    fn from_layout(layout: &str, t2: bool) -> Option<Self> {
+        let head = layout.split(':').next()?;
+        match head {
+            "T" if t2 => Some(KindClass::T2),
+            "T" => Some(KindClass::T),
+            "F" | "F32" | "F64" => Some(KindClass::F),
+            "I" | "I64" => Some(KindClass::I),
+            "U8" => Some(KindClass::U8),
+            "B" | "Bool" | "BOOL" => Some(KindClass::Bool),
+            _ => None,
+        }
+    }
+}
+
+/// Parse the `kind` argument of `explain`. Accepts the layout head (`T`, `F`,
+/// `I`, `U8`) plus the practical names (`T2`, `F64`, `I64`, `Bool`).
+pub fn parse_kind(raw: &str) -> Result<KindClass, String> {
+    match raw.trim().to_ascii_uppercase().as_str() {
+        "T2" => Ok(KindClass::T2),
+        "T" => Ok(KindClass::T),
+        "F" | "F32" | "F64" => Ok(KindClass::F),
+        "I" | "I64" => Ok(KindClass::I),
+        "U8" => Ok(KindClass::U8),
+        "B" | "BOOL" => Ok(KindClass::Bool),
+        other => Err(format!(
+            "unknown kind '{other}' (use T2, T, F, F32, F64, I, I64, U8, or Bool)"
+        )),
+    }
+}
+
+pub fn parse_target(raw: &str) -> Result<String, String> {
+    let t = raw.trim().to_ascii_lowercase();
+    // `frame` is sugar over the rust realization (same emitter, f32
+    // acceptance) and `rust-step` is the table-driven form of the same f64
+    // ops, so both share rust's capability profile. Emit keeps their names.
+    let t = if t == "frame" || t == "rust-step" {
+        "rust".to_string()
+    } else {
+        t
+    };
+    if t == "all" || TARGETS.contains(&t.as_str()) {
+        Ok(t)
+    } else {
+        Err(format!(
+            "unknown target '{raw}' (use {})",
+            TARGETS.join(", ")
+        ))
+    }
+}
+
+/// True when the listing opts into the T2 representation.
+pub fn has_t2_config(text: &str) -> bool {
+    text.lines().any(|line| {
+        let line = line.trim();
+        line.starts_with("CONFIG")
+            && line
+                .split_whitespace()
+                .nth(1)
+                .map(|k| k.eq_ignore_ascii_case("t2"))
+                .unwrap_or(false)
+    })
+}
+
+#[derive(Clone, Debug)]
+pub struct Availability {
+    pub available: bool,
+    /// The target was actually checked against a declared set (not just a
+    /// registry-pattern guess).
+    pub checked: bool,
+    pub supported: Vec<String>,
+    pub reason: String,
+}
+
+impl Availability {
+    fn yes(supported: &[&str], reason: impl Into<String>) -> Self {
+        Availability {
+            available: true,
+            checked: true,
+            supported: supported.iter().map(|s| s.to_string()).collect(),
+            reason: reason.into(),
+        }
+    }
+
+    fn no(supported: &[&str], reason: impl Into<String>) -> Self {
+        Availability {
+            available: false,
+            checked: true,
+            supported: supported.iter().map(|s| s.to_string()).collect(),
+            reason: reason.into(),
+        }
+    }
+
+    fn default_yes(reason: impl Into<String>) -> Self {
+        Availability {
+            available: true,
+            checked: false,
+            supported: Vec::new(),
+            reason: reason.into(),
+        }
+    }
+
+    pub fn to_json(&self) -> Json {
+        json!({
+            "available": self.available,
+            "checked": self.checked,
+            "supported": self.supported,
+            "reason": self.reason,
+        })
+    }
+}
+
+fn has_pattern(op: &str) -> bool {
+    jotnar::ops::registry()
+        .get(op)
+        .map(|d| d.run.is_some())
+        .unwrap_or(false)
+}
+
+/// The answer for one (op, kind, target).
+pub fn lookup(op: &str, kind: KindClass, target: &str) -> Availability {
+    let op = op.trim().to_ascii_uppercase();
+    if jotnar::ops::registry().get(&op).is_none() {
+        return Availability::no(&[], format!("unknown mnemonic '{op}'"));
+    }
+    let target = target.trim().to_ascii_lowercase();
+    match kind {
+        KindClass::T2 => match target.as_str() {
+            "interpreter" => {
+                if T2_INTERPRETER.contains(&op.as_str()) {
+                    Availability::yes(T2_INTERPRETER, "T2 interpreter reference exists")
+                } else {
+                    Availability::no(T2_INTERPRETER, format!("T2: no non-FPU reference for {op}"))
+                }
+            }
+            "nonfpu" => {
+                if T2_NONFPU.contains(&op.as_str()) {
+                    Availability::yes(T2_NONFPU, "NonFpu T2 pattern exists")
+                } else {
+                    Availability::no(T2_NONFPU, format!("nonfpu T2: no pattern for {op}"))
+                }
+            }
+            other => Availability::no(
+                T2_NONFPU,
+                format!(
+                    "T2 lowers only on target 'nonfpu' (CONFIG t2); '{other}' has no T2 backend"
+                ),
+            ),
+        },
+        KindClass::F => {
+            let f_supported = F64_INTERPRETER;
+            match target.as_str() {
+                "nonfpu" => Availability::no(
+                    f_supported,
+                    "nonfpu refuses float streams (no FPU on this target)",
+                ),
+                "interpreter" if F64_TRIPLE_ONLY.contains(&op.as_str()) => Availability::no(
+                    f_supported,
+                    format!(
+                        "{op} is Triple-only in the interpreter (arg_triple); use MATMUL or a T/T2 stream"
+                    ),
+                ),
+                _ if !has_pattern(&op) => Availability::no(
+                    f_supported,
+                    format!("{op}: no reference pattern yet"),
+                ),
+                "interpreter" if !f_supported.contains(&op.as_str()) => Availability::no(
+                    f_supported,
+                    format!("{op} is not in the declared F64 interpreter set"),
+                ),
+                "interpreter" => Availability::default_yes(
+                    "float reference path exists; exactness is an agreement class, not equality",
+                ),
+                _ => Availability::default_yes(format!(
+                    "'{target}' has a float emitter path; execution is not gated by certify"
+                )),
+            }
+        }
+        KindClass::T | KindClass::I | KindClass::U8 | KindClass::Bool => {
+            if target == "nonfpu" && !jotnar::codegen::nonfpu::allowed(&op) {
+                Availability::no(&[], format!("nonfpu: no integer pattern for {op}"))
+            } else if !has_pattern(&op) {
+                Availability::no(&[], format!("{op}: no reference pattern yet"))
+            } else {
+                Availability::default_yes(format!("{} reference pattern exists", kind.as_str()))
+            }
+        }
+    }
+}
+
+/// Derived record of which arithmetic classes the graph uses. This is not a
+/// gate; it is the honest description of what "exact" means for this listing.
+pub fn evaluation_report(
+    bound: &BoundProgram,
+    layouts: &HashMap<String, String>,
+    t2: bool,
+) -> Json {
+    let mut bridge = BTreeSet::new();
+    let mut closed = BTreeSet::new();
+    let mut unclassified = BTreeSet::new();
+    let mut bridge_count = 0usize;
+    let mut closed_count = 0usize;
+    let mut integer = false;
+    let mut float = false;
+    for ins in &bound.instrs {
+        let kind = ins.args.iter().chain(ins.outs.iter()).find_map(|name| {
+            layouts
+                .get(name)
+                .and_then(|l| KindClass::from_layout(l, t2))
+        });
+        let class = match kind {
+            Some(KindClass::F) => {
+                float = true;
+                "float_agreement"
+            }
+            Some(KindClass::I | KindClass::U8 | KindClass::Bool) => {
+                integer = true;
+                residual_class(&ins.mn, KindClass::I)
+            }
+            Some(k) => residual_class(&ins.mn, k),
+            // A T2 listing with an unresolved layout still has T2 semantics.
+            None if t2 => residual_class(&ins.mn, KindClass::T2),
+            None => "unclassified",
+        };
+        match class {
+            "bridge_quantized" => {
+                bridge_count += 1;
+                bridge.insert(ins.mn.clone());
+            }
+            "lattice_closed" | "integer_exact" => {
+                closed_count += 1;
+                closed.insert(ins.mn.clone());
+            }
+            _ => {
+                unclassified.insert(ins.mn.clone());
+            }
+        }
+    }
+    let common_e = bound.config.get_i64("common_e");
+    let rounding = if !bridge.is_empty() {
+        "bridge_quantized"
+    } else if float {
+        "float_agreement"
+    } else if !unclassified.is_empty() {
+        "unclassified"
+    } else if integer {
+        "integer_exact"
+    } else {
+        "lattice_closed"
+    };
+    json!({
+        "lane": if t2 {
+            "T2"
+        } else if float {
+            "F"
+        } else if integer {
+            "I/U8/Bool"
+        } else {
+            "unclassified"
+        },
+        "rounding": rounding,
+        "bridge_ops": bridge.into_iter().collect::<Vec<_>>(),
+        "bridge_op_count": bridge_count,
+        "lattice_closed_ops": closed.into_iter().collect::<Vec<_>>(),
+        "lattice_closed_op_count": closed_count,
+        "unclassified_ops": unclassified.into_iter().collect::<Vec<_>>(),
+        "common_e": common_e,
+        "common_exponent_range": if common_e.is_some() {
+            json!("[0,2) at common_e; m in [-2^M, 2^M-1]; exact ADD/SUB when every operand shares common_e")
+        } else {
+            Json::Null
+        },
+        "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+    })
+}
+
+/// The full matrix, for `explain` without kind/target and for docs.
+pub fn matrix_json() -> Json {
+    json!({
+        "t2": {
+            "interpreter": T2_INTERPRETER,
+            "nonfpu": T2_NONFPU,
+            "other_targets": "T2 lowers only on nonfpu"
+        },
+        "f": {
+            "interpreter_triple_only": F64_TRIPLE_ONLY,
+            "nonfpu": "refused (no FPU)"
+        },
+        "residual_class": {
+            "bridge_quantized": BRIDGE_QUANTIZED,
+            "lattice_closed": LATTICE_CLOSED,
+            "note": "parity-exact is emission parity, not a rounding-free evaluation"
+        },
+        "targets": TARGETS
+    })
+}
+
+/// Check every instruction's op/kind against the matrix.
+///
+/// `target` is "interpreter", "nonfpu", or "all". Layouts come from
+/// `asm::verify`; the T2 flag comes from the listing's `CONFIG t2`.
+pub fn check_listing(
+    bound: &BoundProgram,
+    layouts: &HashMap<String, String>,
+    target: &str,
+    t2: bool,
+) -> Vec<String> {
+    let mut errors = Vec::new();
+    let targets: Vec<&str> = if target == "all" {
+        vec!["interpreter", "nonfpu"]
+    } else {
+        vec![target]
+    };
+    for ins in &bound.instrs {
+        // Literal arguments (axes, sizes) are not streams.
+        let mut kinds: Vec<KindClass> = Vec::new();
+        for name in ins.args.iter().chain(ins.outs.iter()) {
+            if let Some(lay) = layouts.get(name) {
+                if let Some(k) = KindClass::from_layout(lay, t2) {
+                    if !kinds.contains(&k) {
+                        kinds.push(k);
+                    }
+                }
+            }
+        }
+        // A mixed listing is checked per kind; every used kind must work.
+        for kind in kinds {
+            for t in &targets {
+                let a = lookup(&ins.mn, kind, t);
+                if !a.available {
+                    let supported = if a.supported.is_empty() {
+                        "see the op registry; this kind has no declared set".to_string()
+                    } else {
+                        a.supported.join(", ")
+                    };
+                    errors.push(format!(
+                        "line {} ({}): {} is not available for kind {} on target {}: {}. supported: {}",
+                        ins.line,
+                        ins.mn,
+                        ins.mn,
+                        kind.as_str(),
+                        t,
+                        a.reason,
+                        supported
+                    ));
+                }
+            }
+        }
+    }
+    errors
+}
+
+/// All early-failure checks: op/kind/target availability plus the
+/// input-rebinding rule that produced the pilot's false T2 negative.
+///
+/// Rebinding an input to a different layout is legal to the interpreter
+/// (sequential rebinding) but the emitters allocate one buffer per name and
+/// resolve the name to its final shape. The two disagree, so `verify` must
+/// stop it before `run`.
+pub fn preflight(
+    bound: &BoundProgram,
+    layouts: &HashMap<String, String>,
+    target: &str,
+    t2: bool,
+) -> Vec<String> {
+    let mut errors = check_listing(bound, layouts, target, t2);
+    for input in &bound.inputs {
+        let Some(decl) = input.layout.as_ref() else {
+            continue;
+        };
+        let Some(final_layout) = layouts.get(&input.name) else {
+            continue;
+        };
+        if final_layout != "UNKNOWN" && final_layout != decl {
+            errors.push(format!(
+                "input '{}' is declared {} and is rebound to {}; use a new output name \
+                 (the interpreter rebinds names, the emitter resolves one shape per name)",
+                input.name, decl, final_layout
+            ));
+        }
+    }
+    errors
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capability_matrix_matches_pilot_blockers() {
+        // Pilot blocker 1: DIV on T2 is missing before the improvements patch
+        // and present after it. The matrix must say what the code does.
+        assert!(lookup("DIV", KindClass::T2, "interpreter").available);
+        assert!(lookup("DIV", KindClass::T2, "nonfpu").available);
+        // Pilot blocker 2 was F64 elementwise/transpose as Triple-only. The
+        // float-interp patch added the F arms, so the matrix must now say they
+        // are available; SQUARE is still Triple-only.
+        for op in [
+            "SUB",
+            "ADD",
+            "MUL",
+            "TRANSPOSE",
+            "SILU",
+            "SOFTMAX",
+            "RESHAPE3",
+        ] {
+            let a = lookup(op, KindClass::F, "interpreter");
+            assert!(a.available, "{op} must be available on F64: {}", a.reason);
+        }
+        let sq = lookup("SQUARE", KindClass::F, "interpreter");
+        assert!(!sq.available, "SQUARE must still be Triple-only");
+        assert!(sq.reason.contains("Triple-only"), "{}", sq.reason);
+        // Training-step ops (VJP + Adam) exist only with the training backend.
+        // The matrix must say what the linked core actually provides.
+        #[cfg(feature = "train")]
+        for op in ["ADAM", "MATMUL_BIAS_BWD", "GELU_BWD", "MUL_BWD"] {
+            assert!(lookup(op, KindClass::F, "interpreter").available, "{op}");
+        }
+        #[cfg(not(feature = "train"))]
+        for op in ["ADAM", "MATMUL_BIAS_BWD", "GELU_BWD", "MUL_BWD"] {
+            assert!(
+                !lookup(op, KindClass::F, "interpreter").available,
+                "{op} is not in this build's registry"
+            );
+        }
+        // Pilot blocker 3: ARGMAX is unavailable on both exact paths.
+        assert!(!lookup("ARGMAX", KindClass::T2, "interpreter").available);
+        assert!(!lookup("ARGMAX", KindClass::F, "nonfpu").available);
+        // T2 nonfpu uses the shared C structural patterns for CONCAT/SLICE/
+        // RESHAPE/TRANSPOSE, so the set matches the interpreter's T2 set.
+        assert!(lookup("CONCAT", KindClass::T2, "interpreter").available);
+        assert!(lookup("CONCAT", KindClass::T2, "nonfpu").available);
+        assert!(lookup("TRANSPOSE", KindClass::T2, "nonfpu").available);
+    }
+
+    #[test]
+    fn t2_config_detection() {
+        assert!(has_t2_config("CONFIG t2 24\nIN A AS T:HW\n"));
+        assert!(!has_t2_config("CONFIG bridge_f 24\nIN A AS T:HW\n"));
+    }
+
+    #[test]
+    fn residual_classes_are_explicit() {
+        assert_eq!(residual_class("MUL", KindClass::T2), "lattice_closed");
+        assert_eq!(residual_class("CONCAT", KindClass::T2), "lattice_closed");
+        assert_eq!(residual_class("ADD", KindClass::T2), "bridge_quantized");
+        assert_eq!(residual_class("SUB", KindClass::T2), "bridge_quantized");
+        assert_eq!(residual_class("MATMUL", KindClass::T2), "bridge_quantized");
+        assert_eq!(residual_class("IADD", KindClass::I), "integer_exact");
+        assert_eq!(residual_class("ADD", KindClass::F), "float_agreement");
+    }
+}
