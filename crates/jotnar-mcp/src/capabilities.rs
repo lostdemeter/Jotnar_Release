@@ -701,18 +701,10 @@ mod tests {
         let sq = lookup("SQUARE", KindClass::F, "interpreter");
         assert!(!sq.available, "SQUARE must still be Triple-only");
         assert!(sq.reason.contains("Triple-only"), "{}", sq.reason);
-        // Training-step ops (VJP + Adam) exist only with the training backend.
-        // The matrix must say what the linked core actually provides.
-        #[cfg(feature = "train")]
+        // Training-step ops (VJP + Adam) are in the linked core now that the
+        // training backend is part of the language.
         for op in ["ADAM", "MATMUL_BIAS_BWD", "GELU_BWD", "MUL_BWD"] {
             assert!(lookup(op, KindClass::F, "interpreter").available, "{op}");
-        }
-        #[cfg(not(feature = "train"))]
-        for op in ["ADAM", "MATMUL_BIAS_BWD", "GELU_BWD", "MUL_BWD"] {
-            assert!(
-                !lookup(op, KindClass::F, "interpreter").available,
-                "{op} is not in this build's registry"
-            );
         }
         // ARGMAX is unavailable on both exact paths in this core.
         assert!(!lookup("ARGMAX", KindClass::T2, "interpreter").available);
