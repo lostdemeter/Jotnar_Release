@@ -800,6 +800,30 @@ pub fn arg_f64_array(args: &[Arg], i: usize, op: &str) -> Result<ArrayD<f64>> {
         .as_f64(op)
 }
 
+/// Refuse anything that is not an F stream. Integer kinds are not coerced into
+/// the float lane; they have their own ops.
+pub fn require_f(v: &Value, op: &str) -> Result<()> {
+    if matches!(v, Value::F64(_)) {
+        Ok(())
+    } else {
+        Err(Error::runtime(format!(
+            "{op}: {} is not an F stream; this lane is F-only",
+            v.kind().as_str()
+        )))
+    }
+}
+
+/// Strict F-only argument for the training ops. Unlike `arg_f64_array`, this
+/// refuses I64/U8/Bool instead of converting them.
+pub fn arg_f_array(args: &[Arg], i: usize, op: &str) -> Result<ArrayD<f64>> {
+    let v = args
+        .get(i)
+        .ok_or_else(|| Error::runtime(format!("{op}: missing argument {i}")))?
+        .stream(op, "arg")?;
+    require_f(v, op)?;
+    v.as_f64(op)
+}
+
 pub fn arg_i64_array(args: &[Arg], i: usize, op: &str) -> Result<ArrayD<i64>> {
     args.get(i)
         .ok_or_else(|| Error::runtime(format!("{op}: missing argument {i}")))?

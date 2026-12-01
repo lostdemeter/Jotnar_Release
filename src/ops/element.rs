@@ -295,8 +295,15 @@ fn f_elementwise(
         .first()
         .ok_or_else(|| Error::runtime(format!("{mn}: missing lhs")))?
         .stream(mn, "a")?;
-    if matches!(v, Value::Triple(_)) {
-        return Ok(None);
+    match v {
+        Value::Triple(_) => return Ok(None),
+        Value::F64(_) => {}
+        other => {
+            return Err(Error::runtime(format!(
+                "{mn}: {} is not an F stream; the float lane is F-only",
+                other.kind().as_str()
+            )))
+        }
     }
     let a = arg_f64_array(args, 0, mn)?;
     let b = arg_f64_array(args, 1, mn)?;
@@ -405,6 +412,7 @@ pub fn op_sigmoid(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
         .ok_or_else(|| Error::runtime("SIGMOID: missing input"))?
         .stream("SIGMOID", "x")?;
     if !matches!(v, Value::Triple(_)) {
+        crate::ops::require_f(v, "SIGMOID")?;
         let a = arg_f64_array(args, 0, "SIGMOID")?;
         return Ok(vec![Value::F64(a.mapv(|x| 1.0 / (1.0 + (-x).exp())))]);
     }

@@ -616,6 +616,7 @@ pub fn op_softmax(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
         .ok_or_else(|| Error::runtime("SOFTMAX: missing input"))?
         .stream("SOFTMAX", "x")?;
     if !matches!(v, Value::Triple(_)) {
+        crate::ops::require_f(v, "SOFTMAX")?;
         let a = arg_f64_array(args, 0, "SOFTMAX")?;
         let sh = a.shape().to_vec();
         if sh.is_empty() {
@@ -687,6 +688,7 @@ pub fn op_silu(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
         .ok_or_else(|| Error::runtime("SILU: missing input"))?
         .stream("SILU", "x")?;
     if !matches!(v, Value::Triple(_)) {
+        crate::ops::require_f(v, "SILU")?;
         let a = arg_f64_array(args, 0, "SILU")?;
         return Ok(vec![Value::F64(a.mapv(|x| x / (1.0 + (-x).exp())))]);
     }
@@ -714,6 +716,7 @@ pub fn op_gelu(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
         .ok_or_else(|| Error::runtime("GELU: missing input"))?
         .stream("GELU", "x")?;
     if !matches!(v, Value::Triple(_)) {
+        crate::ops::require_f(v, "GELU")?;
         let a = arg_f64_array(args, 0, "GELU")?;
         return Ok(vec![Value::F64(a.mapv(|x| {
             0.5 * x * (1.0 + erf_approx_f64(x / std::f64::consts::SQRT_2))
@@ -1023,6 +1026,7 @@ pub fn op_transpose(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
         .ok_or_else(|| Error::runtime("TRANSPOSE: missing input"))?
         .stream("TRANSPOSE", "x")?;
     if !matches!(v, Value::Triple(_)) {
+        crate::ops::require_f(v, "TRANSPOSE")?;
         let a = arg_f64_array(args, 0, "TRANSPOSE")?;
         let rank = a.ndim();
         let mut axes: Vec<usize> = (0..rank).collect();
