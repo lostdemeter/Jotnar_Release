@@ -213,18 +213,15 @@ fn nonfpu_common_exponent_matches_interpreter() {
     let mut f = Feeds::new();
     f.insert(
         "A".into(),
-        Value::Triple(common_triple(
-            &[2, 2],
-            &[100.0, 200.0, 300.0, 400.0],
-            e,
-        )),
+        Value::Triple(common_triple(&[2, 2], &[100.0, 200.0, 300.0, 400.0], e)),
     );
     f.insert(
         "B".into(),
         Value::Triple(common_triple(&[2, 2], &[50.0, 25.0, 10.0, 5.0], e)),
     );
 
-    let expected = jotnar::run_text(COMMON_LISTING, &AsmOptions::new("."), &f).expect("interpreter");
+    let expected =
+        jotnar::run_text(COMMON_LISTING, &AsmOptions::new("."), &f).expect("interpreter");
     let opts = CompileOptions {
         target: Target::NonFpu,
         outputs: vec!["S".into(), "D".into()],
