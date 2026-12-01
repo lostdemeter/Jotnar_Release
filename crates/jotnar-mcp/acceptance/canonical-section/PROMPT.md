@@ -8,10 +8,11 @@ or read `crates/jotnar-mcp/TUTORIAL.md`.
 
 ## Fixed paths
 
+Paths are relative to the Jotnar repository root.
+
 ```text
-repo        /home/balrog/jotnar-integration/mcp-v2/repo
-payload ok  /home/balrog/jotnar-integration/mcp-v2/repo/crates/jotnar-mcp/acceptance/canonical-section/seam_pass.json
-payload bad /home/balrog/jotnar-integration/mcp-v2/repo/crates/jotnar-mcp/acceptance/canonical-section/seam_fail.json
+payload ok  crates/jotnar-mcp/acceptance/canonical-section/seam_pass.json
+payload bad crates/jotnar-mcp/acceptance/canonical-section/seam_fail.json
 ```
 
 The running MCP is `jotnar-mcp-v2`; the tool names are still `jotnar_*`.

@@ -9,7 +9,7 @@ give the listing, the claim structure, or the tool sequence. The v2 trust loop
 and listing syntax are documented in:
 
 ```text
-/home/balrog/jotnar-integration/mcp-v2/repo/crates/jotnar-mcp/TUTORIAL.md
+crates/jotnar-mcp/TUTORIAL.md
 ```
 
 If that path is outside your readable workspace, call `jotnar_help`; it returns
@@ -20,10 +20,11 @@ Python to compute a result.
 
 ## Fixed paths
 
+Paths are relative to the Jotnar repository root.
+
 ```text
-repo        /home/balrog/jotnar-integration/mcp-v2/repo
-payload ok  /home/balrog/jotnar-integration/mcp-v2/repo/crates/jotnar-mcp/acceptance/factor-section/seam_pass.json
-payload bad /home/balrog/jotnar-integration/mcp-v2/repo/crates/jotnar-mcp/acceptance/factor-section/seam_fail.json
+payload ok  crates/jotnar-mcp/acceptance/factor-section/seam_pass.json
+payload bad crates/jotnar-mcp/acceptance/factor-section/seam_fail.json
 ```
 
 ## The map
