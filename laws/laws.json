@@ -139,29 +139,20 @@
       "id": "lane-certificate",
       "required": true,
       "external": false,
-      "witness": "jotnar-mcp tests/e2e_certify.rs: an implicit-F64 payload seals acceptance/F64, never exact; an f32 run seals F32 and derives the F32 boundary [min_tests=2]",
+      "witness": "jotnar-mcp e2e_certify + chain/agent lane derivation: implicit-F64 seals acceptance/F64, f32 seals F32, and a float/bounded chain or float-output agent cannot record exact/integer_exact [min_tests=7]",
       "command": [
-        "cargo",
-        "test",
-        "--quiet",
-        "-p",
-        "jotnar-mcp",
-        "--test",
-        "e2e_certify"
+        "bash",
+        "-lc",
+        "cargo test --quiet -p jotnar-mcp --test e2e_certify && cargo test --quiet -p jotnar-mcp --bin jotnar-mcp chain_lane && cargo test --quiet -p jotnar-agent --lib certificate::tests"
       ],
       "falsifier": [
-        "cargo",
-        "test",
-        "--quiet",
-        "-p",
-        "jotnar-mcp",
-        "--test",
-        "e2e_certify",
-        "implicit_f64_payload_is_recorded_as_acceptance_not_exact"
+        "bash",
+        "-lc",
+        "cargo test --quiet -p jotnar-mcp --test e2e_certify implicit_f64_payload_is_recorded_as_acceptance_not_exact && cargo test --quiet -p jotnar-mcp --bin jotnar-mcp float_chain_lane_is_acceptance_not_exact && cargo test --quiet -p jotnar-agent --lib certificate::tests::float_target_records_acceptance_not_exact"
       ],
-      "falsifier_note": "the adversarial implicit-F64 case fails if the lane regresses to exact/integer_exact",
-      "boundary": "one rust target; device certificates are external",
-      "min_tests": 2
+      "falsifier_note": "the implicit-F64, float-chain, and float-agent cases fail if the lane regresses to exact/integer_exact",
+      "boundary": "interpreter-only producers; device certificates are external",
+      "min_tests": 7
     },
     {
       "id": "lane-toolchain",

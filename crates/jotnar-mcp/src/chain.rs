@@ -55,6 +55,84 @@ fn kind_of(v: &Value) -> &'static str {
     v.kind().as_str()
 }
 
+/// The chain records the lane it actually used: the reference interpreter.
+///
+/// Float streams or a bounded (`assert_max_abs`) final claim are an acceptance
+/// run with the interpreter's f64 residuals; integer/T2 streams are exact. The
+/// old hardcoded `exact/interpreter` could label a float or bounded chain exact,
+/// which is the false-lane class the lane workstream exists to close.
+fn chain_lane(
+    runs: &[LinkRun],
+    claims: &[ChainClaimSpec],
+    t2_m: Option<i64>,
+    bridge_count: u64,
+) -> cert::LaneRecord {
+    let has_float = runs.iter().any(|r| {
+        r.inputs
+            .values()
+            .chain(r.outputs.values())
+            .any(|v| matches!(v, Value::F32(_) | Value::F64(_)))
+    });
+    let bounded = claims.iter().any(|c| c.predicate == "assert_max_abs");
+    if has_float || bounded {
+        let mut residuals: Vec<String> = [
+            "f64_rounding",
+            "fma_contraction",
+            "nan_policy",
+            "shape_limits",
+            "interpreter_only",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        if bridge_count > 0 {
+            residuals.push("bridge_quantization".to_string());
+        }
+        return cert::LaneRecord {
+            lane: "acceptance".to_string(),
+            width: "F64".to_string(),
+            target: "interpreter".to_string(),
+            m_bits: None,
+            residuals,
+            bridge_op_count: bridge_count as usize,
+            note: "the chain re-runs the reference interpreter (f64); a float or bounded claim is an acceptance class".to_string(),
+        };
+    }
+    if t2_m.is_some() || bridge_count > 0 {
+        let m = t2_m.unwrap_or(jotnar::t2::DEFAULT_M);
+        return cert::LaneRecord {
+            lane: "exact".to_string(),
+            width: format!("T2(m_bits={m})"),
+            target: "interpreter".to_string(),
+            m_bits: Some(m),
+            residuals: [
+                "bridge_quantization",
+                "canonicalization",
+                "nan_policy",
+                "shape_limits",
+                "interpreter_only",
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+            bridge_op_count: bridge_count as usize,
+            note: "the chain re-runs the reference interpreter on T2 streams".to_string(),
+        };
+    }
+    cert::LaneRecord {
+        lane: "exact".to_string(),
+        width: "integer_exact".to_string(),
+        target: "interpreter".to_string(),
+        m_bits: None,
+        residuals: ["integer_exact", "shape_limits", "interpreter_only"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+        bridge_op_count: bridge_count as usize,
+        note: "the chain re-runs the reference interpreter on integer streams".to_string(),
+    }
+}
+
 fn values_f64(v: &Value, m_bits: i64) -> Option<Vec<f64>> {
     match v {
         Value::Triple(t) if t.is_t2() => {
@@ -513,14 +591,14 @@ pub fn certify_chain(args: &Json) -> Result<Json, String> {
 
     let opts = crate::asm_opts(&dir);
     let runs = run_links(&links, &opts, false)?;
-    let m_bits = {
+    let t2_m = {
         let listing = std::fs::read_to_string(dir.join(format!("children/0/listing.asm")))
             .map_err(|e| e.to_string())?;
         jotnar::asm::assemble(&listing, &opts)
             .ok()
             .and_then(|b| b.config.get_i64("t2"))
-            .unwrap_or(jotnar::t2::DEFAULT_M)
     };
+    let m_bits = t2_m.unwrap_or(jotnar::t2::DEFAULT_M);
 
     // B3 structural estimate over the whole chain: one rung at each bridge
     // op's own output magnitude, summed across the child graphs.
@@ -1015,15 +1093,7 @@ pub fn certify_chain(args: &Json) -> Result<Json, String> {
                 rows.len()
             ),
         },
-        lane: Some(cert::LaneRecord {
-            lane: "exact".to_string(),
-            width: "interpreter".to_string(),
-            target: "interpreter".to_string(),
-            m_bits: None,
-            residuals: vec!["interpreter_only".to_string(), "shape_limits".to_string()],
-            bridge_op_count: 0,
-            note: "a chain re-runs the reference interpreter; no emitted target is gated".to_string(),
-        }),
+        lane: Some(chain_lane(&runs, &claims, t2_m, bridge_count)),
         assumptions: vec![
             "the child listings and payloads are the cited artifacts".into(),
             "the reference interpreter is the executor for every link".into(),
@@ -1272,5 +1342,60 @@ mod tests {
         assert_eq!(r.nonzero_count, 2);
         assert_eq!(r.over_count, 0);
         assert!(r.first_over.is_none());
+    }
+
+    fn lane_feeds(kind: &str, data: serde_json::Value) -> Feeds {
+        crate::parse_payload(&serde_json::json!({
+            "streams": {"U": {"kind": kind, "shape": [], "data": data}}
+        }))
+        .expect("payload")
+    }
+
+    fn lane_run(outputs: Feeds) -> LinkRun {
+        LinkRun {
+            outputs,
+            inputs: Feeds::new(),
+            cited_verdict: "PASS".to_string(),
+            cert_sha: "0".to_string(),
+            reused: false,
+        }
+    }
+
+    fn lane_claim(predicate: &str) -> ChainClaimSpec {
+        ChainClaimSpec {
+            id: "c".to_string(),
+            left: "link0.U".to_string(),
+            right: "link0.U".to_string(),
+            predicate: predicate.to_string(),
+            bound: None,
+            bound_source: None,
+            derivation: None,
+        }
+    }
+
+    #[test]
+    fn float_chain_lane_is_acceptance_not_exact() {
+        let run = lane_run(lane_feeds("F64", serde_json::json!([1.0])));
+        let lane = chain_lane(&[run], &[lane_claim("assert_zero")], None, 0);
+        assert_eq!(lane.lane, "acceptance");
+        assert_eq!(lane.width, "F64");
+        assert!(lane.residuals.iter().any(|r| r == "f64_rounding"));
+    }
+
+    #[test]
+    fn bounded_integer_chain_lane_is_acceptance() {
+        let run = lane_run(lane_feeds("I64", serde_json::json!([1])));
+        let lane = chain_lane(&[run], &[lane_claim("assert_max_abs")], None, 0);
+        assert_eq!(lane.lane, "acceptance");
+        assert_eq!(lane.width, "F64");
+    }
+
+    #[test]
+    fn integer_chain_lane_is_exact() {
+        let run = lane_run(lane_feeds("I64", serde_json::json!([1])));
+        let lane = chain_lane(&[run], &[lane_claim("assert_zero")], None, 0);
+        assert_eq!(lane.lane, "exact");
+        assert_eq!(lane.width, "integer_exact");
+        assert!(!lane.residuals.iter().any(|r| r == "f64_rounding"));
     }
 }
