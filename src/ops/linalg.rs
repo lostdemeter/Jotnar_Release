@@ -611,6 +611,42 @@ fn softmax_from_q(q: &ArrayD<i64>) -> Result<Triple> {
 }
 
 pub fn op_softmax(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
+    let v = args
+        .first()
+        .ok_or_else(|| Error::runtime("SOFTMAX: missing input"))?
+        .stream("SOFTMAX", "x")?;
+    if !matches!(v, Value::Triple(_)) {
+        let a = arg_f64_array(args, 0, "SOFTMAX")?;
+        let sh = a.shape().to_vec();
+        if sh.is_empty() {
+            return Err(Error::runtime("SOFTMAX: needs rank >= 1"));
+        }
+        let c = *sh.last().unwrap();
+        let rows = a.len() / c.max(1);
+        let src = a
+            .as_slice()
+            .ok_or_else(|| Error::runtime("SOFTMAX: not contiguous"))?;
+        let mut out = vec![0.0f64; a.len()];
+        for r in 0..rows {
+            let row = &src[r * c..(r + 1) * c];
+            let mx = row.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            let mut sum = 0.0;
+            for j in 0..c {
+                let e = (row[j] - mx).exp();
+                out[r * c + j] = e;
+                sum += e;
+            }
+            if sum != 0.0 {
+                for j in 0..c {
+                    out[r * c + j] /= sum;
+                }
+            }
+        }
+        return Ok(vec![Value::F64(
+            ArrayD::from_shape_vec(ndarray::IxDyn(&sh), out)
+                .map_err(|e| Error::runtime(format!("SOFTMAX: {e}")))?,
+        )]);
+    }
     let t = arg_triple(args, 0, "SOFTMAX")?;
     let q = lattice::to_fixed(t, BIAS);
     Ok(vec![Value::Triple(softmax_from_q(&q)?)])
@@ -646,12 +682,44 @@ pub fn op_tshift(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
 // ---------------------------------------------------------------------------
 
 pub fn op_silu(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
+    let v = args
+        .first()
+        .ok_or_else(|| Error::runtime("SILU: missing input"))?
+        .stream("SILU", "x")?;
+    if !matches!(v, Value::Triple(_)) {
+        let a = arg_f64_array(args, 0, "SILU")?;
+        return Ok(vec![Value::F64(a.mapv(|x| x / (1.0 + (-x).exp())))]);
+    }
     let t = arg_triple(args, 0, "SILU")?;
     let s = sigmoid_trip(t)?;
     Ok(vec![Value::Triple(tmul(&s, t)?)])
 }
 
+/// Abramowitz & Stegun 7.1.26, the same approximation the emitters use.
+fn erf_approx_f64(x: f64) -> f64 {
+    let s = x.signum();
+    let x = x.abs();
+    let t = 1.0 / (1.0 + 0.3275911 * x);
+    let y = 1.0
+        - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736)
+            * t
+            + 0.254829592)
+            * t
+            * (-x * x).exp();
+    s * y
+}
+
 pub fn op_gelu(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
+    let v = args
+        .first()
+        .ok_or_else(|| Error::runtime("GELU: missing input"))?
+        .stream("GELU", "x")?;
+    if !matches!(v, Value::Triple(_)) {
+        let a = arg_f64_array(args, 0, "GELU")?;
+        return Ok(vec![Value::F64(a.mapv(|x| {
+            0.5 * x * (1.0 + erf_approx_f64(x / std::f64::consts::SQRT_2))
+        }))]);
+    }
     let t = arg_triple(args, 0, "GELU")?;
     let xlut = lattice::sigx_lut();
     let glut = lattice::phi_lut();
@@ -951,6 +1019,19 @@ fn permute_last2<T: Copy>(a: &ArrayD<T>) -> Result<ArrayD<T>> {
 }
 
 pub fn op_transpose(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
+    let v = args
+        .first()
+        .ok_or_else(|| Error::runtime("TRANSPOSE: missing input"))?
+        .stream("TRANSPOSE", "x")?;
+    if !matches!(v, Value::Triple(_)) {
+        let a = arg_f64_array(args, 0, "TRANSPOSE")?;
+        let rank = a.ndim();
+        let mut axes: Vec<usize> = (0..rank).collect();
+        if rank >= 2 {
+            axes.swap(rank - 1, rank - 2);
+        }
+        return Ok(vec![Value::F64(a.permuted_axes(axes).to_owned())]);
+    }
     let t = arg_triple(args, 0, "TRANSPOSE")?;
     Ok(vec![Value::Triple(Triple::new(
         permute_last2(&t.s)?,

@@ -7,7 +7,7 @@ use crate::ir::Config;
 use crate::lattice::{self, BIAS, NLVL};
 use crate::value::{Arg, Triple, Value};
 
-use super::{arg_f64, arg_i64, arg_triple, beta, scales, triple_binop, triple_map, triple_where};
+use super::{arg_f64, arg_f64_array, arg_i64, arg_triple, beta, scales, triple_binop, triple_map, triple_where};
 
 pub fn tmul(a: &Triple, b: &Triple) -> Result<Triple> {
     triple_binop(a, b, "MUL", |as_, ae, az, bs, be, bz| {
@@ -249,7 +249,51 @@ pub fn op_addc(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
     Ok(vec![Value::Triple(binop_fixed(a, &bf, m, m, "add")?)])
 }
 
+
+/// Broadcast two float arrays (scalar or equal shapes) and apply `f`.
+fn f_binop(
+    a: &ArrayD<f64>,
+    b: &ArrayD<f64>,
+    op: &str,
+    f: impl Fn(f64, f64) -> f64,
+) -> Result<ArrayD<f64>> {
+    let (sa, sb) = (a.shape().to_vec(), b.shape().to_vec());
+    let shape = if sa == sb { sa } else if a.len() == 1 { sb } else if b.len() == 1 { sa } else {
+        return Err(Error::runtime(format!(
+            "{op}: shapes {sa:?} and {sb:?} differ (no general broadcast)"
+        )));
+    };
+    let av = a.broadcast(shape.clone())
+        .ok_or_else(|| Error::runtime(format!("{op}: lhs not broadcastable")))?;
+    let bv = b.broadcast(shape.clone())
+        .ok_or_else(|| Error::runtime(format!("{op}: rhs not broadcastable")))?;
+    let mut out = ArrayD::zeros(ndarray::IxDyn(&shape));
+    Zip::from(&mut out).and(&av).and(&bv).for_each(|o, &x, &y| *o = f(x, y));
+    Ok(out)
+}
+
+/// Float arm shared by ADD/SUB/MUL/DIV: returns None for Triple inputs.
+fn f_elementwise(
+    args: &[Arg],
+    mn: &str,
+    f: impl Fn(f64, f64) -> f64,
+) -> Result<Option<Vec<Value>>> {
+    let v = args
+        .first()
+        .ok_or_else(|| Error::runtime(format!("{mn}: missing lhs")))?
+        .stream(mn, "a")?;
+    if matches!(v, Value::Triple(_)) {
+        return Ok(None);
+    }
+    let a = arg_f64_array(args, 0, mn)?;
+    let b = arg_f64_array(args, 1, mn)?;
+    Ok(Some(vec![Value::F64(f_binop(&a, &b, mn, f)?)]))
+}
+
 pub fn op_add(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
+    if let Some(v) = f_elementwise(args, "ADD", |x, y| x + y)? {
+        return Ok(v);
+    }
     let a = arg_triple(args, 0, "ADD")?;
     let b = arg_triple(args, 1, "ADD")?;
     let (_, m_cov) = scales(config);
@@ -257,6 +301,9 @@ pub fn op_add(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
 }
 
 pub fn op_sub(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
+    if let Some(v) = f_elementwise(args, "SUB", |x, y| x - y)? {
+        return Ok(v);
+    }
     let a = arg_triple(args, 0, "SUB")?;
     let b = arg_triple(args, 1, "SUB")?;
     let (_, m_cov) = scales(config);
@@ -264,12 +311,18 @@ pub fn op_sub(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
 }
 
 pub fn op_mul(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
+    if let Some(v) = f_elementwise(args, "MUL", |x, y| x * y)? {
+        return Ok(v);
+    }
     let a = arg_triple(args, 0, "MUL")?;
     let b = arg_triple(args, 1, "MUL")?;
     Ok(vec![Value::Triple(tmul(a, b)?)])
 }
 
 pub fn op_div(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
+    if let Some(v) = f_elementwise(args, "DIV", |x, y| x / y)? {
+        return Ok(v);
+    }
     let a = arg_triple(args, 0, "DIV")?;
     let b = arg_triple(args, 1, "DIV")?;
     Ok(vec![Value::Triple(tdiv_pure(a, b)?)])
@@ -334,6 +387,14 @@ pub fn op_clip(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
 }
 
 pub fn op_sigmoid(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
+    let v = args
+        .first()
+        .ok_or_else(|| Error::runtime("SIGMOID: missing input"))?
+        .stream("SIGMOID", "x")?;
+    if !matches!(v, Value::Triple(_)) {
+        let a = arg_f64_array(args, 0, "SIGMOID")?;
+        return Ok(vec![Value::F64(a.mapv(|x| 1.0 / (1.0 + (-x).exp())))]);
+    }
     let t = arg_triple(args, 0, "SIGMOID")?;
     Ok(vec![Value::Triple(sigmoid_trip(t)?)])
 }
