@@ -65,3 +65,40 @@ own. The certificate boundary correctly left the recomputed output unclaimed.
 
 The reference listing remains outside this directory; the first run's listing
 was the session's own.
+
+## Round-2 delta verification
+
+The same session verified all four polish items and re-ran the gates.
+
+```text
+jotnar_help:        inputs, implicit outputs, nested calls, CONST/LET/alias,
+                    bare-integer literals, T2 spelling, trust loop, acceptance paths
+OUT RES AS ...:     targeted error naming the implicit-output rule and IN ... AS
+alias/literal docs: present in help and TUTORIAL.md
+pass:               verdict pass / verify PASS / parity.exact true / claim 0/20
+                    rounding bridge_quantized / bridge_ops [GELU, SUB]
+fail:               certified_negative true / stage declaration / claim 1/20
+                    first_nonzero index 0 / decoded -0.09265138720007729
+identify:           all four inputs determined; free/dropped/lossy empty
+control:            determined [OBS]; free [IDX, TABLE_A, TABLE_B]
+verify_claims:      pass -> pass, fail -> fail, mismatches []
+```
+
+The session's round-2 certificates were produced at toolchain `c2fc488`.
+After the final cosmetic help-text fix, the server was rebuilt at `7c51fda`
+and re-certified:
+
+```text
+jotnar_commit: 7c51fda1f147
+pass cert:     17f17f2e4f804b68a15bc958ee02bbfe58884b05fc413fe31b41cb840d357e1c
+fail cert:     38063178d6d6a5922a5a9a5832329f27f86adc5477d8f4b4cb74b914e22dcf62
+```
+
+The final help text now says the parser returns a targeted error, not an
+"unparseable" one.
+
+File-read denial (`external_directory`) remains an environment boundary, not a
+gate failure. With `jotnar_help` in the tool surface, the syntax is available
+without reading a file. A deploy invalidates prior seals by design; re-certify
+against the current toolchain before treating an old certificate as current.
+No gate was refused or left unverified.
