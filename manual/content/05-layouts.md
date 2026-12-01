@@ -20,7 +20,9 @@ U8:HWC        a byte image
 
 `T2:HW` is a **spelling alias**, not a second numeric kind. It assembles to
 `T:HW` and requires `CONFIG t2 <mantissa bits>`; both forms check and verify
-identically, and `verify` reports the resolved representation.
+identically, and `verify` reports the resolved representation. `T2:` is accepted
+in `IN` declarations and in `DEF` formals/returns; a `DEF` formal that uses it
+also requires `CONFIG t2`.
 
 The registry gives every mnemonic a **layout signature**: one pattern per input, one per output. The assembler tries to unify the patterns against the actual layouts. If it cannot, the program is rejected. If it can, every output gets a resolved layout, or `UNKNOWN` when the information is not there.
 
@@ -49,6 +51,9 @@ __expr1 = SUB(A, B)
 OUT = DIV(__expr1, C)
 ```
 
+Generated temporaries use the reserved `__` prefix; user streams may not start
+with `__`.
+
 Use `CONST` for a numeric literal and `LET` (or a bare name-to-name assignment)
 for an alias. Both expand textually at parse time; neither adds a stream kind or
 changes the listing hash:
@@ -62,9 +67,10 @@ OUT = RESCALE(X, TWO)
 
 A constant is a scalar argument, not an implicit broadcast: `SUB(ONE, TAU)`
 still needs `ONE` to be a stream with `TAU`'s layout. An alias must name
-something already defined. A nested call that produces more than one output must
-be bound as a named instruction, because there is no single temporary to
-substitute.
+something already defined, and an alias or constant must use a fresh name:
+rebinding a declared stream is refused. A nested call that produces more than
+one output must be bound as a named instruction, because there is no single
+temporary to substitute.
 
 A simple elementwise operation uses one variable for all three positions:
 

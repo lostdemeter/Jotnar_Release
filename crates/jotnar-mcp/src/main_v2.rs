@@ -550,9 +550,9 @@ fn t_help(_args: &Json) -> Result<Json, String> {
             "outputs": "Write outputs on the left of '='. OUT is not a declaration; the parser returns a targeted error pointing at the implicit-output rule.",
             "expressions": "Calls nest: DIV(SUB(A, B), C) expands the inner call to a synthetic temporary.",
             "constants": "CONST NAME = 1.0; LET NAME = OTHER; NAME = OTHER is a textual alias.",
-            "aliases": "A bare alias adds no instruction and is not a stream. Use a real identity op (for example RESHAPE2) for a non-vacuity control.",
+            "aliases": "A bare alias adds no instruction and is not a stream. Use a real identity op (for example RESHAPE2) for a non-vacuity control. Alias/constant names must be fresh; rebinding a declared stream is refused, and '__' is reserved for generated temporaries.",
             "literals": "Shape and axis parameters are bare integers: RESHAPE2(X, 20, 1).",
-            "t2": "T2: is a spelling alias for T: plus CONFIG t2 <m_bits>. verify displays T2 when the representation is active."
+            "t2": "T2: is a spelling alias for T: plus CONFIG t2 <m_bits>. It is accepted in IN declarations and DEF formals; a T2 formal also requires CONFIG t2. verify displays T2 when the representation is active."
         },
         "trust_loop": [
             "scope with a shape",

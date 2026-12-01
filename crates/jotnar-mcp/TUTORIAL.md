@@ -125,9 +125,15 @@ or name the input directly. This matters for non-vacuity controls: a control
 that copies an input through an alias is not the same graph as one that copies
 it through an instruction.
 
+Aliases and constants must use a fresh name. Rebinding a declared input or a
+prior output is refused, and names beginning with `__` are reserved for
+generated temporaries.
+
 ### T2 rules
 
 - State `CONFIG t2 <m_bits>` before a T2 listing.
+- `T2:` is accepted in `IN` declarations and `DEF` formals/returns. A `DEF`
+  formal that uses `T2:` also requires `CONFIG t2`.
 - T2 arithmetic is exact on the four integer planes `(s, e, m, z)`.
 - `parity.exact: true` means the emitted artifact added no spurious error on the
   payload. It does **not** mean the evaluation was rounding-free.

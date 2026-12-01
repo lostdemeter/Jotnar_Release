@@ -1498,7 +1498,9 @@ U8:HWC        a byte image
 </code></pre>
 <p><code>T2:HW</code> is a <strong>spelling alias</strong>, not a second numeric kind. It assembles to
 <code>T:HW</code> and requires <code>CONFIG t2 &lt;mantissa bits&gt;</code>; both forms check and verify
-identically, and <code>verify</code> reports the resolved representation.</p>
+identically, and <code>verify</code> reports the resolved representation. <code>T2:</code> is accepted
+in <code>IN</code> declarations and in <code>DEF</code> formals/returns; a <code>DEF</code> formal that uses it
+also requires <code>CONFIG t2</code>.</p>
 <p>The registry gives every mnemonic a <strong>layout signature</strong>: one pattern per input, one per output. The assembler tries to unify the patterns against the actual layouts. If it cannot, the program is rejected. If it can, every output gets a resolved layout, or <code>UNKNOWN</code> when the information is not there.</p>
 <h2>The pattern grammar</h2>
 <table><thead><tr><th>Pattern</th><th>Meaning</th></tr></thead><tbody>
@@ -1516,6 +1518,8 @@ first, so the dataflow still has one operation per line:</p>
 <pre><code class="language-asm">__expr<span class="num">1</span> = <span class="mn">SUB</span>(A, B)
 OUT = <span class="mn">DIV</span>(__expr<span class="num">1</span>, C)
 </code></pre>
+<p>Generated temporaries use the reserved <code>__</code> prefix; user streams may not start
+with <code>__</code>.</p>
 <p>Use <code>CONST</code> for a numeric literal and <code>LET</code> (or a bare name-to-name assignment)
 for an alias. Both expand textually at parse time; neither adds a stream kind or
 changes the listing hash:</p>
@@ -1526,9 +1530,10 @@ OUT = <span class="mn">RESCALE</span>(X, TWO)
 </code></pre>
 <p>A constant is a scalar argument, not an implicit broadcast: <code>SUB(ONE, TAU)</code>
 still needs <code>ONE</code> to be a stream with <code>TAU</code>’s layout. An alias must name
-something already defined. A nested call that produces more than one output must
-be bound as a named instruction, because there is no single temporary to
-substitute.</p>
+something already defined, and an alias or constant must use a fresh name:
+rebinding a declared stream is refused. A nested call that produces more than
+one output must be bound as a named instruction, because there is no single
+temporary to substitute.</p>
 <p>A simple elementwise operation uses one variable for all three positions:</p>
 <pre><code class="language-text">ADD   $A, $A -&gt; $A
 </code></pre>
