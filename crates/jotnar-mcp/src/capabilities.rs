@@ -347,10 +347,10 @@ pub fn parse_kind(raw: &str) -> Result<KindClass, String> {
 
 pub fn parse_target(raw: &str) -> Result<String, String> {
     let t = raw.trim().to_ascii_lowercase();
-    // `frame` is sugar over the rust realization (same emitter, f32
-    // acceptance) and `rust-step` is the table-driven form of the same f64
-    // ops, so both share rust's capability profile. Emit keeps their names.
-    let t = if t == "frame" || t == "rust-step" {
+    // `rust-step` is the table-driven form of the same f64 ops, so it shares
+    // rust's capability profile. `frame` is deferred with the Frame/NEON
+    // package and is not a target in this build.
+    let t = if t == "rust-step" {
         "rust".to_string()
     } else {
         t
@@ -779,5 +779,12 @@ mod tests {
         assert_eq!(residual_class("MATMUL", KindClass::T2), "bridge_quantized");
         assert_eq!(residual_class("IADD", KindClass::I), "integer_exact");
         assert_eq!(residual_class("ADD", KindClass::F), "float_agreement");
+    }
+
+    #[test]
+    fn frame_target_is_deferred() {
+        assert!(!TARGETS.contains(&"frame"));
+        assert!(parse_target("frame").is_err());
+        assert_eq!(parse_target("rust-step").unwrap(), "rust");
     }
 }

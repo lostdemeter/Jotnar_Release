@@ -803,7 +803,7 @@ pub fn arg_f64_array(args: &[Arg], i: usize, op: &str) -> Result<ArrayD<f64>> {
 /// Refuse anything that is not an F stream. Integer kinds are not coerced into
 /// the float lane; they have their own ops.
 pub fn require_f(v: &Value, op: &str) -> Result<()> {
-    if matches!(v, Value::F64(_)) {
+    if matches!(v, Value::F64(_) | Value::F32(_)) {
         Ok(())
     } else {
         Err(Error::runtime(format!(

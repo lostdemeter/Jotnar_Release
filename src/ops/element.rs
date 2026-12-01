@@ -297,7 +297,7 @@ fn f_elementwise(
         .stream(mn, "a")?;
     match v {
         Value::Triple(_) => return Ok(None),
-        Value::F64(_) => {}
+        Value::F64(_) | Value::F32(_) => {}
         other => {
             return Err(Error::runtime(format!(
                 "{mn}: {} is not an F stream; the float lane is F-only",

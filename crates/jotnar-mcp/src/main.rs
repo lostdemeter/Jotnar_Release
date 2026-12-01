@@ -1564,7 +1564,7 @@ fn tool_defs() -> Json {
                     "payload": {"type": "object"},
                     "payload_path": {"type": "string"},
                     "outputs": {"type": "array", "items": {"type": "string"}},
-                    "target": {"type": "string", "enum": ["c", "nonfpu", "cuda", "hip", "rust", "rust-step", "vulkan", "frame"], "description": "Lowering target. 'rust-step' emits the table-driven step realization; 'frame' reuses the Rust emitter with the f32 acceptance profile."},
+                    "target": {"type": "string", "enum": ["c", "nonfpu", "cuda", "hip", "rust", "rust-step", "vulkan"], "description": "Lowering target. 'rust-step' emits the table-driven step realization."},
                     "out": {"type": "string"},
                     "include_source": {"type": "boolean"},
                     "fp16": {"type": "boolean"}
