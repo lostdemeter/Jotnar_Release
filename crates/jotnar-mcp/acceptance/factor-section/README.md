@@ -44,17 +44,9 @@ fail: verdict fail / certified_negative true / stage declaration
       decoded -0.09265138720007729
 ```
 
-Reference certificate hashes, for comparison only:
-
-```text
-listing sha256   63866df10b2259b0910e69b21020534b93c01f1729abd8aef4b8e1243be7e7d6
-pass cert        ffa82da522e76786b4aee472fa92908252266b416f24e6f5d949d9d360a8f912
-fail cert        5797cba7763fcc1b1b672e95b6a8b13f32f90eafb59ab056aaacbc811b38a804
-```
-
-Do not treat the reference hashes as an answer key. A different but valid
-listing will have a different listing hash and certificate hash; the acceptance
-is the section law, the non-vacuity classification, and the negative control.
+Do not treat these outcomes as an answer key. A different but valid listing
+will have a different listing hash and certificate hash; the acceptance is the
+section law, the non-vacuity classification, and the negative control.
 
 ## Non-vacuity control
 
