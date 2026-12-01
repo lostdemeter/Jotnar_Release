@@ -511,6 +511,19 @@ pub fn lookup(op: &str, kind: KindClass, target: &str) -> Availability {
         return Availability::no(&[], reason);
     }
     let target = target.trim().to_ascii_lowercase();
+    // The executable descriptor is the authority for the cells it covers. A
+    // descriptor hit returns the witnessed reason; a miss falls through to the
+    // existing declared sets (the deferred part of the matrix).
+    if let Some((status, reason)) =
+        jotnar::capability::descriptor_status(&op, kind.as_str(), &target)
+    {
+        if status == jotnar::capability::Status::Supported {
+            return Availability::yes(&[], reason);
+        }
+        if status == jotnar::capability::Status::Refused {
+            return Availability::no(&[], reason);
+        }
+    }
     if TRAINING_OPS.contains(&op.as_str()) && kind != KindClass::F {
         return Availability::no(&[], format!("{op} is F-only (training lane)"));
     }

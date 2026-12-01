@@ -25,6 +25,7 @@
 pub mod arena;
 pub mod asm;
 pub mod builder;
+pub mod capability;
 pub mod codegen;
 pub mod error;
 pub mod flat;
