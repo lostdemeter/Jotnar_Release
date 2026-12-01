@@ -951,7 +951,7 @@ pub fn certify_chain(args: &Json) -> Result<Json, String> {
 
     let mut c = cert::Certificate {
         schema: "jotnar.certificate".into(),
-        schema_version: 1,
+        schema_version: 2,
         id: format!("chain/{name}"),
         status: cert::Status::Current,
         outcome,
@@ -1015,7 +1015,15 @@ pub fn certify_chain(args: &Json) -> Result<Json, String> {
                 rows.len()
             ),
         },
-        lane: None,
+        lane: Some(cert::LaneRecord {
+            lane: "exact".to_string(),
+            width: "interpreter".to_string(),
+            target: "interpreter".to_string(),
+            m_bits: None,
+            residuals: vec!["interpreter_only".to_string(), "shape_limits".to_string()],
+            bridge_op_count: 0,
+            note: "a chain re-runs the reference interpreter; no emitted target is gated".to_string(),
+        }),
         assumptions: vec![
             "the child listings and payloads are the cited artifacts".into(),
             "the reference interpreter is the executor for every link".into(),

@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 
 use jotnar_lab::model::{
     json_map, now_iso, sha256_str, Artifact, Bench, Certificate, Derivation, Falsifier, Gate,
-    NullCheck, Outcome, Proof, Proposal, Provenance, Refusal, Sample, Space, Status, Verdict,
-    Witness, SCHEMA, SCHEMA_VERSION,
+    LaneRecord, NullCheck, Outcome, Proof, Proposal, Provenance, Refusal, Sample, Space, Status,
+    Verdict, Witness, SCHEMA, SCHEMA_VERSION,
 };
 
 use crate::gate::Example;
@@ -88,7 +88,15 @@ fn base_certificate(
         derivation: Derivation {
             trace: String::new(),
         },
-        lane: None,
+        lane: Some(LaneRecord {
+            lane: "exact".to_string(),
+            width: "integer_exact".to_string(),
+            target: "interpreter".to_string(),
+            m_bits: None,
+            residuals: vec!["integer_exact".to_string(), "shape_limits".to_string()],
+            bridge_op_count: 0,
+            note: "the agent gate compares the reference interpreter's exact outputs on the supplied examples".to_string(),
+        }),
         assumptions: vec![
             "the reference interpreter is the oracle".to_string(),
             "the supplied examples are the intended function".to_string(),

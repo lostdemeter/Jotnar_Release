@@ -823,7 +823,7 @@ pub fn certify_artifact(args: &Json) -> Result<Json, String> {
 
     let mut c = cert::Certificate {
         schema: "jotnar.certificate".into(),
-        schema_version: 1,
+        schema_version: 2,
         id: format!("artifact/{name}"),
         status: cert::Status::Current,
         outcome: cert::Outcome::Solved,
@@ -905,7 +905,35 @@ pub fn certify_artifact(args: &Json) -> Result<Json, String> {
                 "run artifact -> compare with the reference -> agreement gate".into()
             },
         },
-        lane: None,
+        lane: Some(cert::LaneRecord {
+            lane: if exact { "exact" } else { "acceptance" }.to_string(),
+            width: if exact {
+                "integer_exact".to_string()
+            } else if output_dtype == "f32" {
+                "F32".to_string()
+            } else {
+                "F64".to_string()
+            },
+            target: target.to_string(),
+            m_bits: None,
+            residuals: if exact {
+                vec!["integer_exact".to_string(), "shape_limits".to_string()]
+            } else if output_dtype == "f32" {
+                vec![
+                    "f32_rounding".to_string(),
+                    "fma_contraction".to_string(),
+                    "shape_limits".to_string(),
+                ]
+            } else {
+                vec![
+                    "f64_rounding".to_string(),
+                    "fma_contraction".to_string(),
+                    "shape_limits".to_string(),
+                ]
+            },
+            bridge_op_count: 0,
+            note: "derived from the certified artifact output dtype and target".to_string(),
+        }),
         assumptions: vec![
             "the artifact is the one described by the manifest".into(),
             if exact {

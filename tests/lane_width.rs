@@ -125,6 +125,37 @@ fn resolve_records_the_lane_and_residuals() {
 }
 
 #[test]
+fn rust_step_refuses_f32() {
+    let listing = format!("CONFIG f_width 32\n{BASE}");
+    let err = compile_program(&listing, &opts(Target::RustStep), feeds()).unwrap_err();
+    assert!(
+        err.to_string().contains("not realizable"),
+        "unexpected: {err}"
+    );
+    // f64 rust-step is the existing path.
+    assert!(compile_program(BASE, &opts(Target::RustStep), feeds()).is_ok());
+}
+
+#[test]
+fn t2_with_float_stream_refuses() {
+    let mut c = jotnar::Config::new();
+    c.insert("t2", "24");
+    let err = lane::resolve(&c, true, true, "nonfpu").unwrap_err();
+    assert!(err.to_string().contains("T2 and F"), "unexpected: {err}");
+}
+
+#[test]
+fn f32_payload_counts_as_float() {
+    let mut f = Feeds::new();
+    f.insert(
+        "A".into(),
+        Value::F32(ArrayD::from_shape_vec(IxDyn(&[2]), vec![1.0f32, 2.0]).unwrap()),
+    );
+    let bound = jotnar::asm::assemble("IN A\nO = ADD(A, A)\n", &AsmOptions::new(".")).unwrap();
+    assert!(lane::has_float(&bound, Some(&f)));
+}
+
+#[test]
 fn t2_remains_exact_and_widthless() {
     let mut c = jotnar::Config::new();
     c.insert("t2", "24");

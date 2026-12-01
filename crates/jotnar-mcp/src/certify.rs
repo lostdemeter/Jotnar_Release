@@ -1229,7 +1229,7 @@ fn emit_target(
     }
     let manifest_json = json!({
         "target": target.as_str(),
-        "dtype": if art.config.get_i64("t2").is_some() && target == Target::Vulkan {
+        "dtype": if art.config.get_i64("t2").is_some() {
             "t2"
         } else if target == Target::Rust && art.config.get("accept") == Some("f32") {
             "f32"
@@ -2094,15 +2094,7 @@ pub fn certify(args: &Json) -> Result<Json, String> {
     // listing's kind. This is a pre-run refusal, not a late emitter error. The
     // non-FPU target is the exact oracle for float listings and legitimately
     // refuses F, so it is skipped here when the listing has float streams.
-    let lane_float = bound
-        .inputs
-        .iter()
-        .filter_map(|d| d.layout.as_deref())
-        .any(jotnar::lane::layout_is_float)
-        || report
-            .layouts
-            .values()
-            .any(|l| jotnar::lane::layout_is_float(l));
+    let lane_float = jotnar::lane::has_float(&bound, Some(&feeds));
     for t in &targets {
         if lane_float && t == "nonfpu" {
             continue;
@@ -2117,7 +2109,8 @@ pub fn certify(args: &Json) -> Result<Json, String> {
             }));
         }
     }
-    let cap_errors = capabilities::preflight(&bound, &report.layouts, "interpreter", t2);
+    let cap_errors =
+        capabilities::preflight(&bound, &report.layouts, "interpreter", t2, lane_float);
     if !cap_errors.is_empty() {
         return Ok(json!({
             "ok": false,
@@ -2132,7 +2125,7 @@ pub fn certify(args: &Json) -> Result<Json, String> {
     // Target-specific early failure: a T2 listing cannot lower on rust/c/cuda,
     // and a float listing cannot lower on nonfpu. Fail before the emit stage.
     for t in &targets {
-        let target_errors = capabilities::preflight(&bound, &report.layouts, t, t2);
+        let target_errors = capabilities::preflight(&bound, &report.layouts, t, t2, lane_float);
         if !target_errors.is_empty() {
             return Ok(json!({
                 "ok": false,
@@ -2609,15 +2602,7 @@ pub fn certify(args: &Json) -> Result<Json, String> {
     } else {
         executed
     };
-    let lane_has_float = bound
-        .inputs
-        .iter()
-        .filter_map(|d| d.layout.as_deref())
-        .any(jotnar::lane::layout_is_float)
-        || report
-            .layouts
-            .values()
-            .any(|l| jotnar::lane::layout_is_float(l));
+    let lane_has_float = jotnar::lane::has_float(&bound, Some(&feeds));
     let lane_t2 = bound.config.get("t2").is_some();
     let lane_spec = jotnar::lane::resolve(&bound.config, lane_t2, lane_has_float, lane_target)
         .map_err(|e| format!("lane: {e}"))?;
@@ -2749,7 +2734,13 @@ pub fn certify(args: &Json) -> Result<Json, String> {
         );
     }
     does_not_prove.extend(derived_boundary.clone());
-    does_not_prove.extend(extra_does_not_prove);
+    // Caller-supplied lines are kept, but named as such so they cannot be
+    // mistaken for residual-derived boundary.
+    does_not_prove.extend(
+        extra_does_not_prove
+            .into_iter()
+            .map(|l| format!("caller-supplied boundary: {l}")),
+    );
     does_not_prove.push(
         "the free/dropped input analysis is graph-level (X2), not a payload sweep; a free input is not recoverable from the declared outputs"
             .to_string(),
@@ -2942,7 +2933,7 @@ pub fn certify(args: &Json) -> Result<Json, String> {
 
     let mut c = cert::Certificate {
         schema: "jotnar.certificate".into(),
-        schema_version: 1,
+        schema_version: 2,
         id: format!("agent/{name}"),
         status: cert::Status::Current,
         outcome: outcome.clone(),

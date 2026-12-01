@@ -34,8 +34,8 @@ use jotnar::payload::Feeds;
 use jotnar::value::Value;
 use jotnar_lab::model::{
     hostname, json_map, now_iso, sha256_file, sha256_str, Artifact, Bench, Certificate, Derivation,
-    Falsifier, Gate, NullCheck, Outcome, Proof, Proposal, Provenance, Sample, Space, Status,
-    Verdict, Witness, SCHEMA, SCHEMA_VERSION,
+    Falsifier, Gate, LaneRecord, NullCheck, Outcome, Proof, Proposal, Provenance, Sample, Space,
+    Status, Verdict, Witness, SCHEMA, SCHEMA_VERSION,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -950,7 +950,19 @@ fn write_certificates(
                     reference_sha, optimized_sha, pipeline
                 ),
             },
-            lane: None,
+            lane: Some(LaneRecord {
+                lane: "acceptance".to_string(),
+                width: "F64".to_string(),
+                target: "c".to_string(),
+                m_bits: None,
+                residuals: vec![
+                    "f64_rounding".to_string(),
+                    "fma_contraction".to_string(),
+                    "shape_limits".to_string(),
+                ],
+                bridge_op_count: 0,
+                note: "the showcase compares the reference and optimized emitted backends".to_string(),
+            }),
             assumptions: vec![
                 "the supplied examples are the intended function".to_string(),
                 "the reference interpreter is the oracle".to_string(),

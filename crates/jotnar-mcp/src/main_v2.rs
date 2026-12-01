@@ -839,7 +839,7 @@ fn t_check(args: &Json) -> Result<Json, String> {
         Err(e) => return Ok(json!({ "ok": false, "stage": "verify", "error": e.to_string() })),
     };
     let t2 = capabilities::has_t2_config(&text);
-    let cap_errors = capabilities::preflight(&bound, &report.layouts, &target, t2);
+    let cap_errors = capabilities::preflight(&bound, &report.layouts, &target, t2, false);
     if !cap_errors.is_empty() {
         return Ok(json!({
             "ok": false,
@@ -918,6 +918,7 @@ fn t_verify(args: &Json) -> Result<Json, String> {
                 &report.layouts,
                 &target,
                 t2,
+                false,
             ));
             let mut defs = Map::new();
             for (name, iface) in &report.defs {

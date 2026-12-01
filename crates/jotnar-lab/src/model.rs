@@ -6,7 +6,7 @@ use serde_json::Value as Json;
 use sha2::{Digest, Sha256};
 
 pub const SCHEMA: &str = "jotnar.certificate";
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -231,8 +231,19 @@ impl Certificate {
         if self.schema != SCHEMA {
             e.push(format!("schema must be {SCHEMA:?}"));
         }
-        if self.schema_version != SCHEMA_VERSION {
-            e.push(format!("schema_version must be {SCHEMA_VERSION}"));
+        if self.schema_version != 1 && self.schema_version != SCHEMA_VERSION {
+            e.push(format!(
+                "schema_version must be 1 or {SCHEMA_VERSION} (got {})",
+                self.schema_version
+            ));
+        }
+        if self.schema_version >= 2 && self.lane.is_none() {
+            e.push(
+                "schema_version 2 requires a lane record (or an explicit not_recorded lane)".into(),
+            );
+        }
+        if self.schema_version == 1 && self.lane.is_some() {
+            e.push("schema_version 1 must not seal a lane record; bump to schema_version 2".into());
         }
         if self.proves.is_empty() {
             e.push("proves must declare at least one claim".into());
@@ -241,14 +252,28 @@ impl Certificate {
             e.push("does_not_prove is required (an empty list is an overclaim)".into());
         }
         if let Some(l) = &self.lane {
-            if !matches!(l.lane.as_str(), "exact" | "acceptance") {
+            if !matches!(l.lane.as_str(), "exact" | "acceptance" | "not_recorded") {
                 e.push(format!(
-                    "lane.lane must be exact or acceptance (got {:?})",
+                    "lane.lane must be exact, acceptance, or not_recorded (got {:?})",
                     l.lane
                 ));
             }
             if l.width.trim().is_empty() {
                 e.push("lane.width is required (F32/F64/T2/integer_exact)".into());
+            } else if !(l.width == "F32"
+                || l.width == "F64"
+                || l.width == "integer_exact"
+                || l.width == "interpreter"
+                || l.width == "not_recorded"
+                || l.width.starts_with("T2"))
+            {
+                e.push(format!(
+                    "lane.width {:?} is not a known representation (F32/F64/T2/integer_exact)",
+                    l.width
+                ));
+            }
+            if l.lane == "exact" && matches!(l.width.as_str(), "F32" | "F64") {
+                e.push("an exact lane cannot declare a float width (F32/F64)".into());
             }
             if l.target.trim().is_empty() {
                 e.push("lane.target is required".into());
@@ -262,6 +287,15 @@ impl Certificate {
                     .any(|r| r == "f32_rounding" || r == "f64_rounding")
             {
                 e.push("an exact-lane certificate must not carry a float rounding residual".into());
+            }
+            if l.lane == "not_recorded" && !l.residuals.iter().any(|r| r == "not_recorded") {
+                e.push("a not_recorded lane must carry the not_recorded residual".into());
+            }
+            if self.verdict == Verdict::Pass
+                && l.lane == "not_recorded"
+                && l.target != "interpreter"
+            {
+                e.push("a PASS for an emitted target cannot carry a not_recorded lane".into());
             }
         }
         if self.assumptions.is_empty() {

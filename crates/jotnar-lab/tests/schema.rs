@@ -49,7 +49,15 @@ fn minimal() -> Certificate {
             contract: "c".into(),
         },
         derivation: Derivation { trace: "t".into() },
-        lane: None,
+        lane: Some(LaneRecord {
+            lane: "exact".into(),
+            width: "integer_exact".into(),
+            target: "interpreter".into(),
+            m_bits: None,
+            residuals: vec!["integer_exact".into()],
+            bridge_op_count: 0,
+            note: "test fixture".into(),
+        }),
         assumptions: vec!["a".into()],
         unknowns: vec!["u".into()],
         proves: vec!["p".into()],
@@ -115,6 +123,38 @@ fn vacuous_gate_is_rejected() {
     let mut c = minimal();
     c.gate.can_say_no = false;
     assert!(c.validate().iter().any(|e| e.contains("can_say_no")));
+}
+
+#[test]
+fn schema_v1_without_lane_is_historical() {
+    let mut c = minimal();
+    c.schema_version = 1;
+    c.lane = None;
+    c.certificate_sha256 = None;
+    c.seal();
+    assert!(c.validate().is_empty(), "{:?}", c.validate());
+}
+
+#[test]
+fn v2_without_lane_is_rejected() {
+    let mut c = minimal();
+    c.lane = None;
+    assert!(c.validate().iter().any(|e| e.contains("requires a lane")));
+}
+
+#[test]
+fn lane_width_and_lane_are_validated() {
+    let mut c = minimal();
+    c.lane.as_mut().unwrap().width = "banana".into();
+    assert!(c
+        .validate()
+        .iter()
+        .any(|e| e.contains("known representation")));
+
+    let mut c = minimal();
+    c.lane.as_mut().unwrap().lane = "exact".into();
+    c.lane.as_mut().unwrap().width = "F32".into();
+    assert!(c.validate().iter().any(|e| e.contains("exact lane")));
 }
 
 #[test]

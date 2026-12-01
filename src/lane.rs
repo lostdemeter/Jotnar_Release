@@ -90,7 +90,9 @@ pub fn target_widths(target: &str) -> Option<&'static [u8]> {
         // No FPU at all; floats are refused before width matters.
         "nonfpu" => Some(&[]),
         // Scalar Rust realizes both; `CONFIG accept f32` selects the narrow one.
-        "rust" | "rust-step" => Some(&[32, 64]),
+        // rust-step is table-driven and f64-only in this build.
+        "rust" => Some(&[32, 64]),
+        "rust-step" => Some(&[64]),
         // The GPU wires are f32.
         "cuda" | "hip" | "vulkan" => Some(&[32]),
         // The reference interpreter computes in f64 but can stage a declared
@@ -163,7 +165,10 @@ pub fn has_float(bound: &BoundProgram, sample: Option<&crate::payload::Feeds>) -
         return true;
     }
     sample
-        .map(|f| f.values().any(|v| matches!(v, Value::F64(_))))
+        .map(|f| {
+            f.values()
+                .any(|v| matches!(v, Value::F64(_) | Value::F32(_)))
+        })
         .unwrap_or(false)
 }
 
@@ -189,9 +194,19 @@ pub fn resolve(config: &Config, t2: bool, has_float: bool, target: &str) -> Resu
     let f_width = width_cfg.unwrap_or(if accept_f32 { 32 } else { target_default_width });
 
     if t2 {
-        if width_cfg.is_some() && has_float {
+        if has_float {
+            return Err(Error::asm(
+                "T2 and F streams cannot share one lane: the T2 stream is exact byte parity, the F stream is an agreement class; split the listing",
+            ));
+        }
+        if width_cfg.is_some() {
             return Err(Error::asm(
                 "T2 has a mantissa width (CONFIG t2 <m_bits>), not an F width; CONFIG f_width is only for F streams",
+            ));
+        }
+        if config.get("accept") == Some("f32") {
+            return Err(Error::asm(
+                "CONFIG accept f32 with CONFIG t2: T2 has its own mantissa width, not an F acceptance width",
             ));
         }
         if lane_cfg == Some(Lane::Acceptance) {

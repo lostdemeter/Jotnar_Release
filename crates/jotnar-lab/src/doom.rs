@@ -456,7 +456,15 @@ pub fn build_certificate(manifest: &Path, command: &str) -> Result<Certificate, 
         derivation: Derivation {
             trace: "frame1 compare; resume; frame2 compare; falsifier/null table".into(),
         },
-        lane: None,
+        lane: Some(LaneRecord {
+            lane: "exact".into(),
+            width: "integer_exact".into(),
+            target: "native+gpu".into(),
+            m_bits: None,
+            residuals: vec!["integer_exact".into(), "frame_bytes".into()],
+            bridge_op_count: 0,
+            note: "frame bytes are compared exactly across the migration".into(),
+        }),
         assumptions: vec![
             "frame 1 is the checkpoint".into(),
             "the same image and WAD are used on both engines".into(),
