@@ -102,7 +102,10 @@ impl Lease {
             owner: value.get("owner")?.as_str()?.to_string(),
             target: value.get("target")?.as_str()?.to_string(),
             reservation: Reservation::parse(value.get("reservation")?.as_str()?)?,
-            gpu_contexts: value.get("gpu_contexts").and_then(Json::as_u64).unwrap_or(0),
+            gpu_contexts: value
+                .get("gpu_contexts")
+                .and_then(Json::as_u64)
+                .unwrap_or(0),
             cpu_slots: value.get("cpu_slots").and_then(Json::as_u64).unwrap_or(0),
             deadline_ms: value.get("deadline_ms").and_then(Json::as_u64),
             granted_ms: value.get("granted_ms").and_then(Json::as_u64).unwrap_or(0),
@@ -126,7 +129,10 @@ pub struct LeaseRequest {
 #[derive(Clone, Debug, PartialEq)]
 pub enum LeaseError {
     BadRequest(String),
-    TargetMismatch { requested: String, node: String },
+    TargetMismatch {
+        requested: String,
+        node: String,
+    },
     Capacity {
         requested_gpu: u64,
         requested_cpu: u64,
@@ -134,10 +140,16 @@ pub enum LeaseError {
         available_cpu: u64,
         holder: Option<Lease>,
     },
-    ExclusiveConflict { holder: Lease },
+    ExclusiveConflict {
+        holder: Lease,
+    },
     UnknownLease(String),
     ExpiredLease(String),
-    OwnerMismatch { lease_id: String, expected: String, got: String },
+    OwnerMismatch {
+        lease_id: String,
+        expected: String,
+        got: String,
+    },
     State(String),
 }
 
@@ -391,12 +403,7 @@ impl LeaseTable {
 
     /// Return capacity immediately. Only the owner may release; an expired
     /// lease is already gone and is reported as expired.
-    pub fn release(
-        &mut self,
-        lease_id: &str,
-        owner: &str,
-        now: u64,
-    ) -> Result<Lease, LeaseError> {
+    pub fn release(&mut self, lease_id: &str, owner: &str, now: u64) -> Result<Lease, LeaseError> {
         let existing = self
             .leases
             .get(lease_id)
@@ -471,9 +478,7 @@ impl LeaseTable {
             acc.reserved_contexts = acc.reserved_contexts.saturating_add(lease.gpu_contexts);
             acc.reserved_cpu_slots = acc.reserved_cpu_slots.saturating_add(lease.cpu_slots);
         }
-        acc.available_contexts = acc
-            .available_contexts
-            .saturating_sub(acc.reserved_contexts);
+        acc.available_contexts = acc.available_contexts.saturating_sub(acc.reserved_contexts);
         acc.available_cpu_slots = acc
             .available_cpu_slots
             .saturating_sub(acc.reserved_cpu_slots);
@@ -674,7 +679,9 @@ mod tests {
         assert_eq!(lease.expires_ms, NOW + 60_000);
         let hex = lease.id.strip_prefix("n-hip-").unwrap();
         assert_eq!(hex.len(), 32);
-        assert!(hex.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+        assert!(hex
+            .chars()
+            .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
         let second = table.request(shared("ctl2", 0, 0), NOW);
         assert!(matches!(second, Err(LeaseError::BadRequest(_))));
     }
@@ -776,11 +783,7 @@ mod tests {
 
     #[test]
     fn lifetime_is_clamped_to_the_node_maximum() {
-        let mut table = LeaseTable::new(
-            "cuda".to_string(),
-            Capacity::new(1, 0, 5_000),
-            None,
-        );
+        let mut table = LeaseTable::new("cuda".to_string(), Capacity::new(1, 0, 5_000), None);
         let mut req = shared("a", 1, 0);
         req.target = Some("cuda".to_string());
         req.lifetime_ms = Some(900_000);
@@ -850,7 +853,12 @@ mod tests {
         let a = table.request(shared("a", 2, 0), NOW).unwrap();
         let acc = table.accounting(NOW);
         assert_eq!(
-            (acc.count, acc.shared, acc.reserved_contexts, acc.available_contexts),
+            (
+                acc.count,
+                acc.shared,
+                acc.reserved_contexts,
+                acc.available_contexts
+            ),
             (1, 1, 2, 2)
         );
         table.release(&a.id, "a", NOW).unwrap();
@@ -858,7 +866,12 @@ mod tests {
         let x = table.request(exclusive("x"), NOW).unwrap();
         let acc = table.accounting(NOW);
         assert_eq!(
-            (acc.count, acc.exclusive, acc.reserved_contexts, acc.available_contexts),
+            (
+                acc.count,
+                acc.exclusive,
+                acc.reserved_contexts,
+                acc.available_contexts
+            ),
             (1, 1, 4, 0)
         );
         let summary = table.summary_json(NOW);

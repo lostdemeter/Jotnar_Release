@@ -1117,9 +1117,7 @@ fn parse_lease_request(header: &Json) -> Result<lease::LeaseRequest, lease::Leas
             )
         })?;
     let reservation = lease::Reservation::parse(raw).ok_or_else(|| {
-        lease::LeaseError::BadRequest(format!(
-            "reservation must be exclusive|shared, got {raw:?}"
-        ))
+        lease::LeaseError::BadRequest(format!("reservation must be exclusive|shared, got {raw:?}"))
     })?;
     Ok(lease::LeaseRequest {
         owner: owner.to_string(),
