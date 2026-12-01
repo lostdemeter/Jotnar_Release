@@ -455,6 +455,25 @@ static int64_t nf_t2_to_fixed(int8_t s, int32_t e, int32_t m, uint8_t z, int m0)
   __int128 q = ((__int128)base * ((__int128)NF_T2_SCALE + (int64_t)m) + (NF_T2_SCALE >> 1)) >> NF_T2_M;
   return (int64_t)((s < 0) ? -q : q);
 }
+static int nf_t2_mag_cmp(int32_t e1, int32_t m1, int32_t e2, int32_t m2) {
+  __int128 a1 = (__int128)NF_T2_SCALE + m1;
+  __int128 a2 = (__int128)NF_T2_SCALE + m2;
+  if (e1 == e2) return (a1 > a2) - (a1 < a2);
+  if (e1 > e2) {
+    __int128 base = (__int128)nf_t2_base((int)((int64_t)e1 - e2));
+    __int128 lhs = a1 << NF_FIXED_F;
+    __int128 rhs = a2 * base;
+    if (lhs > rhs) return 1;
+    if (lhs < rhs) return -1;
+    return 1; /* tie: larger exponent */
+  }
+  __int128 base = (__int128)nf_t2_base((int)((int64_t)e2 - e1));
+  __int128 lhs = a1 * base;
+  __int128 rhs = a2 << NF_FIXED_F;
+  if (lhs > rhs) return 1;
+  if (lhs < rhs) return -1;
+  return -1; /* tie: smaller exponent */
+}
 static void nf_t2_from_fixed(int64_t q, int m0, int8_t *s, int32_t *e, int32_t *m, uint8_t *z) {
   if (q == 0) { *z = 1; *s = 1; *e = 32768; *m = 0; return; }
   *z = 0; *s = (q > 0) ? 1 : -1;
@@ -1527,10 +1546,47 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i) {
                 None,
             ))
         }
+        "GT" => {
+            let (a, b) = (args[0].as_str(), args[1].as_str());
+            Ok((
+                fill(
+                    r#"/* {o} = GT({a},{b}) T2 numeric order: neg < zero < pos */
+for (int64_t f_i = 0; f_i < {co}; ++f_i) {
+  int8_t _sa = {as}; int8_t _sb = {bs};
+  int32_t _ea = {ae}; int32_t _eb = {be};
+  int32_t _ma = {am}; int32_t _mb = {bm};
+  uint8_t _za = {az}; uint8_t _zb = {bz};
+  int _ca = _za ? 1 : (_sa > 0 ? 2 : 0);
+  int _cb = _zb ? 1 : (_sb > 0 ? 2 : 0);
+  if (_ca != _cb) { {o}[f_i] = (_ca > _cb); }
+  else if (_ca == 1) { {o}[f_i] = 0; }
+  else {
+    int _c = nf_t2_mag_cmp(_ea, _ma, _eb, _mb);
+    {o}[f_i] = (_ca == 2) ? (_c > 0) : (_c < 0);
+  }
+}"#,
+                    &[
+                        ("o", o.into()),
+                        ("a", a.into()),
+                        ("b", b.into()),
+                        ("as", tplane(ctx, a, "s", "f_i")),
+                        ("ae", tplane(ctx, a, "e", "f_i")),
+                        ("am", tplane(ctx, a, "m", "f_i")),
+                        ("az", tplane(ctx, a, "z", "f_i")),
+                        ("bs", tplane(ctx, b, "s", "f_i")),
+                        ("be", tplane(ctx, b, "e", "f_i")),
+                        ("bm", tplane(ctx, b, "m", "f_i")),
+                        ("bz", tplane(ctx, b, "z", "f_i")),
+                        ("co", co.to_string()),
+                    ],
+                ),
+                None,
+            ))
+        }
         other => Err(Error::unimplemented(format!(
             "nonfpu T2: no pattern for {other} (supported: MUL, SQUARE, ADD, SUB, \
              DIV, MATMUL, LAYERNORM, GELU, SILU, SOFTMAX, SOFTMAX_WIDE, CONV2D, \
-             DECONV2D, RESIZE2D, RELU, T2CONST, T2IDX; structural ops use the shared C pattern)"
+             DECONV2D, RESIZE2D, RELU, T2CONST, T2IDX, GT; structural ops use the shared C pattern)"
         ))),
     }
 }
@@ -1669,6 +1725,7 @@ for (int64_t t_i = 0; t_i < {o}_N; ++t_i) {
     let co = ctx.elems(o)?;
     match mn {
         "GT" => {
+            // Plain T: class/exponent order. T2 overrides this in t2_pattern.
             let (a, b) = (args[0].as_str(), args[1].as_str());
             Ok((
                 fill(

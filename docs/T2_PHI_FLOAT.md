@@ -275,9 +275,12 @@ this is a **speed-only** profile: no accuracy waiver. It is the
   `RESIZE2D`, `RELU`; the backbone→neck seam uses exact `SLICE`,
   `RESHAPE2`, `RESHAPE3`. The language tests gate all four planes
   against the interpreter.
-- `BATCH_MATMUL`, `ROTARY`, `ARGMAX`, `RMSNORM`, `SILU`, `T2I`, `GT`,
-  `TSHIFT` have no T2 lowering yet and refuse with a typed
-  `Unimplemented` error.
+- `BATCH_MATMUL`, `ROTARY`, `ARGMAX`, `RMSNORM`, `SILU`, `T2I`, `TSHIFT`
+  have no T2 lowering yet and refuse with a typed `Unimplemented` error.
+- `SELECT` copies all four planes exactly, so a T2 branch keeps its residual.
+  `GT` compares T2 values numerically (negative < zero < positive). The
+  comparison is exact within the phi-ladder integer model; if the bridge-scale
+  comparison ties, the larger exponent wins as a deterministic tie-break.
 - T2 emission-vs-interpreter is bit-identical on all four planes
   (`tests/nonfpu_t2.rs`); the frozen T gate is unchanged
   (`tests/nonfpu_t.rs`).

@@ -26,6 +26,7 @@ pub const T2_INTERPRETER: &[&str] = &[
     "DIV",
     "GATHER",
     "GELU",
+    "GT",
     "LAYERNORM",
     "MATMUL",
     "MUL",
@@ -33,6 +34,7 @@ pub const T2_INTERPRETER: &[&str] = &[
     "RESHAPE2",
     "RESHAPE3",
     "RESIZE2D",
+    "SELECT",
     "SILU",
     "SLICE",
     "SOFTMAX",
@@ -231,6 +233,7 @@ pub const COMMON_E_PRESERVING: &[&str] = &[
     "TRANSPOSE",
     "RELU",
     "GATHER",
+    "SELECT",
 ];
 
 pub const COMMON_E_NONPRESERVING: &[&str] = &[
@@ -776,6 +779,17 @@ mod tests {
         // exact targets.
         assert!(lookup("DIV", KindClass::T2, "interpreter").available);
         assert!(lookup("DIV", KindClass::T2, "nonfpu").available);
+        // T2 selection is now part of the core on both exact targets.
+        for op in ["SELECT", "GT"] {
+            assert!(
+                lookup(op, KindClass::T2, "interpreter").available,
+                "{op} must be available on T2/interpreter"
+            );
+            assert!(
+                lookup(op, KindClass::T2, "nonfpu").available,
+                "{op} must be available on T2/nonfpu"
+            );
+        }
         // F64 elementwise/transpose are available in the current core; SQUARE
         // is still Triple-only.
         for op in [

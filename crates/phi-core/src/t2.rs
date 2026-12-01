@@ -80,7 +80,7 @@ impl Tables {
     }
 
     #[inline]
-    fn base(&self, d: i64) -> i64 {
+    pub fn base(&self, d: i64) -> i64 {
         if d < 0 {
             let k = -d;
             if k > WIDE_CAP {

@@ -1969,25 +1969,22 @@ for (int64_t e_i = 0; e_i < {co}; ++e_i)
             let co = ctx.elems(o)?;
             let guard = format!("if ({m}_N != {co}) return 21;\n  ");
             match ctx.s(a)?.kind {
-                CKind::T => Ok((
-                    fill(
-                        r#"/* {o} = SELECT({m}) triples, exact */
-  {guard}for (int64_t v_i = 0; v_i < {co}; ++v_i) {
-  {o}_s[v_i] = {m}[v_i] ? {a}_s[v_i] : {b}_s[v_i];
-  {o}_e[v_i] = {m}[v_i] ? {a}_e[v_i] : {b}_e[v_i];
-  {o}_z[v_i] = {m}[v_i] ? {a}_z[v_i] : {b}_z[v_i];
-}"#,
-                        &[
-                            ("o", o.into()),
-                            ("m", m.into()),
-                            ("a", a.into()),
-                            ("b", b.into()),
-                            ("co", co.to_string()),
-                            ("guard", guard),
-                        ],
-                    ),
-                    None,
-                )),
+                CKind::T => {
+                    let mut body = format!("/* {o} = SELECT({m}) triples, exact */\n  {guard}");
+                    let comps: &[&str] = if ctx.t2_m.is_some() {
+                        &["s", "e", "m", "z"]
+                    } else {
+                        &["s", "e", "z"]
+                    };
+                    body.push_str(&format!("for (int64_t v_i = 0; v_i < {co}; ++v_i) {{\n"));
+                    for comp in comps {
+                        body.push_str(&format!(
+                            "  {o}_{comp}[v_i] = {m}[v_i] ? {a}_{comp}[v_i] : {b}_{comp}[v_i];\n"
+                        ));
+                    }
+                    body.push('}');
+                    Ok((body, None))
+                }
                 CKind::F => Ok((
                     fill(
                         r#"/* {o} = SELECT({m}) nonzero picks A */

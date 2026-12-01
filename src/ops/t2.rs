@@ -97,6 +97,174 @@ pub fn op_t2idx(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
     Ok(vec![Value::I64(arr)])
 }
 
+/// Masked select over two T2 streams. All four planes are copied, so the
+/// residual is preserved exactly; this is a structural op, not arithmetic.
+fn select_t2(mask_v: &Value, a: &Triple, b: &Triple) -> Result<Triple> {
+    let mask =
+        match mask_v {
+            Value::Bool(m) => m.clone(),
+            Value::I64(m) => m.mapv(|v| v != 0),
+            Value::U8(m) => m.mapv(|v| v != 0),
+            Value::F32(_) | Value::F64(_) => return Err(Error::runtime(
+                "SELECT: mask must be bool/int, got floats (float truthiness is silent coercion)",
+            )),
+            other => {
+                return Err(Error::runtime(format!(
+                    "SELECT: mask must be bool/int, got {}",
+                    other.kind()
+                )))
+            }
+        };
+    let (am, bm) = match (a.m.as_ref(), b.m.as_ref()) {
+        (Some(am), Some(bm)) => (am, bm),
+        _ => {
+            return Err(Error::runtime(
+                "SELECT: both branches must be T2 streams when a T2 branch is present",
+            ))
+        }
+    };
+    if mask.shape() != a.s.shape() || mask.shape() != b.s.shape() {
+        return Err(Error::runtime(format!(
+            "SELECT: mask shape {:?} vs branch shapes {:?} and {:?}",
+            mask.shape(),
+            a.s.shape(),
+            b.s.shape()
+        )));
+    }
+    let n = a.numel();
+    let mut s = Vec::with_capacity(n);
+    let mut e = Vec::with_capacity(n);
+    let mut m = Vec::with_capacity(n);
+    let mut z = Vec::with_capacity(n);
+    for i in 0..n {
+        let pick_a = mask.as_slice().unwrap()[i];
+        let (sv, ev, mv, zv) = if pick_a {
+            (
+                a.s.as_slice().unwrap()[i],
+                a.e.as_slice().unwrap()[i],
+                am.as_slice().unwrap()[i],
+                a.z.as_slice().unwrap()[i],
+            )
+        } else {
+            (
+                b.s.as_slice().unwrap()[i],
+                b.e.as_slice().unwrap()[i],
+                bm.as_slice().unwrap()[i],
+                b.z.as_slice().unwrap()[i],
+            )
+        };
+        s.push(sv);
+        e.push(ev);
+        m.push(mv);
+        z.push(zv);
+    }
+    Triple::from_vecs_opt(&a.shape(), s, e, z, Some(m))
+}
+
+/// Numeric class for ordering: negative = 0, zero = 1, positive = 2.
+fn t2_class(z: u8, s: i8) -> i64 {
+    if z != 0 {
+        1
+    } else if s > 0 {
+        2
+    } else {
+        0
+    }
+}
+
+/// Compare two nonzero T2 magnitudes exactly within the phi-ladder integer
+/// model. Exponents differ on the phi ladder, so the operand with the larger
+/// exponent is scaled by `phi^(-d/K)` (`tabs.base(d)`) at the bridge scale.
+/// When the fixed comparison ties, the larger exponent wins; that tie-break is
+/// deterministic and only fires at the bridge resolution.
+fn t2_mag_cmp(
+    e1: i32,
+    m1: i32,
+    e2: i32,
+    m2: i32,
+    tabs: &phi_core::t2::Tables,
+    m_bits: i64,
+) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let scale = 1i128 << m_bits;
+    let a1 = scale + m1 as i128;
+    let a2 = scale + m2 as i128;
+    if e1 == e2 {
+        return a1.cmp(&a2);
+    }
+    let f = tabs.f;
+    if e1 > e2 {
+        let d = (e1 - e2) as i64;
+        let base = tabs.base(d) as i128; // phi^(-d/K) * 2^f
+        let lhs = a1 << f;
+        let rhs = a2 * base;
+        match lhs.cmp(&rhs) {
+            Ordering::Equal => Ordering::Greater, // tie: larger exponent
+            other => other,
+        }
+    } else {
+        let d = (e2 - e1) as i64;
+        let base = tabs.base(d) as i128;
+        let lhs = a1 * base;
+        let rhs = a2 << f;
+        match lhs.cmp(&rhs) {
+            Ordering::Equal => Ordering::Less, // tie: smaller exponent
+            other => other,
+        }
+    }
+}
+
+/// Elementwise T2 greater-than. Returns an integer mask (0/1, kind I).
+/// Ordering is numeric: negative < zero < positive; negative values compare by
+/// decreasing magnitude, positive values by increasing magnitude.
+fn gt_t2(a: &Triple, b: &Triple, tabs: &phi_core::t2::Tables, m_bits: i64) -> Result<Value> {
+    let (am, bm) = match (a.m.as_ref(), b.m.as_ref()) {
+        (Some(am), Some(bm)) => (am, bm),
+        _ => return Err(Error::runtime("GT: both operands must be T2 streams")),
+    };
+    if a.shape() != b.shape() {
+        return Err(Error::runtime(format!(
+            "GT: shape mismatch {:?} vs {:?}",
+            a.shape(),
+            b.shape()
+        )));
+    }
+    let n = a.numel();
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let (as_, ae, amv, az) = (
+            a.s.as_slice().unwrap()[i],
+            a.e.as_slice().unwrap()[i],
+            am.as_slice().unwrap()[i],
+            a.z.as_slice().unwrap()[i],
+        );
+        let (bs, be, bmv, bz) = (
+            b.s.as_slice().unwrap()[i],
+            b.e.as_slice().unwrap()[i],
+            bm.as_slice().unwrap()[i],
+            b.z.as_slice().unwrap()[i],
+        );
+        let ca = t2_class(az, as_);
+        let cb = t2_class(bz, bs);
+        let gt = if ca != cb {
+            ca > cb
+        } else if ca == 1 {
+            false
+        } else {
+            let ord = t2_mag_cmp(ae, amv, be, bmv, tabs, m_bits);
+            if ca == 2 {
+                ord == std::cmp::Ordering::Greater
+            } else {
+                ord == std::cmp::Ordering::Less
+            }
+        };
+        out.push(gt as i64);
+    }
+    let arr = ArrayD::from_shape_vec(IxDyn(&a.shape()), out)
+        .map_err(|e| Error::runtime(format!("GT: cannot shape output: {e}")))?;
+    Ok(Value::I64(arr))
+}
+
 fn triple<'a>(args: &'a [Arg], i: usize, op: &str) -> Result<&'a Triple> {
     match args.get(i).and_then(|a| a.value()) {
         Some(Value::Triple(t)) => Ok(t),
@@ -169,6 +337,21 @@ fn run(name: &str, args: &[Arg], config: &Config) -> Result<Vec<Value>> {
             m,
         )?),
         "T2IDX" => op_t2idx(args, config),
+        "SELECT" => {
+            let mask_v = args
+                .first()
+                .ok_or_else(|| Error::runtime("SELECT: missing mask"))?
+                .stream("SELECT", "mask")?;
+            let a = triple(args, 1, name)?;
+            let b = triple(args, 2, name)?;
+            one(select_t2(mask_v, a, b)?)
+        }
+        "GT" => Ok(vec![gt_t2(
+            triple(args, 0, name)?,
+            triple(args, 1, name)?,
+            &tabs,
+            m,
+        )?]),
         "MATMUL" => one(phi_core::t2::matmul2_mt(
             triple(args, 0, name)?,
             triple(args, 1, name)?,
@@ -260,7 +443,8 @@ fn run(name: &str, args: &[Arg], config: &Config) -> Result<Vec<Value>> {
         other => Err(Error::unimplemented(format!(
             "T2: no non-FPU reference for {other} (supported: MUL, SQUARE, ADD, SUB, \
              MATMUL, LAYERNORM, GELU, SILU, SOFTMAX, SOFTMAX_WIDE, RELU, CONV2D, \
-             DECONV2D, RESIZE2D, SLICE, RESHAPE2, RESHAPE3, TRANSPOSE, CONCAT, DIV, GATHER)"
+             DECONV2D, RESIZE2D, SLICE, RESHAPE2, RESHAPE3, TRANSPOSE, CONCAT, DIV, \
+             GATHER, SELECT, GT, T2IDX)"
         ))),
     }
 }
@@ -379,5 +563,47 @@ mod tests {
         };
         assert_eq!(v[[0]], 0);
         assert_eq!(v[[1]], 1);
+    }
+
+    fn t2_one(v: f64) -> Triple {
+        let a = ArrayD::from_shape_vec(IxDyn(&[1]), vec![v]).unwrap();
+        phi_core::t2::encode_array(&a, 24)
+    }
+
+    #[test]
+    fn select_copies_the_mantissa_plane() {
+        let cfg = Config::new();
+        let a = t2_one(0.5);
+        let b = t2_one(0.75);
+        let mask = ArrayD::from_shape_vec(IxDyn(&[1]), vec![true]).unwrap();
+        let out = select_t2(&Value::Bool(mask), &a, &b).unwrap();
+        assert_eq!(out.m.as_ref().unwrap()[[0]], a.m.as_ref().unwrap()[[0]]);
+        let decoded = phi_core::t2::decode_array(&out, 24).unwrap();
+        assert!((decoded[[0]] - 0.5).abs() < 1e-6);
+
+        let mask = ArrayD::from_shape_vec(IxDyn(&[1]), vec![false]).unwrap();
+        let out = select_t2(&Value::Bool(mask), &a, &b).unwrap();
+        assert_eq!(out.m.as_ref().unwrap()[[0]], b.m.as_ref().unwrap()[[0]]);
+        let decoded = phi_core::t2::decode_array(&out, 24).unwrap();
+        assert!((decoded[[0]] - 0.75).abs() < 1e-6);
+    }
+
+    #[test]
+    fn gt_matches_numeric_order_across_exponents() {
+        let tabs = tables_for(24);
+        let vals = [
+            0.0, 1e-6, 0.01, 0.1, 0.5, 0.9, 1.0, 1.4, 2.0, 10.0, 1e3, -1e-6, -0.1, -0.5, -2.0,
+            -10.0,
+        ];
+        for &x in &vals {
+            for &y in &vals {
+                let out = gt_t2(&t2_one(x), &t2_one(y), &tabs, 24).unwrap();
+                let Value::I64(gt) = out else {
+                    panic!("GT must return I64")
+                };
+                let want = (x > y) as i64;
+                assert_eq!(gt[[0]], want, "GT({x},{y})");
+            }
+        }
     }
 }

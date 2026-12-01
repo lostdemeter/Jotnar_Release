@@ -129,6 +129,15 @@ index per T2 element. `CODES` is an `I` table of packed T2 codes. Use
 table returns `-1`; `GATHER` refuses a negative index, so the table must cover
 the codes the claim will exercise.
 
+`SELECT(mask, A, B)` copies all four T2 planes exactly, so a T2 branch keeps its
+residual. `GT(A, B)` compares T2 values numerically (`negative < zero <
+positive`) and returns an integer `0/1` mask (`I:*`). The comparison is exact
+within the phi-ladder integer model; when the bridge-scale comparison ties, the
+larger exponent is treated as larger, which is a deterministic tie-break.
+
+There is no separate `CANON` op. `T2IDX` + `GATHER` already covers dense
+code-level selection; a `CANON` would only duplicate that seam.
+
 A bare alias also adds no instruction; it is not a stream. If you need a
 declared output that is a real stream, use an identity op such as `RESHAPE2`,
 or name the input directly. This matters for non-vacuity controls: a control
