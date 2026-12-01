@@ -362,3 +362,91 @@ fn image_ops_match_f64() {
         assert!((rd[IxDyn(&[i])] - want).abs() < 1e-5);
     }
 }
+
+// Common-exponent mode (`CONFIG common_e E`).
+
+fn unit_at(e: i32, m: i64) -> f64 {
+    t2::decode(
+        T2 {
+            s: 1,
+            e,
+            m: 0,
+            z: 0,
+        },
+        m,
+    )
+}
+
+fn triple_at(vals: &[f64], m: i64, e: i32) -> Triple {
+    let mut s = Vec::new();
+    let mut ev = Vec::new();
+    let mut mv = Vec::new();
+    let mut zv = Vec::new();
+    for v in vals {
+        let t = t2::encode_at(*v, m, e).expect("encode_at");
+        s.push(t.s);
+        ev.push(t.e);
+        mv.push(t.m);
+        zv.push(t.z);
+    }
+    let n = vals.len();
+    Triple::new_opt(
+        ArrayD::from_shape_vec(IxDyn(&[n]), s).unwrap(),
+        ArrayD::from_shape_vec(IxDyn(&[n]), ev).unwrap(),
+        ArrayD::from_shape_vec(IxDyn(&[n]), zv).unwrap(),
+        Some(ArrayD::from_shape_vec(IxDyn(&[n]), mv).unwrap()),
+    )
+    .unwrap()
+}
+
+#[test]
+fn common_exponent_encode_refuses_outside_window() {
+    let m = 24;
+    let e = 38905;
+    let u = unit_at(e, m);
+    assert!(t2::encode_at(0.5 * u, m, e).is_ok());
+    assert!(t2::encode_at(1.9 * u, m, e).is_ok());
+    assert!(t2::encode_at(2.0 * u, m, e).is_err());
+    assert!(t2::encode_at(2.5 * u, m, e).is_err());
+    assert!(t2::encode_at(-2.0 * u, m, e).is_err());
+}
+
+#[test]
+fn common_exponent_add_then_sub_is_exact() {
+    let m = 24;
+    let e = 38905;
+    let a = triple_at(&[100.0, 250.0, 400.0], m, e);
+    let b = triple_at(&[50.0, 25.0, 10.0], m, e);
+    let sum = t2::add_common_array(&a, &b, false, e, m).expect("add");
+    let back = t2::add_common_array(&sum, &b, true, e, m).expect("sub");
+    assert_eq!(a.s, back.s, "sign planes differ");
+    assert_eq!(a.e, back.e, "exponent planes differ");
+    assert_eq!(a.m, back.m, "mantissa planes differ");
+    assert_eq!(a.z, back.z, "zero planes differ");
+}
+
+#[test]
+fn common_exponent_refuses_mismatched_operand() {
+    let m = 24;
+    let e = 38905;
+    let a = triple_at(&[100.0], m, e);
+    let b = triple_at(&[50.0], m, e + 1);
+    let err = t2::add_common_array(&a, &b, false, e, m).unwrap_err();
+    assert!(
+        format!("{err:?}").contains("common_e"),
+        "unexpected error: {err:?}"
+    );
+}
+
+#[test]
+fn common_exponent_refuses_out_of_range_result() {
+    let m = 24;
+    let e = 38905;
+    let u = unit_at(e, m);
+    let a = triple_at(&[1.5 * u], m, e);
+    let b = triple_at(&[1.5 * u], m, e);
+    assert!(
+        t2::add_common_array(&a, &b, false, e, m).is_err(),
+        "a sum above 2*unit must be refused, not wrapped"
+    );
+}

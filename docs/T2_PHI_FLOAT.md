@@ -86,6 +86,43 @@ out  = from_fixed(acc, m0)
 Values much smaller than `m0` are resolved relative to the sum, which
 is the correct block-floating behaviour.
 
+### Common exponent (`CONFIG common_e E`)
+
+An opt-in mode for translation problems where every nonzero operand already
+shares one φ exponent. `ADD`/`SUB` then skip the bridge entirely: the signed
+mantissas are integers at `E`, so the sum is exact.
+
+```text
+q(v) = s · (2^M + m)          # both operands at e = E
+acc  = q(a) ± q(b)
+out  = (sign(acc), E, |acc| − 2^M, 0)
+```
+
+The declared range widens from the canonical `[0.5,2)` to `[0,2)`
+(`m ∈ [−2^M, 2^M−1]`), which is what lets an offset and its residual live at one
+exponent. Resolution is uniform at the step
+
+```text
+Δ = φ^((E−32768)/512) / 2^M
+```
+
+so a value below `Δ` in magnitude is representable only at the edge of the
+range; the encoder does not invent digits below the step. Callers that need a
+minimum relative precision must refuse such values themselves.
+
+Everything is refused rather than rounded:
+
+- an operand whose nonzero exponent is not `E`;
+- an operand or result outside `[0,2)`;
+- a result with a mantissa outside `[−2^M, 2^M−1]`.
+
+Boundary encoding is `phi_core::t2::encode_at(v, m_bits, E)`; the canonical
+encoder still uses `[0.5,2)`.
+
+This mode is **ADD/SUB only**. `MATMUL` still canonicalizes its dot product at
+`from_fixed`; a general rotation is not made exact by a common exponent. Signed
+permutation matrices are the exact special case.
+
 **MATMUL** — each output element is a block-floating dot product. Pass
 one finds `Emax = max(e_a[k] + e_b[k] − 32768)`; pass two accumulates
 

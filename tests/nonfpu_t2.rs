@@ -181,6 +181,98 @@ fn nonfpu_t2_matches_interpreter() {
     }
 }
 
+const COMMON_LISTING: &str = "\
+CONFIG t2 24
+CONFIG bridge_f 24
+CONFIG common_e 38905
+IN A
+IN B
+S = ADD(A, B)
+D = SUB(A, B)
+";
+
+fn common_triple(shape: &[usize], vals: &[f64], e: i32) -> Triple {
+    let m = 24;
+    let mut s = Vec::new();
+    let mut ev = Vec::new();
+    let mut mv = Vec::new();
+    let mut zv = Vec::new();
+    for v in vals {
+        let t = t2::encode_at(*v, m, e).expect("encode_at");
+        s.push(t.s);
+        ev.push(t.e);
+        mv.push(t.m);
+        zv.push(t.z);
+    }
+    Triple::from_vecs_opt(shape, s, ev, zv, Some(mv)).unwrap()
+}
+
+#[test]
+fn nonfpu_common_exponent_matches_interpreter() {
+    let e = 38905;
+    let mut f = Feeds::new();
+    f.insert(
+        "A".into(),
+        Value::Triple(common_triple(
+            &[2, 2],
+            &[100.0, 200.0, 300.0, 400.0],
+            e,
+        )),
+    );
+    f.insert(
+        "B".into(),
+        Value::Triple(common_triple(&[2, 2], &[50.0, 25.0, 10.0, 5.0], e)),
+    );
+
+    let expected = jotnar::run_text(COMMON_LISTING, &AsmOptions::new("."), &f).expect("interpreter");
+    let opts = CompileOptions {
+        target: Target::NonFpu,
+        outputs: vec!["S".into(), "D".into()],
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let art = compile_program(COMMON_LISTING, &opts, f.clone()).expect("compile nonfpu common-e");
+    let dir = tempfile::tempdir().unwrap();
+    let exe = build(&art.source, dir.path(), "nfce", Target::NonFpu).expect("build");
+
+    let mut argv: Vec<String> = Vec::new();
+    for name in ["A", "B"] {
+        let t = match f.get(name).unwrap() {
+            Value::Triple(t) => t,
+            _ => unreachable!(),
+        };
+        argv.extend(write_planes(dir.path(), name, t));
+    }
+    for name in ["S", "D"] {
+        for comp in ["s", "e", "m", "z"] {
+            argv.push(
+                dir.path()
+                    .join(format!("{name}_{comp}.bin"))
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        }
+    }
+    let status = Command::new(&exe).args(&argv).status().expect("run");
+    assert!(status.success());
+
+    for name in ["S", "D"] {
+        let got = read_planes(dir.path(), name, &[2, 2]);
+        let want = match expected.get(name).unwrap() {
+            Value::Triple(t) => t,
+            _ => unreachable!(),
+        };
+        assert_eq!(&got.s, &want.s, "{name} sign");
+        assert_eq!(&got.e, &want.e, "{name} exponent");
+        assert_eq!(
+            got.m.as_ref().unwrap(),
+            want.m.as_ref().unwrap(),
+            "{name} mantissa"
+        );
+        assert_eq!(&got.z, &want.z, "{name} zero");
+    }
+}
+
 fn single_feed() -> Feeds {
     let mut f = Feeds::new();
     f.insert(
