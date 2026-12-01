@@ -5,6 +5,13 @@ the certificate gate, and the publish seam as tools, and it is the agent's only
 output channel: a numeric result is a listing plus a certificate, not a number
 typed into a chat.
 
+## Start here
+
+`TUTORIAL.md` walks one section problem from a listing to a sealed certificate,
+including the v2 declaration, the pass/fail gates, the T2 spelling, and the
+common error surfaces. `V2.md` documents the v2 protocol; the acceptance test
+under `acceptance/canonical-section/` is the worked example.
+
 ## Build and run
 
 ```sh

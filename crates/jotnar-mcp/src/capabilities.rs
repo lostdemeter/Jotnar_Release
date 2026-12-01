@@ -379,6 +379,21 @@ pub fn has_t2_config(text: &str) -> bool {
     })
 }
 
+/// Presentation-only spelling. The engine stores T2 as `T` plus the mantissa
+/// plane; when `CONFIG t2` is active, a resolved `T:GEOM` is displayed as
+/// `T2:GEOM` so the listing and the representation agree. Unification and the
+/// capability table still use the internal `T` spelling.
+pub fn display_layout(layout: &str, t2: bool) -> String {
+    if !t2 {
+        return layout.to_string();
+    }
+    match layout.strip_prefix("T:") {
+        Some(rest) => format!("T2:{rest}"),
+        None if layout == "T" => "T2".to_string(),
+        None => layout.to_string(),
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Availability {
     pub available: bool,
@@ -820,6 +835,17 @@ mod tests {
     fn t2_config_detection() {
         assert!(has_t2_config("CONFIG t2 24\nIN A AS T:HW\n"));
         assert!(!has_t2_config("CONFIG bridge_f 24\nIN A AS T:HW\n"));
+    }
+
+    #[test]
+    fn t2_display_spelling_is_presentation_only() {
+        assert_eq!(display_layout("T:[6,1]", true), "T2:[6,1]");
+        assert_eq!(display_layout("T:HW", true), "T2:HW");
+        assert_eq!(display_layout("T:HW^T", true), "T2:HW^T");
+        assert_eq!(display_layout("T", true), "T2");
+        assert_eq!(display_layout("UNKNOWN", true), "UNKNOWN");
+        assert_eq!(display_layout("F:HW", true), "F:HW");
+        assert_eq!(display_layout("T:HW", false), "T:HW");
     }
 
     #[test]

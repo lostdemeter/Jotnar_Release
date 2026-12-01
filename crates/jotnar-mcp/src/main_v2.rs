@@ -907,6 +907,11 @@ fn t_verify(args: &Json) -> Result<Json, String> {
                     unresolved.join(", ")
                 )
             };
+            let display_layouts: Map<String, Json> = report
+                .layouts
+                .iter()
+                .map(|(k, v)| (k.clone(), json!(capabilities::display_layout(v, t2))))
+                .collect();
             Ok(json!({
                 "ok": errors.is_empty(),
                 "stage": if errors.is_empty() { Json::Null } else { json!("capability") },
@@ -915,7 +920,12 @@ fn t_verify(args: &Json) -> Result<Json, String> {
                 "total": report.total,
                 "unresolved": unresolved,
                 "resolved_note": resolved_note,
-                "layouts": report.layouts,
+                "layouts": display_layouts,
+                "layout_note": if t2 {
+                    "resolved T layouts are displayed as T2 because CONFIG t2 is active; the engine stores them as T plus the mantissa plane"
+                } else {
+                    "layouts are displayed as resolved; UNKNOWN means no literal layout"
+                },
                 "defs": defs,
                 "target": target,
                 "representation": if t2 { "T2" } else { "declared" },
