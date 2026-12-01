@@ -178,11 +178,15 @@ The verifier could not read `TUTORIAL.md` because its workspace denies
 
 The first round-4 certificates recorded toolchain `a3e7e5c` because the binary
 was built just before the polish commit. The server was rebuilt from `0626faf`
-and a post-commit pass now records:
+and post-commit runs now record:
 
 ```text
 jotnar_commit: 0626fafca777
-verdict: pass / verify PASS / parity.exact true / claim 0 of 6
+pass: verdict pass / verify PASS / parity.exact true / claim 0 of 6
+      certificate sha256 9d70eeec789dd7489889eaf855938762a195d719d77f94ff42a8ff8a28f7b1d5
+fail: verdict fail / certified_negative true / stage declaration / claim 1 of 6
+      first_nonzero index 2 / decoded -0.2500000005533339
+      certificate sha256 b196525597dfe80e7d8c7364b04ff9bfede8ab04f6390de9fb10cfa480dceafc
 ```
 
 No acceptance gate was refused or left unverified.
