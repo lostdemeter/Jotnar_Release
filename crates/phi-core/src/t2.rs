@@ -298,9 +298,7 @@ pub fn from_fixed(q: i64, m0: i64, tabs: &Tables, m_bits: i64) -> T2 {
     let e = (m0 + coarse[idx as usize] + fine[fi as usize]).clamp(0, 65535);
     let base = tabs.base(m0 - e) as i128;
     let scale = 1i128 << m_bits;
-    // Common-exponent range [0,2): m in [-2^M, 2^M-1], not the canonical
-    // [0.5,2) half range. This is the declared dynamic range for the mode.
-    let half = 1i128 << m_bits;
+    let half = 1i128 << (m_bits - 1);
     let m = if base == 0 {
         0
     } else {
