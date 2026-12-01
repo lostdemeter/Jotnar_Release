@@ -54,14 +54,39 @@ def documented_pages(path: Path) -> int:
     return int(m.group(1))
 
 
+def tsv_names(path: Path) -> set[str]:
+    return {
+        line.split("\t", 1)[0].strip()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    }
+
+
+def html_names(path: Path) -> set[str]:
+    text = path.read_text(encoding="utf-8")
+    return {
+        m.group(1).strip()
+        for m in re.finditer(r'class="op-name"[^>]*>([^<]+)<', text)
+    }
+
+
 def check(root: Path, html: Path, tsv: Path, pdf: Path, readme: Path, check_git: bool) -> list[str]:
     errors: list[str] = []
-    n = tsv_count(tsv)
+    names = tsv_names(tsv)
+    n = len(names)
     if n == 0:
         errors.append(f"{tsv} has no register rows")
     rows = html_rows(html)
     if rows != n:
         errors.append(f"{html} renders {rows} op rows, TSV has {n}")
+    rendered = html_names(html)
+    if rendered and rendered != names:
+        missing = sorted(names - rendered)
+        extra = sorted(rendered - names)
+        if missing:
+            errors.append(f"{html} is missing {len(missing)} register name(s): {missing[:5]}")
+        if extra:
+            errors.append(f"{html} renders {len(extra)} name(s) not in the TSV: {extra[:5]}")
     text = pdf_text(pdf)
     if f"THE {n}-MNEMONIC REGISTER" not in text:
         errors.append(f"{pdf} cover does not state the {n}-mnemonic register")

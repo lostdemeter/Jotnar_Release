@@ -1,57 +1,250 @@
 {
   "schema": "jotnar.laws",
-  "version": 1,
-  "note": "Every law is a command with a witness and a negative control. A law that cannot say no is not a law. A skipped/blocked law is never a pass.",
+  "version": 2,
+  "required_ids": [
+    "registry-docs",
+    "capability-witnesses",
+    "capability-drift",
+    "bounds",
+    "lane-width",
+    "lane-certificate",
+    "lane-toolchain",
+    "neon-lane",
+    "generated-artifacts",
+    "law-gate-selftest"
+  ],
+  "note": "Every law is one command with a witness and a negative control. A cargo law must run at least one test and must not ignore one. A skipped or blocked law is never a pass. --no-self-test is uncontrolled, not pass.",
   "laws": [
     {
       "id": "registry-docs",
       "required": true,
       "external": false,
-      "witness": "tests/registry_docs.rs: registry count, TSV rows, HTML rows, PDF cover/register, page count agree",
-      "command": ["cargo", "test", "--quiet", "--test", "registry_docs"],
-      "falsifier": ["python3", "laws/checks/generated_artifacts.py", "--corrupt"],
+      "witness": "tests/registry_docs.rs: registry count, TSV rows, HTML rows, PDF cover/register, page count agree [min_tests=2]",
+      "command": [
+        "cargo",
+        "test",
+        "--quiet",
+        "--test",
+        "registry_docs"
+      ],
+      "falsifier": [
+        "python3",
+        "laws/checks/generated_artifacts.py",
+        "--corrupt"
+      ],
       "falsifier_note": "drops one op row from an HTML copy and requires the artifact check to reject it",
-      "boundary": "does not prove the PDF was built from this exact HTML; it checks the committed artifacts agree with the register source"
+      "boundary": "does not prove the PDF was built from this exact HTML; it checks the committed artifacts agree with the register source",
+      "min_tests": 2
     },
     {
       "id": "capability-witnesses",
       "required": true,
       "external": false,
-      "witness": "tests/capability_witness.rs: every supported cell runs its witness, every refused cell rejects its falsifier, MCP toolchain lane checks",
-      "command": ["cargo", "test", "--quiet", "--test", "capability_witness"],
-      "falsifier": ["bash", "-lc", "cargo test --quiet --test capability_witness supported_cell_without_a_witness_is_a_failure && cargo test --quiet --test capability_witness a_witness_that_cannot_say_no_is_not_a_witness"],
-      "falsifier_note": "a synthetic supported cell without a witness, and a witness with a wrong op, must both be rejected",
-      "boundary": "the first slice only; the deferred registry cells are not claimed (see SLICE_BOUNDARY)"
+      "requires": [
+        "glslc"
+      ],
+      "witness": "tests/capability_witness.rs: every supported cell runs a bound witness, every refused cell rejects its falsifier, borrowed/refused/mistyped witnesses are rejected [min_tests=6]",
+      "command": [
+        "cargo",
+        "test",
+        "--quiet",
+        "--test",
+        "capability_witness"
+      ],
+      "falsifier": [
+        "bash",
+        "-lc",
+        "cargo test --quiet --test capability_witness borrowed_witness_is_rejected_with_a_reason && cargo test --quiet --test capability_witness supported_cell_citing_a_refusal_is_rejected_with_a_reason"
+      ],
+      "falsifier_note": "a borrowed ADD witness for MATMUL, and a supported cell citing a refusal, must both be rejected with a reason",
+      "boundary": "the first slice only; the deferred registry cells are not claimed (see SLICE_BOUNDARY). Vulkan T2 is source-lowering witnessed; device execution is the external parity law",
+      "min_tests": 6
+    },
+    {
+      "id": "capability-drift",
+      "required": true,
+      "external": false,
+      "witness": "jotnar-mcp capabilities::tests: descriptor claims are a subset of the declared T2 sets and every declared Vulkan T2 op has a cell [min_tests=9]",
+      "command": [
+        "cargo",
+        "test",
+        "--quiet",
+        "-p",
+        "jotnar-mcp",
+        "--bin",
+        "jotnar-mcp",
+        "capabilities::tests"
+      ],
+      "falsifier": [
+        "cargo",
+        "test",
+        "--quiet",
+        "-p",
+        "jotnar-mcp",
+        "--bin",
+        "jotnar-mcp",
+        "drift_gate_can_say_no"
+      ],
+      "falsifier_note": "a synthetic T2/Vulkan cell that is not in the declared set must be rejected",
+      "boundary": "the drift check covers the declared T2 sets, not every registry op",
+      "min_tests": 9
     },
     {
       "id": "bounds",
       "required": true,
       "external": false,
-      "witness": "tests/nonfpu_t2.rs: T2IDX -1 through GATHER must exit nonzero and write no output",
-      "command": ["cargo", "test", "--quiet", "--test", "nonfpu_t2", "nonfpu_t2_gather_refuses_a_missing_code"],
-      "falsifier": ["cargo", "test", "--quiet", "--test", "nonfpu_t2", "nonfpu_t2_gather_refuses_a_missing_code"],
-      "falsifier_note": "the test itself feeds the -1 sentinel; a guard that read before the table would abort the test",
-      "boundary": "one guarded read; it does not prove every emitted index op is guarded"
+      "witness": "tests/nonfpu_t2.rs: T2IDX -1 through GATHER must exit nonzero and write no output [min_tests=1]",
+      "command": [
+        "cargo",
+        "test",
+        "--quiet",
+        "--test",
+        "nonfpu_t2",
+        "nonfpu_t2_gather_refuses_a_missing_code"
+      ],
+      "falsifier": [
+        "cargo",
+        "test",
+        "--quiet",
+        "--test",
+        "nonfpu_t2",
+        "nonfpu_t2_gather_refuses_a_missing_code"
+      ],
+      "falsifier_note": "the test itself feeds the -1 sentinel; a guard that read before the table would abort it",
+      "boundary": "one guarded read; it does not prove every emitted index op is guarded",
+      "min_tests": 1
     },
     {
       "id": "lane-width",
       "required": true,
       "external": false,
-      "witness": "tests/lane_width.rs + jotnar-mcp toolchain::tests: lane/width resolve, target mismatch refusal, certificate lane record checked against the manifest",
-      "command": ["bash", "-lc", "cargo test --quiet --test lane_width && cargo test --quiet -p jotnar-mcp --bin jotnar-mcp toolchain::tests"],
-      "falsifier": ["bash", "-lc", "cargo test --quiet --test lane_width target_width_mismatch_refuses_before_emission && cargo test --quiet -p jotnar-mcp --bin jotnar-mcp missing_lane_is_historical_not_current"],
-      "falsifier_note": "a width the target cannot realize must refuse, and a certificate without the lane record must be reported not_recorded",
-      "boundary": "locally runnable targets; device lanes are external"
+      "witness": "tests/lane_width.rs: lane/width resolution, target mismatch refusal, rust-step f32 refusal, T2+F refusal, F32 payload detection [min_tests=11]",
+      "command": [
+        "cargo",
+        "test",
+        "--quiet",
+        "--test",
+        "lane_width"
+      ],
+      "falsifier": [
+        "bash",
+        "-lc",
+        "cargo test --quiet --test lane_width target_width_mismatch_refuses_before_emission && cargo test --quiet --test lane_width rust_step_refuses_f32"
+      ],
+      "falsifier_note": "a width the target cannot realize must refuse, including rust-step",
+      "boundary": "locally runnable targets; device lanes are external",
+      "min_tests": 11
+    },
+    {
+      "id": "lane-certificate",
+      "required": true,
+      "external": false,
+      "witness": "jotnar-mcp tests/e2e_certify.rs: an implicit-F64 payload seals acceptance/F64, never exact; an f32 run seals F32 and derives the F32 boundary [min_tests=2]",
+      "command": [
+        "cargo",
+        "test",
+        "--quiet",
+        "-p",
+        "jotnar-mcp",
+        "--test",
+        "e2e_certify"
+      ],
+      "falsifier": [
+        "cargo",
+        "test",
+        "--quiet",
+        "-p",
+        "jotnar-mcp",
+        "--test",
+        "e2e_certify",
+        "implicit_f64_payload_is_recorded_as_acceptance_not_exact"
+      ],
+      "falsifier_note": "the adversarial implicit-F64 case fails if the lane regresses to exact/integer_exact",
+      "boundary": "one rust target; device certificates are external",
+      "min_tests": 2
+    },
+    {
+      "id": "lane-toolchain",
+      "required": true,
+      "external": false,
+      "witness": "jotnar-mcp toolchain::tests: lane records are checked against their own manifest, integer_exact over an f64 manifest is a mismatch, empty/absent lane is not_recorded, no manifest is a mismatch [min_tests=4]",
+      "command": [
+        "cargo",
+        "test",
+        "--quiet",
+        "-p",
+        "jotnar-mcp",
+        "--bin",
+        "jotnar-mcp",
+        "toolchain::tests"
+      ],
+      "falsifier": [
+        "bash",
+        "-lc",
+        "cargo test --quiet -p jotnar-mcp --bin jotnar-mcp integer_exact_over_a_float_manifest_is_a_mismatch && cargo test --quiet -p jotnar-mcp --bin jotnar-mcp empty_or_absent_lane_is_not_checked"
+      ],
+      "falsifier_note": "the false-lane and unrecorded-lane cases must be rejected",
+      "boundary": "manifest checks, not a re-run of the artifact",
+      "min_tests": 4
+    },
+    {
+      "id": "neon-lane",
+      "required": true,
+      "external": false,
+      "witness": "tests/neon_gate.rs: the f32 NEON lane requires CONFIG accept f32 and emits a coherent scalar path [min_tests=7]",
+      "command": [
+        "cargo",
+        "test",
+        "--quiet",
+        "--test",
+        "neon_gate"
+      ],
+      "falsifier": [
+        "cargo",
+        "test",
+        "--quiet",
+        "--test",
+        "neon_gate",
+        "neon_requires_f32_acceptance"
+      ],
+      "falsifier_note": "a NEON config without the f32 acceptance lane must refuse",
+      "boundary": "host-side config gate; device kernels are external",
+      "min_tests": 7
     },
     {
       "id": "generated-artifacts",
       "required": true,
       "external": false,
       "witness": "laws/checks/generated_artifacts.py: TSV rows, HTML rows, PDF cover/register and page count agree; manual/out is not dirty",
-      "command": ["python3", "laws/checks/generated_artifacts.py"],
-      "falsifier": ["python3", "laws/checks/generated_artifacts.py", "--corrupt"],
+      "command": [
+        "python3",
+        "laws/checks/generated_artifacts.py"
+      ],
+      "falsifier": [
+        "python3",
+        "laws/checks/generated_artifacts.py",
+        "--corrupt"
+      ],
       "falsifier_note": "a stale HTML copy with one fewer op row must be rejected",
       "boundary": "does not rebuild the PDF; freshness is the committed bytes plus the register agreement"
+    },
+    {
+      "id": "law-gate-selftest",
+      "required": true,
+      "external": false,
+      "witness": "laws/checks/law_selftest.py: the driver rejects a zero-test cargo run, a required future law, a missing required id, and an uncontrolled --no-self-test run",
+      "command": [
+        "python3",
+        "laws/checks/law_selftest.py"
+      ],
+      "falsifier": [
+        "python3",
+        "laws/checks/law_selftest.py",
+        "--only",
+        "zero-test"
+      ],
+      "falsifier_note": "the zero-test probe must report that the count gate said no",
+      "boundary": "tests the driver, not the laws' subject matter"
     },
     {
       "id": "postcheck-no-sealed-pass",
@@ -69,10 +262,19 @@
       "required": false,
       "external": true,
       "witness": "scripts/parity_vulkan.py --bin target/release/jotnar (20 T/T2/F cases)",
-      "command": ["python3", "scripts/parity_vulkan.py", "--bin", "target/release/jotnar"],
-      "available": ["bash", "-lc", "command -v vulkaninfo >/dev/null"],
+      "command": [
+        "python3",
+        "scripts/parity_vulkan.py",
+        "--bin",
+        "target/release/jotnar"
+      ],
+      "available": [
+        "bash",
+        "-lc",
+        "vulkaninfo --summary >/dev/null 2>&1"
+      ],
       "falsifier": [],
-      "falsifier_note": "device-only; no local negative control",
+      "falsifier_note": "device-only; covered by the local capability witnesses for source lowering",
       "boundary": "requires a Vulkan device; when unavailable this law is blocked, never pass"
     }
   ]

@@ -1,8 +1,8 @@
 # Standing laws
 
-`scripts/laws.sh` is the repo-level, machine-checkable law gate. A law is a
-command with a witness and a negative control. A law that cannot say no is not a
-law, and a blocked or skipped law is never reported as a pass.
+`scripts/laws.sh` is the repo-level, machine-checkable law gate. A law is one
+command with a witness, a boundary, and a negative control. A law that cannot
+say no is not a law. A blocked, future, or uncontrolled law is never a pass.
 
 The manifest is `laws/laws.json`; the driver is `laws/run_laws.py`.
 
@@ -11,100 +11,55 @@ The manifest is `laws/laws.json`; the driver is `laws/run_laws.py`.
 ./scripts/laws.sh --list          # id, status, witness, boundary
 ./scripts/laws.sh --external      # include device laws if the device is present
 ./scripts/laws.sh --law bounds    # run one law
-./scripts/laws.sh --no-self-test  # skip negative controls (not a merge gate)
+./scripts/laws.sh --no-self-test  # uncontrolled; required laws fail, exit 1
 ```
 
 Exit codes: `0` every required law ran and passed and every negative control
-rejected its input; `1` a required law failed/was blocked or a negative control
-did not reject; `2` invalid invocation.
+rejected its input; `1` a required law failed, was blocked, was uncontrolled, or
+a control did not reject; `2` invalid invocation or manifest.
 
-## Status vocabulary
+## What the driver enforces
 
-| status | meaning |
-| --- | --- |
-| `pass` | the command ran and exited 0, and its negative control rejected the corruption |
-| `fail` | the command exited nonzero, or the negative control accepted the corruption |
-| `blocked` | an external/device law that was not run (never a pass) |
-| `future` | a law the current surface cannot express (never a pass) |
+- A `cargo test` law must run at least `min_tests` tests and must not ignore
+  any. Libtest exits 0 when a filter matches nothing or a test is `#[ignore]`d;
+  the count is the gate.
+- `--no-self-test` marks every selected law `uncontrolled`; a required law is
+  then a failure. It is not a merge gate.
+- The manifest is validated: every `required_ids` entry exists once, is marked
+  required, is not `future`, has a real command, a witness, and a falsifier.
+  A required `future` law is a manifest error.
+- A `requires` tool (for example `glslc`) must be present; otherwise the law is
+  `blocked` (and a required blocked law fails).
+- An external law is `blocked` unless `--external` is supplied and its
+  availability probe succeeds.
+- `law-gate-selftest` runs the driver's own negative controls: zero-test
+  detection, minimum-test detection, manifest validation, and the
+  `--no-self-test` status.
 
 ## Laws
 
-### `registry-docs` (local, required)
-
-- **Proves:** the registry count, `manual/data/ops.tsv` rows, generated HTML
-  rows, PDF cover/register text, and PDF page count agree. Reuses
-  `tests/registry_docs.rs`; it does not duplicate the registry test logic.
-- **Witness:** `cargo test --test registry_docs`.
-- **Negative control:** `laws/checks/generated_artifacts.py --corrupt` drops one
-  op row from an HTML copy and requires the check to reject it.
-- **Does not prove:** that the PDF was built from this exact HTML at this
-  commit; it proves the committed artifacts agree with the register source.
-- **Boundary:** generated output must be regenerated from the press, never
-  hand-edited.
-
-### `capability-witnesses` (local, required)
-
-- **Proves:** every supported cell in the first capability slice has an
-  executable witness; every refused cell rejects its falsifier; a synthetic
-  supported cell without a witness is a failure; a witness pointed at the wrong
-  op fails.
-- **Witness:** `tests/capability_witness.rs` over
-  `jotnar::capability::slice_cells()`.
-- **Negative control:** the two negative-control tests inside that file.
-- **Does not prove:** the full 126 × kinds × targets matrix. The boundary is
-  `capability::SLICE_BOUNDARY`: T2/vulkan arithmetic, T2 selection ops on
-  interpreter/nonfpu, and F32/F64 for MATMUL/CONV2D/DECONV2D/SOFTMAX/GELU on
-  locally runnable targets. Device-only and deferred cells are `unknown`, not
-  claimed.
-
-### `bounds` (local, required)
-
-- **Proves:** `T2IDX`'s `-1` sentinel through `GATHER` exits nonzero and writes
-  no output instead of reading before the table.
-- **Witness:** `tests/nonfpu_t2.rs::nonfpu_t2_gather_refuses_a_missing_code`.
-- **Negative control:** the same test feeds the missing code; a guard that read
-  before the table would abort it.
-- **Does not prove:** that every emitted index/length op is guarded. This is one
-  guarded read, named explicitly.
-
-### `lane-width` (local, required)
-
-- **Proves:** `CONFIG lane` and `CONFIG f_width` resolve into a lane/width/target
-  record; a target that cannot realize the declared width refuses before
-  emission; a float `exact` lane refuses; a certificate with no lane record is
-  `not_recorded`, not current; a recorded lane is checked against the emitted
-  manifest.
-- **Witness:** `tests/lane_width.rs` and the `toolchain::tests` lane checks.
-- **Negative control:** the mismatch and historical-certificate tests.
-- **Does not prove:** device lane behavior; those are external.
-
-### `generated-artifacts` (local, required)
-
-- **Proves:** the TSV row count, HTML op rows, PDF cover/register markers and
-  page count agree, and `manual/out` is clean (no hand-edited generated output).
-- **Witness:** `laws/checks/generated_artifacts.py`.
-- **Negative control:** `--corrupt` drops an HTML row and requires rejection.
-- **Does not prove:** that the press is deterministic byte-for-byte.
-
-### `postcheck-no-sealed-pass` (future, optional)
-
-- **Status:** `future`, never `pass`.
-- **Why:** the current MCP surface cannot express "a failed postcheck must not
-  leave a sealed pass". This is tied to the MCP resubmission. It is recorded
-  here so the gap is visible, not silently treated as covered.
-
-### `vulkan-parity` (external, optional)
-
-- **Proves:** Vulkan T/T2/F parity on 20 cases.
-- **Witness:** `scripts/parity_vulkan.py --bin target/release/jotnar`.
-- **Availability:** `vulkaninfo` must exist.
-- **Status:** `blocked` unless `--external` is supplied and the device is
-  present. A blocked device law is never a pass.
+| id | required | proves | negative control | boundary |
+| --- | --- | --- | --- | --- |
+| `registry-docs` | yes | registry count, TSV rows, HTML rows, PDF cover/register, page count agree (`tests/registry_docs.rs`) | drop an HTML row and require rejection | does not rebuild the PDF; committed artifacts must agree |
+| `capability-witnesses` | yes | every supported cell runs a bound witness; every refused cell rejects; borrowed/refused/mistyped witnesses are rejected | a borrowed ADD witness for MATMUL and a supported cell citing a refusal must fail | first slice only; Vulkan T2 source lowering is local, device execution is external |
+| `capability-drift` | yes | descriptor T2 claims are a subset of the declared sets; every declared Vulkan T2 op has a cell | a synthetic foreign T2/Vulkan cell must be rejected | declared T2 sets only |
+| `bounds` | yes | `T2IDX -1` through `GATHER` exits nonzero and writes no output | the test feeds the missing code | one guarded read |
+| `lane-width` | yes | lane/width resolve, target mismatch refusal, `rust-step` f32 refusal, T2+F refusal, F32 payload detection | mismatch and `rust-step` controls | locally runnable targets |
+| `lane-certificate` | yes | an implicit-F64 payload seals `acceptance`/`F64`, never `exact`; an f32 run seals `F32` with the F32 boundary (`tests/e2e_certify.rs`) | the implicit-F64 adversarial case itself | one rust target |
+| `lane-toolchain` | yes | lane records are checked against their own manifest; `integer_exact` over an f64 manifest is a mismatch; empty/absent lane is `not_recorded`; no manifest is a mismatch | false-lane and unrecorded-lane tests | manifest checks, not an artifact re-run |
+| `neon-lane` | yes | the f32 NEON lane requires `CONFIG accept f32` and emits a coherent scalar path | NEON without f32 acceptance must refuse | host config gate; device kernels external |
+| `generated-artifacts` | yes | TSV/HTML/PDF counts and markers agree; `manual/out` is not dirty | `--corrupt` drops an HTML row | does not rebuild the PDF |
+| `law-gate-selftest` | yes | the driver rejects zero tests, too few tests, bad manifests, and uncontrolled runs | each probe runs inside the law | tests the driver, not the subjects |
+| `postcheck-no-sealed-pass` | no | not expressible on the current MCP surface | none | `future`, never a pass |
+| `vulkan-parity` | no | Vulkan T/T2/F parity, 20 cases | device-only | external; `blocked` unless `--external` and a device |
 
 ## Adding a law
 
-1. Add an entry to `laws/laws.json` with `id`, `required`, `external`,
-   `witness`, `command`, `falsifier`, and `boundary`.
-2. The falsifier must exit 0 only when the gate rejected a corrupted input.
-3. If the law cannot say no in this environment, mark it `future` or `external`
+1. Add one entry to `laws/laws.json` with `id`, `required`, `external`,
+   `witness`, `command`, `falsifier`, `boundary`, and `min_tests` for a cargo
+   law.
+2. The falsifier must exit 0 only when the gate rejected a corrupted input or a
+   specific rejection test ran.
+3. Add the id to `required_ids` if it is a merge gate.
+4. If the law cannot say no in this environment, mark it `future` or `external`
    and write the boundary. Do not label it a pass.
