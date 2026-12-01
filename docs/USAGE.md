@@ -159,6 +159,29 @@ path byte-for-byte. T2 lowers `MUL`, `SQUARE`, `ADD`, `SUB`, `MATMUL`,
 fixed-point bridge width (default 18); T2 uses 24. See
 [`docs/T2_PHI_FLOAT.md`](T2_PHI_FLOAT.md).
 
+## Explicit lane and float width
+
+`F` does not name a float width by itself. Two opt-in keys make the lane
+explicit:
+
+```text
+CONFIG lane exact|acceptance
+CONFIG f_width 32|64
+```
+
+`lane exact` is emission parity (integer/T2); it refuses an F stream.
+`lane acceptance` is float agreement and needs an F stream. `f_width 32` is
+the same claim as `CONFIG accept f32`; a listing with neither key keeps its
+previous width (f64 on C/Rust/interpreter, f32 on the GPU wires). No default
+was flipped.
+
+A target that cannot realize the declared width refuses in `check`/`verify`
+before emission: C writes `double`, CUDA/HIP/Vulkan are f32, `rust-step` is
+f64, and nonfpu refuses F. Certificates record the resolved lane, width,
+target, and residual classes, and `does_not_prove` is derived from those
+residuals. An old certificate without the lane record is reported
+`not_recorded`, not current.
+
 ## Not ported yet
 
 - `jotnar-main`'s **device** emitter and the CUDA fleet kernel used by the

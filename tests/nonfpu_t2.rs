@@ -817,7 +817,6 @@ fn nonfpu_t2_gather_refuses_a_missing_code() {
     argv.extend(write_planes(dir.path(), "X", &x));
     argv.push(write_i64_input(dir.path(), "CODES", &codes));
     argv.extend(write_planes(dir.path(), "TABLE", &table));
-    let out_s = dir.path().join("OUT_s.bin");
     for comp in ["s", "e", "m", "z"] {
         argv.push(
             dir.path()
@@ -836,7 +835,10 @@ fn nonfpu_t2_gather_refuses_a_missing_code() {
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(
-        !out_s.exists(),
-        "a refused GATHER must not write an output row"
+        !dir.path().join("OUT_s.bin").exists()
+            && !dir.path().join("OUT_e.bin").exists()
+            && !dir.path().join("OUT_m.bin").exists()
+            && !dir.path().join("OUT_z.bin").exists(),
+        "a refused GATHER must not write any plane of an output row"
     );
 }
