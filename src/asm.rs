@@ -1222,6 +1222,11 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
                                 "line {ln}: output name '{o}' uses the reserved '__' prefix for generated temporaries"
                             )));
                         }
+                        if subs.contains_key(o) {
+                            return Err(Error::asm(format!(
+                                "line {ln}: output '{o}' collides with a constant or alias; choose a fresh name"
+                            )));
+                        }
                     }
 
                     // A bare right-hand side is an alias or a constant, not an

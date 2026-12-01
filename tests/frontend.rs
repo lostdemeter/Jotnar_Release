@@ -465,3 +465,19 @@ OUT = CALL f(a)
     let err = asm::assemble(no_config, &opts()).unwrap_err();
     assert!(err.to_string().contains("CONFIG t2"), "{err}");
 }
+
+#[test]
+fn output_cannot_collide_with_an_alias() {
+    let let_alias = "IN A AS F:SEQ\nLET B = A\nB = MUL(A, A)\nOUT = ADD(B, B)\n";
+    let err = asm::assemble(let_alias, &opts()).unwrap_err();
+    let msg = err.to_string();
+    assert!(msg.contains("collides with a constant or alias"), "{msg}");
+
+    let bare_alias = "IN A AS F:SEQ\nB = A\nB = MUL(A, A)\nOUT = ADD(B, B)\n";
+    let err = asm::assemble(bare_alias, &opts()).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("collides with a constant or alias"),
+        "{err}"
+    );
+}
