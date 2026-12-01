@@ -208,6 +208,50 @@ pub fn encode(v: f64, m_bits: i64) -> T2 {
     }
 }
 
+/// Encode `v` at a forced common exponent `e`.
+///
+/// The value must lie in the `(0, 2)` window at that exponent; otherwise the
+/// declared common-exponent range is exceeded and the encode is refused. This
+/// is the boundary half of a common-exponent exact-add path: all operands are
+/// stored at the same `e`, so ADD/SUB is integer mantissa arithmetic.
+pub fn encode_at(v: f64, m_bits: i64, e: i32) -> Result<T2> {
+    if v == 0.0 || !v.is_finite() {
+        return Ok(T2::zero());
+    }
+    if !(0..=65535).contains(&e) {
+        return Err(Error::runtime(format!(
+            "T2 encode_at: exponent {e} is outside 0..=65535"
+        )));
+    }
+    let unit = lattice::PHI.powf((e as i64 - BIAS as i64) as f64 / K as f64);
+    let q = v / unit;
+    let aq = q.abs();
+    if aq <= 0.0 || aq >= 2.0 {
+        return Err(Error::runtime(format!(
+            "T2 encode_at: value {v} is outside the (0,2) window at common_e {e} (declared range exceeded)"
+        )));
+    }
+    let s = if q < 0.0 { -1 } else { 1 };
+    let scale = (1i64 << m_bits) as f64;
+    // Common-exponent range: [0,2), i.e. m in [-2^M, 2^M-1]. The canonical
+    // T2 encoder uses [0.5,2); the wider range is what makes an exact
+    // translation round trip fit at one exponent.
+    let half = 1i64 << m_bits;
+    let mut m = lattice::round_half_even((aq - 1.0) * scale) as i64;
+    if m < -half {
+        m = -half;
+    }
+    if m > half - 1 {
+        m = half - 1;
+    }
+    Ok(T2 {
+        s,
+        e,
+        m: m as i32,
+        z: 0,
+    })
+}
+
 /// Display/scoring boundary: decode T2 to `f64`.
 pub fn decode(t: T2, m_bits: i64) -> f64 {
     if t.is_zero() {
@@ -254,7 +298,9 @@ pub fn from_fixed(q: i64, m0: i64, tabs: &Tables, m_bits: i64) -> T2 {
     let e = (m0 + coarse[idx as usize] + fine[fi as usize]).clamp(0, 65535);
     let base = tabs.base(m0 - e) as i128;
     let scale = 1i128 << m_bits;
-    let half = 1i128 << (m_bits - 1);
+    // Common-exponent range [0,2): m in [-2^M, 2^M-1], not the canonical
+    // [0.5,2) half range. This is the declared dynamic range for the mode.
+    let half = 1i128 << m_bits;
     let m = if base == 0 {
         0
     } else {
@@ -448,6 +494,78 @@ pub fn add_array(a: &Triple, b: &Triple, sub: bool, tabs: &Tables, m_bits: i64) 
         e.push(r.e);
         m.push(r.m);
         z.push(r.z);
+    }
+    from_planes(&a.shape(), s, e, m, z)
+}
+
+/// Exact ADD/SUB at a forced common exponent.
+///
+/// Every nonzero operand must already be encoded at `common_e` (see
+/// [`encode_at`]). The signed mantissas are integers at that exponent, so the
+/// sum/difference is exact. The result is refused if its mantissa falls outside
+/// `[-2^M, 2^M-1]`; that bound is the declared dynamic range (value in `[0,2)`).
+pub fn add_common_array(
+    a: &Triple,
+    b: &Triple,
+    sub: bool,
+    common_e: i32,
+    m_bits: i64,
+) -> Result<Triple> {
+    if a.shape() != b.shape() {
+        return Err(Error::runtime("T2 common ADD shape mismatch"));
+    }
+    let (as_, ae, am, az) = planes(a)?;
+    let (bs, be, bm, bz) = planes(b)?;
+    let n = as_.len();
+    let scale = 1i128 << m_bits;
+    let half = 1i128 << m_bits;
+    let mut s = Vec::with_capacity(n);
+    let mut e = Vec::with_capacity(n);
+    let mut m = Vec::with_capacity(n);
+    let mut z = Vec::with_capacity(n);
+    for i in 0..n {
+        if az[i] == 0 && ae[i] != common_e {
+            return Err(Error::runtime(format!(
+                "T2 common ADD: left operand exponent {} != common_e {common_e}",
+                ae[i]
+            )));
+        }
+        if bz[i] == 0 && be[i] != common_e {
+            return Err(Error::runtime(format!(
+                "T2 common ADD: right operand exponent {} != common_e {common_e}",
+                be[i]
+            )));
+        }
+        let qa = if az[i] != 0 {
+            0i128
+        } else {
+            as_[i] as i128 * (scale + am[i] as i128)
+        };
+        let qb = if bz[i] != 0 {
+            0i128
+        } else {
+            bs[i] as i128 * (scale + bm[i] as i128)
+        };
+        let q = if sub { qa - qb } else { qa + qb };
+        if q == 0 {
+            s.push(1);
+            e.push(BIAS as i32);
+            m.push(0);
+            z.push(1);
+            continue;
+        }
+        let sign = if q > 0 { 1i8 } else { -1 };
+        let mag = q.unsigned_abs();
+        let mm = mag as i128 - scale;
+        if mm < -half || mm > half - 1 {
+            return Err(Error::runtime(format!(
+                "T2 common ADD: result at common_e {common_e} index {i} has m={mm} outside [-{half},{half}) (declared dynamic range exceeded)"
+            )));
+        }
+        s.push(sign);
+        e.push(common_e);
+        m.push(mm as i32);
+        z.push(0);
     }
     from_planes(&a.shape(), s, e, m, z)
 }

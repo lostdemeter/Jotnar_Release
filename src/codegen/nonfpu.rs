@@ -500,6 +500,28 @@ static void nf_t2_add(int8_t sa, int32_t ea, int32_t ma, uint8_t za,
   int64_t acc = sub ? (qa - qb) : (qa + qb);
   nf_t2_from_fixed(acc, m0, os, oe, om, oz);
 }
+static void nf_t2_add_common(int8_t sa, int32_t ea, int32_t ma, uint8_t za,
+                             int8_t sb, int32_t eb, int32_t mb, uint8_t zb, int sub,
+                             int common_e,
+                             int8_t *os, int32_t *oe, int32_t *om, uint8_t *oz) {
+  if (za && zb) { *os = 1; *oe = 32768; *om = 0; *oz = 1; return; }
+  if ((!za && ea != common_e) || (!zb && eb != common_e)) {
+    fprintf(stderr, "T2 common ADD: operand exponent is not common_e %d\n", common_e);
+    exit(2);
+  }
+  __int128 qa = za ? 0 : (__int128)sa * ((__int128)NF_T2_SCALE + ma);
+  __int128 qb = zb ? 0 : (__int128)sb * ((__int128)NF_T2_SCALE + mb);
+  __int128 q = sub ? qa - qb : qa + qb;
+  if (q == 0) { *os = 1; *oe = 32768; *om = 0; *oz = 1; return; }
+  int s = (q > 0) ? 1 : -1;
+  __int128 mag = (q > 0) ? q : -q;
+  __int128 mm = mag - NF_T2_SCALE;
+  if (mm < -(__int128)NF_T2_SCALE || mm > (__int128)NF_T2_SCALE - 1) {
+    fprintf(stderr, "T2 common ADD: result outside common_e %d range\n", common_e);
+    exit(2);
+  }
+  *os = (int8_t)s; *oe = common_e; *om = (int32_t)mm; *oz = 0;
+}
 static void nf_t2_div(int8_t sa, int32_t ea, int32_t ma, uint8_t za,
                       int8_t sb, int32_t eb, int32_t mb, uint8_t zb,
                       int8_t *os, int32_t *oe, int32_t *om, uint8_t *oz) {
@@ -1071,17 +1093,23 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
         "ADD" | "SUB" => {
             let (a, b) = (args[0].as_str(), args[1].as_str());
             let sub = if mn == "SUB" { 1 } else { 0 };
+            let (fn_name, extra) = match ctx.config.get_i64("common_e") {
+                Some(e) => ("nf_t2_add_common", format!(", {e}")),
+                None => ("nf_t2_add", String::new()),
+            };
             Ok((
                 fill(
                     r#"/* {o} = {mn}({a},{b}) T2 aligned add */
 for (int64_t f_i = 0; f_i < {co}; ++f_i)
-  nf_t2_add({as}, {ae}, {am}, {az}, {bs}, {be}, {bm}, {bz}, {sub},
+  {fn_name}({as}, {ae}, {am}, {az}, {bs}, {be}, {bm}, {bz}, {sub}{extra},
             &{o}_s[f_i], &{o}_e[f_i], &{o}_m[f_i], &{o}_z[f_i]);"#,
                     &[
                         ("o", o.into()),
                         ("mn", mn.into()),
                         ("a", a.into()),
                         ("b", b.into()),
+                        ("fn_name", fn_name.into()),
+                        ("extra", extra),
                         ("as", tplane(ctx, a, "s", "f_i")),
                         ("ae", tplane(ctx, a, "e", "f_i")),
                         ("am", tplane(ctx, a, "m", "f_i")),

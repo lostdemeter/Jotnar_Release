@@ -67,6 +67,14 @@ fn run(name: &str, args: &[Arg], config: &Config) -> Result<Vec<Value>> {
         }
     };
     let tabs = tables_for(f);
+    let common_e = config.get_i64("common_e");
+    if let Some(e) = common_e {
+        if !(0..=65535).contains(&e) {
+            return Err(Error::runtime(format!(
+                "CONFIG common_e must be 0..=65535 (got {e})"
+            )));
+        }
+    }
     let one = |v: Triple| Ok(vec![Value::Triple(v)]);
     match name {
         "MUL" => one(phi_core::t2::mul_array(
@@ -78,13 +86,21 @@ fn run(name: &str, args: &[Arg], config: &Config) -> Result<Vec<Value>> {
             let x = triple(args, 0, name)?;
             one(phi_core::t2::mul_array(x, x, m)?)
         }
-        "ADD" | "SUB" => one(phi_core::t2::add_array(
-            triple(args, 0, name)?,
-            triple(args, 1, name)?,
-            name == "SUB",
-            &tabs,
-            m,
-        )?),
+        "ADD" | "SUB" => {
+            let a = triple(args, 0, name)?;
+            let b = triple(args, 1, name)?;
+            if let Some(e) = common_e {
+                one(phi_core::t2::add_common_array(
+                    a,
+                    b,
+                    name == "SUB",
+                    e as i32,
+                    m,
+                )?)
+            } else {
+                one(phi_core::t2::add_array(a, b, name == "SUB", &tabs, m)?)
+            }
+        }
         "DIV" => one(phi_core::t2::div_array(
             triple(args, 0, name)?,
             triple(args, 1, name)?,
