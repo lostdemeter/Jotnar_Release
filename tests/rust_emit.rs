@@ -873,6 +873,75 @@ fn concat3d_hwc_channel_matches() {
 }
 
 #[test]
+fn rust_adam_matches_the_interpreter() {
+    // One optimizer step, straight-line Rust vs the reference interpreter.
+    // B4 was a precision split: f64 in this lane, f32 everywhere else.
+    let listing = "\
+IN P AS F:W
+IN G AS F:W
+IN M AS F:W
+IN V AS F:W
+IN STEP AS F:W
+IN LR AS F:W
+P2, M2, V2 = ADAM(P, G, M, V, STEP, LR, 0.9, 0.999)
+";
+    let f = feeds(&[
+        ("P", fvalue(&[3], &[0.5, -1.25, 2.0])),
+        ("G", fvalue(&[3], &[0.25, -0.5, 0.75])),
+        ("M", fvalue(&[3], &[0.0, 0.0, 0.0])),
+        ("V", fvalue(&[3], &[0.0, 0.0, 0.0])),
+        ("STEP", fvalue(&[3], &[1.0, 1.0, 1.0])),
+        ("LR", fvalue(&[3], &[0.1, 0.1, 0.1])),
+    ]);
+    let expected = jotnar::run_text(listing, &AsmOptions::new("."), &f).expect("interpreter");
+    let opts = CompileOptions {
+        target: Target::Rust,
+        outputs: vec!["P2".into(), "M2".into(), "V2".into()],
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let art = compile_program(listing, &opts, f).expect("compile rust");
+    let dir = tempfile::tempdir().unwrap();
+    let exe = build(&art.source, dir.path(), "adam", Target::Rust).expect("build");
+
+    let mut argv = vec![
+        write_f64(dir.path(), "P.f64", &[0.5, -1.25, 2.0]),
+        write_f64(dir.path(), "G.f64", &[0.25, -0.5, 0.75]),
+        write_f64(dir.path(), "M.f64", &[0.0, 0.0, 0.0]),
+        write_f64(dir.path(), "V.f64", &[0.0, 0.0, 0.0]),
+        write_f64(dir.path(), "STEP.f64", &[1.0, 1.0, 1.0]),
+        write_f64(dir.path(), "LR.f64", &[0.1, 0.1, 0.1]),
+    ];
+    let outs: Vec<String> = ["P2", "M2", "V2"]
+        .iter()
+        .map(|n| {
+            dir.path()
+                .join(format!("{n}.f64"))
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    argv.extend(outs.clone());
+    assert!(Command::new(&exe)
+        .args(&argv)
+        .status()
+        .expect("run")
+        .success());
+
+    for (name, path) in ["P2", "M2", "V2"].iter().zip(&outs) {
+        let got = read_f64(path);
+        let want: Vec<f64> = match expected.get(*name).expect("output") {
+            Value::F64(a) => a.iter().copied().collect(),
+            other => panic!("{name} is not F: {other:?}"),
+        };
+        assert_eq!(
+            got, want,
+            "{name}: emitted Rust disagrees with the interpreter"
+        );
+    }
+}
+
+#[test]
 fn rust_step_table_drives_two_adam_steps() {
     // The table-driven step target: one `Op` per listing instruction, a bounded
     // run loop, and `--drive DIR STEPS LR` for the optimizer state.
