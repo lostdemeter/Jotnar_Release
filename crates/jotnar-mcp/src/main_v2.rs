@@ -492,8 +492,10 @@ fn t_scope(args: &Json) -> Result<Json, String> {
             });
             out["shape"] = json!(shape);
             out["is_reverse"] = json!(v2::is_reverse(shape));
+            out["mcp_variant"] = json!("v2");
+            out["mcp_version"] = json!(SERVER_VERSION);
             out["next"] = json!(if v2::is_reverse(shape) {
-                "call identify, then declare {shape, invariant, claims, identify_sha256}"
+                "call identify, then declare {shape, invariant, claims, identify: <full report>, identify_sha256}"
             } else {
                 "call declare {shape: \"map\", invariant, claims}"
             });
@@ -512,6 +514,8 @@ fn t_scope(args: &Json) -> Result<Json, String> {
                 "boundary": "SCOPE EXIT — THIS IS NOT A JOTNAR TASK",
                 "reason": reason,
                 "purpose": JOTNAR_PURPOSE,
+                "mcp_variant": "v2",
+                "mcp_version": SERVER_VERSION,
                 "rules": [
                     "Do not produce a Jotnar listing for this request.",
                     "Do not describe any result as certified, deterministic, or gated.",
@@ -1505,7 +1509,7 @@ fn tool_defs() -> Json {
         },
         {
             "name": "declare",
-            "description": "v2: state the problem before authoring. Records the shape, the invariant that must survive the map, the claim ids that must pass, and (for a reverse) the identify_sha256 it is based on. Returns a canonical declaration and its SHA-256; certify refuses a run without that hash and refuses a pass that does not match it.",
+            "description": "v2: state the problem before authoring. Records the shape, the invariant that must survive the map, the claim ids that must pass, and (for a reverse) the full identify report and its hash. Returns a canonical declaration and its SHA-256; certify refuses a run without that hash and refuses a pass that does not match it.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1992,7 +1996,12 @@ fn handle(msg: Json) {
                 json!({
                     "protocolVersion": version,
                     "capabilities": {"tools": {"listChanged": false}},
-                    "serverInfo": {"name": SERVER_NAME, "version": SERVER_VERSION},
+                    "serverInfo": {
+                        "name": SERVER_NAME,
+                        "version": SERVER_VERSION,
+                        "variant": "v2",
+                        "implementation": "jotnar-mcp-v2"
+                    },
                     "instructions": INSTRUCTIONS
                 }),
             );
@@ -2212,7 +2221,7 @@ fn main() {
     }
     // Keep stdout clean for the protocol.
     eprintln!(
-        "jotnar-mcp {} (root={}, out={}, published={})",
+        "jotnar-mcp-v2 {} (root={}, out={}, published={})",
         SERVER_VERSION,
         ctx().root.display(),
         ctx().out.display(),

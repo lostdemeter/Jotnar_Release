@@ -31,7 +31,10 @@ RECON CHECK
 - `refused: false`
 - `determined`: all six inputs
 - `free`, `dropped`, `lossy_ops`: empty
-- `analysis_sha256`: `01b4bb67c0fb2e35ec20b35c38510303e09975fcf20f02796e7cade9980e28bd`
+
+Record `analysis_sha256` as the report identity, but do not use a fixed hash as
+the acceptance gate. The acceptance is the determined/free/dropped/lossy
+classification; a harmless report-field change should not fail a correct run.
 
 ## Expected outcomes
 
@@ -42,6 +45,16 @@ RECON CHECK
 
 The failing certificate is a valid result. It must be retained; it is the
 evidence that the gate can reject.
+
+## Lane and rounding disclosure
+
+The pass certificate is exact-lane and `parity.exact: true`, but it is **not**
+a rounding-free evaluation. `SUB` and `ADD` are bridge-quantized ops, so the
+certificate reports `evaluation.rounding: "bridge_quantized"` and names the
+bridge ops. This fixture uses `tau = 1` on every canonical row, so
+`0.5 * (1 - tau)` is exactly zero and the blend collapses to `bg`; that is why
+the pass is byte-exact. Do not generalize the result to an interior `tau`
+payload without re-certifying it.
 
 ## Non-vacuity control
 

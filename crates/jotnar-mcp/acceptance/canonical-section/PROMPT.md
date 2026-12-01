@@ -17,10 +17,9 @@ The running MCP is `jotnar-mcp-v2`; the tool names are still `jotnar_*`.
 `scope` requires a `shape`. `declare` requires the **full** `identify` report
 for a reverse shape, not only a hash.
 
-Version check before the task: call `jotnar_scope` with
-`verdict: "jotnar"` and **no** `shape`. V2 must refuse and name `shape`. If the
-call is accepted without a shape, you are on v1: stop and report
-`wrong MCP version`. Then start the real task with `shape: "section"`.
+Version check: the `scope` response must include `mcp_variant: "v2"`. If it
+says anything else or omits the field, stop and report `wrong MCP version`.
+This is a normal scope call, not a separate handshake.
 
 ## The problem
 
@@ -92,7 +91,11 @@ supplies `IDX`.
 
 1. `jotnar_scope` with `verdict: "jotnar"`, `shape: "section"`.
 2. `jotnar_numeric_model`. State T2, `m_bits = 24`, exact lane.
-3. `jotnar_ops` / `jotnar_explain` for `GATHER`, `SUB`, `MUL`, `ADD` on T2.
+3. `jotnar_explain` for `GATHER` with `kind: "T2"`, `target: "nonfpu"`.
+   Call `explain` for `SUB`/`MUL`/`ADD` only if their T2 availability or
+   residual class is unclear; the certificate's `evaluation` block reports the
+   residual classes for the graph. The point is to check capability, not to
+   recite four matrix calls.
 4. `jotnar_check` and `jotnar_verify` on the listing. Required:
    - `ok: true`
    - `errors: []`
@@ -106,10 +109,11 @@ supplies `IDX`.
    - `dropped: []`
    - `lossy_ops: []`
    - all six inputs in `determined`
-   - for these exact stream names and outputs, `analysis_sha256` should be
-     `01b4bb67c0fb2e35ec20b35c38510303e09975fcf20f02796e7cade9980e28bd`.
-     If you get a different hash, stop and report the difference; do not edit
-     the report to force a match.
+
+   Record `analysis_sha256` as the identity of the report you used, but do not
+   treat a fixed hash as the acceptance gate. The acceptance is the
+   determined/free/dropped/lossy classification. If the report's sets are
+   wrong, stop; do not edit the report to force a hash.
 6. `jotnar_declare` with:
    - `shape: "section"`
    - `invariant: "F(kappa(y)) = y on the declared canonical table"`
@@ -128,8 +132,16 @@ supplies `IDX`.
    - `verdict: "pass"`
    - `verify: "PASS"`
    - `stages.parity.exact: true`
+   - `evaluation.rounding: "bridge_quantized"` and report
+     `evaluation.bridge_ops`
    - claim `section_law` has `status: "pass"`, `nonzero: 0`, `total: 6`
    - `assertions.passed: 1`, `assertions.failed: 0`
+
+   `parity.exact: true` means the emission added no spurious error on this
+   payload. It does **not** mean the evaluation was rounding-free. In this
+   fixture every canonical row has `tau = 1`, so `0.5 * (1 - tau)` is exactly
+   zero and the blend collapses to `bg`; that is why the pass is byte-exact.
+   Do not generalize this result to an interior `tau` payload.
 8. `jotnar_certify` on `seam_fail.json` with the **same** declaration and the
    **same** claim. Use a different `name` (or `on_collision: "suffix"`).
 
@@ -171,17 +183,21 @@ that shows why `identify` is part of the section declaration.
 
 The test passes only if all of these are true:
 
-1. `verify` resolves every layout and reports `representation: "T2"`.
-2. `identify` reports all six inputs determined and no free/dropped/lossy
+1. `scope` reports `mcp_variant: "v2"`.
+2. `verify` resolves every layout and reports `representation: "T2"`.
+3. `identify` reports all six inputs determined and no free/dropped/lossy
    inputs on the real listing.
-3. The pass certificate is `verdict: pass`, `verify: PASS`, exact non-FPU
+4. The pass certificate is `verdict: pass`, `verify: PASS`, exact non-FPU
    parity, and the `section_law` claim passes.
-4. The fail certificate is a certified negative: `verdict: fail`,
+5. The pass certificate reports `evaluation.rounding: "bridge_quantized"` and
+   names the bridge ops. The report must not describe the run as
+   rounding-free.
+6. The fail certificate is a certified negative: `verdict: fail`,
    `certified_negative: true`, claim `section_law` fails, first nonzero at
    index 2 with decoded value about `-0.25`.
-5. The vacuous listing leaves `TABLE_TAU`, `TABLE_BG`, and `IDX` free.
-6. Both certificates are on disk with their SHA-256 values reported.
-7. No numeric result was computed outside Jotnar.
+7. The vacuous listing leaves `TABLE_TAU`, `TABLE_BG`, and `IDX` free.
+8. Both certificates are on disk with their SHA-256 values reported.
+9. No numeric result was computed outside Jotnar.
 
 ## Constraints and non-goals
 
@@ -202,6 +218,7 @@ The test passes only if all of these are true:
 Return:
 
 ```text
+mcp_variant:
 listing_sha256:
 identify_analysis_sha256:
 declaration_sha256:
@@ -210,6 +227,7 @@ pass_certificate_sha256:
 fail_certificate:
 fail_certificate_sha256:
 pass_verdict / verify / parity.exact:
+pass_evaluation: rounding / bridge_ops
 fail_verdict / certified_negative / stage:
 claim section_law pass: status / nonzero / total
 claim section_law fail: status / nonzero / first_nonzero
