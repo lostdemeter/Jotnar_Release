@@ -219,6 +219,37 @@ fn resolve_alias(
     }
 }
 
+fn is_reserved_name(name: &str) -> bool {
+    name.starts_with("__")
+}
+
+/// Sugar names are textual. Reusing a declared stream or an earlier alias
+/// would silently replace it in every later expression, so refuse instead.
+fn ensure_sugar_name(
+    name: &str,
+    defined: &std::collections::HashSet<String>,
+    subs: &HashMap<String, String>,
+    line: &str,
+    what: &str,
+) -> Result<()> {
+    if is_reserved_name(name) {
+        return Err(Error::asm(format!(
+            "line {line}: {what} name '{name}' uses the reserved '__' prefix for generated temporaries"
+        )));
+    }
+    if defined.contains(name) {
+        return Err(Error::asm(format!(
+            "line {line}: {what} '{name}' rebinds a declared stream; choose a fresh name"
+        )));
+    }
+    if subs.contains_key(name) {
+        return Err(Error::asm(format!(
+            "line {line}: {what} '{name}' is already a constant or alias; choose a fresh name"
+        )));
+    }
+    Ok(())
+}
+
 /// Expand a nested call into a synthetic temporary and return its name.
 /// Evaluation order is innermost first, so the instruction list reads like
 /// the expression.
@@ -1075,6 +1106,16 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
                     }
                 });
                 for nm in names {
+                    if is_reserved_name(&nm) {
+                        return Err(Error::asm(format!(
+                            "line {ln}: IN name '{nm}' uses the reserved '__' prefix for generated temporaries"
+                        )));
+                    }
+                    if subs.contains_key(&nm) {
+                        return Err(Error::asm(format!(
+                            "line {ln}: IN '{nm}' collides with a previous constant or alias"
+                        )));
+                    }
                     if inputs.iter().any(|d| d.name == nm) {
                         return Err(Error::asm(format!("line {ln}: duplicate IN {nm}")));
                     }
@@ -1099,6 +1140,7 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
                         "line {ln}: {head} name '{name}' is not an identifier"
                     )));
                 }
+                ensure_sugar_name(name, &defined, &subs, &ln, &head)?;
                 if head == "CONST" {
                     if !is_literal(value) {
                         return Err(Error::asm(format!(
@@ -1179,6 +1221,7 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
                                     "line {ln}: an alias binds exactly one name"
                                 )));
                             }
+                            ensure_sugar_name(&outs[0], &defined, &subs, &ln, "alias")?;
                             subs.insert(outs[0].clone(), resolved);
                             continue;
                         }

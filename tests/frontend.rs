@@ -405,3 +405,32 @@ fn out_declaration_names_the_implicit_output_rule() {
     assert!(msg.contains("left of '='"), "{msg}");
     assert!(msg.contains("IN NAME AS KIND:GEOM"), "{msg}");
 }
+
+#[test]
+fn alias_cannot_rebind_a_declared_input() {
+    let text = "IN A AS F:SEQ\nIN B AS F:SEQ\nLET A = B\nOUT = ADD(A, B)\n";
+    let err = asm::assemble(text, &opts()).unwrap_err();
+    let msg = err.to_string();
+    assert!(msg.contains("rebinds a declared stream"), "{msg}");
+    assert!(msg.contains("LET 'A'"), "{msg}");
+}
+
+#[test]
+fn constant_cannot_collide_with_an_input_or_alias() {
+    let err = asm::assemble(
+        "IN A AS F:SEQ\nCONST A = 1.0\nOUT = ADD(A, A)\n",
+        &opts(),
+    )
+    .unwrap_err();
+    assert!(err.to_string().contains("rebinds a declared stream"), "{err}");
+
+    let err = asm::assemble(
+        "CONST A = 1.0\nIN A AS F:SEQ\nOUT = ADD(A, A)\n",
+        &opts(),
+    )
+    .unwrap_err();
+    assert!(
+        err.to_string().contains("collides with a previous constant"),
+        "{err}"
+    );
+}
