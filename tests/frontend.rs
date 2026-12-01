@@ -417,32 +417,28 @@ fn alias_cannot_rebind_a_declared_input() {
 
 #[test]
 fn constant_cannot_collide_with_an_input_or_alias() {
-    let err = asm::assemble(
-        "IN A AS F:SEQ\nCONST A = 1.0\nOUT = ADD(A, A)\n",
-        &opts(),
-    )
-    .unwrap_err();
-    assert!(err.to_string().contains("rebinds a declared stream"), "{err}");
-
-    let err = asm::assemble(
-        "CONST A = 1.0\nIN A AS F:SEQ\nOUT = ADD(A, A)\n",
-        &opts(),
-    )
-    .unwrap_err();
+    let err =
+        asm::assemble("IN A AS F:SEQ\nCONST A = 1.0\nOUT = ADD(A, A)\n", &opts()).unwrap_err();
     assert!(
-        err.to_string().contains("collides with a previous constant"),
+        err.to_string().contains("rebinds a declared stream"),
+        "{err}"
+    );
+
+    let err =
+        asm::assemble("CONST A = 1.0\nIN A AS F:SEQ\nOUT = ADD(A, A)\n", &opts()).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("collides with a previous constant"),
         "{err}"
     );
 }
 
 #[test]
 fn reserved_generated_names_are_refused() {
-    let err = asm::assemble("IN __expr1 AS F:SEQ\nOUT = RELU(__expr1)\n", &opts())
-        .unwrap_err();
+    let err = asm::assemble("IN __expr1 AS F:SEQ\nOUT = RELU(__expr1)\n", &opts()).unwrap_err();
     assert!(err.to_string().contains("reserved '__'"), "{err}");
 
-    let err = asm::assemble("IN A AS F:SEQ\n__expr1 = ADD(A, A)\n", &opts())
-        .unwrap_err();
+    let err = asm::assemble("IN A AS F:SEQ\n__expr1 = ADD(A, A)\n", &opts()).unwrap_err();
     assert!(err.to_string().contains("reserved '__'"), "{err}");
 }
 
