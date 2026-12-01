@@ -768,32 +768,20 @@ fn concat_geom(
     axis: i64,
     op: &str,
 ) -> Result<(i64, i64, i64, i64, i64)> {
-    match (ash.len(), bsh.len(), axis) {
-        (2, 2, 0) | (2, 2, 1) => Ok((
-            vsize(ash[0], op)?,
-            vsize(ash[1], op)?,
-            vsize(bsh[0], op)?,
-            vsize(bsh[1], op)?,
-            axis,
-        )),
-        (3, 3, 2) => {
-            if ash[0] != bsh[0] || ash[1] != bsh[1] {
-                return Err(Error::unimplemented(format!(
-                    "RustStep: {op} HWC needs equal H,W: {ash:?} vs {bsh:?}"
-                )));
-            }
-            Ok((
-                vsize(ash[0] * ash[1], op)?,
-                vsize(ash[2], op)?,
-                vsize(bsh[0] * bsh[1], op)?,
-                vsize(bsh[2], op)?,
-                1,
-            ))
-        }
-        _ => Err(Error::unimplemented(format!(
-            "RustStep: {op} needs 2D axis0/1 or 3D HWC axis2 (got {ash:?}, {bsh:?}, axis {axis})"
-        ))),
+    if axis < 0 {
+        return Err(Error::unimplemented(format!(
+            "RustStep: {op} negative axis {axis}"
+        )));
     }
+    let (outer, la, lb) = crate::ops::concat_plan(ash, bsh, axis as usize)
+        .map_err(|e| Error::unimplemented(format!("RustStep: {op}: {e}")))?;
+    Ok((
+        vsize(outer, op)?,
+        vsize(la, op)?,
+        vsize(outer, op)?,
+        vsize(lb, op)?,
+        1,
+    ))
 }
 
 fn canonical(mn: &str) -> &'static str {

@@ -532,22 +532,16 @@ pub fn emit_train(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<St
             "CONCAT" => {
                 let ash = shape(&streams, &a)?;
                 let bsh = shape(&streams, &b)?;
-                let axis = lit(&ins.args, 2, "CONCAT")?;
-                let (ra, ca) = if ash.len() == 1 {
-                    (1, ash[0])
-                } else {
-                    (ash[0], ash[1])
-                };
-                let (rb, cb) = if bsh.len() == 1 {
-                    (1, bsh[0])
-                } else {
-                    (bsh[0], bsh[1])
-                };
+                let axis: usize = lit(&ins.args, 2, "CONCAT")?
+                    .parse()
+                    .map_err(|_| Error::unimplemented("train: CONCAT axis"))?;
+                let (outer, la, lb) = crate::ops::concat_plan(&ash, &bsh, axis)
+                    .map_err(|e| Error::unimplemented(format!("train: CONCAT: {e}")))?;
                 fwd.push(format!(
-                    "    let {out} = cat2(&{a}, &{b}, {ra}, {ca}, {rb}, {cb}, {axis});"
+                    "    let {out} = cat2(&{a}, &{b}, {outer}, {la}, {outer}, {lb}, 1);"
                 ));
                 bwd.push(format!(
-                    "    {{ let (da, db) = cat_bwd(&d_{out}, {ra}, {ca}, {rb}, {cb}, {axis}); add_into(&mut d_{a}, &da); add_into(&mut d_{b}, &db); }}"
+                    "    {{ let (da, db) = cat_bwd(&d_{out}, {outer}, {la}, {outer}, {lb}, 1); add_into(&mut d_{a}, &da); add_into(&mut d_{b}, &db); }}"
                 ));
             }
             "SLICE" => {

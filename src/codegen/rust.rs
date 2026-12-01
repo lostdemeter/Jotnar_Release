@@ -1904,28 +1904,27 @@ fn pattern_rust(
         }
         "CONCAT_BWD" => {
             let (a, b, d) = (args[0].as_str(), args[1].as_str(), args[2].as_str());
-            let axis: i64 = args[3]
+            let axis: usize = args[3]
                 .parse()
                 .map_err(|_| Error::unimplemented("Rust backend: CONCAT_BWD axis"))?;
-            let ash = get(a)?.shape.clone();
-            let bsh = get(b)?.shape.clone();
-            let (ra, ca) = if ash.len() == 1 {
-                (Some(1), ash[0])
-            } else {
-                (ash[0], ash[1])
-            };
-            let (rb, cb) = if bsh.len() == 1 {
-                (Some(1), bsh[0])
-            } else {
-                (bsh[0], bsh[1])
-            };
-            let (Some(ra), Some(ca), Some(rb), Some(cb)) = (ra, ca, rb, cb) else {
-                return Err(Error::unimplemented(
-                    "Rust backend: dynamic dim in CONCAT_BWD",
-                ));
-            };
+            let ash: Vec<usize> = get(a)?
+                .shape
+                .iter()
+                .map(|d| {
+                    d.ok_or_else(|| Error::unimplemented("Rust backend: dynamic dim in CONCAT_BWD"))
+                })
+                .collect::<Result<_>>()?;
+            let bsh: Vec<usize> = get(b)?
+                .shape
+                .iter()
+                .map(|d| {
+                    d.ok_or_else(|| Error::unimplemented("Rust backend: dynamic dim in CONCAT_BWD"))
+                })
+                .collect::<Result<_>>()?;
+            let (outer, la, lb) = crate::ops::concat_plan(&ash, &bsh, axis)
+                .map_err(|e| Error::unimplemented(format!("Rust backend: CONCAT_BWD: {e}")))?;
             let (o0, o1) = (outs[0].as_str(), outs[1].as_str());
-            Ok(format!("let (da, db) = cat_bwd(&{d}, {ra}, {ca}, {rb}, {cb}, {axis}); {o0} = da; {o1} = db;"))
+            Ok(format!("let (da, db) = cat_bwd(&{d}, {outer}, {la}, {outer}, {lb}, 1); {o0} = da; {o1} = db;"))
         }
         "SLICE_BWD" => {
             let (x, d) = (args[0].as_str(), args[1].as_str());

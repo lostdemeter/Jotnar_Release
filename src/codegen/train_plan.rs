@@ -273,22 +273,14 @@ fn build_tape(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<Tape> 
                 let ash = shape(&streams, &an)?;
                 let bsh = shape(&streams, &bn)?;
                 let axis = lit_i64(&ins.args, 2, "CONCAT")?;
-                let (ra, ca) = if ash.len() == 1 {
-                    (1, ash[0])
-                } else {
-                    (ash[0], ash[1])
-                };
-                let (rb, cb) = if bsh.len() == 1 {
-                    (1, bsh[0])
-                } else {
-                    (bsh[0], bsh[1])
-                };
+                let (outer, la, lb) = crate::ops::concat_plan(&ash, &bsh, axis as usize)
+                    .map_err(|e| Error::unimplemented(format!("train-plan: CONCAT: {e}")))?;
                 (
                     Kind::Concat,
                     0,
-                    parr(&[ra as i64, ca as i64, rb as i64, cb as i64, axis]),
-                    format!("        s[{o}] = cat2(&s[{a}], &s[{b}], {ra}, {ca}, {rb}, {cb}, {axis});"),
-                    format!("        {{ let dout = g[{o}].clone(); let (da, db) = cat_bwd(&dout, {ra}, {ca}, {rb}, {cb}, {axis}); add_into(&mut g[{a}], &da); add_into(&mut g[{b}], &db); }}"),
+                    parr(&[outer as i64, la as i64, outer as i64, lb as i64, 1]),
+                    format!("        s[{o}] = cat2(&s[{a}], &s[{b}], {outer}, {la}, {outer}, {lb}, 1);"),
+                    format!("        {{ let dout = g[{o}].clone(); let (da, db) = cat_bwd(&dout, {outer}, {la}, {outer}, {lb}, 1); add_into(&mut g[{a}], &da); add_into(&mut g[{b}], &db); }}"),
                 )
             }
             "SLICE" => {

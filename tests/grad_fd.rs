@@ -230,23 +230,16 @@ fn hwc_concat_feeds() -> BTreeMap<String, Value> {
     let mut m = BTreeMap::new();
     m.insert(
         "A".into(),
-        f(
-            &[2, 2, 2],
-            &[0.5, -1.0, 0.25, 1.5, -0.5, 0.75, 1.0, -0.25],
-        ),
+        f(&[2, 2, 2], &[0.5, -1.0, 0.25, 1.5, -0.5, 0.75, 1.0, -0.25]),
     );
     m.insert(
         "B".into(),
-        f(
-            &[2, 2, 2],
-            &[0.2, -0.4, 0.6, 0.8, -0.6, 0.3, 1.1, -0.9],
-        ),
+        f(&[2, 2, 2], &[0.2, -0.4, 0.6, 0.8, -0.6, 0.3, 1.1, -0.9]),
     );
     m
 }
 
 #[test]
-#[ignore = "blocked: HWC CONCAT backward splits W instead of C"]
 fn hwc_concat_gradients_match_central_differences() {
     let feeds = hwc_concat_feeds();
     for name in ["A", "B"] {
@@ -266,14 +259,15 @@ fn transpose3_feeds() -> BTreeMap<String, Value> {
         "X".into(),
         f(
             &[2, 3, 2],
-            &[0.5, -1.0, 0.25, 1.5, -0.5, 0.75, 1.0, -0.25, 0.2, -0.4, 0.6, 0.8],
+            &[
+                0.5, -1.0, 0.25, 1.5, -0.5, 0.75, 1.0, -0.25, 0.2, -0.4, 0.6, 0.8,
+            ],
         ),
     );
     m
 }
 
 #[test]
-#[ignore = "blocked: TRANSPOSE VJP reverses all axes instead of the last two"]
 fn transpose_rank3_gradients_match_central_differences() {
     let feeds = transpose3_feeds();
     check(TRANSPOSE3, &feeds, "X", 1e-6);

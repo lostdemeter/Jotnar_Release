@@ -824,6 +824,30 @@ pub fn arg_f_array(args: &[Arg], i: usize, op: &str) -> Result<ArrayD<f64>> {
     v.as_f64(op)
 }
 
+/// Geometry of `CONCAT`: `outer` contiguous rows, each holding `la` elements of
+/// A followed by `lb` of B. This is the one definition the interpreter, the
+/// `CONCAT_BWD` op, and every emitted trainer use.
+///
+/// It covers 1D axis 0, 2D axis 0/1, and 3D HWC axis 2; 3D HWC flattens to
+/// `(H*W, C)`, which is the row form. Anything else is refused.
+pub fn concat_plan(ash: &[usize], bsh: &[usize], axis: usize) -> Result<(usize, usize, usize)> {
+    if ash.len() != bsh.len() {
+        return Err(Error::runtime(format!(
+            "CONCAT: rank mismatch {ash:?} vs {bsh:?}"
+        )));
+    }
+    match (ash.len(), axis) {
+        (1, 0) => Ok((1, ash[0], bsh[0])),
+        (2, 0) if ash[1] == bsh[1] => Ok((1, ash[0] * ash[1], bsh[0] * bsh[1])),
+        (2, 1) if ash[0] == bsh[0] => Ok((ash[0], ash[1], bsh[1])),
+        (3, 2) if ash[0] == bsh[0] && ash[1] == bsh[1] => Ok((ash[0] * ash[1], ash[2], bsh[2])),
+        _ => Err(Error::runtime(format!(
+            "CONCAT: unsupported geometry {ash:?} + {bsh:?} on axis {axis}; \
+             supported: 1D axis 0, 2D axis 0/1, 3D HWC axis 2"
+        ))),
+    }
+}
+
 pub fn arg_i64_array(args: &[Arg], i: usize, op: &str) -> Result<ArrayD<i64>> {
     args.get(i)
         .ok_or_else(|| Error::runtime(format!("{op}: missing argument {i}")))?

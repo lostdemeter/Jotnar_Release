@@ -279,24 +279,30 @@ pub(crate) fn vjp(
                 .get(2)
                 .and_then(|a| a.parse().ok())
                 .ok_or_else(|| Error::runtime("grad: CONCAT needs a literal axis"))?;
-            let a = &x[0];
-            if a.ndim() == 1 {
-                let na = a.len();
-                let da = dout.slice(ndarray::s![..na]).to_owned().into_dyn();
-                let db = dout.slice(ndarray::s![na..]).to_owned().into_dyn();
-                return Ok(vec![d(da), d(db)]);
+            let (a, b) = (&x[0], &x[1]);
+            let (outer, la, lb) = crate::ops::concat_plan(a.shape(), b.shape(), axis)?;
+            let row = la + lb;
+            let flat: Vec<f64> = dout.iter().copied().collect();
+            if flat.len() != outer * row {
+                return Err(Error::runtime(format!(
+                    "grad: CONCAT output has {} elements, expected {}",
+                    flat.len(),
+                    outer * row
+                )));
             }
-            if axis == 0 {
-                let ra = a.shape()[0];
-                let da = dout.slice(ndarray::s![..ra, ..]).to_owned().into_dyn();
-                let db = dout.slice(ndarray::s![ra.., ..]).to_owned().into_dyn();
-                Ok(vec![d(da), d(db)])
-            } else {
-                let ca = a.shape()[1];
-                let da = dout.slice(ndarray::s![.., ..ca]).to_owned().into_dyn();
-                let db = dout.slice(ndarray::s![.., ca..]).to_owned().into_dyn();
-                Ok(vec![d(da), d(db)])
+            let mut da = Vec::with_capacity(outer * la);
+            let mut db = Vec::with_capacity(outer * lb);
+            for o in 0..outer {
+                let base = o * row;
+                da.extend_from_slice(&flat[base..base + la]);
+                db.extend_from_slice(&flat[base + la..base + row]);
             }
+            let mk = |shape: &[usize], data: Vec<f64>| -> Result<Option<ArrayD<f64>>> {
+                ArrayD::from_shape_vec(IxDyn(shape), data)
+                    .map(d)
+                    .map_err(|e| Error::runtime(format!("grad: CONCAT: {e}")))
+            };
+            Ok(vec![mk(a.shape(), da)?, mk(b.shape(), db)?])
         }
         "SLICE" => {
             let axis: usize = operands
