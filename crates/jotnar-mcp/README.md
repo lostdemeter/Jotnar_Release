@@ -45,20 +45,15 @@ Environment:
 }
 ```
 
-## Install the agent mode
+## Agent mode
 
-`agent/` carries the skill, the two agent definitions, and the `/jotnar` and
-`/outside` commands. Copy them into the project you want the agent to work in:
+The server sends its doctrine to the client in the MCP `instructions` field.
+Those instructions are the behavioural contract: the two lanes,
+declare-the-fiber, claims-as-gates, and publish-as-the-only-seam.
 
-```sh
-mkdir -p .opencode
-cp -r crates/jotnar-mcp/agent/skills   .opencode/
-cp -r crates/jotnar-mcp/agent/agents   .opencode/
-cp -r crates/jotnar-mcp/agent/commands .opencode/
-```
-
-Then `/jotnar <task>` enters the certified mode and `/outside <task>` leaves it.
-See `agent/README.md`.
+A project-local skill/agents/commands set is maintained separately in the MCP
+workspace and is not vendored in this crate. Keeping it out of the language
+repository avoids a second, drifting copy of the agent contract.
 
 ## Tools
 
