@@ -898,6 +898,42 @@ mod tests {
     }
 
     #[test]
+    fn descriptor_and_declared_t2_sets_do_not_drift() {
+        use jotnar::capability::{slice_cells, Kind, Status};
+        // Everything the descriptor claims on a T2 target must be in the
+        // declared set for that target, and every declared Vulkan T2 op must
+        // have a descriptor cell. This is the tie between the witnessed slice
+        // and the hand sets; the deferred rest is not asserted as covered.
+        for op in T2_VULKAN {
+            let hit = slice_cells()
+                .into_iter()
+                .find(|c| c.op == *op && c.kind == Kind::T2 && c.target == "vulkan");
+            assert!(
+                matches!(hit.map(|c| c.status), Some(Status::Supported)),
+                "{op} is in T2_VULKAN but has no supported descriptor cell"
+            );
+        }
+        for c in slice_cells() {
+            if c.kind != Kind::T2 || c.status != Status::Supported {
+                continue;
+            }
+            let declared = match c.target {
+                "interpreter" => T2_INTERPRETER,
+                "nonfpu" => T2_NONFPU,
+                "vulkan" => T2_VULKAN,
+                _ => continue,
+            };
+            assert!(
+                declared.contains(&c.op),
+                "descriptor claims {}/{} on {} but the declared set does not include it",
+                c.op,
+                c.kind.as_str(),
+                c.target
+            );
+        }
+    }
+
+    #[test]
     fn t2_config_detection() {
         assert!(has_t2_config("CONFIG t2 24\nIN A AS T:HW\n"));
         assert!(!has_t2_config("CONFIG bridge_f 24\nIN A AS T:HW\n"));
