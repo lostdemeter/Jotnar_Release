@@ -1,5 +1,9 @@
 # Video wall
 
+> **Status: experimental.** The wall gates last passed on the live fleet on
+> 2026-11-22 and were not re-run when this branch was integrated. Treat the SLO
+> and exactness numbers below as historical evidence, not a per-host claim.
+
 The first streaming vertical: a 640x360 source is split into four 320x180
 quadrants with a one-pixel halo, each quadrant is upscaled 2x on the GPU fleet,
 and the four 640x360 results are composited into a 1280x720 wall at 15 fps.

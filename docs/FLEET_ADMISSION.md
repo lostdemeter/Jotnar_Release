@@ -1,6 +1,9 @@
 # Fleet admission: telemetry, leases, priority, and the interactive SLO
 
-**Status:** implemented and gated on the live CUDA/HIP fleet
+**Status:** experimental (phase 2) — the device gates last passed on the live
+CUDA/HIP fleet on 2026-11-22 and were not re-run when this branch was
+integrated. Treat the SLO and exactness numbers below as historical evidence,
+not a per-host claim.
 **Scope:** controller-side planning above the executors; executors only report
 
 The workload controller is now a **fleet controller** for batch and interactive

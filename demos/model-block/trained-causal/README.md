@@ -1,5 +1,8 @@
 # Causal tiny checkpoint
 
+> **Status: experimental.** The KV, lease, and serving gates last passed on the
+> live fleet on 2026-11-22 and were not re-run when this branch was integrated.
+
 This is the same 2-block, 4-head, 64-wide byte model as
 [`../trained`](../trained), retrained with a **causal attention mask** so a
 prefix KV cache is exact.
