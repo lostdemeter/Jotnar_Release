@@ -1460,7 +1460,18 @@ fn t_certify(args: &Json) -> Result<Json, String> {
     if out.get("ok").and_then(|v| v.as_bool()) == Some(false) {
         return Ok(out);
     }
-    v2::postcheck_certify(&decl, &out)?;
+    // A declared claim that fails is a certified negative, not a transport
+    // error. Keep the certificate and the claim row; report that the
+    // declaration was not satisfied through `ok: false` and `stage`.
+    if let Err(e) = v2::postcheck_certify(&decl, &out) {
+        out["ok"] = json!(false);
+        out["stage"] = json!("declaration");
+        out["declaration_error"] = json!(e);
+        out["declaration_sha256"] = json!(v2::declaration_hash(&decl));
+        out["shape"] = decl["shape"].clone();
+        out["declaration"] = decl.clone();
+        return Ok(out);
+    }
     out["declaration_sha256"] = json!(v2::declaration_hash(&decl));
     out["shape"] = decl["shape"].clone();
     out["declaration"] = decl.clone();
@@ -1501,7 +1512,9 @@ fn tool_defs() -> Json {
                     "shape": {"type": "string", "enum": ["map", "section", "retraction", "inference"]},
                     "invariant": {"type": "string", "description": "The property that must survive the map, in one sentence."},
                     "claims": {"type": "array", "items": {"type": "string"}, "description": "Claim ids that must pass; certify may not add others."},
+                    "identify": {"type": "object", "description": "The full report returned by `identify`. Required for section/retraction/inference; a hash alone is not a fiber declaration."},
                     "identify_sha256": {"type": "string", "description": "Required for section/retraction/inference: the hash returned by identify."},
+                    "assumptions": {"type": "array", "items": {"type": "string"}, "description": "For inference: one assumption per free input, binding each free input to a prior."},
                     "bounds": {"type": "object", "description": "For assert_max_abs claims: {claim_id: {bound, source}}. The bound must be chosen before the run."}
                 },
                 "required": ["shape", "invariant"],
