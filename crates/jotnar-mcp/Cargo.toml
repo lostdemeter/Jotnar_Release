@@ -9,6 +9,13 @@ description = "MCP server: the only output channel for the Jotnar agent"
 name = "jotnar-mcp"
 path = "src/main.rs"
 
+# v2 protocol binary. v1 (`jotnar-mcp`) is unchanged; v2 adds shape intake,
+# declaration reconciliation, and stricter certify rules on top of the same
+# engine modules.
+[[bin]]
+name = "jotnar-mcp-v2"
+path = "src/main_v2.rs"
+
 [dependencies]
 jotnar = { path = "../.." }
 jotnar-lab = { path = "../jotnar-lab" }
