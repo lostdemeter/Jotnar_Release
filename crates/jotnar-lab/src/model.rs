@@ -152,6 +152,24 @@ pub struct Provenance {
     pub environment: BTreeMap<String, String>,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct LaneRecord {
+    /// "exact" or "acceptance".
+    pub lane: String,
+    /// "F32", "F64", "T2", or "integer_exact" (with m_bits when T2).
+    pub width: String,
+    pub target: String,
+    #[serde(default)]
+    pub m_bits: Option<i64>,
+    /// Residual classes the lane/target can introduce.
+    #[serde(default)]
+    pub residuals: Vec<String>,
+    #[serde(default)]
+    pub bridge_op_count: usize,
+    #[serde(default)]
+    pub note: String,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Certificate {
     pub schema: String,
@@ -166,6 +184,10 @@ pub struct Certificate {
     pub witness: Witness,
     pub proof: Proof,
     pub derivation: Derivation,
+    /// The lane/width/target this run actually used. Absent on certificates
+    /// produced before lane recording; those are historical, not current.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lane: Option<LaneRecord>,
     pub assumptions: Vec<String>,
     pub unknowns: Vec<String>,
     pub proves: Vec<String>,
@@ -217,6 +239,30 @@ impl Certificate {
         }
         if self.does_not_prove.is_empty() {
             e.push("does_not_prove is required (an empty list is an overclaim)".into());
+        }
+        if let Some(l) = &self.lane {
+            if !matches!(l.lane.as_str(), "exact" | "acceptance") {
+                e.push(format!(
+                    "lane.lane must be exact or acceptance (got {:?})",
+                    l.lane
+                ));
+            }
+            if l.width.trim().is_empty() {
+                e.push("lane.width is required (F32/F64/T2/integer_exact)".into());
+            }
+            if l.target.trim().is_empty() {
+                e.push("lane.target is required".into());
+            }
+            if l.residuals.is_empty() {
+                e.push("lane.residuals is required; does_not_prove is derived from it".into());
+            }
+            if l.lane == "exact"
+                && l.residuals
+                    .iter()
+                    .any(|r| r == "f32_rounding" || r == "f64_rounding")
+            {
+                e.push("an exact-lane certificate must not carry a float rounding residual".into());
+            }
         }
         if self.assumptions.is_empty() {
             e.push("assumptions must declare at least one assumption".into());

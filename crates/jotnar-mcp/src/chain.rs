@@ -1015,6 +1015,7 @@ pub fn certify_chain(args: &Json) -> Result<Json, String> {
                 rows.len()
             ),
         },
+        lane: None,
         assumptions: vec![
             "the child listings and payloads are the cited artifacts".into(),
             "the reference interpreter is the executor for every link".into(),

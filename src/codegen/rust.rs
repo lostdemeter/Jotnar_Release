@@ -494,6 +494,15 @@ pub fn compile_rust(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
         }
     }
     let mut bound = asm::assemble(text, &opts.asm)?;
+    // Make an explicit `CONFIG f_width 32` reach the existing `accept` knob the
+    // emitter reads, and refuse an impossible lane before any code is written.
+    crate::lane::normalize(&mut bound.config)?;
+    let _lane_spec = crate::lane::resolve(
+        &bound.config,
+        false,
+        crate::lane::has_float(&bound, Some(&sample)),
+        "rust",
+    )?;
     let source_inputs: Vec<String> = bound.inputs.iter().map(|d| d.name.clone()).collect();
     let source_outputs = opts.outputs.clone();
     let mut sample = sample;

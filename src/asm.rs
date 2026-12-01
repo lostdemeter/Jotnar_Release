@@ -1553,6 +1553,9 @@ pub struct DefIface {
 /// Replay layout unification over declared layouts only.
 pub fn verify(text: &str, opts: &AsmOptions) -> Result<VerifyReport> {
     let bound = assemble(text, opts)?;
+    // Value-level lane/width checks that need no target. Target realizability
+    // is checked by the caller that knows the target (MCP preflight / codegen).
+    crate::lane::validate_config(&bound.config)?;
     let mut layouts: HashMap<String, String> = bound
         .inputs
         .iter()

@@ -905,6 +905,7 @@ pub fn certify_artifact(args: &Json) -> Result<Json, String> {
                 "run artifact -> compare with the reference -> agreement gate".into()
             },
         },
+        lane: None,
         assumptions: vec![
             "the artifact is the one described by the manifest".into(),
             if exact {

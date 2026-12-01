@@ -97,9 +97,16 @@ fn encode_single(v: &Value) -> Option<Vec<u8>> {
 /// The wire a target actually reads/writes. CUDA/HIP/Vulkan store float
 /// streams as f32 even when the interpreter reference is f64. The ASCII
 /// backends keep the declared width.
-fn target_wire(target: Target, w: Wire) -> Wire {
+fn target_wire(target: Target, w: Wire, f32_lane: bool) -> Wire {
     match target {
         Target::Cuda | Target::Hip | Target::Vulkan => match w {
+            Wire::F64 | Wire::F32 => Wire::F32,
+            other => other,
+        },
+        // `CONFIG accept f32` / `CONFIG f_width 32` narrows the scalar Rust
+        // wire. Without this the f32 program is handed f64 bytes and exits
+        // before the agreement gate can run.
+        Target::Rust if f32_lane => match w {
             Wire::F64 | Wire::F32 => Wire::F32,
             other => other,
         },
@@ -1224,6 +1231,8 @@ fn emit_target(
         "target": target.as_str(),
         "dtype": if art.config.get_i64("t2").is_some() && target == Target::Vulkan {
             "t2"
+        } else if target == Target::Rust && art.config.get("accept") == Some("f32") {
+            "f32"
         } else {
             target.dtype()
         },
@@ -1336,6 +1345,7 @@ fn run_emitted(
     tag: &str,
 ) -> Result<(Feeds, Vec<PathBuf>), String> {
     let mut argv: Vec<PathBuf> = Vec::new();
+    let f32_lane = e.target == Target::Rust && e.art.config.get("accept") == Some("f32");
     for name in &e.art.source_inputs {
         let v = feeds
             .get(name)
@@ -1346,7 +1356,13 @@ fn run_emitted(
                 e.target.as_str()
             )
         })?;
-        argv.extend(write_input(dir, tag, name, v, target_wire(e.target, w))?);
+        argv.extend(write_input(
+            dir,
+            tag,
+            name,
+            v,
+            target_wire(e.target, w, f32_lane),
+        )?);
     }
 
     let mut out_specs = Vec::new();
@@ -1357,7 +1373,7 @@ fn run_emitted(
         let w = Wire::of(refv).ok_or_else(|| {
             format!("output '{name}': kind is not supported by the binary parity gate")
         })?;
-        let w = target_wire(e.target, w);
+        let w = target_wire(e.target, w, f32_lane);
         let shape = shape_of(refv);
         let paths = output_paths(dir, tag, name, w);
         argv.extend(paths.iter().cloned());
@@ -2074,6 +2090,33 @@ pub fn certify(args: &Json) -> Result<Json, String> {
             }
         }
     }
+    // A declared width must be realizable by every target that can carry the
+    // listing's kind. This is a pre-run refusal, not a late emitter error. The
+    // non-FPU target is the exact oracle for float listings and legitimately
+    // refuses F, so it is skipped here when the listing has float streams.
+    let lane_float = bound
+        .inputs
+        .iter()
+        .filter_map(|d| d.layout.as_deref())
+        .any(jotnar::lane::layout_is_float)
+        || report
+            .layouts
+            .values()
+            .any(|l| jotnar::lane::layout_is_float(l));
+    for t in &targets {
+        if lane_float && t == "nonfpu" {
+            continue;
+        }
+        if let Err(e) = jotnar::lane::resolve(&bound.config, t2, lane_float, t) {
+            return Ok(json!({
+                "ok": false,
+                "stage": "lane",
+                "target": t,
+                "error": e.to_string(),
+                "hint": "declare a width the target can realize, or change the target"
+            }));
+        }
+    }
     let cap_errors = capabilities::preflight(&bound, &report.layouts, "interpreter", t2);
     if !cap_errors.is_empty() {
         return Ok(json!({
@@ -2560,6 +2603,39 @@ pub fn certify(args: &Json) -> Result<Json, String> {
         .map(|a| a.target.as_str())
         .or_else(|| parity.as_ref().map(|p| p.target.as_str()))
         .unwrap_or("none");
+    // Lane record: what this run actually did, not what the listing hoped for.
+    let lane_target = if executed == "none" {
+        targets.first().map(String::as_str).unwrap_or("interpreter")
+    } else {
+        executed
+    };
+    let lane_has_float = bound
+        .inputs
+        .iter()
+        .filter_map(|d| d.layout.as_deref())
+        .any(jotnar::lane::layout_is_float)
+        || report
+            .layouts
+            .values()
+            .any(|l| jotnar::lane::layout_is_float(l));
+    let lane_t2 = bound.config.get("t2").is_some();
+    let lane_spec = jotnar::lane::resolve(&bound.config, lane_t2, lane_has_float, lane_target)
+        .map_err(|e| format!("lane: {e}"))?;
+    let bridge_op_count = evaluation["bridge_op_count"].as_u64().unwrap_or(0) as usize;
+    let lane_boundaries = jotnar::lane::residual_boundaries(&lane_spec, bridge_op_count);
+    let lane_record = cert::LaneRecord {
+        lane: lane_spec.lane.as_str().to_string(),
+        width: lane_spec.representation.clone(),
+        target: lane_spec.target.clone(),
+        m_bits: lane_spec.m_bits,
+        residuals: lane_spec
+            .residuals
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+        bridge_op_count,
+        note: "resolved from CONFIG lane/f_width/accept/t2 and the executed target; does_not_prove is derived from residuals".to_string(),
+    };
     let mut does_not_prove = vec![
         "any input outside the supplied payload".to_string(),
         "timing, memory, or portability claims".to_string(),
@@ -2567,6 +2643,9 @@ pub fn certify(args: &Json) -> Result<Json, String> {
             "execution of emitted targets other than {executed} (only the gated target is run)"
         ),
     ];
+    // Residual-derived boundary. These lines come from the resolved lane, not
+    // from the caller's prose.
+    does_not_prove.extend(lane_boundaries.clone());
     if let Some(p) = &parity {
         if !p.exact_capable {
             does_not_prove.push(
@@ -3004,6 +3083,7 @@ pub fn certify(args: &Json) -> Result<Json, String> {
                 }
             ),
         },
+        lane: Some(lane_record),
         assumptions,
         unknowns,
         proves,
@@ -3533,10 +3613,30 @@ mod tests {
 
     #[test]
     fn cuda_target_stages_f32_but_keeps_i64() {
-        assert!(matches!(target_wire(Target::Cuda, Wire::F64), Wire::F32));
-        assert!(matches!(target_wire(Target::Cuda, Wire::F32), Wire::F32));
-        assert!(matches!(target_wire(Target::Cuda, Wire::I64), Wire::I64));
-        assert!(matches!(target_wire(Target::C, Wire::F64), Wire::F64));
+        assert!(matches!(
+            target_wire(Target::Cuda, Wire::F64, false),
+            Wire::F32
+        ));
+        assert!(matches!(
+            target_wire(Target::Cuda, Wire::F32, false),
+            Wire::F32
+        ));
+        assert!(matches!(
+            target_wire(Target::Cuda, Wire::I64, false),
+            Wire::I64
+        ));
+        assert!(matches!(
+            target_wire(Target::C, Wire::F64, false),
+            Wire::F64
+        ));
+        assert!(matches!(
+            target_wire(Target::Rust, Wire::F64, true),
+            Wire::F32
+        ));
+        assert!(matches!(
+            target_wire(Target::Rust, Wire::F64, false),
+            Wire::F64
+        ));
     }
 
     #[test]

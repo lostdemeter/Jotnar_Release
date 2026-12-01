@@ -950,6 +950,7 @@ fn write_certificates(
                     reference_sha, optimized_sha, pipeline
                 ),
             },
+            lane: None,
             assumptions: vec![
                 "the supplied examples are the intended function".to_string(),
                 "the reference interpreter is the oracle".to_string(),

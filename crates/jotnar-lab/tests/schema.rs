@@ -49,6 +49,7 @@ fn minimal() -> Certificate {
             contract: "c".into(),
         },
         derivation: Derivation { trace: "t".into() },
+        lane: None,
         assumptions: vec!["a".into()],
         unknowns: vec!["u".into()],
         proves: vec!["p".into()],

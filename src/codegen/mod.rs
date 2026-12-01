@@ -366,6 +366,17 @@ pub fn compile_program(text: &str, opts: &CompileOptions, sample: Feeds) -> Resu
             "T2 requires --target nonfpu or vulkan (no silent mantissa drop)",
         ));
     }
+    // Lane/width preflight. It runs before any emitter, so a target that cannot
+    // realize the declared width refuses here instead of producing a program
+    // that silently uses different helpers.
+    crate::lane::normalize(&mut bound.config)?;
+    let lane_has_float = crate::lane::has_float(&bound, Some(&sample));
+    let _lane_spec = crate::lane::resolve(
+        &bound.config,
+        t2_cfg.is_some(),
+        lane_has_float,
+        opts.target.as_str(),
+    )?;
     if opts.target == Target::Cuda {
         return cuda::compile_cuda(text, opts, sample);
     }

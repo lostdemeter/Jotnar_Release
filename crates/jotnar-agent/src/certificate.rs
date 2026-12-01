@@ -88,6 +88,7 @@ fn base_certificate(
         derivation: Derivation {
             trace: String::new(),
         },
+        lane: None,
         assumptions: vec![
             "the reference interpreter is the oracle".to_string(),
             "the supplied examples are the intended function".to_string(),

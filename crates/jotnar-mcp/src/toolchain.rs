@@ -86,16 +86,162 @@ pub fn verify_at(cert_path: &Path) -> Result<Json, String> {
             ));
         }
     }
+    let lane_check = verify_lane(&cert, dir);
+    if !lane_check["ok"].as_bool().unwrap_or(false) {
+        if let Some(rows) = lane_check["mismatches"].as_array() {
+            for r in rows {
+                if let Some(s) = r.as_str() {
+                    mismatches.push(s.to_string());
+                }
+            }
+        }
+    }
     Ok(json!({
         "ok": mismatches.is_empty(),
         "certificate": cert_path.display().to_string(),
         "recorded": recorded,
         "current": current,
         "mismatches": mismatches,
+        "lane": lane_check,
         "note": if mismatches.is_empty() {
             "certificate was produced by this toolchain"
         } else {
             "semantic identity differs; the sealed certificate is historical, not a claim about this toolchain"
         },
     }))
+}
+
+/// Check the recorded lane/width/target against the emitted manifests.
+///
+/// A certificate without a `lane` block predates lane recording: it is
+/// reported as `not_recorded`, never silently accepted as current.
+pub fn verify_lane(cert: &Json, dir: &Path) -> Json {
+    let Some(lane) = cert.get("lane") else {
+        return json!({
+            "ok": false,
+            "status": "not_recorded",
+            "mismatches": ["certificate has no lane/width/target record (produced before lane recording); it is historical, not current"],
+            "recorded": Json::Null,
+        });
+    };
+    let recorded_target = lane.get("target").and_then(|v| v.as_str()).unwrap_or("");
+    let recorded_width = lane.get("width").and_then(|v| v.as_str()).unwrap_or("");
+    let mut manifests = Vec::new();
+    if let Some(arts) = cert.get("artifacts").and_then(|v| v.as_array()) {
+        for a in arts {
+            let role = a.get("role").and_then(|v| v.as_str()).unwrap_or("");
+            if role.starts_with("manifest:") {
+                if let Some(p) = a.get("path").and_then(|v| v.as_str()) {
+                    manifests.push((role.to_string(), p.to_string()));
+                }
+            }
+        }
+    }
+    if manifests.is_empty() {
+        let fallback = dir.join("manifest.json");
+        if fallback.exists() {
+            manifests.push(("manifest".into(), fallback.display().to_string()));
+        }
+    }
+    let mut mismatches = Vec::new();
+    let mut seen = Vec::new();
+    for (role, path) in manifests {
+        let raw = Path::new(&path);
+        let path = if raw.is_absolute() {
+            raw.to_path_buf()
+        } else {
+            dir.join(raw)
+        };
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            mismatches.push(format!("{role}: cannot read manifest {}", path.display()));
+            continue;
+        };
+        let Ok(m) = serde_json::from_str::<Json>(&text) else {
+            mismatches.push(format!("{role}: manifest {} is not JSON", path.display()));
+            continue;
+        };
+        let mtarget = m.get("target").and_then(|v| v.as_str()).unwrap_or("");
+        let dtype = m.get("dtype").and_then(|v| v.as_str()).unwrap_or("");
+        if !recorded_target.is_empty() && mtarget != recorded_target {
+            mismatches.push(format!(
+                "{role}: manifest target '{mtarget}' does not match recorded lane target '{recorded_target}'"
+            ));
+        }
+        let expected_dtype = if recorded_width.starts_with("T2") {
+            Some("t2")
+        } else if recorded_width == "F32" {
+            Some("f32")
+        } else if recorded_width == "F64" {
+            Some("f64")
+        } else {
+            None
+        };
+        if let Some(want) = expected_dtype {
+            if dtype != want {
+                mismatches.push(format!(
+                    "{role}: manifest dtype '{dtype}' does not match recorded lane width '{recorded_width}' (expected '{want}')"
+                ));
+            }
+        }
+        seen.push(json!({"role": role, "target": mtarget, "dtype": dtype}));
+    }
+    json!({
+        "ok": mismatches.is_empty(),
+        "status": if mismatches.is_empty() { "checked" } else { "mismatch" },
+        "recorded": lane,
+        "manifests": seen,
+        "mismatches": mismatches,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sandbox(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "jotnar-lane-{}-{tag}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn lane_record_is_checked_against_the_manifest() {
+        let dir = sandbox("match");
+        let manifest = dir.join("run.manifest.json");
+        std::fs::write(&manifest, r#"{"target":"rust","dtype":"f64"}"#).unwrap();
+        // Certificates cite artifacts by file name; verify_lane must resolve
+        // them against the certificate directory, not the process cwd.
+        let cert = json!({
+            "lane": {"lane":"acceptance","width":"F64","target":"rust","residuals":["f64_rounding"]},
+            "artifacts": [{"role":"manifest:rust","path":"run.manifest.json"}]
+        });
+        let r = verify_lane(&cert, &dir);
+        assert_eq!(r["ok"], true, "{r}");
+
+        // A recorded F32 lane over an f64 manifest is a mismatch.
+        let cert = json!({
+            "lane": {"lane":"acceptance","width":"F32","target":"rust","residuals":["f32_rounding"]},
+            "artifacts": [{"role":"manifest:rust","path":manifest.display().to_string()}]
+        });
+        let r = verify_lane(&cert, &dir);
+        assert_eq!(r["ok"], false, "{r}");
+        assert!(r["mismatches"][0].as_str().unwrap().contains("dtype"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn missing_lane_is_historical_not_current() {
+        let dir = sandbox("missing");
+        let r = verify_lane(&json!({}), &dir);
+        assert_eq!(r["ok"], false);
+        assert_eq!(r["status"], "not_recorded");
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

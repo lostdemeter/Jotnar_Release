@@ -31,6 +31,7 @@ pub mod flat;
 pub mod fusion;
 pub mod grad;
 pub mod ir;
+pub mod lane;
 pub mod lattice;
 pub mod layout;
 pub mod ops;

@@ -766,6 +766,17 @@ pub fn preflight(
     t2: bool,
 ) -> Vec<String> {
     let mut errors = check_listing(bound, layouts, target, t2);
+    // Lane/width is part of the preflight, not a late emitter error. The
+    // residual classes are not needed here; only the refusal is.
+    let has_float = layouts.values().any(|l| jotnar::lane::layout_is_float(l))
+        || bound
+            .inputs
+            .iter()
+            .filter_map(|d| d.layout.as_deref())
+            .any(jotnar::lane::layout_is_float);
+    if let Err(e) = jotnar::lane::resolve(&bound.config, t2, has_float, target) {
+        errors.push(e.to_string());
+    }
     for input in &bound.inputs {
         let Some(decl) = input.layout.as_ref() else {
             continue;

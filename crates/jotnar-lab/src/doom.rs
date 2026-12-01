@@ -456,6 +456,7 @@ pub fn build_certificate(manifest: &Path, command: &str) -> Result<Certificate, 
         derivation: Derivation {
             trace: "frame1 compare; resume; frame2 compare; falsifier/null table".into(),
         },
+        lane: None,
         assumptions: vec![
             "frame 1 is the checkpoint".into(),
             "the same image and WAD are used on both engines".into(),
