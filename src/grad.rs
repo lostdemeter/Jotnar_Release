@@ -80,6 +80,18 @@ fn t2(a: &ArrayD<f64>) -> ArrayD<f64> {
     a.t().to_owned()
 }
 
+/// Swap the last two axes, matching the forward `TRANSPOSE`. `t()` reverses
+/// every axis, which is only the same for rank 2.
+fn transpose_last_two(a: &ArrayD<f64>) -> ArrayD<f64> {
+    let rank = a.ndim();
+    if rank < 2 {
+        return a.clone();
+    }
+    let mut axes: Vec<usize> = (0..rank).collect();
+    axes.swap(rank - 2, rank - 1);
+    a.clone().permuted_axes(IxDyn(&axes))
+}
+
 fn forward_tape(bound: &BoundProgram, payload: &Feeds) -> Result<(Feeds, Vec<Step>)> {
     let mut feeds = payload.clone();
     let mut tape: Vec<Step> = Vec::new();
@@ -261,7 +273,7 @@ pub(crate) fn vjp(
             }
             Ok(vec![d(dx)])
         }
-        "TRANSPOSE" => Ok(vec![d(t2(dout))]),
+        "TRANSPOSE" => Ok(vec![d(transpose_last_two(dout))]),
         "CONCAT" => {
             let axis: usize = operands
                 .get(2)

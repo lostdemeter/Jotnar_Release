@@ -222,8 +222,9 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
             "TRANSPOSE_BWD" => {
                 let d = get(&streams, a(0))?.clone();
                 let mut shape = d.shape.clone();
-                if shape.len() == 2 {
-                    shape.reverse();
+                if shape.len() >= 2 {
+                    let n = shape.len();
+                    shape.swap(n - 2, n - 1);
                 }
                 let info = StreamInfo {
                     kind: d.kind,
