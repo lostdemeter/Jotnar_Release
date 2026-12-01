@@ -1,0 +1,57 @@
+# Canonical-section acceptance assets
+
+These files accompany `PROMPT.md`. They are test assets, not a certificate.
+
+## Provenance
+
+- T2 planes generated with the MCP `t2_encode` tool, `m_bits = 24`, shape `[6,1]`.
+- `seam_pass.json`: six observations, canonical table rows are the same codes in
+  reverse order, `IDX = [5,4,3,2,1,0]`, and every selected row has `tau = 1`.
+  Therefore `F(tau, bg) = bg` exactly on every row.
+- `seam_fail.json`: identical except observation index `2` is changed from the
+  code for `1.0` to the code for `1.25`. The residual at index 2 should decode
+  to about `-0.25`.
+
+## Expected identify report
+
+For the required listing with inputs
+
+```text
+OBS TABLE_TAU TABLE_BG IDX ONE HALF
+```
+
+and outputs
+
+```text
+RECON CHECK
+```
+
+`identify` should report:
+
+- `refused: false`
+- `determined`: all six inputs
+- `free`, `dropped`, `lossy_ops`: empty
+- `analysis_sha256`: `01b4bb67c0fb2e35ec20b35c38510303e09975fcf20f02796e7cade9980e28bd`
+
+## Expected outcomes
+
+| payload | verdict | certified_negative | claim `section_law` | first nonzero |
+| --- | --- | --- | --- | --- |
+| `seam_pass.json` | `pass` | `false` | `pass`, `nonzero = 0` | none |
+| `seam_fail.json` | `fail` | `true` | `fail`, `nonzero = 1` | index `2`, decoded ≈ `-0.25` |
+
+The failing certificate is a valid result. It must be retained; it is the
+evidence that the gate can reject.
+
+## Non-vacuity control
+
+The vacuous listing in the prompt (`RECON2 = OBS`) must leave
+`TABLE_TAU`, `TABLE_BG`, and `IDX` free. The exact free set for that listing is
+`{HALF, IDX, ONE, TABLE_BG, TABLE_TAU}` with `determined = {OBS}`.
+
+## Why the reference listing is not here
+
+The test is whether a fresh developer session can derive the listing and the
+declaration through the tool. Shipping the answer next to the prompt would test
+copying, not the workflow. The maintainer's reference run is kept outside this
+directory.
