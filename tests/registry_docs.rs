@@ -117,6 +117,31 @@ fn mnemonic_count_is_documented() {
         mcp_readme.contains(&format!("today that is {count} mnemonics")),
         "MCP README must state the registry count ({count})"
     );
+    let manifesto = read("manual/content/02-manifesto.md");
+    assert!(
+        manifesto.contains(&format!("There are {count} mnemonics")),
+        "manifesto must state the registry count ({count})"
+    );
+    let image_pipeline = read("manual/content/17-image-pipeline.md");
+    assert!(
+        image_pipeline.contains(&format!("full {count}-mnemonic register")),
+        "image-pipeline chapter must state the registry count ({count})"
+    );
+    let press_chapter = read("manual/content/19-press.md");
+    assert!(
+        press_chapter.contains(&format!("{count}-mnemonic register")),
+        "press chapter must state the registry count ({count})"
+    );
+    let rocm = read("docs/ROCM_FEASIBILITY.md");
+    assert!(
+        rocm.contains(&format!("full {count}-mnemonic language")),
+        "ROCM feasibility doc must state the registry count ({count})"
+    );
+    let vulkan = read("docs/VULKAN_FEASIBILITY.md");
+    assert!(
+        vulkan.contains(&format!("all {count} mnemonics")),
+        "Vulkan feasibility doc must state the registry count ({count})"
+    );
     assert!(
         press.contains("\"train\""),
         "press must render the train family; a hardcoded family list will drop the training ops"
@@ -134,5 +159,48 @@ fn mnemonic_count_is_documented() {
     assert!(
         !html.contains("106 entries") && !html.contains("106 names"),
         "generated manual must not carry a stale 106 count"
+    );
+
+    // The PDF is a generated artifact too. 3c1441e regenerated only the HTML
+    // and left the PDF byte-identical to the 124-op base; the HTML row count
+    // could not see it. Gate the PDF text as well.
+    let pdf_path = format!(
+        "{}/manual/out/jotnar-field-manual.pdf",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let out = std::process::Command::new("pdftotext")
+        .arg(&pdf_path)
+        .arg("-")
+        .output()
+        .expect("run pdftotext (poppler is part of the manual toolchain)");
+    assert!(out.status.success(), "pdftotext failed on {pdf_path}");
+    let pdf = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        pdf.contains(&format!("THE {count}-MNEMONIC REGISTER")),
+        "PDF cover must state the registry count ({count})"
+    );
+    assert!(
+        pdf.contains("T2CONST") && pdf.contains("T2IDX"),
+        "PDF register must render the T2 seam ops (regenerate the manual)"
+    );
+    let info = std::process::Command::new("pdfinfo")
+        .arg(&pdf_path)
+        .output()
+        .expect("run pdfinfo (poppler is part of the manual toolchain)");
+    assert!(info.status.success(), "pdfinfo failed on {pdf_path}");
+    let info = String::from_utf8_lossy(&info.stdout);
+    let pages = info
+        .lines()
+        .find(|l| l.starts_with("Pages:"))
+        .and_then(|l| l.split_whitespace().last())
+        .unwrap_or("");
+    assert_eq!(pages, "104", "PDF page count must match the documented 104");
+    assert!(
+        readme.contains("104 pages"),
+        "README page count must match the generated PDF"
+    );
+    assert!(
+        manual_readme.contains("104 pages"),
+        "manual README page count must match the generated PDF"
     );
 }

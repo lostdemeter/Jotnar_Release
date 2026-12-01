@@ -123,6 +123,19 @@ OUT = MATMUL(A, B)
         True,
     ),
     (
+        "t2_sub_square",
+        """CONFIG t2 24
+IN A AS T:*
+IN B AS T:*
+S = SQUARE(A)
+OUT = SUB(S, B)
+""",
+        lambda: {"A": gen_t2(2, 3, 1), "B": gen_t2(2, 3, 2)},
+        {"kind": "T", "shape": [2, 3], "t2": True},
+        "nonfpu",
+        True,
+    ),
+    (
         "t_transpose",
         """IN A AS T:*
 OUT = TRANSPOSE(A)
