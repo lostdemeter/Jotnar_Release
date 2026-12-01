@@ -1206,6 +1206,13 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
                     if outs.is_empty() || right.is_empty() {
                         return Err(Error::asm(format!("line {ln}: bad instruction")));
                     }
+                    for o in &outs {
+                        if is_reserved_name(o) {
+                            return Err(Error::asm(format!(
+                                "line {ln}: output name '{o}' uses the reserved '__' prefix for generated temporaries"
+                            )));
+                        }
+                    }
 
                     // A bare right-hand side is an alias or a constant, not an
                     // op with zero arguments. `TAU = ONE` and `ONE = 1.0`

@@ -434,3 +434,14 @@ fn constant_cannot_collide_with_an_input_or_alias() {
         "{err}"
     );
 }
+
+#[test]
+fn reserved_generated_names_are_refused() {
+    let err = asm::assemble("IN __expr1 AS F:SEQ\nOUT = RELU(__expr1)\n", &opts())
+        .unwrap_err();
+    assert!(err.to_string().contains("reserved '__'"), "{err}");
+
+    let err = asm::assemble("IN A AS F:SEQ\n__expr1 = ADD(A, A)\n", &opts())
+        .unwrap_err();
+    assert!(err.to_string().contains("reserved '__'"), "{err}");
+}
