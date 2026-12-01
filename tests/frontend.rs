@@ -359,3 +359,25 @@ fn unknown_mnemonic_suggests_a_neighbour() {
     let err = asm::assemble("IN a\nOUT = AD(a, a)\n", &opts()).unwrap_err();
     assert!(err.to_string().contains("did you mean ADD"), "{err}");
 }
+
+#[test]
+fn input_layout_shorthand_accepts_one_name() {
+    for text in [
+        "IN A AS F:HW\nOUT = RELU(A)\n",
+        "IN A F:HW\nOUT = RELU(A)\n",
+        "IN A: F:HW\nOUT = RELU(A)\n",
+    ] {
+        let bound = asm::assemble(text, &opts()).unwrap();
+        assert_eq!(bound.inputs.len(), 1, "{text:?}");
+        assert_eq!(bound.inputs[0].name, "A", "{text:?}");
+        assert_eq!(bound.inputs[0].layout.as_deref(), Some("F:HW"), "{text:?}");
+    }
+}
+
+#[test]
+fn bad_in_name_names_the_as_form() {
+    let err = asm::assemble("IN A, B F:HW\nOUT = ADD(A, B)\n", &opts()).unwrap_err();
+    let msg = err.to_string();
+    assert!(msg.contains("bad IN name"), "{msg}");
+    assert!(msg.contains("IN NAME AS KIND:GEOM"), "{msg}");
+}

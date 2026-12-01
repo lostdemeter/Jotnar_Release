@@ -75,6 +75,10 @@ stream kind. `T2:` is a spelling alias for `T:` plus `CONFIG t2`; it is not a \
 second numeric universe. `verify` reports the resolved representation and names \
 any layout left unresolved.\n\
 \n\
+Declare input layouts as `IN NAME AS KIND:GEOM`. The one-name shorthand \
+`IN NAME KIND:GEOM` is accepted, but the `AS` form is canonical; a missing \
+`AS` in a multi-name declaration is an error, not a set of junk stream names.\n\
+\n\
 Work stays in Jotnar by default. Only when the user explicitly asks to integrate \
 the feature or use it from a program, call `publish`. It freezes a certified run \
 as a host-facing binding; the emitted C/Rust is never the integration surface. Do \

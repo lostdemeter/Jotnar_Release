@@ -3122,6 +3122,8 @@ pub fn certify(args: &Json) -> Result<Json, String> {
         "requested_name": requested_name,
         "certificate": cert_path.display().to_string(),
         "certificate_sha256": c.certificate_sha256.clone().unwrap_or_default(),
+        "listing_sha256": listing_hash,
+        "payload_sha256": payload_hash,
         "verify": verify,
         "verdict": format!("{:?}", verdict).to_lowercase(),
         "status": format!("{:?}", c.status).to_lowercase(),

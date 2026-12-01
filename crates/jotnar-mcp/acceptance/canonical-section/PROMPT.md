@@ -69,8 +69,9 @@ cannot say no is not a gate.
 Write one Jotnar listing with:
 
 - `CONFIG t2 24`
-- all six inputs declared with the layouts above; `T2:` is accepted as the
-  spelling alias for `T:` under `CONFIG t2`
+- all six inputs declared with the layouts above. The canonical form is
+  `IN NAME AS T2:[6,1]`; the one-name shorthand `IN NAME T2:[6,1]` is also
+  accepted. `T2:` is a spelling alias for `T:` under `CONFIG t2`.
 - `TAU = GATHER(TABLE_TAU, IDX)`
 - `BG = GATHER(TABLE_BG, IDX)`
 - the forward map recomputed with `SUB`, `MUL`, and `ADD`
@@ -124,6 +125,7 @@ supplies `IDX`.
    Copy the report from the tool response; do not retype it from this prompt.
 7. `jotnar_certify` on `seam_pass.json` with:
    - `outputs: ["RECON", "CHECK"]`
+   - `targets: ["nonfpu"]`
    - the declaration and declaration hash returned by `declare`
    - `claims: [{"id": "section_law", "stream": "CHECK", "predicate": "assert_zero"}]`
 
@@ -131,6 +133,7 @@ supplies `IDX`.
    - `ok: true`
    - `verdict: "pass"`
    - `verify: "PASS"`
+   - `listing_sha256` and `payload_sha256` are present
    - `stages.parity.exact: true`
    - `evaluation.rounding: "bridge_quantized"` and report
      `evaluation.bridge_ops`
@@ -143,7 +146,8 @@ supplies `IDX`.
    zero and the blend collapses to `bg`; that is why the pass is byte-exact.
    Do not generalize this result to an interior `tau` payload.
 8. `jotnar_certify` on `seam_fail.json` with the **same** declaration and the
-   **same** claim. Use a different `name` (or `on_collision: "suffix"`).
+   **same** claim, and `targets: ["nonfpu"]`. Use a different `name` (or
+   `on_collision: "suffix"`).
 
    Expected negative result:
    - `ok: false`
@@ -154,6 +158,9 @@ supplies `IDX`.
    - `first_nonzero.index: 2`
    - `first_nonzero.decoded` is approximately `-0.25`
    - the failing certificate is still on disk and sealed
+
+   Both certify responses must expose `listing_sha256` and `payload_sha256`.
+   Report them. If a field is absent, report it as `unverified`, not zero.
 
 9. `jotnar_verify_claims` on both certificate paths. Report the re-evaluated
    result. `verify_claims` uses `ok` for "re-evaluation completed"; read

@@ -46,6 +46,16 @@ classification; a harmless report-field change should not fail a correct run.
 The failing certificate is a valid result. It must be retained; it is the
 evidence that the gate can reject.
 
+`jotnar_certify` exposes `listing_sha256` and `payload_sha256` alongside the
+certificate, so a caller does not need to read the run directory to report the
+listing identity.
+
+## Input declaration form
+
+The canonical form is `IN NAME AS KIND:GEOM`. The one-name shorthand
+`IN NAME KIND:GEOM` is accepted. A missing `AS` in a multi-name declaration is
+a loud error, not a set of junk names such as `OBS T2:[6`.
+
 ## Lane and rounding disclosure
 
 The pass certificate is exact-lane and `parity.exact: true`, but it is **not**

@@ -1021,6 +1021,39 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
                             Some(lay.to_string())
                         },
                     )
+                } else if !rest.contains(',') {
+                    // One-name shorthand: `IN X F:HW` or `IN X: F:HW`.
+                    // The canonical form is `IN X AS F:HW`; accepting the
+                    // shorthand avoids turning a missing AS into junk names.
+                    let trimmed = rest.trim();
+                    match trimmed.split_once(char::is_whitespace) {
+                        Some((first, tail)) => {
+                            let name = first.trim().trim_end_matches(':').trim();
+                            let lay = tail.trim();
+                            if is_plain_ident(name)
+                                && (lay.contains(':') || lay.eq_ignore_ascii_case("UNKNOWN"))
+                            {
+                                (vec![name.to_string()], Some(lay.to_string()))
+                            } else {
+                                (
+                                    rest.split(',')
+                                        .map(str::trim)
+                                        .filter(|s| !s.is_empty())
+                                        .map(str::to_string)
+                                        .collect(),
+                                    None,
+                                )
+                            }
+                        }
+                        None => (
+                            rest.split(',')
+                                .map(str::trim)
+                                .filter(|s| !s.is_empty())
+                                .map(str::to_string)
+                                .collect(),
+                            None,
+                        ),
+                    }
                 } else {
                     (
                         rest.split(',')
@@ -1033,6 +1066,15 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
                 };
                 if names.is_empty() {
                     return Err(Error::asm(format!("line {ln}: IN needs a name")));
+                }
+                for nm in &names {
+                    if !is_plain_ident(nm) {
+                        return Err(Error::asm(format!(
+                            "line {ln}: bad IN name '{nm}'; declare a layout as \
+                             IN NAME AS KIND:GEOM (the AS form is canonical), or \
+                             IN NAME KIND:GEOM for a single name"
+                        )));
+                    }
                 }
                 let lay = lay.map(|l| {
                     let t = l.trim();
