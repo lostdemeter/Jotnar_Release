@@ -460,7 +460,15 @@ fn nearest<'a>(op: &str, candidates: impl IntoIterator<Item = &'a str>) -> Optio
             best = Some((d, cand));
         }
     }
-    best.filter(|(d, _)| *d <= 3).map(|(_, c)| c)
+    best.filter(|(d, c)| {
+        *d <= 2
+            && c.chars()
+                .next()
+                .zip(op.chars().next())
+                .map(|(a, b)| a.eq_ignore_ascii_case(&b))
+                .unwrap_or(false)
+    })
+    .map(|(_, c)| c)
 }
 
 /// The answer for one (op, kind, target).
