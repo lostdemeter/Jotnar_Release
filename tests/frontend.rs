@@ -366,11 +366,16 @@ fn input_layout_shorthand_accepts_one_name() {
         "IN A AS F:HW\nOUT = RELU(A)\n",
         "IN A F:HW\nOUT = RELU(A)\n",
         "IN A: F:HW\nOUT = RELU(A)\n",
+        "IN A F:[2,3]\nOUT = RELU(A)\n",
     ] {
         let bound = asm::assemble(text, &opts()).unwrap();
         assert_eq!(bound.inputs.len(), 1, "{text:?}");
         assert_eq!(bound.inputs[0].name, "A", "{text:?}");
-        assert_eq!(bound.inputs[0].layout.as_deref(), Some("F:HW"), "{text:?}");
+        assert_eq!(
+            bound.inputs[0].layout.as_deref(),
+            Some(if text.contains("[2,3]") { "F:[2,3]" } else { "F:HW" }),
+            "{text:?}"
+        );
     }
 }
 
