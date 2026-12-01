@@ -146,3 +146,43 @@ The round-3 checks passed:
 - The pass/fail section-law behavior and the vacuous control are unchanged.
 
 No acceptance gate was refused or left unverified.
+
+## Round 4 verification result
+
+Verified independently on 2026-12-01 after the T2 naming polish.
+
+```text
+representation: T2
+resolved: 13/13
+unresolved: []
+layout_note: resolved T layouts are displayed as T2 because CONFIG t2 is active;
+             the engine stores them as T plus the mantissa plane
+layouts: every T stream -> T2:[6,1] ; IDX -> I:[6]
+T: leaks: none
+```
+
+The pass/fail gates were unchanged:
+
+```text
+pass: verdict pass / verify PASS / parity.exact true / claim 0 of 6
+      rounding bridge_quantized / bridge_ops [ADD,SUB]
+fail: verdict fail / certified_negative true / stage declaration / claim 1 of 6
+      first_nonzero index 2 / decoded -0.2500000005533339
+listing_sha256: 587c69a69ac4243ed5c0e55a4e4bf06e67c3f6030dd887647022b6832bb48dfc
+payload pass:   ac136ef48c501e6e020f80f4e8951a10d7b2c336c61666f2c763d2f7c889c5e1
+payload fail:   7be53710b1350c8a5d50c0f7a7b3a188460da448abed063249464badb7f3dc11
+```
+
+The verifier could not read `TUTORIAL.md` because its workspace denies
+`external_directory`; that is an environment boundary, not a gate failure.
+
+The first round-4 certificates recorded toolchain `a3e7e5c` because the binary
+was built just before the polish commit. The server was rebuilt from `0626faf`
+and a post-commit pass now records:
+
+```text
+jotnar_commit: 0626fafca777
+verdict: pass / verify PASS / parity.exact true / claim 0 of 6
+```
+
+No acceptance gate was refused or left unverified.
