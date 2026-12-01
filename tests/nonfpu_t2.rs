@@ -643,3 +643,129 @@ OUT = GATHER(T, IDS)
     );
     assert_eq!(&got.z, &want.z, "zero");
 }
+
+const T2_SELECTION: &str = "\
+CONFIG t2 24
+IN X
+IN Y
+IN MASK
+IN CODES
+CONST ONE AS T2:[2,3] = 1.0
+Y1 = MUL(X, ONE)
+G = GT(X, Y)
+S = SELECT(MASK, X, Y)
+IDX = T2IDX(X, CODES)
+";
+
+fn pack_code(t: &Triple, i: usize) -> i64 {
+    let m = t.m.as_ref().expect("t2");
+    (((t.s.as_slice().unwrap()[i] as i64) & 0xFF) << 57)
+        | (((t.e.as_slice().unwrap()[i] as i64) & 0xFFFF) << 41)
+        | (((m.as_slice().unwrap()[i] as i64) & 0xFFFF_FFFF) << 9)
+        | ((t.z.as_slice().unwrap()[i] as i64) & 1)
+}
+
+fn write_i64_input(dir: &Path, name: &str, values: &[i64]) -> String {
+    let p = dir.join(format!("{name}.bin"));
+    let mut bytes = Vec::new();
+    for v in values {
+        bytes.extend_from_slice(&v.to_le_bytes());
+    }
+    fs::write(&p, bytes).unwrap();
+    p.to_string_lossy().into_owned()
+}
+
+fn read_i64_output(dir: &Path, name: &str) -> Vec<i64> {
+    let bytes = fs::read(dir.join(format!("{name}.bin"))).unwrap();
+    bytes
+        .chunks_exact(8)
+        .map(|c| i64::from_le_bytes(c.try_into().unwrap()))
+        .collect()
+}
+
+#[test]
+fn nonfpu_t2_selection_matches_interpreter() {
+    let mut f = Feeds::new();
+    let x = arr(&[2, 3], &[0.5, -1.25, 2.0, -0.75, 3.5, 0.125]);
+    let y = arr(&[2, 3], &[-0.25, 0.0, -1.0, 4.0, 0.5, -2.0]);
+    let codes: Vec<i64> = (0..6).map(|i| pack_code(&x, i)).collect();
+    f.insert("X".into(), Value::Triple(x.clone()));
+    f.insert("Y".into(), Value::Triple(y.clone()));
+    f.insert(
+        "MASK".into(),
+        Value::I64(ArrayD::from_shape_vec(IxDyn(&[2, 3]), vec![1, 0, 1, 0, 1, 0]).unwrap()),
+    );
+    f.insert(
+        "CODES".into(),
+        Value::I64(ArrayD::from_shape_vec(IxDyn(&[6]), codes.clone()).unwrap()),
+    );
+
+    let expected = jotnar::run_text(T2_SELECTION, &AsmOptions::new("."), &f).expect("interpreter");
+    let opts = CompileOptions {
+        target: Target::NonFpu,
+        outputs: vec!["Y1".into(), "G".into(), "S".into(), "IDX".into()],
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let art = compile_program(T2_SELECTION, &opts, f.clone()).expect("compile nonfpu t2 selection");
+    let dir = tempfile::tempdir().unwrap();
+    let exe = build(&art.source, dir.path(), "nft2sel", Target::NonFpu).expect("build");
+
+    let mut argv: Vec<String> = Vec::new();
+    argv.extend(write_planes(dir.path(), "X", &x));
+    argv.extend(write_planes(dir.path(), "Y", &y));
+    argv.push(write_i64_input(dir.path(), "MASK", &[1, 0, 1, 0, 1, 0]));
+    argv.push(write_i64_input(dir.path(), "CODES", &codes));
+    for comp in ["s", "e", "m", "z"] {
+        argv.push(
+            dir.path()
+                .join(format!("Y1_{comp}.bin"))
+                .to_string_lossy()
+                .into_owned(),
+        );
+    }
+    argv.push(dir.path().join("G.bin").to_string_lossy().into_owned());
+    for comp in ["s", "e", "m", "z"] {
+        argv.push(
+            dir.path()
+                .join(format!("S_{comp}.bin"))
+                .to_string_lossy()
+                .into_owned(),
+        );
+    }
+    argv.push(dir.path().join("IDX.bin").to_string_lossy().into_owned());
+
+    let status = Command::new(&exe).args(&argv).status().expect("run");
+    assert!(status.success());
+
+    for name in ["Y1", "S"] {
+        let got = read_planes(dir.path(), name, &[2, 3]);
+        let want = match expected.get(name).unwrap() {
+            Value::Triple(t) => t,
+            _ => unreachable!(),
+        };
+        assert_eq!(&got.s, &want.s, "{name} sign");
+        assert_eq!(&got.e, &want.e, "{name} exponent");
+        assert_eq!(
+            got.m.as_ref().unwrap(),
+            want.m.as_ref().unwrap(),
+            "{name} mantissa"
+        );
+        assert_eq!(&got.z, &want.z, "{name} zero");
+    }
+
+    let g = read_i64_output(dir.path(), "G");
+    let g_want: Vec<i64> = match expected.get("G").unwrap() {
+        Value::I64(a) => a.iter().copied().collect(),
+        Value::Bool(a) => a.iter().map(|b| *b as i64).collect(),
+        _ => unreachable!(),
+    };
+    assert_eq!(g, g_want, "GT");
+
+    let idx = read_i64_output(dir.path(), "IDX");
+    let idx_want: Vec<i64> = match expected.get("IDX").unwrap() {
+        Value::I64(a) => a.iter().copied().collect(),
+        _ => unreachable!(),
+    };
+    assert_eq!(idx, idx_want, "T2IDX");
+}

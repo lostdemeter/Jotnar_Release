@@ -4,7 +4,7 @@
 //! the non-FPU target emits, so results can be gated bit-identically instead
 //! of by float tolerance. Streams are multi-plane:
 //!
-//!   T   -> 3 planes (s, e, z); T2 adds m (not yet)
+//!   T   -> 3 planes (s, e, z); T2 adds m (four-plane subset)
 //!   I   -> 1 plane  (i64)
 //!   F   -> 1 plane  (f32; Adreno has no shaderFloat64)
 //!

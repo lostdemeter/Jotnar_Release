@@ -99,7 +99,9 @@ IASSEMBLE	3	1	I:*, F:SCALAR, F:SCALAR -> I:*	bytes	Assemble 1..8 little-endian b
 ISUM	3	1	I:*, F:SCALAR, F:SCALAR -> I:*	bytes	Sum a slice of a 1D integer stream.
 ISCATTER1	3	1	I:*, I:*, I:* -> I:*	bytes	Scatter values into a 1D copy at indices.
 ISCATTER_MIN1	3	1	I:*, I:*, I:* -> I:*	bytes	Min-scatter values into a 1D copy at indices.
+T2CONST	3	1	F:SCALAR, F:SCALAR, F:SCALAR -> T:*	int	Fill a declared T2 shape with a literal value; requires CONFIG t2.
 T2I	1	1	T:* -> I:*	int	Decode a phi-ladder triple stream to int64, round half away from zero.
+T2IDX	2	1	T:*, I:* -> I:*	int	Pack s/e/m/z into the canonical 64-bit code and return a flat dense index; -1 if absent.
 IGET	2	1	I:*, F:SCALAR -> I:SCALAR	int	Extract one integer element as a scalar stream; index must be a literal in range.
 IMATMUL	2	1	I:*, I:* -> I:*	int	Exact 2D integer matrix multiply [M,K]*[K,N] -> [M,N], 64-bit wrap.
 IREDUCE_SUM	1	1	I:* -> I:SCALAR	int	Exact sum of every element of an integer stream; output is a scalar.
