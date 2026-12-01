@@ -15,8 +15,11 @@
 
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
+#[cfg(feature = "train")]
 use std::process::Command;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
+#[cfg(feature = "train")]
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use ndarray::{ArrayD, IxDyn};
 use sha2::{Digest, Sha256};
@@ -260,12 +263,30 @@ fn i64_list(args: &Json, key: &str) -> Result<Vec<i64>, String> {
 }
 
 fn shape_arg(args: &Json, len: usize) -> Result<Vec<usize>, String> {
-    let shape: Vec<usize> = args
-        .get("shape")
-        .and_then(|v| v.as_array())
-        .map(|a| a.iter().map(|d| d.as_u64().unwrap_or(0) as usize).collect())
-        .unwrap_or_else(|| vec![len]);
-    let n: usize = shape.iter().product();
+    let shape: Vec<usize> = match args.get("shape") {
+        Some(v) => {
+            let dims = v
+                .as_array()
+                .ok_or_else(|| "'shape' must be an array".to_string())?;
+            dims.iter()
+                .map(|d| {
+                    let n = d
+                        .as_u64()
+                        .ok_or_else(|| "'shape' must contain non-negative integers".to_string())?;
+                    if n == 0 {
+                        return Err("'shape' dimensions must be positive".to_string());
+                    }
+                    usize::try_from(n)
+                        .map_err(|_| format!("'shape' dimension {n} is too large for this host"))
+                })
+                .collect::<Result<Vec<_>, _>>()?
+        }
+        None => vec![len],
+    };
+    let n = shape
+        .iter()
+        .try_fold(1usize, |acc, &d| acc.checked_mul(d))
+        .ok_or_else(|| format!("shape {shape:?} overflows this host's element count"))?;
     if n != len {
         return Err(format!(
             "shape {shape:?} has {n} elements, but {len} values were supplied"
@@ -274,14 +295,22 @@ fn shape_arg(args: &Json, len: usize) -> Result<Vec<usize>, String> {
     Ok(shape)
 }
 
+fn m_bits_arg(args: &Json) -> Result<i64, String> {
+    let m = args
+        .get("m_bits")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(jotnar::t2::DEFAULT_M);
+    if !(1..=30).contains(&m) {
+        return Err(format!("m_bits must be 1..=30 (got {m})"));
+    }
+    Ok(m)
+}
+
 /// The trusted T2 codec. Hosts should not reimplement the lattice.
 fn t_t2_encode(args: &Json) -> Result<Json, String> {
     let values = f64_list(args, "values")?;
     let shape = shape_arg(args, values.len())?;
-    let m_bits = args
-        .get("m_bits")
-        .and_then(|v| v.as_i64())
-        .unwrap_or(jotnar::t2::DEFAULT_M);
+    let m_bits = m_bits_arg(args)?;
     let arr = ndarray::ArrayD::from_shape_vec(ndarray::IxDyn(&shape), values)
         .map_err(|e| e.to_string())?;
     let exponent = args.get("exponent").and_then(|v| v.as_i64());
@@ -352,10 +381,7 @@ fn t_t2_decode(args: &Json) -> Result<Json, String> {
         None => None,
     };
     let shape = shape_arg(args, s.len())?;
-    let m_bits = args
-        .get("m_bits")
-        .and_then(|v| v.as_i64())
-        .unwrap_or(jotnar::t2::DEFAULT_M);
+    let m_bits = m_bits_arg(args)?;
     let t = jotnar::value::Triple::from_vecs_opt(&shape, s, e, z, m).map_err(|e| e.to_string())?;
     let arr = jotnar::t2::decode_array(&t, m_bits).map_err(|e| e.to_string())?;
     Ok(json!({
@@ -703,8 +729,9 @@ fn t_numeric_model(_args: &Json) -> Result<Json, String> {
             "does_not_preserve": capabilities::COMMON_E_NONPRESERVING,
             "rule": "a common_e stream must not pass through an op that re-canonicalizes e; unknown ops are refused",
             "min_significant_steps": 16,
+            "min_significant_steps_policy": "MCP caller floor; the language does not enforce a floor",
             "range": "[0,2); m in [-2^M, 2^M-1]",
-            "off_grid": "snap at encode_at"
+            "off_grid": "round to the nearest step at encode_at; at or below delta/2 returns canonical zero; non-finite and out-of-range refuse"
         },
         "rules": [
             "T2 is exact on its four integer planes; float is an agreement class",
@@ -853,10 +880,11 @@ fn t_run(args: &Json) -> Result<Json, String> {
     let text = listing_arg(args)?;
     let payload_json = payload_json_arg(args)?;
     let feeds = parse_payload(&payload_json)?;
-    let wanted = args
-        .get("outputs")
-        .and_then(|v| v.as_array())
-        .map(|_| str_list(args, "outputs").unwrap_or_default());
+    let wanted = if args.get("outputs").is_some() {
+        Some(str_list(args, "outputs")?)
+    } else {
+        None
+    };
     let opts = asm_opts(&ctx().out);
     let result = runtime::run_text(&text, &opts, &feeds).map_err(|e| e.to_string())?;
 
@@ -898,7 +926,7 @@ fn t_step(args: &Json) -> Result<Json, String> {
     if target != "interpreter" && target != "rust-step" {
         return Err(format!(
             "step: unsupported target '{target}' (use interpreter or rust-step; \
-             the Vulkan lane is scripts/dav2_train_step_vk.py, which needs a device and Vulkan headers)"
+             the Vulkan training lane is not part of this build)"
         ));
     }
     let step_text =
@@ -983,7 +1011,6 @@ fn t_step(args: &Json) -> Result<Json, String> {
         let opts = asm_opts(&ctx().out);
         let bound = asm::assemble(&step_text, &opts).map_err(|e| e.to_string())?;
         let mut losses = Vec::with_capacity(steps);
-        let mut hashes: Map<String, Json> = Map::new();
         for step in 1..=steps {
             feeds.insert(
                 "STEP".into(),
@@ -1213,10 +1240,11 @@ fn t_run_values(args: &Json) -> Result<Json, String> {
     let text = listing_arg(args)?;
     let payload_json = payload_json_arg(args)?;
     let feeds = parse_payload(&payload_json)?;
-    let wanted = args
-        .get("outputs")
-        .and_then(|v| v.as_array())
-        .map(|_| str_list(args, "outputs").unwrap_or_default());
+    let wanted = if args.get("outputs").is_some() {
+        Some(str_list(args, "outputs")?)
+    } else {
+        None
+    };
     let max_elements = args
         .get("max_elements")
         .and_then(|v| v.as_u64())
@@ -1376,9 +1404,8 @@ fn t_emit(args: &Json) -> Result<Json, String> {
     if is_frame(target) {
         out["backend"] = json!("frame");
         out["tune"] = json!("neon-f32+row-threads");
-        out["device_note"] = json!(
-            "Steam Frame: 1x Cortex-X4 + 5x A720 + 2x A520; emitted source is host-independent"
-        );
+        out["device_note"] =
+            json!("the frame profile is host-defined; emitted source is host-independent");
     }
     if let Some(path) = args.get("out").and_then(|v| v.as_str()) {
         std::fs::write(path, &art.source).map_err(|e| format!("cannot write {path}: {e}"))?;
@@ -1436,7 +1463,7 @@ fn tool_defs() -> Json {
                     "values": {"type": "array", "items": {"type": "number"}},
                     "shape": {"type": "array", "items": {"type": "integer"}},
                     "m_bits": {"type": "integer"},
-                    "exponent": {"type": "integer", "description": "Optional forced common exponent. Values must lie in [0.5,2) at that exponent; used by CONFIG common_e exact ADD/SUB."}
+                    "exponent": {"type": "integer", "description": "Optional forced common exponent. Nonzero values must be finite and lie in (0,2) at that exponent; magnitudes at or below half a step encode as canonical zero, and out-of-range or non-finite values refuse. Used by CONFIG common_e exact ADD/SUB."}
                 },
                 "required": ["values"],
                 "additionalProperties": false
@@ -1461,7 +1488,7 @@ fn tool_defs() -> Json {
         },
         {
             "name": "ops",
-            "description": "List the Jotnar mnemonic registry (105 ops) with arity. Query this instead of recalling mnemonics. Optional `filter` substring, optional `has_pattern` to keep only ported ops.",
+            "description": "List the Jotnar mnemonic registry with arity. Query this instead of recalling mnemonics. The count is whatever the linked core provides. Optional `filter` substring, optional `has_pattern` to keep only ported ops.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1555,7 +1582,7 @@ fn tool_defs() -> Json {
                     "payload": {"type": "object"},
                     "payload_path": {"type": "string"},
                     "outputs": {"type": "array", "items": {"type": "string"}},
-                    "target": {"type": "string", "enum": ["c", "nonfpu", "cuda", "hip", "rust", "vulkan", "frame"]},
+                    "target": {"type": "string", "enum": ["c", "nonfpu", "cuda", "hip", "rust", "vulkan", "frame"], "description": "Lowering target. 'frame' requires the 'train' feature and a core with the Frame target; without both it refuses by name."},
                     "out": {"type": "string"},
                     "include_source": {"type": "boolean"},
                     "fp16": {"type": "boolean"}
@@ -1612,7 +1639,7 @@ fn tool_defs() -> Json {
                         "items": {"type": "string"},
                         "description": "Additional task-specific boundaries to append to the certificate's does_not_prove list (for example the host robust mode)."
                     },
-                    "parity": {"type": "boolean", "description": "Run the nonfpu differential gate (default true)."},
+                    "parity": {"type": "boolean", "description": "Run the nonfpu differential gate (default true). If false, an 'agreement' block and a 'reference' are required; otherwise certify refuses to seal an ungated certificate."},
                     "agreement": {
                         "type": "object",
                         "description": "Per float output: {corr_min?, max_abs?, mean_abs?, label?}. Supplying this replaces the exact gate with an agreement gate."
@@ -1776,7 +1803,7 @@ fn tool_defs() -> Json {
         },
         {
             "name": "step",
-            "description": "Run a Jotnar training-step listing for N steps on a payload file. The step is the listing; this tool only moves STEP/LR and the P/M/V outputs into the next step. Returns losses and parameter SHA-256. Acceptance lane, not a certificate.",
+            "description": "Run a Jotnar step listing for N steps on a payload file. The step is the listing; this tool only moves STEP/LR and the P/M/V outputs into the next step. The listing must use the linked core's ops (ADAM and the *_BWD ops are not in the default build). Returns losses and parameter SHA-256. Acceptance lane, not a certificate.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1785,7 +1812,7 @@ fn tool_defs() -> Json {
                     "steps": {"type": "integer", "description": "Optimizer steps (default 1)."},
                     "lr": {"type": "number", "description": "Learning rate (default 2e-4)."},
                     "loss": {"type": "string", "description": "Loss stream (default L)."},
-                    "target": {"type": "string", "enum": ["interpreter", "rust-step"], "description": "Executor: the interpreter (default, the oracle) or the table-driven Rust realization (emitted, compiled, and driven as a small table)."},
+                    "target": {"type": "string", "enum": ["interpreter", "rust-step"], "description": "Executor: the interpreter (default, the oracle) or the table-driven Rust realization (requires the 'train' feature and a core with the RustStep target; refuses by name otherwise)."},
                     "params": {"type": "array", "items": {"type": "string"}, "description": "Trainable streams; defaults to CONFIG train in the step listing."},
                     "save_dir": {"type": "string", "description": "Optional directory for final P_*.f32 files."},
                     "out": {"type": "string", "description": "Optional path for run.json."}

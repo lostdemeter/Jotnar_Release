@@ -21,9 +21,9 @@ pub fn identity() -> Json {
     let names = reg.names();
     let registry_sha256 = sha256_hex(names.join("\n").as_bytes());
 
-    // The ops ledger is written by scripts/apply-ops.sh in the pinned clone's
-    // git dir. It is the record of which patches were actually applied, so a
-    // new numeric patch changes this hash even when HEAD does not.
+    // An optional applied-ops ledger in the checkout's git dir records which
+    // semantic patches were applied, so a new numeric patch changes this hash
+    // even when HEAD does not. A fresh clone without the ledger records "none".
     let ledger = crate::ctx().root.join(".git/jotnar-ops-applied");
     let (ops_ledger_sha256, ops_ledger_entries) = match std::fs::read(&ledger) {
         Ok(bytes) => (

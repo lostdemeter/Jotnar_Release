@@ -1,9 +1,8 @@
 //! Certify a pre-built artifact against an independent reference.
 //!
-//! The full DAV2-S CUDA graph cannot be re-run through the reference
-//! interpreter: the payload is 201 staged inputs and the graph is a 24.8M
-//! parameter model. This path runs the already-built artifact, compares its
-//! output to an independent reference, and gates the result.
+//! Some graphs are too large or too expensive to re-run through the reference
+//! interpreter. This path runs the already-built artifact, compares its output
+//! to an independent reference, and gates the result.
 //!
 //! Mixed dtypes are supported per input (`f32`, `f64`, `i64`, `u8`, `bool`)
 //! with an optional per-input suffix. The output is either float (agreement

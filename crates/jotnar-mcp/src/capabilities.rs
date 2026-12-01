@@ -7,10 +7,9 @@
 //! answers "can this op run on this kind/target?" so `explain` and `verify`
 //! fail before `run` guesses.
 //!
-//! The T2 sets mirror `jotnar/src/ops/t2.rs` and
-//! `jotnar/src/codegen/nonfpu.rs` at `JOTNAR_REV` 75450cd plus the
-//! improvements patch (T2 DIV and T2 nonfpu TRANSPOSE). When upstream moves,
-//! update the sets and the `capability_matrix_matches_pilot_blockers` test.
+//! The T2 sets mirror the current checkout's `jotnar/src/ops/t2.rs` and
+//! `jotnar/src/codegen/nonfpu.rs`. When upstream moves, update the sets and
+//! the `capability_matrix_matches_core` test.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -48,13 +47,16 @@ pub const T2_INTERPRETER: &[&str] = &[
 pub const T2_NONFPU: &[&str] = T2_INTERPRETER;
 
 /// Elementwise/structural ops whose reference implementation is still
-/// Triple-only (`arg_triple` in `jotnar/src/ops`). The float-interp patch
-/// added F paths for ADD/SUB/MUL/DIV/TRANSPOSE/SIGMOID/SILU/SOFTMAX, so only
-/// SQUARE remains here.
+/// Triple-only (`arg_triple` in `jotnar/src/ops`). The current core has F
+/// paths for ADD/SUB/MUL/DIV/TRANSPOSE/SIGMOID/SILU/SOFTMAX, so only SQUARE
+/// remains here.
 pub const F64_TRIPLE_ONLY: &[&str] = &["SQUARE"];
 
-/// Ops with an explicit F64/F32 interpreter path (the pilot's float matrix
-/// plus the float-interp patch's elementwise/linalg arms).
+/// Ops with an explicit F64/F32 interpreter path in the current core.
+///
+/// The training names (`ADAM`, `*_BWD`) are listed so the matrix can report
+/// them when the `train` feature is on; `lookup` still consults the registry,
+/// so they are unavailable in a default build.
 pub const F64_INTERPRETER: &[&str] = &[
     "ADD",
     "ADD_BWD",
@@ -182,11 +184,7 @@ pub const LATTICE_CLOSED: &[&str] = &[
     "ISHL",
     "ISHR",
     "IEQ",
-    "INE",
     "ILT",
-    "ILE",
-    "IGT",
-    "IGE",
     "ISELECT",
     "I2F",
     "F2I",
@@ -645,7 +643,7 @@ pub fn check_listing(
 }
 
 /// All early-failure checks: op/kind/target availability plus the
-/// input-rebinding rule that produced the pilot's false T2 negative.
+/// input-rebinding rule that produced a false T2 negative in an early port.
 ///
 /// Rebinding an input to a different layout is legal to the interpreter
 /// (sequential rebinding) but the emitters allocate one buffer per name and
@@ -681,14 +679,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn capability_matrix_matches_pilot_blockers() {
-        // Pilot blocker 1: DIV on T2 is missing before the improvements patch
-        // and present after it. The matrix must say what the code does.
+    fn capability_matrix_matches_core() {
+        // T2 DIV is part of the current core and must be reported on both
+        // exact targets.
         assert!(lookup("DIV", KindClass::T2, "interpreter").available);
         assert!(lookup("DIV", KindClass::T2, "nonfpu").available);
-        // Pilot blocker 2 was F64 elementwise/transpose as Triple-only. The
-        // float-interp patch added the F arms, so the matrix must now say they
-        // are available; SQUARE is still Triple-only.
+        // F64 elementwise/transpose are available in the current core; SQUARE
+        // is still Triple-only.
         for op in [
             "SUB",
             "ADD",
@@ -717,7 +714,7 @@ mod tests {
                 "{op} is not in this build's registry"
             );
         }
-        // Pilot blocker 3: ARGMAX is unavailable on both exact paths.
+        // ARGMAX is unavailable on both exact paths in this core.
         assert!(!lookup("ARGMAX", KindClass::T2, "interpreter").available);
         assert!(!lookup("ARGMAX", KindClass::F, "nonfpu").available);
         // T2 nonfpu uses the shared C structural patterns for CONCAT/SLICE/

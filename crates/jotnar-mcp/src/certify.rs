@@ -2128,10 +2128,10 @@ pub fn certify(args: &Json) -> Result<Json, String> {
                     .is_some_and(|w| w.exact_capable())
             })
     });
-    let (parity, agreement_result, parity_note) = if let Some(specs) = &agreement_specs {
+    let (parity, agreement_result) = if let Some(specs) = &agreement_specs {
         let r = agreement_reference.as_ref().expect("checked above");
         match agreement_gate(&emitted, &feeds, r, specs, &dir) {
-            Ok(a) => (None, Some(a), None),
+            Ok(a) => (None, Some(a)),
             Err(e) => {
                 return Ok(json!({
                     "ok": false,
@@ -2143,14 +2143,15 @@ pub fn certify(args: &Json) -> Result<Json, String> {
             }
         }
     } else if !parity_on {
-        (
-            None,
-            None,
-            Some("parity disabled by caller; the certificate claims interpreter only".to_string()),
-        )
+        return Ok(json!({
+            "ok": false,
+            "stage": "parity",
+            "error": "parity is disabled and no agreement block was supplied; refusing to seal an ungated certificate",
+            "hint": "leave parity at the default, or supply an 'agreement' block and a 'reference' so the agreement gate can decide"
+        }));
     } else if let Some(nf) = nonfpu {
         match parity_gate(&feeds, &reference, &outputs, nf, &dir, &text, &bound, &name) {
-            Ok(p) => (Some(p), None, None),
+            Ok(p) => (Some(p), None),
             Err(e) => {
                 return Ok(json!({
                     "ok": false,
@@ -2162,7 +2163,7 @@ pub fn certify(args: &Json) -> Result<Json, String> {
         }
     } else if let Some(t) = exact_target {
         match parity_gate(&feeds, &reference, &outputs, t, &dir, &text, &bound, &name) {
-            Ok(p) => (Some(p), None, None),
+            Ok(p) => (Some(p), None),
             Err(e) => {
                 return Ok(json!({
                     "ok": false,
@@ -2190,7 +2191,7 @@ pub fn certify(args: &Json) -> Result<Json, String> {
             "error": "no exact artifact was built and no agreement was declared",
             "unrun_targets": unrun_targets,
             "emit_errors": emit_errors,
-            "hint": "non-FPU is the exactness target; for a float/CUDA target supply an 'agreement' block and a 'reference' so the gate can execute it, or set parity=false"
+            "hint": "non-FPU is the exactness target; for a float/CUDA target supply an 'agreement' block and a 'reference' so the gate can execute it"
         }));
     };
 
@@ -2227,12 +2228,14 @@ pub fn certify(args: &Json) -> Result<Json, String> {
                 "agreement_class",
                 p.exact,
             ),
-            None => (
-                cert::Verdict::Pass,
-                "interpreter_execution".to_string(),
-                "execution",
-                true,
-            ),
+            None => {
+                return Ok(json!({
+                    "ok": false,
+                    "stage": "parity",
+                    "error": "no gate was run; refusing to seal an ungated certificate",
+                    "hint": "fix the target build or supply an agreement gate"
+                }));
+            }
         }
     };
 
@@ -2343,8 +2346,8 @@ pub fn certify(args: &Json) -> Result<Json, String> {
         // The gate could not decide; bottom is never a pass.
         verdict = cert::Verdict::Bottom;
     }
-    let outcome = if !claims.is_empty() && verdict == cert::Verdict::Bottom {
-        // An unevaluated claim leaves the gate unable to decide.
+    let outcome = if verdict == cert::Verdict::Bottom {
+        // The gate could not decide; a bottom verdict is never a pass.
         cert::Outcome::NotTested
     } else {
         cert::Outcome::Solved
@@ -2744,9 +2747,6 @@ pub fn certify(args: &Json) -> Result<Json, String> {
                 .to_string(),
         );
     }
-    if let Some(n) = &parity_note {
-        assumptions.push(n.clone());
-    }
     if let Some(specs) = &agreement_specs {
         let labels: Vec<&str> = specs.iter().map(|s| s.label.as_str()).collect();
         assumptions.push(format!(
@@ -2771,7 +2771,9 @@ pub fn certify(args: &Json) -> Result<Json, String> {
         ));
     }
     if null_row.status != "pass" {
-        unknowns.push("the null control did not distinguish a perturbed input".to_string());
+        let note = "the null control did not distinguish a perturbed input";
+        unknowns.push(note.to_string());
+        does_not_prove.push(note.to_string());
     }
 
     let reference_label = if let Some(specs) = &agreement_specs {

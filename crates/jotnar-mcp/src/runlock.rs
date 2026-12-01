@@ -13,6 +13,7 @@ use fs2::FileExt;
 
 pub struct RunLock {
     file: File,
+    #[allow(dead_code)] // retained for diagnostics; the lock itself is the contract
     pub path: PathBuf,
 }
 

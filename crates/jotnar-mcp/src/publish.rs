@@ -148,6 +148,11 @@ pub fn publish(args: &Json) -> Result<Json, String> {
         .get("name")
         .and_then(|v| v.as_str())
         .ok_or_else(|| "missing 'name' (the certified run to publish)".to_string())?;
+    if !crate::certify::valid_name(name) {
+        return Err(
+            "invalid 'name': use letters, digits, '-', '_' or '.' (no path separators)".into(),
+        );
+    }
     let target = args
         .get("target")
         .and_then(|v| v.as_str())
@@ -167,10 +172,26 @@ pub fn publish(args: &Json) -> Result<Json, String> {
         ));
     }
 
-    // The certificate must verify before anything is published.
+    // Only a current PASS is publishable. A refused, failed, blocked, or
+    // historical certificate is an honest result, but it is not a certified
+    // host interface.
+    let cert_json = read_json(&cert_path)?;
+    let status = cert_json
+        .get("status")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let verdict = cert_json
+        .get("verdict")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    if status != "current" || verdict != "pass" {
+        return Err(format!(
+            "certificate is not a current pass (status={status}, verdict={verdict}); publish requires a current PASS"
+        ));
+    }
     let verify = jotnar_lab::doom::verify(&cert_path, true).map_err(|e| e.to_string())?;
-    if !verify.starts_with("PASS") && !verify.starts_with("REFUSED") {
-        return Err(format!("certificate does not verify: {verify}"));
+    if !verify.starts_with("PASS") {
+        return Err(format!("certificate does not verify as PASS: {verify}"));
     }
 
     let stem = format!("{name}-{target}");

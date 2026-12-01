@@ -19,7 +19,7 @@ use crate::certify::sha256_hex;
 /// Ops that destroy information such that an input cannot be recovered from the
 /// output. `GATHER` is not here: it selects values, but P4 is about layout
 /// inference, not value loss.
-const LOSSY: &[&str] = &["ARGMAX", "TOPK", "SORT", "SORT2", "SORT_BY", "T2I", "F2I"];
+const LOSSY: &[&str] = &["ARGMAX", "TOPK", "T2I", "F2I"];
 
 struct Producer {
     mn: String,
