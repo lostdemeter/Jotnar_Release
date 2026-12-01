@@ -168,7 +168,11 @@ struct Tables {
 
 impl Tables {
     fn new(n_plane: usize) -> Self {
-        Tables { n_plane, names: Vec::new(), data: Vec::new() }
+        Tables {
+            n_plane,
+            names: Vec::new(),
+            data: Vec::new(),
+        }
     }
 
     fn get(&mut self, name: &str, make: impl FnOnce() -> Vec<i64>) -> usize {
@@ -325,10 +329,8 @@ pub fn compile_vulkan(text: &str, opts: &CompileOptions, sample: Feeds) -> Resul
         }
     }
 
-    let (t2, f_bits) = phi_core::t2::check_widths(
-        bound.config.get_i64("t2"),
-        bound.config.get_i64("bridge_f"),
-    )?;
+    let (t2, f_bits) =
+        phi_core::t2::check_widths(bound.config.get_i64("t2"), bound.config.get_i64("bridge_f"))?;
 
     let mut planes: Vec<(usize, Comp)> = Vec::new();
     let mut plane: HashMap<(usize, Comp), usize> = HashMap::new();
@@ -359,9 +361,7 @@ pub fn compile_vulkan(text: &str, opts: &CompileOptions, sample: Feeds) -> Resul
                 Some(v) => {
                     let um = phi_core::lattice::PHI
                         .powf((m_cov - phi_core::lattice::BIAS) as f64 / 512.0);
-                    phi_core::lattice::round_half_even(
-                        v * 68719476736.0 / (um * um),
-                    ) as i64
+                    phi_core::lattice::round_half_even(v * 68719476736.0 / (um * um)) as i64
                 }
                 None => bound.config.get_i64("eps_rms_c").unwrap_or(4514),
             }
@@ -407,9 +407,16 @@ pub fn compile_vulkan(text: &str, opts: &CompileOptions, sample: Feeds) -> Resul
         .collect::<Result<_>>()?;
 
     let source = emit_c(
-        &order, &planes, &ctx, &tabs, &dispatches, &spirv,
-        &in_names, &outputs,
-        serve_in.as_deref(), serve_out.as_deref(),
+        &order,
+        &planes,
+        &ctx,
+        &tabs,
+        &dispatches,
+        &spirv,
+        &in_names,
+        &outputs,
+        serve_in.as_deref(),
+        serve_out.as_deref(),
     )?;
 
     // argv = one file per plane, inputs then outputs
@@ -470,9 +477,7 @@ fn lower(ins: &BoundInstr, ctx: &Ctx, tabs: &mut Tables) -> Result<Lowered> {
             }
         }
         ("TRANSPOSE", CKind::T) => transpose(ins, ctx, tabs, out_ord),
-        ("SLICE", CKind::T) | ("SLICE", CKind::F) => {
-            slice(ins, ctx, tabs, out_ord, out_kind)
-        }
+        ("SLICE", CKind::T) | ("SLICE", CKind::F) => slice(ins, ctx, tabs, out_ord, out_kind),
         ("IGET", CKind::I) => iget(ins, ctx, tabs, out_ord),
         ("TBETA", CKind::T) => tbeta(ins, ctx, out_ord, out_n),
         ("SILU", CKind::T) => silu(ins, ctx, tabs, out_ord),
@@ -497,13 +502,10 @@ fn lower(ins: &BoundInstr, ctx: &Ctx, tabs: &mut Tables) -> Result<Lowered> {
         ("MATMUL", CKind::F) => matmul(ins, ctx, CKind::F),
 
         // Ladder ops that need the fixed-point bridge / baked tables.
-        ("DIV", CKind::T)
-        | ("IREDUCE_SUM", CKind::I) => {
-            Err(Error::unimplemented(format!(
-                "Vulkan backend: {} on {out_kind:?} needs the ladder bridge/tables (next milestone)",
-                ins.mn
-            )))
-        }
+        ("DIV", CKind::T) | ("IREDUCE_SUM", CKind::I) => Err(Error::unimplemented(format!(
+            "Vulkan backend: {} on {out_kind:?} needs the ladder bridge/tables (next milestone)",
+            ins.mn
+        ))),
 
         (other, kind) => Err(Error::unimplemented(format!(
             "Vulkan backend: no lowering for {other} on {kind:?} yet"
@@ -591,7 +593,13 @@ void main() {{
     );
 
     let groups = [div_ceil(out_n, LOCAL_SIZE as usize) as u32, 1, 1];
-    Ok((src, bufs, [out_n as u32, 0, 0, 0], groups, [LOCAL_SIZE, 1, 1]))
+    Ok((
+        src,
+        bufs,
+        [out_n as u32, 0, 0, 0],
+        groups,
+        [LOCAL_SIZE, 1, 1],
+    ))
 }
 
 /// T = A ± B through the fixed-point bridge: align to the larger rung,
@@ -664,7 +672,9 @@ fn tadd(
 
     let op = if sub { "-" } else { "+" };
     let ladder = LADDER_GLSL;
-    let bufs = vec![a_s, a_e, a_z, b_s, b_e, b_z, o_s, o_e, o_z, frac, coarse, fine];
+    let bufs = vec![
+        a_s, a_e, a_z, b_s, b_e, b_z, o_s, o_e, o_z, frac, coarse, fine,
+    ];
 
     let src = format!(
         r#"#version 450
@@ -705,7 +715,13 @@ void main()
     );
 
     let groups = [div_ceil(out_n, LOCAL_SIZE as usize) as u32, 1, 1];
-    Ok((src, bufs, [out_n as u32, ctx.m_cov as u32, 0, 0], groups, [LOCAL_SIZE, 1, 1]))
+    Ok((
+        src,
+        bufs,
+        [out_n as u32, ctx.m_cov as u32, 0, 0],
+        groups,
+        [LOCAL_SIZE, 1, 1],
+    ))
 }
 
 /// T = A @ B at the declared m_acc scale.
@@ -779,7 +795,9 @@ fn tmatmul(ins: &BoundInstr, ctx: &Ctx, tabs: &mut Tables) -> Result<Lowered> {
     let fine = tabs.get("fine", || phi_core::lattice::l_fine().to_vec());
     let ladder = LADDER_GLSL;
 
-    let bufs = vec![a_s, a_e, a_z, b_s, b_e, b_z, o_s, o_e, o_z, frac, coarse, fine];
+    let bufs = vec![
+        a_s, a_e, a_z, b_s, b_e, b_z, o_s, o_e, o_z, frac, coarse, fine,
+    ];
     let src = format!(
         r#"#version 450
 #extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
@@ -957,12 +975,7 @@ T2 t2_from_fixed(int64_t q, int64_t m0)
     format!("{common}{bridge}")
 }
 
-fn t2_operands(
-    ins: &BoundInstr,
-    ctx: &Ctx,
-    out_n: usize,
-    square: bool,
-) -> Result<(usize, usize)> {
+fn t2_operands(ins: &BoundInstr, ctx: &Ctx, out_n: usize, square: bool) -> Result<(usize, usize)> {
     if square {
         if ins.args.len() != 1 {
             return Err(Error::asm("Vulkan: SQUARE expects 1 operand"));
@@ -1049,11 +1062,20 @@ void main()
 "#
     );
     // output buffer names used in the shader body
-    let src = src.replace("op_s[i]", "os_[i]").replace("op_e[i]", "oe[i]")
-                 .replace("op_m[i]", "om[i]").replace("op_z[i]", "oz[i]");
+    let src = src
+        .replace("op_s[i]", "os_[i]")
+        .replace("op_e[i]", "oe[i]")
+        .replace("op_m[i]", "om[i]")
+        .replace("op_z[i]", "oz[i]");
 
     let groups = [div_ceil(out_n, LOCAL_SIZE as usize) as u32, 1, 1];
-    Ok((src, bufs, [out_n as u32, 0, 0, 0], groups, [LOCAL_SIZE, 1, 1]))
+    Ok((
+        src,
+        bufs,
+        [out_n as u32, 0, 0, 0],
+        groups,
+        [LOCAL_SIZE, 1, 1],
+    ))
 }
 
 fn tadd2(
@@ -1101,8 +1123,7 @@ fn tadd2(
     let ladder = ladder2_glsl(m_bits, f, true);
     let op = if sub { "-" } else { "+" };
     let bufs = vec![
-        a_s, a_e, a_m, a_z, b_s, b_e, b_m, b_z, o_s, o_e, o_m, o_z,
-        frac, frachi, coarse, fine,
+        a_s, a_e, a_m, a_z, b_s, b_e, b_m, b_z, o_s, o_e, o_m, o_z, frac, frachi, coarse, fine,
     ];
 
     let src = format!(
@@ -1151,7 +1172,13 @@ void main()
     );
 
     let groups = [div_ceil(out_n, LOCAL_SIZE as usize) as u32, 1, 1];
-    Ok((src, bufs, [out_n as u32, 0, 0, 0], groups, [LOCAL_SIZE, 1, 1]))
+    Ok((
+        src,
+        bufs,
+        [out_n as u32, 0, 0, 0],
+        groups,
+        [LOCAL_SIZE, 1, 1],
+    ))
 }
 
 /// T2 MATMUL: block-floating dot products, exactly as `matmul2_mt`.
@@ -1183,7 +1210,9 @@ fn tmatmul2(ins: &BoundInstr, ctx: &Ctx, tabs: &mut Tables) -> Result<Lowered> {
 
     for ord in [a, b] {
         if ctx.info(ord)?.kind != CKind::T {
-            return Err(Error::asm("Vulkan: T2 MATMUL operand is not a ladder stream"));
+            return Err(Error::asm(
+                "Vulkan: T2 MATMUL operand is not a ladder stream",
+            ));
         }
     }
     let ash = ctx.info(a)?.static_shape(&ctx.name(a))?;
@@ -1220,8 +1249,7 @@ fn tmatmul2(ins: &BoundInstr, ctx: &Ctx, tabs: &mut Tables) -> Result<Lowered> {
     let ladder = ladder2_glsl(m_bits, f, true);
 
     let bufs = vec![
-        a_s, a_e, a_m, a_z, b_s, b_e, b_m, b_z, o_s, o_e, o_m, o_z,
-        frac, frachi, coarse, fine,
+        a_s, a_e, a_m, a_z, b_s, b_e, b_m, b_z, o_s, o_e, o_m, o_z, frac, frachi, coarse, fine,
     ];
 
     let src = format!(
@@ -1390,7 +1418,13 @@ void main() {{\n  uint k = gl_GlobalInvocationID.x;\n  if (k >= pc.n) return;\n{
     );
 
     let groups = [div_ceil(out_n, LOCAL_SIZE as usize) as u32, 1, 1];
-    Ok((src, bufs, [out_n as u32, 0, 0, 0], groups, [LOCAL_SIZE, 1, 1]))
+    Ok((
+        src,
+        bufs,
+        [out_n as u32, 0, 0, 0],
+        groups,
+        [LOCAL_SIZE, 1, 1],
+    ))
 }
 
 /// TRANSPOSE: swap the last two dims; exact plane move.
@@ -1443,7 +1477,11 @@ fn slice(
             .parse::<i64>()
             .ok()
             .and_then(|v| if v >= 0 { Some(v as usize) } else { None })
-            .ok_or_else(|| Error::asm(format!("Vulkan: SLICE {what} must be a non-negative literal")))
+            .ok_or_else(|| {
+                Error::asm(format!(
+                    "Vulkan: SLICE {what} must be a non-negative literal"
+                ))
+            })
     };
     let axis = num(1, "axis")?;
     let start = num(2, "start")?;
@@ -1530,7 +1568,13 @@ void main() {{\n  uint k = gl_GlobalInvocationID.x;\n  if (k >= pc.n) return;\n\
   s[k] = {s0}; e[k] = {e0}; z[k] = {z0}u;\n}}\n"
     );
     let groups = [div_ceil(out_n, LOCAL_SIZE as usize) as u32, 1, 1];
-    Ok((src, vec![o_s, o_e, o_z], [out_n as u32, 0, 0, 0], groups, [LOCAL_SIZE, 1, 1]))
+    Ok((
+        src,
+        vec![o_s, o_e, o_z],
+        [out_n as u32, 0, 0, 0],
+        groups,
+        [LOCAL_SIZE, 1, 1],
+    ))
 }
 
 /// TSHIFT: per-row max via the wide bridge, subtract, convert back.
@@ -1753,7 +1797,13 @@ void main() {{
     );
 
     let groups = [div_ceil(out_n, LOCAL_SIZE as usize) as u32, 1, 1];
-    Ok((src, vec![a_s, a_e, a_z, lut, o_p], [out_n as u32, 0, 0, 0], groups, [LOCAL_SIZE, 1, 1]))
+    Ok((
+        src,
+        vec![a_s, a_e, a_z, lut, o_p],
+        [out_n as u32, 0, 0, 0],
+        groups,
+        [LOCAL_SIZE, 1, 1],
+    ))
 }
 
 /// SOFTMAX_WIDE: wide bridge at BIAS, exp table, truncating normalisation.
@@ -1884,7 +1934,9 @@ void main()
     let groups = [div_ceil(rows, LOCAL_SIZE as usize) as u32, 1, 1];
     Ok((
         src,
-        vec![a_s, a_e, a_z, o_s, o_e, o_z, exp, frac, frac_hi, coarse, fine],
+        vec![
+            a_s, a_e, a_z, o_s, o_e, o_z, exp, frac, frac_hi, coarse, fine,
+        ],
         [rows as u32, cols as u32, 0, 0],
         groups,
         [LOCAL_SIZE, 1, 1],
@@ -1997,8 +2049,15 @@ void main()
     let groups = [div_ceil(rows, LOCAL_SIZE as usize) as u32, 1, 1];
     Ok((
         src,
-        vec![x_s, x_e, x_z, w_s, w_e, w_z, o_s, o_e, o_z, frac, coarse, fine],
-        [rows as u32, cols as u32, ctx.m_cov as u32, ctx.eps_rms as u32],
+        vec![
+            x_s, x_e, x_z, w_s, w_e, w_z, o_s, o_e, o_z, frac, coarse, fine,
+        ],
+        [
+            rows as u32,
+            cols as u32,
+            ctx.m_cov as u32,
+            ctx.eps_rms as u32,
+        ],
         groups,
         [LOCAL_SIZE, 1, 1],
     ))
@@ -2018,7 +2077,9 @@ fn rotary(ins: &BoundInstr, ctx: &Ctx, tabs: &mut Tables, out_ord: usize) -> Res
     let x_ord = ctx.ordinal(&ins.args[0])?;
     let pos_ord = ctx.ordinal(&ins.args[1])?;
     if ctx.info(pos_ord)?.kind != CKind::I {
-        return Err(Error::unimplemented("Vulkan: ROTARY needs an I position stream"));
+        return Err(Error::unimplemented(
+            "Vulkan: ROTARY needs an I position stream",
+        ));
     }
     let xshape = ctx.info(x_ord)?.static_shape(&ctx.name(x_ord))?;
     if xshape.is_empty() || xshape[xshape.len() - 1] % 2 != 0 {
@@ -2188,8 +2249,8 @@ void main()
     Ok((
         src,
         vec![
-            x_s, x_e, x_z, o_s, o_e, o_z, cs_p, ce_p, cz_p, ss_p, se_p, sz_p,
-            pos_p, frac, coarse, fine,
+            x_s, x_e, x_z, o_s, o_e, o_z, cs_p, ce_p, cz_p, ss_p, se_p, sz_p, pos_p, frac, coarse,
+            fine,
         ],
         [rows as u32, d as u32, half as u32, ctx.m_cov as u32],
         groups,
@@ -2294,8 +2355,7 @@ fn concat(
     }
     let a_ord = ctx.ordinal(&ins.args[0])?;
     let b_ord = ctx.ordinal(&ins.args[1])?;
-    let axis: usize = ins
-        .args[2]
+    let axis: usize = ins.args[2]
         .parse::<i64>()
         .ok()
         .and_then(|v| if v >= 0 { Some(v as usize) } else { None })
@@ -2346,7 +2406,11 @@ fn concat(
                 b_idx += coord * bst[d];
             }
         }
-        sel.push(if from_b { -1 - (b_idx as i64) } else { a_idx as i64 });
+        sel.push(if from_b {
+            -1 - (b_idx as i64)
+        } else {
+            a_idx as i64
+        });
     }
 
     let comps = comps_for(kind, ctx.t2);
@@ -2397,16 +2461,16 @@ void main() {{\n  uint k = gl_GlobalInvocationID.x;\n  if (k >= pc.n) return;\n\
     );
 
     let groups = [div_ceil(out_n, LOCAL_SIZE as usize) as u32, 1, 1];
-    Ok((src, bufs, [out_n as u32, 0, 0, 0], groups, [LOCAL_SIZE, 1, 1]))
+    Ok((
+        src,
+        bufs,
+        [out_n as u32, 0, 0, 0],
+        groups,
+        [LOCAL_SIZE, 1, 1],
+    ))
 }
 
-fn int_bin(
-    ins: &BoundInstr,
-    ctx: &Ctx,
-    out_ord: usize,
-    out_n: usize,
-    op: &str,
-) -> Result<Lowered> {
+fn int_bin(ins: &BoundInstr, ctx: &Ctx, out_ord: usize, out_n: usize, op: &str) -> Result<Lowered> {
     if ins.args.len() != 2 {
         return Err(Error::asm(format!("Vulkan: {} expects 2 operands", ins.mn)));
     }
@@ -2463,7 +2527,13 @@ void main() {{
 "#
     );
     let groups = [div_ceil(out_n, LOCAL_SIZE as usize) as u32, 1, 1];
-    Ok((src, vec![a_p, b_p, o_p], [out_n as u32, 0, 0, 0], groups, [LOCAL_SIZE, 1, 1]))
+    Ok((
+        src,
+        vec![a_p, b_p, o_p],
+        [out_n as u32, 0, 0, 0],
+        groups,
+        [LOCAL_SIZE, 1, 1],
+    ))
 }
 
 fn operand(arg: &str, ctx: &Ctx) -> Result<Operand> {
@@ -2519,7 +2589,10 @@ fn matmul(ins: &BoundInstr, ctx: &Ctx, kind: CKind) -> Result<Lowered> {
     let n = b_sh[1];
 
     let (ty, ext) = if kind == CKind::I {
-        ("int64_t", "#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require\n")
+        (
+            "int64_t",
+            "#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require\n",
+        )
     } else {
         ("float", "")
     };
@@ -2573,7 +2646,9 @@ fn glslc(src: &str, idx: usize) -> Result<Vec<u8>> {
         .arg(&spv)
         .output()
         .map_err(|e| {
-            Error::unimplemented(format!("Vulkan target needs `glslc` on PATH (shaderc): {e}"))
+            Error::unimplemented(format!(
+                "Vulkan target needs `glslc` on PATH (shaderc): {e}"
+            ))
         })?;
     if !out.status.success() {
         return Err(Error::asm(format!(
@@ -2756,16 +2831,27 @@ fn emit_c(
             }
         }
     }
-    c.push_str(&format!("\n#define SERVE_MODE {}\n", serve_in.is_some() as u8));
+    c.push_str(&format!(
+        "\n#define SERVE_MODE {}\n",
+        serve_in.is_some() as u8
+    ));
     c.push_str(&format!("#define N_SERVE_IN {}\n", serve_in_planes.len()));
     c.push_str("static const int kServeIn[N_SERVE_IN > 0 ? N_SERVE_IN : 1] = {");
-    for p in &serve_in_planes { c.push_str(&format!(" {p},")); }
-    if serve_in_planes.is_empty() { c.push_str(" 0,"); }
+    for p in &serve_in_planes {
+        c.push_str(&format!(" {p},"));
+    }
+    if serve_in_planes.is_empty() {
+        c.push_str(" 0,");
+    }
     c.push_str(" };\n");
     c.push_str(&format!("#define N_SERVE_OUT {}\n", serve_out_planes.len()));
     c.push_str("static const int kServeOut[N_SERVE_OUT > 0 ? N_SERVE_OUT : 1] = {");
-    for p in &serve_out_planes { c.push_str(&format!(" {p},")); }
-    if serve_out_planes.is_empty() { c.push_str(" 0,"); }
+    for p in &serve_out_planes {
+        c.push_str(&format!(" {p},"));
+    }
+    if serve_out_planes.is_empty() {
+        c.push_str(" 0,");
+    }
     c.push_str(" };\n");
 
     c.push_str(HOST_MAIN);

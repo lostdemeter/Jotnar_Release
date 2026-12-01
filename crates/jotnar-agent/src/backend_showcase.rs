@@ -816,7 +816,6 @@ fn target_name(target: Target) -> &'static str {
         Target::Rust => "rust",
         Target::RustStep => "rust-step",
         Target::Vulkan => "vulkan",
-        Target::Frame => "frame",
     }
 }
 

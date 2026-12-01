@@ -1345,10 +1345,6 @@ fn t_run_values(args: &Json) -> Result<Json, String> {
     }))
 }
 
-fn is_frame(t: Target) -> bool {
-    t == Target::Frame
-}
-
 fn t_emit(args: &Json) -> Result<Json, String> {
     let text = listing_arg(args)?;
     let payload_json = payload_json_arg(args)?;
@@ -1372,9 +1368,7 @@ fn t_emit(args: &Json) -> Result<Json, String> {
     };
     let art = codegen::compile_program(&text, &opts, feeds).map_err(|e| e.to_string())?;
     let sha = certify::sha256_hex(art.source.as_bytes());
-    let dtype = if (target == Target::Rust || is_frame(target))
-        && art.config.get("accept") == Some("f32")
-    {
+    let dtype = if target == Target::Rust && art.config.get("accept") == Some("f32") {
         "f32"
     } else {
         target.dtype()
@@ -1394,12 +1388,6 @@ fn t_emit(args: &Json) -> Result<Json, String> {
         out["acceptance"] = json!("f32");
         out["acceptance_note"] =
             json!("explicit CONFIG accept f32; nonfpu/T2 remains the exact verification");
-    }
-    if is_frame(target) {
-        out["backend"] = json!("frame");
-        out["tune"] = json!("neon-f32+row-threads");
-        out["device_note"] =
-            json!("the frame profile is host-defined; emitted source is host-independent");
     }
     if let Some(path) = args.get("out").and_then(|v| v.as_str()) {
         std::fs::write(path, &art.source).map_err(|e| format!("cannot write {path}: {e}"))?;

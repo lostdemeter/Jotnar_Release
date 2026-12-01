@@ -39,9 +39,6 @@ pub enum Target {
     /// straight-line `main`.
     RustStep,
     Vulkan,
-    /// Steam Frame realization: the Rust emitter with the f32 acceptance
-    /// contract and the aarch64 NEON/threaded kernels.
-    Frame,
 }
 
 impl Target {
@@ -54,9 +51,8 @@ impl Target {
             "rust" => Ok(Target::Rust),
             "rust-step" | "step" => Ok(Target::RustStep),
             "vulkan" => Ok(Target::Vulkan),
-            "frame" => Ok(Target::Frame),
             other => Err(Error::unimplemented(format!(
-                "no '{other}' backend yet (have: c, nonfpu, cuda, hip, rust, rust-step, vulkan, frame)"
+                "no '{other}' backend yet (have: c, nonfpu, cuda, hip, rust, rust-step, vulkan)"
             ))),
         }
     }
@@ -70,14 +66,13 @@ impl Target {
             Target::Rust => "rust",
             Target::RustStep => "rust-step",
             Target::Vulkan => "vulkan",
-            Target::Frame => "frame",
         }
     }
 
     /// Storage type read by the emitted program's argv files.
     pub fn dtype(self) -> &'static str {
         match self {
-            Target::Cuda | Target::Hip | Target::Vulkan | Target::Frame => "f32",
+            Target::Cuda | Target::Hip | Target::Vulkan => "f32",
             Target::NonFpu => "u64",
             Target::C | Target::Rust | Target::RustStep => "f64",
         }
@@ -377,7 +372,7 @@ pub fn compile_program(text: &str, opts: &CompileOptions, sample: Feeds) -> Resu
     if opts.target == Target::Hip {
         return hip::compile_hip(text, opts, sample);
     }
-    if opts.target == Target::Rust || opts.target == Target::Frame {
+    if opts.target == Target::Rust {
         return rust::compile_rust(text, opts, sample);
     }
     if opts.target == Target::RustStep {
@@ -634,7 +629,7 @@ pub fn build(source: &str, workdir: &Path, name: &str, target: Target) -> Result
     if target == Target::Hip {
         return hip::build_hip(source, workdir, name);
     }
-    if target == Target::Rust || target == Target::RustStep || target == Target::Frame {
+    if target == Target::Rust || target == Target::RustStep {
         return build_rust(source, workdir, name);
     }
     if target == Target::Vulkan {

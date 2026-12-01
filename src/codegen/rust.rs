@@ -408,14 +408,25 @@ fn relu_bwd(x: &[f64], d: &[f64]) -> Vec<f64> {
 fn adam2(p: &[f64], g: &[f64], m: &[f64], v: &[f64], t: f64, lr: f64, b1: f64, b2: f64)
     -> (Vec<f64>, Vec<f64>, Vec<f64>)
 {
-    let mh = 1.0 - b1.powf(t); let vh = 1.0 - b2.powf(t);
+    // f32 arithmetic, operation-for-operation with ops::vjp::op_adam. The
+    // emitted trainer and the interpreter must not disagree on the optimizer.
+    let t = t as f32;
+    let lr = lr as f32;
+    let b1 = b1 as f32;
+    let b2 = b2 as f32;
+    let mh = 1.0f32 - b1.powf(t);
+    let vh = 1.0f32 - b2.powf(t);
     let mut pn = vec![0.0f64; p.len()];
     let mut mn = vec![0.0f64; p.len()];
     let mut vn = vec![0.0f64; p.len()];
     for i in 0..p.len() {
-        mn[i] = b1*m[i] + (1.0-b1)*g[i];
-        vn[i] = b2*v[i] + (1.0-b2)*g[i]*g[i];
-        pn[i] = p[i] - lr * (mn[i]/mh) / ((vn[i]/vh).sqrt() + 1e-8);
+        let gi = g[i] as f32;
+        let mi = b1 * (m[i] as f32) + (1.0 - b1) * gi;
+        let vi = b2 * (v[i] as f32) + (1.0 - b2) * gi * gi;
+        let pi = p[i] as f32 - lr * (mi / mh) / ((vi / vh).sqrt() + 1e-8);
+        pn[i] = pi as f64;
+        mn[i] = mi as f64;
+        vn[i] = vi as f64;
     }
     (pn, mn, vn)
 }
@@ -583,11 +594,10 @@ pub fn compile_rust(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     // listing opts into the less accurate f32 path with `CONFIG accept f32`.
     // The non-FPU/T2 targets remain the exact verification path.
     // `--target frame` is sugar for the f32 acceptance realization on a
-    // host-defined frame profile: same IR, same declared acceptance, NEON +
-    // threads.
-    let frame = opts.target == super::Target::Frame;
+    // The NEON/frame realization is deferred to its own package; the scalar
+    // f32 path below is the acceptance lane until then.
     let accept_f32 = match bound.config.get("accept") {
-        None => frame,
+        None => false,
         Some("f32") => true,
         Some(other) => {
             return Err(Error::asm(format!(
@@ -837,10 +847,8 @@ pub fn compile_rust(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     full.push_str(io_helpers);
     full.push('\n');
     if accept_f32 {
-        full.push_str(NEON_MATMUL_F32);
-        full.push('\n');
-        full.push_str(NEON_CONV_F32);
-        full.push('\n');
+        // NEON kernels are deferred with the Frame target. Emitting them here
+        // without a bounds gate was the B3 memory-safety finding.
     }
     // skip parts[2] (generated decls) — body already contains loads
     for p in parts.iter().skip(3) {
@@ -910,6 +918,10 @@ fn write_i64_file(p: &str, v: &[i64]) {
 // row-parallel threads recovers ~9x per core and ~29x on 8 cores. FMA changes
 // f32 rounding slightly, so this belongs to the declared `CONFIG accept f32`
 // acceptance, not to the exact/T2 path.
+//
+// Deferred: the NEON kernels return with the Frame package, where they get a
+// length gate and an aarch64 test. Emitting them here was the B3 finding.
+#[allow(dead_code)]
 const NEON_MATMUL_F32: &str = r#"
 #[cfg(target_arch = "aarch64")]
 unsafe fn matmul_f32_rows(a: &[f32], b: &[f32], o: &mut [f32], m: usize, k: usize, n: usize) {
@@ -1000,6 +1012,9 @@ fn matmul_f32_neon(a: &[f32], b: &[f32], m: usize, k: usize, n: usize) -> Vec<f3
 // pass reuse each input vector 8x; softmax uses a vector exp (degree-6 Horner
 // over 2^n scaling). Both are differential-tested against the scalar helpers
 // in the frame profile's f32 acceptance lane.
+//
+// Deferred with the Frame target; see NEON_MATMUL_F32.
+#[allow(dead_code)]
 const NEON_CONV_F32: &str = r#"
 #[cfg(target_arch = "aarch64")]
 #[inline]
