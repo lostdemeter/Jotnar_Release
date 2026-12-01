@@ -34,7 +34,7 @@ behind the claims.</p>
 &nbsp;·&nbsp;
 <a href="manual/">source</a>
 </p>
-<p><em>103 pages. 124 mnemonics. One fail-loud rule: if the assembler has to
+<p><em>104 pages. 124 mnemonics. One fail-loud rule: if the assembler has to
 guess, the program is already wrong.</em></p>
 </td>
 </tr>

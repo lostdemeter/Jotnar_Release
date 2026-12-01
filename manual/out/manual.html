@@ -1492,9 +1492,13 @@ IN pos AS I:SEQ
 F:SEQ         a float vector
 F:HWC         a float image with channels
 T:HW          a triple field
+T2:HW         the same field in the T2 representation (needs CONFIG t2 M)
 I:*           an integer stream of any shape
 U8:HWC        a byte image
 </code></pre>
+<p><code>T2:HW</code> is a <strong>spelling alias</strong>, not a second numeric kind. It assembles to
+<code>T:HW</code> and requires <code>CONFIG t2 &lt;mantissa bits&gt;</code>; both forms check and verify
+identically, and <code>verify</code> reports the resolved representation.</p>
 <p>The registry gives every mnemonic a <strong>layout signature</strong>: one pattern per input, one per output. The assembler tries to unify the patterns against the actual layouts. If it cannot, the program is rejected. If it can, every output gets a resolved layout, or <code>UNKNOWN</code> when the information is not there.</p>
 <h2>The pattern grammar</h2>
 <table><thead><tr><th>Pattern</th><th>Meaning</th></tr></thead><tbody>
@@ -1503,6 +1507,28 @@ U8:HWC        a byte image
 <tr><td><code>$VAR^T</code></td><td>The transpose-derived form of <code>$VAR</code>.</td></tr>
 <tr><td><code>KIND:GEOM</code></td><td>A literal layout. Must match exactly.</td></tr>
 </tbody></table>
+<h2>Expressions, constants, and aliases</h2>
+<p>Calls nest. The assembler expands the innermost call into a synthetic temporary
+first, so the dataflow still has one operation per line:</p>
+<pre><code class="language-asm">OUT = <span class="mn">DIV</span>(<span class="mn">SUB</span>(A, B), C)
+</code></pre>
+<p>is the same graph as:</p>
+<pre><code class="language-asm">__expr<span class="num">1</span> = <span class="mn">SUB</span>(A, B)
+OUT = <span class="mn">DIV</span>(__expr<span class="num">1</span>, C)
+</code></pre>
+<p>Use <code>CONST</code> for a numeric literal and <code>LET</code> (or a bare name-to-name assignment)
+for an alias. Both expand textually at parse time; neither adds a stream kind or
+changes the listing hash:</p>
+<pre><code class="language-asm">CONST K = <span class="num">2.0</span>
+IN X AS F:HW
+LET TWO = K
+OUT = <span class="mn">RESCALE</span>(X, TWO)
+</code></pre>
+<p>A constant is a scalar argument, not an implicit broadcast: <code>SUB(ONE, TAU)</code>
+still needs <code>ONE</code> to be a stream with <code>TAU</code>’s layout. An alias must name
+something already defined. A nested call that produces more than one output must
+be bound as a named instruction, because there is no single temporary to
+substitute.</p>
 <p>A simple elementwise operation uses one variable for all three positions:</p>
 <pre><code class="language-text">ADD   $A, $A -&gt; $A
 </code></pre>
@@ -1541,7 +1567,11 @@ layouts resolved: 2/5 (0 error(s))
 IN X AS I:SEQ
 IN Y AS I:SEQ
 </code></pre>
-<p>Then <code>verify</code> can resolve all five.</p>
+<p>Then <code>verify</code> can resolve all five. The MCP <code>verify</code> response also lists every
+<code>UNKNOWN</code> stream under <code>unresolved</code> and prints a <code>resolved_note</code>, so a partial
+ratio is never mistaken for a silent pass. <code>GATHER</code> infers its output geometry
+when the table and index carry literal shapes (<code>T:[5,3]</code> with <code>I:[4]</code> gives
+<code>T:[4,3]</code>); symbolic geometry stays <code>UNKNOWN</code> rather than inventing a shape.</p>
 <aside class="note span-all"><div class="aside-title">UNKNOWN IS HONEST</div><p><code>UNKNOWN</code> means the assembler does not have enough information. It is not a wildcard, and it is not a failure by itself. A program can run with unknown layouts; it just gets less static checking. The runtime shape checks are still active.</p>
 </aside><blockquote class="pullquote "><p>A layout is a promise the assembler can check before the machine runs. A shape is a fact the runtime checks before the operation runs.</p>
 <cite>LAYOUT RULE</cite></blockquote><h2>A worked disagreement</h2>
