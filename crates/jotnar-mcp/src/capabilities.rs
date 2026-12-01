@@ -39,6 +39,8 @@ pub const T2_INTERPRETER: &[&str] = &[
     "SOFTMAX_WIDE",
     "SQUARE",
     "SUB",
+    "T2CONST",
+    "T2IDX",
     "TRANSPOSE",
 ];
 

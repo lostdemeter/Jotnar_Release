@@ -117,6 +117,35 @@ fn is_plain_ident(s: &str) -> bool {
     chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
+/// `CONST NAME AS T2:[M,N] = v` shapes. A bare `T2`/`T` is a scalar `[1,1]`.
+fn parse_t2_const_shape(layout: &str) -> Option<(usize, usize)> {
+    let (kind, geom) = match layout.split_once(':') {
+        Some((k, g)) => (k.trim(), g.trim()),
+        None => (layout.trim(), ""),
+    };
+    if !kind.eq_ignore_ascii_case("T2") && !kind.eq_ignore_ascii_case("T") {
+        return None;
+    }
+    if geom.is_empty() || geom.eq_ignore_ascii_case("SCALAR") {
+        return Some((1, 1));
+    }
+    let inner = geom.strip_prefix('[')?.strip_suffix(']')?.trim();
+    let dims: Vec<usize> = if inner.is_empty() {
+        Vec::new()
+    } else {
+        inner
+            .split(',')
+            .map(|x| x.trim().parse::<usize>().ok())
+            .collect::<Option<Vec<_>>>()?
+    };
+    match dims.as_slice() {
+        [] => Some((1, 1)),
+        [n] => Some((*n, 1)),
+        [m, n] => Some((*m, *n)),
+        _ => None,
+    }
+}
+
 /// Split a comma-separated argument list without splitting inside nested
 /// calls. `DIV(SUB(A,B), C)` has two arguments, not three.
 fn split_top_level(s: &str) -> Vec<String> {
@@ -1143,8 +1172,44 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
                         "line {ln}: {head} needs NAME = value (for example: CONST ONE = 1.0)"
                     ))
                 })?;
-                let name = rest[..eq].trim();
+                let lhs = rest[..eq].trim();
                 let value = rest[eq + 1..].trim();
+                // Typed T2 constant: `CONST NAME AS T2:[M,N] = value`.
+                // It becomes a real T2CONST instruction, not a textual
+                // F:SCALAR substitution.
+                if head == "CONST" {
+                    let up = lhs.to_ascii_uppercase();
+                    if let Some(pos) = up.find(" AS ") {
+                        let name = lhs[..pos].trim();
+                        let layout = lhs[pos + 4..].trim();
+                        if !is_plain_ident(name) {
+                            return Err(Error::asm(format!(
+                                "line {ln}: CONST name '{name}' is not an identifier"
+                            )));
+                        }
+                        ensure_sugar_name(name, &defined, &subs, &ln, &head)?;
+                        if !is_literal(value) {
+                            return Err(Error::asm(format!(
+                                "line {ln}: CONST {name} must be a numeric literal; use LET for a stream alias"
+                            )));
+                        }
+                        let (rows, cols) = parse_t2_const_shape(layout).ok_or_else(|| {
+                            Error::asm(format!(
+                                "line {ln}: CONST {name} typed layout must be T2 or T2:[M,N], got '{layout}'"
+                            ))
+                        })?;
+                        defined.insert(name.to_string());
+                        used_t2_alias = true;
+                        instrs.push(Instr {
+                            outs: vec![name.to_string()],
+                            mn: "T2CONST".to_string(),
+                            args: vec![value.to_string(), rows.to_string(), cols.to_string()],
+                            line: ln,
+                        });
+                        continue;
+                    }
+                }
+                let name = lhs;
                 if !is_plain_ident(name) {
                     return Err(Error::asm(format!(
                         "line {ln}: {head} name '{name}' is not an identifier"

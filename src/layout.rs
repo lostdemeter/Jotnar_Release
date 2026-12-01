@@ -157,6 +157,26 @@ pub fn check_layouts(
                 }
             }
         }
+        // Typed T2 constants carry their shape as literal rows/cols.
+        if mn == "T2CONST" && out_lays.len() == 1 && out_lays[0] == UNKNOWN && args.len() == 3 {
+            if let (Ok(rows), Ok(cols)) = (
+                args[1].trim().parse::<usize>(),
+                args[2].trim().parse::<usize>(),
+            ) {
+                if rows > 0 && cols > 0 {
+                    out_lays[0] = format!("T:[{rows},{cols}]");
+                }
+            }
+        }
+        // T2IDX returns one flat dense index per T2 element.
+        if mn == "T2IDX" && out_lays.len() == 1 && out_lays[0] == UNKNOWN && !args.is_empty() {
+            if let Some(a) = layouts.get(&args[0]) {
+                if let Some((_, shape)) = effective_layout(a) {
+                    let n: usize = shape.iter().product();
+                    out_lays[0] = format!("I:[{n}]");
+                }
+            }
+        }
         Ok(outs.iter().cloned().zip(out_lays).collect())
     };
     attempt().map_err(|e| match e {
@@ -292,5 +312,37 @@ mod tests {
         )
         .unwrap();
         assert_eq!(outs, vec![("C".to_string(), "T2:[1,1]".to_string())]);
+    }
+
+    #[test]
+    fn check_layouts_infers_a_typed_t2_constant() {
+        let layouts = HashMap::new();
+        let outs = check_layouts(
+            &["C".to_string()],
+            "T2CONST",
+            &["1.0".to_string(), "4".to_string(), "3".to_string()],
+            "test",
+            None,
+            &layouts,
+        )
+        .unwrap();
+        assert_eq!(outs, vec![("C".to_string(), "T:[4,3]".to_string())]);
+    }
+
+    #[test]
+    fn check_layouts_flattens_t2idx_to_a_dense_index() {
+        let mut layouts = HashMap::new();
+        layouts.insert("A".to_string(), "T:[4,3]".to_string());
+        layouts.insert("CODES".to_string(), "I:[12]".to_string());
+        let outs = check_layouts(
+            &["IDX".to_string()],
+            "T2IDX",
+            &["A".to_string(), "CODES".to_string()],
+            "test",
+            None,
+            &layouts,
+        )
+        .unwrap();
+        assert_eq!(outs, vec![("IDX".to_string(), "I:[12]".to_string())]);
     }
 }

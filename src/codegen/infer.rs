@@ -1763,6 +1763,32 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                     )));
                 }
             }
+            "T2CONST" => {
+                let rows = int_lit(a(1), &format!("{where_} rows"))?;
+                let cols = int_lit(a(2), &format!("{where_} cols"))?;
+                if rows <= 0 || cols <= 0 {
+                    return Err(Error::asm(format!(
+                        "{where_}: T2CONST rows and cols must be positive"
+                    )));
+                }
+                streams.insert(
+                    o,
+                    StreamInfo::t(vec![Some(rows as usize), Some(cols as usize)]),
+                );
+            }
+            "T2IDX" => {
+                let x = get(&streams, a(0))?;
+                if x.kind != CKind::T {
+                    return Err(Error::asm(format!("{where_}: T2IDX needs a T2 input")));
+                }
+                let mut n = 1usize;
+                for d in &x.shape {
+                    n *= d.ok_or_else(|| {
+                        Error::unimplemented(format!("{where_}: T2IDX needs static T2 geometry"))
+                    })?;
+                }
+                streams.insert(o, StreamInfo::i(vec![Some(n)]));
+            }
             other => {
                 return Err(Error::unimplemented(format!(
                     "C backend: no pattern for {other} ({where_})"

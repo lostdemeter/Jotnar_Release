@@ -119,6 +119,16 @@ textually at parse time. They add no stream kind. A constant is a scalar
 argument, not an implicit broadcast: elementwise ops still require matching
 stream layouts.
 
+For a typed T2 constant, use `CONST NAME AS T2:[M,N] = value`. This emits a
+real `T2CONST` stream of the declared shape, not a scalar substitution, and it
+requires `CONFIG t2`. `CONST NAME AS T2 = value` is the `[1,1]` form.
+
+For code-level table selection, `T2IDX(OUT, CODES)` returns one flat dense
+index per T2 element. `CODES` is an `I` table of packed T2 codes. Use
+`GATHER(TABLE, IDX)` to select the canonical row. A code that is not in the
+table returns `-1`; `GATHER` refuses a negative index, so the table must cover
+the codes the claim will exercise.
+
 A bare alias also adds no instruction; it is not a stream. If you need a
 declared output that is a real stream, use an identity op such as `RESHAPE2`,
 or name the input directly. This matters for non-vacuity controls: a control

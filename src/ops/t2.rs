@@ -8,11 +8,13 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
+use ndarray::{ArrayD, IxDyn};
+
 use crate::error::{Error, Result};
 use crate::ir::Config;
 use crate::value::{Arg, Triple, Value};
 
-use super::arg_i64;
+use super::{arg_f64, arg_i64, arg_i64_array};
 
 /// The lattice LUT pair depends only on `f`. Building it costs ~210 KB, and it
 /// was being rebuilt for every T2 instruction. One process-wide table per `f`
@@ -34,6 +36,65 @@ fn m_bits(config: &Config) -> Option<i64> {
 
 fn eps(config: &Config) -> f64 {
     config.get_f64_or("eps_ln", 1e-6)
+}
+
+/// Typed T2 constant: fill an `[rows, cols]` T2 array with `value`.
+pub fn op_t2const(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
+    let value = arg_f64(args, 0, "T2CONST", "value")?;
+    let rows = arg_i64(args, 1, "T2CONST", "rows")?;
+    let cols = arg_i64(args, 2, "T2CONST", "cols")?;
+    if rows <= 0 || cols <= 0 {
+        return Err(Error::runtime(
+            "T2CONST: rows and cols must be positive integers",
+        ));
+    }
+    let m_bits = m_bits(config)
+        .ok_or_else(|| Error::runtime("T2CONST requires CONFIG t2 <mantissa bits>"))?;
+    let a = ArrayD::<f64>::from_elem(IxDyn(&[rows as usize, cols as usize]), value);
+    Ok(vec![Value::Triple(phi_core::t2::encode_array(&a, m_bits))])
+}
+
+/// The canonical 64-bit T2 code used by the host seam:
+/// `s:8 | e:16 | m:32 | z:1`.
+fn pack_t2_code(s: i8, e: i32, m: i32, z: u8) -> i64 {
+    ((s as i64 & 0xFF) << 57)
+        | ((e as i64 & 0xFFFF) << 41)
+        | ((m as i64 & 0xFFFF_FFFF) << 9)
+        | (z as i64 & 1)
+}
+
+/// Dense index lookup over a packed-code table. Returns `-1` for a code that is
+/// not in the table; `GATHER` then refuses the negative index, so an unknown
+/// code cannot silently select a row.
+pub fn op_t2idx(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
+    let src = triple(args, 0, "T2IDX")?;
+    let codes = arg_i64_array(args, 1, "T2IDX")?;
+    let m_plane = src
+        .m
+        .as_ref()
+        .ok_or_else(|| Error::runtime("T2IDX: argument 0 is not a T2 stream"))?;
+    let n = src.s.len();
+    let mut out: Vec<i64> = Vec::with_capacity(n);
+    for (((s, e), m), z) in src
+        .s
+        .iter()
+        .zip(src.e.iter())
+        .zip(m_plane.iter())
+        .zip(src.z.iter())
+    {
+        let code = pack_t2_code(*s, *e, *m, *z);
+        let mut found = -1i64;
+        for (k, c) in codes.iter().enumerate() {
+            if *c == code {
+                found = k as i64;
+                break;
+            }
+        }
+        out.push(found);
+    }
+    let arr = ArrayD::from_shape_vec(IxDyn(&[n]), out)
+        .map_err(|e| Error::runtime(format!("T2IDX: cannot shape output: {e}")))?;
+    Ok(vec![Value::I64(arr)])
 }
 
 fn triple<'a>(args: &'a [Arg], i: usize, op: &str) -> Result<&'a Triple> {
@@ -107,6 +168,7 @@ fn run(name: &str, args: &[Arg], config: &Config) -> Result<Vec<Value>> {
             &tabs,
             m,
         )?),
+        "T2IDX" => op_t2idx(args, config),
         "MATMUL" => one(phi_core::t2::matmul2_mt(
             triple(args, 0, name)?,
             triple(args, 1, name)?,
@@ -269,12 +331,53 @@ fn concat(a: &Triple, b: &Triple) -> Result<Triple> {
 
 #[cfg(test)]
 mod tests {
-    use super::tables_for;
+    use super::*;
+    use crate::value::Arg;
+    use ndarray::{ArrayD, IxDyn};
 
     #[test]
     fn tables_are_shared_across_threads() {
         let a = tables_for(24);
         let b = std::thread::spawn(|| tables_for(24)).join().unwrap();
         assert!(std::sync::Arc::ptr_eq(&a, &b));
+    }
+
+    #[test]
+    fn t2const_fills_the_requested_shape() {
+        let mut cfg = Config::new();
+        cfg.insert("t2", "24");
+        let args = vec![Arg::Literal(1.0), Arg::Literal(2.0), Arg::Literal(3.0)];
+        let out = op_t2const(&args, &cfg).unwrap();
+        let Value::Triple(t) = &out[0] else {
+            panic!("T2CONST must return a triple")
+        };
+        assert_eq!(t.s.shape(), &[2, 3]);
+        let decoded = phi_core::t2::decode_array(t, 24).unwrap();
+        for v in decoded.iter() {
+            assert!((v - 1.0).abs() < 1e-6, "{v}");
+        }
+    }
+
+    #[test]
+    fn t2idx_finds_dense_indices() {
+        let mut cfg = Config::new();
+        cfg.insert("t2", "24");
+        let a = ArrayD::from_shape_vec(IxDyn(&[2, 1]), vec![0.5, 0.75]).unwrap();
+        let t = phi_core::t2::encode_array(&a, 24);
+        let m = t.m.as_ref().unwrap();
+        let codes: Vec<i64> = (0..2)
+            .map(|i| pack_t2_code(t.s[[i, 0]], t.e[[i, 0]], m[[i, 0]], t.z[[i, 0]]))
+            .collect();
+        let codes_arr = ArrayD::from_shape_vec(IxDyn(&[2]), codes).unwrap();
+        let args = vec![
+            Arg::Stream(Value::Triple(t)),
+            Arg::Stream(Value::I64(codes_arr)),
+        ];
+        let out = op_t2idx(&args, &cfg).unwrap();
+        let Value::I64(v) = &out[0] else {
+            panic!("T2IDX must return I64")
+        };
+        assert_eq!(v[[0]], 0);
+        assert_eq!(v[[1]], 1);
     }
 }

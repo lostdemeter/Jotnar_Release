@@ -93,6 +93,7 @@ fn build_registry() -> Registry {
     use image::*;
     use int::*;
     use linalg::*;
+    use t2::*;
     use vjp::*;
 
     // --- training-step ops (F only; acceptance lane) ----------------------
@@ -357,6 +358,14 @@ fn build_registry() -> Registry {
     add("F2I", 1, 1, sig(&["F:*"], &["I:*"]), Some(op_f2i));
     add("I2F", 1, 1, sig(&["I:*"], &["F:*"]), Some(op_i2f));
     add("T2I", 1, 1, sig(&["T:*"], &["I:*"]), Some(op_t2i));
+    add(
+        "T2CONST",
+        3,
+        1,
+        sig(&["F:SCALAR", "F:SCALAR", "F:SCALAR"], &["*"]),
+        Some(op_t2const),
+    );
+    add("T2IDX", 2, 1, sig(&["T:*", "I:*"], &["*"]), Some(op_t2idx));
     add(
         "IGET",
         2,

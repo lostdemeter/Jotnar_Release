@@ -61,6 +61,8 @@ const INTEGER_MN: &[&str] = &[
     "F2I",
     "I2F",
     "T2I",
+    "T2CONST",
+    "T2IDX",
     "IGET",
     "MUL",
     "ADD",
@@ -110,6 +112,8 @@ const FX_MN: &[&str] = &[
     "SILU",
     "GT",
     "T2I",
+    "T2CONST",
+    "T2IDX",
 ];
 
 const SM_MN: &[&str] = &["TSHIFT", "SOFTMAX_WIDE", "SOFTMAX"];
@@ -1451,10 +1455,82 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i) {
                 ))
             }
         }
+        "T2CONST" => {
+            let value: f64 = args[0].parse().map_err(|_| {
+                Error::asm(format!(
+                    "T2CONST: value must be a numeric literal, got '{}'",
+                    args[0]
+                ))
+            })?;
+            let rows = int_lit(&args[1], "T2CONST rows")?;
+            let cols = int_lit(&args[2], "T2CONST cols")?;
+            if rows <= 0 || cols <= 0 {
+                return Err(Error::asm("T2CONST rows and cols must be positive"));
+            }
+            let m_bits = ctx
+                .t2_m
+                .ok_or_else(|| Error::asm("T2CONST requires CONFIG t2"))?;
+            let t = phi_core::t2::encode(value, m_bits);
+            let co = ctx.elems(o)?;
+            Ok((
+                fill(
+                    r#"/* {o} = T2CONST({value}, {rows}, {cols}) */
+for (int64_t f_i = 0; f_i < {co}; ++f_i) {
+  {o}_s[f_i] = {s}; {o}_e[f_i] = {e}; {o}_m[f_i] = {m}; {o}_z[f_i] = {z};
+}"#,
+                    &[
+                        ("o", o.into()),
+                        ("value", args[0].clone()),
+                        ("rows", rows.to_string()),
+                        ("cols", cols.to_string()),
+                        ("co", co.to_string()),
+                        ("s", t.s.to_string()),
+                        ("e", t.e.to_string()),
+                        ("m", t.m.to_string()),
+                        ("z", t.z.to_string()),
+                    ],
+                ),
+                None,
+            ))
+        }
+        "T2IDX" => {
+            let a = args[0].as_str();
+            let b = args[1].as_str();
+            let co = ctx.elems(o)?;
+            let k = ctx.elems(b)?;
+            Ok((
+                fill(
+                    r#"/* {o} = T2IDX({a},{b}) packed T2 code -> dense index, -1 if absent */
+for (int64_t f_i = 0; f_i < {co}; ++f_i) {
+  int64_t code = (((int64_t){as}) & 0xFF) << 57
+               | (((int64_t){ae}) & 0xFFFF) << 41
+               | (((int64_t){am}) & 0xFFFFFFFFLL) << 9
+               | (((int64_t){az}) & 1);
+  int64_t idx = -1;
+  for (int64_t k_i = 0; k_i < {k}; ++k_i) {
+    if ({b}[k_i] == code) { idx = k_i; break; }
+  }
+  {o}[f_i] = idx;
+}"#,
+                    &[
+                        ("o", o.into()),
+                        ("a", a.into()),
+                        ("b", b.into()),
+                        ("co", co.to_string()),
+                        ("k", k.to_string()),
+                        ("as", tplane(ctx, a, "s", "f_i")),
+                        ("ae", tplane(ctx, a, "e", "f_i")),
+                        ("am", tplane(ctx, a, "m", "f_i")),
+                        ("az", tplane(ctx, a, "z", "f_i")),
+                    ],
+                ),
+                None,
+            ))
+        }
         other => Err(Error::unimplemented(format!(
             "nonfpu T2: no pattern for {other} (supported: MUL, SQUARE, ADD, SUB, \
              DIV, MATMUL, LAYERNORM, GELU, SILU, SOFTMAX, SOFTMAX_WIDE, CONV2D, \
-             DECONV2D, RESIZE2D, RELU; structural ops use the shared C pattern)"
+             DECONV2D, RESIZE2D, RELU, T2CONST, T2IDX; structural ops use the shared C pattern)"
         ))),
     }
 }
