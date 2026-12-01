@@ -127,7 +127,8 @@ it through an instruction.
 
 Aliases and constants must use a fresh name. Rebinding a declared input or a
 prior output is refused, and names beginning with `__` are reserved for
-generated temporaries.
+generated temporaries. A later instruction output also cannot reuse an alias or
+constant name: the textual substitution would otherwise replace it.
 
 ### T2 rules
 

@@ -68,9 +68,10 @@ OUT = RESCALE(X, TWO)
 A constant is a scalar argument, not an implicit broadcast: `SUB(ONE, TAU)`
 still needs `ONE` to be a stream with `TAU`'s layout. An alias must name
 something already defined, and an alias or constant must use a fresh name:
-rebinding a declared stream is refused. A nested call that produces more than
-one output must be bound as a named instruction, because there is no single
-temporary to substitute.
+rebinding a declared stream is refused. A later instruction output cannot reuse
+an alias or constant name, because the textual substitution would replace it. A
+nested call that produces more than one output must be bound as a named
+instruction, because there is no single temporary to substitute.
 
 A simple elementwise operation uses one variable for all three positions:
 

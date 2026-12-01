@@ -1531,9 +1531,10 @@ OUT = <span class="mn">RESCALE</span>(X, TWO)
 <p>A constant is a scalar argument, not an implicit broadcast: <code>SUB(ONE, TAU)</code>
 still needs <code>ONE</code> to be a stream with <code>TAU</code>’s layout. An alias must name
 something already defined, and an alias or constant must use a fresh name:
-rebinding a declared stream is refused. A nested call that produces more than
-one output must be bound as a named instruction, because there is no single
-temporary to substitute.</p>
+rebinding a declared stream is refused. A later instruction output cannot reuse
+an alias or constant name, because the textual substitution would replace it. A
+nested call that produces more than one output must be bound as a named
+instruction, because there is no single temporary to substitute.</p>
 <p>A simple elementwise operation uses one variable for all three positions:</p>
 <pre><code class="language-text">ADD   $A, $A -&gt; $A
 </code></pre>
