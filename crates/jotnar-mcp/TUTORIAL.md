@@ -94,9 +94,10 @@ Outputs are implicit on the left of `=`:
 OUT = ADD(A, B)
 ```
 
-`OUT NAME AS KIND:GEOM` is **not** a declaration; it is an unparseable line.
-Layouts are declared on inputs. Shape and axis parameters are bare integer
-literals, for example `RESHAPE2(X, 20, 1)`.
+`OUT NAME AS KIND:GEOM` is **not** a declaration; the parser returns a
+targeted error pointing at the implicit-output rule. Layouts are declared on
+inputs. Shape and axis parameters are bare integer literals, for example
+`RESHAPE2(X, 20, 1)`.
 
 `KIND` is `F`, `T`, `I`, `U8`, or `Bool`. `T2` is a **spelling alias** for `T`
 plus `CONFIG t2 <bits>`; it is not a second numeric universe. When `CONFIG t2`

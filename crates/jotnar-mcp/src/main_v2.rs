@@ -547,7 +547,7 @@ fn t_help(_args: &Json) -> Result<Json, String> {
         "tutorial": "crates/jotnar-mcp/TUTORIAL.md",
         "listing": {
             "inputs": "IN NAME AS KIND:GEOM. The one-name shorthand IN NAME KIND:GEOM is accepted.",
-            "outputs": "Write outputs on the left of '='. OUT is not a declaration; it produces the unparseable error.",
+            "outputs": "Write outputs on the left of '='. OUT is not a declaration; the parser returns a targeted error pointing at the implicit-output rule.",
             "expressions": "Calls nest: DIV(SUB(A, B), C) expands the inner call to a synthetic temporary.",
             "constants": "CONST NAME = 1.0; LET NAME = OTHER; NAME = OTHER is a textual alias.",
             "aliases": "A bare alias adds no instruction and is not a stream. Use a real identity op (for example RESHAPE2) for a non-vacuity control.",
