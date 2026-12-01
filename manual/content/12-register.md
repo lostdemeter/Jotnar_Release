@@ -1,7 +1,7 @@
 ---
 title: The Complete Register
 number: "11"
-kicker: REFERENCE / ALL 106 MNEMONICS
+kicker: REFERENCE / ALL 124 MNEMONICS
 lede: The registry is the authority. Every mnemonic has an arity, a signature, a family, and a reference implementation. If it is not here, it is not in the language.
 columns: 1
 ---

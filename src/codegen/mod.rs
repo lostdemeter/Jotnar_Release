@@ -7,6 +7,9 @@ pub mod hip;
 pub mod infer;
 pub mod nonfpu;
 pub mod rust;
+pub mod step_table;
+pub mod train;
+pub mod train_plan;
 pub mod vulkan;
 pub(crate) mod warm;
 
@@ -30,7 +33,15 @@ pub enum Target {
     Cuda,
     Hip,
     Rust,
+    /// Table-driven Rust realization of a training-step listing: one `Op`
+    /// record per instruction, a bounded run loop, and a `--drive` state loop.
+    /// Same f64 acceptance math as `Rust`, without the multi-thousand-line
+    /// straight-line `main`.
+    RustStep,
     Vulkan,
+    /// Steam Frame realization: the Rust emitter with the f32 acceptance
+    /// contract and the aarch64 NEON/threaded kernels.
+    Frame,
 }
 
 impl Target {
@@ -41,9 +52,11 @@ impl Target {
             "cuda" => Ok(Target::Cuda),
             "hip" => Ok(Target::Hip),
             "rust" => Ok(Target::Rust),
+            "rust-step" | "step" => Ok(Target::RustStep),
             "vulkan" => Ok(Target::Vulkan),
+            "frame" => Ok(Target::Frame),
             other => Err(Error::unimplemented(format!(
-                "no '{other}' backend yet (have: c, nonfpu, cuda, hip, rust, vulkan)"
+                "no '{other}' backend yet (have: c, nonfpu, cuda, hip, rust, rust-step, vulkan, frame)"
             ))),
         }
     }
@@ -55,16 +68,18 @@ impl Target {
             Target::Cuda => "cuda",
             Target::Hip => "hip",
             Target::Rust => "rust",
+            Target::RustStep => "rust-step",
             Target::Vulkan => "vulkan",
+            Target::Frame => "frame",
         }
     }
 
     /// Storage type read by the emitted program's argv files.
     pub fn dtype(self) -> &'static str {
         match self {
-            Target::Cuda | Target::Hip | Target::Vulkan => "f32",
+            Target::Cuda | Target::Hip | Target::Vulkan | Target::Frame => "f32",
             Target::NonFpu => "u64",
-            Target::C | Target::Rust => "f64",
+            Target::C | Target::Rust | Target::RustStep => "f64",
         }
     }
 }
@@ -365,8 +380,11 @@ pub fn compile_program(text: &str, opts: &CompileOptions, sample: Feeds) -> Resu
     if opts.target == Target::Hip {
         return hip::compile_hip(text, opts, sample);
     }
-    if opts.target == Target::Rust {
+    if opts.target == Target::Rust || opts.target == Target::Frame {
         return rust::compile_rust(text, opts, sample);
+    }
+    if opts.target == Target::RustStep {
+        return step_table::compile_step(text, opts, sample);
     }
     if opts.target == Target::Vulkan {
         return vulkan::compile_vulkan(text, opts, sample);
@@ -619,7 +637,7 @@ pub fn build(source: &str, workdir: &Path, name: &str, target: Target) -> Result
     if target == Target::Hip {
         return hip::build_hip(source, workdir, name);
     }
-    if target == Target::Rust {
+    if target == Target::Rust || target == Target::RustStep || target == Target::Frame {
         return build_rust(source, workdir, name);
     }
     if target == Target::Vulkan {

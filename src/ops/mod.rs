@@ -21,6 +21,7 @@ pub mod image;
 pub mod int;
 pub mod linalg;
 pub mod t2;
+pub mod vjp;
 
 pub type OpFn = fn(&[Arg], &Config) -> Result<Vec<Value>>;
 
@@ -92,6 +93,29 @@ fn build_registry() -> Registry {
     use image::*;
     use int::*;
     use linalg::*;
+    use vjp::*;
+
+    // --- training-step ops (F only; acceptance lane) ----------------------
+    // VJPs reuse `grad::vjp`, so the listing and the emitted trainer share one
+    // definition. Signatures are dynamic, so they carry no static layout.
+    add("ADD_BWD", 1, 2, None, Some(op_add_bwd));
+    add("SUB_BWD", 1, 2, None, Some(op_sub_bwd));
+    add("MUL_BWD", 3, 2, None, Some(op_mul_bwd));
+    add("GELU_BWD", 2, 1, None, Some(op_gelu_bwd));
+    add("SILU_BWD", 2, 1, None, Some(op_silu_bwd));
+    add("RELU_BWD", 2, 1, None, Some(op_relu_bwd));
+    add("MATMUL_BWD", 3, 2, None, Some(op_matmul_bwd));
+    add("MATMUL_BIAS_BWD", 4, 3, None, Some(op_matmul_bias_bwd));
+    add("LAYERNORM_BWD", 3, 3, None, Some(op_layernorm_bwd));
+    add("SOFTMAX_BWD", 2, 1, None, Some(op_softmax_bwd));
+    add("TRANSPOSE_BWD", 1, 1, None, Some(op_transpose_bwd));
+    add("CONCAT_BWD", 4, 2, None, Some(op_concat_bwd));
+    add("SLICE_BWD", 5, 1, None, Some(op_slice_bwd));
+    add("RESHAPE_BWD", 2, 1, None, Some(op_reshape_bwd));
+    add("CONV2D_BWD", 5, 3, None, Some(op_conv2d_bwd));
+    add("DECONV2D_BWD", 5, 3, None, Some(op_deconv2d_bwd));
+    add("RESIZE2D_BWD", 5, 1, None, Some(op_resize2d_bwd));
+    add("ADAM", 8, 3, None, Some(op_adam));
 
     // --- image / holo path ---
     add(

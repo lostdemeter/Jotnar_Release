@@ -55,6 +55,14 @@ fn read_f64(p: &str) -> Vec<f64> {
         .collect()
 }
 
+fn read_f32(p: &str) -> Vec<f32> {
+    fs::read(p)
+        .unwrap()
+        .chunks(4)
+        .map(|c| f32::from_le_bytes(c.try_into().unwrap()))
+        .collect()
+}
+
 #[test]
 fn rust_emitter_matches_interpreter() {
     let listing = "\
@@ -852,4 +860,91 @@ fn concat3d_hwc_channel_matches() {
         .unwrap()
         .success());
     assert_eq!(read_f64(&out), vec![1.0, 2.0, 9.0, 3.0, 4.0, 8.0]);
+}
+
+#[test]
+fn rust_step_table_drives_two_adam_steps() {
+    // The table-driven step target: one `Op` per listing instruction, a bounded
+    // run loop, and `--drive DIR STEPS LR` for the optimizer state.
+    let listing = "\
+CONFIG train W
+IN X AS F:W
+IN T AS F:W
+IN G_L AS F:W
+IN STEP AS F:W
+IN LR AS F:W
+IN M_W AS F:W
+IN V_W AS F:W
+IN W AS F:W
+Y = MUL(W, X)
+D = SUB(Y, T)
+L = MUL(D, D)
+G_D, T0 = MUL_BWD(D, D, G_L)
+G_Y, G_T = SUB_BWD(G_D)
+G_W, G_X = MUL_BWD(W, X, G_Y)
+P_W, M_W_N, V_W_N = ADAM(W, G_W, M_W, V_W, STEP, LR, 0.1, 0.2)
+";
+    let f = feeds(&[
+        ("X", fvalue(&[1], &[3.0])),
+        ("T", fvalue(&[1], &[5.0])),
+        ("G_L", fvalue(&[1], &[1.0])),
+        ("STEP", fvalue(&[1], &[0.0])),
+        ("LR", fvalue(&[1], &[0.0])),
+        ("M_W", fvalue(&[1], &[0.0])),
+        ("V_W", fvalue(&[1], &[0.0])),
+        ("W", fvalue(&[1], &[2.0])),
+    ]);
+    let opts = CompileOptions {
+        target: Target::RustStep,
+        outputs: vec!["L".into(), "P_W".into(), "M_W_N".into(), "V_W_N".into()],
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let art = compile_program(listing, &opts, f).unwrap();
+    assert!(art.source.contains("static OPS: [Op;"));
+    assert!(art.source.contains("fn run_op"));
+    assert!(art.source.contains("--drive"));
+
+    let dir = std::env::temp_dir().join(format!(
+        "jotnar-step-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir_all(&dir).unwrap();
+    write_f64(&dir, "X.f64", &[3.0]);
+    write_f64(&dir, "T.f64", &[5.0]);
+    write_f64(&dir, "G_L.f64", &[1.0]);
+    write_f64(&dir, "M_W.f64", &[0.0]);
+    write_f64(&dir, "V_W.f64", &[0.0]);
+    write_f64(&dir, "W.f64", &[2.0]);
+    let exe = build(&art.source, &dir, "step", Target::RustStep).unwrap();
+    let out = Command::new(&exe)
+        .arg("--drive")
+        .arg(&dir)
+        .arg("2")
+        .arg("0.1")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "step failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let losses: Vec<f64> = stdout
+        .lines()
+        .filter_map(|l| l.strip_prefix("loss "))
+        .filter_map(|r| r.split_whitespace().nth(1))
+        .map(|v| v.parse::<f64>().unwrap())
+        .collect();
+    assert_eq!(losses.len(), 2, "{stdout}");
+    assert!((losses[0] - 1.0).abs() < 1e-9, "{losses:?}");
+    assert!((losses[1] - 0.49).abs() < 1e-6, "{losses:?}");
+    // After two steps W = 2.0 -> 1.9 -> ~1.80409 (Adam f32 arithmetic).
+    let trained = read_f32(dir.join("trained_W.f32").to_str().unwrap());
+    assert!((trained[0] as f64 - 1.80409).abs() < 1e-4, "{trained:?}");
+    let _ = fs::remove_dir_all(&dir);
 }

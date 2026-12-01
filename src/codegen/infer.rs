@@ -159,6 +159,81 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
         let a = |i: usize| -> &str { ins.args.get(i).map(|s| s.as_str()).unwrap_or("") };
         match ins.mn.as_str() {
             "__REPEAT__" | "__END__" | "__BREAK__" => continue,
+            // Training-step VJP/Adam ops: outputs mirror their forward operands.
+            "ADD_BWD" | "SUB_BWD" => {
+                let d = get(&streams, a(0))?.clone();
+                for out in &ins.outs { streams.insert(out.clone(), d.clone()); }
+            }
+            "MUL_BWD" => {
+                let x = get(&streams, a(0))?.clone();
+                let y = get(&streams, a(1))?.clone();
+                if ins.outs.len() != 2 { return Err(Error::asm(format!("{where_}: MUL_BWD needs 2 outs"))); }
+                streams.insert(ins.outs[0].clone(), x);
+                streams.insert(ins.outs[1].clone(), y);
+            }
+            "GELU_BWD" | "SILU_BWD" | "RELU_BWD" => {
+                let x = get(&streams, a(0))?.clone();
+                for out in &ins.outs { streams.insert(out.clone(), x.clone()); }
+            }
+            "MATMUL_BWD" => {
+                let x = get(&streams, a(0))?.clone();
+                let y = get(&streams, a(1))?.clone();
+                if ins.outs.len() != 2 { return Err(Error::asm(format!("{where_}: MATMUL_BWD needs 2 outs"))); }
+                streams.insert(ins.outs[0].clone(), x);
+                streams.insert(ins.outs[1].clone(), y);
+            }
+            "MATMUL_BIAS_BWD" => {
+                let x = get(&streams, a(0))?.clone();
+                let y = get(&streams, a(1))?.clone();
+                let bias = get(&streams, a(2))?.clone();
+                if ins.outs.len() != 3 { return Err(Error::asm(format!("{where_}: MATMUL_BIAS_BWD needs 3 outs"))); }
+                streams.insert(ins.outs[0].clone(), x);
+                streams.insert(ins.outs[1].clone(), y);
+                streams.insert(ins.outs[2].clone(), bias);
+            }
+            "LAYERNORM_BWD" => {
+                let x = get(&streams, a(0))?.clone();
+                let w = get(&streams, a(1))?.clone();
+                if ins.outs.len() != 3 { return Err(Error::asm(format!("{where_}: LAYERNORM_BWD needs 3 outs"))); }
+                streams.insert(ins.outs[0].clone(), x);
+                streams.insert(ins.outs[1].clone(), w.clone());
+                streams.insert(ins.outs[2].clone(), w);
+            }
+            "SOFTMAX_BWD" => {
+                let y = get(&streams, a(0))?.clone();
+                for out in &ins.outs { streams.insert(out.clone(), y.clone()); }
+            }
+            "TRANSPOSE_BWD" => {
+                let d = get(&streams, a(0))?.clone();
+                let mut shape = d.shape.clone();
+                if shape.len() == 2 { shape.reverse(); }
+                let info = StreamInfo { kind: d.kind, shape };
+                for out in &ins.outs { streams.insert(out.clone(), info.clone()); }
+            }
+            "CONCAT_BWD" => {
+                let x = get(&streams, a(0))?.clone();
+                let y = get(&streams, a(1))?.clone();
+                if ins.outs.len() != 2 { return Err(Error::asm(format!("{where_}: CONCAT_BWD needs 2 outs"))); }
+                streams.insert(ins.outs[0].clone(), x);
+                streams.insert(ins.outs[1].clone(), y);
+            }
+            "SLICE_BWD" | "RESHAPE_BWD" | "RESIZE2D_BWD" => {
+                let x = get(&streams, a(0))?.clone();
+                for out in &ins.outs { streams.insert(out.clone(), x.clone()); }
+            }
+            "CONV2D_BWD" | "DECONV2D_BWD" => {
+                let x = get(&streams, a(0))?.clone();
+                let w = get(&streams, a(1))?.clone();
+                let cout = w.shape.first().copied().unwrap_or(None);
+                if ins.outs.len() != 3 { return Err(Error::asm(format!("{where_}: conv backward needs 3 outs"))); }
+                streams.insert(ins.outs[0].clone(), x);
+                streams.insert(ins.outs[1].clone(), w);
+                streams.insert(ins.outs[2].clone(), StreamInfo::f(vec![cout]));
+            }
+            "ADAM" => {
+                let p = get(&streams, a(0))?.clone();
+                for out in &ins.outs { streams.insert(out.clone(), p.clone()); }
+            }
             "GATHER" => {
                 let t = get(&streams, a(0))?;
                 let ids = get(&streams, a(1))?;

@@ -20,7 +20,7 @@ Guiding rules:
 
 Done:
 
-- 106-mnemonic registry, parser/expander/assembler/verifier, interpreter,
+- 124-mnemonic registry, parser/expander/assembler/verifier, interpreter,
   `REPEAT`/`BREAK`, `repeat()`.
 - C, non-FPU, and CUDA code generators (correctness-first).
 - `phi-core` crate: lattice, triples, exact helpers, numpy-style substrate

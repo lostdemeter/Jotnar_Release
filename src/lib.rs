@@ -27,6 +27,7 @@ pub mod asm;
 pub mod builder;
 pub mod codegen;
 pub mod error;
+pub mod grad;
 pub mod flat;
 pub mod fusion;
 pub mod ir;

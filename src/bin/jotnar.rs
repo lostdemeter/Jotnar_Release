@@ -14,6 +14,7 @@ fn usage() -> &'static str {
        jotnar run    <file.asm> --payload FILE [--out FILE] [--outputs a,b] [--threads N] [--stdlib DIR]\n\
        jotnar emit-c <file.asm> --payload FILE --outputs a,b [--out FILE.c] [--stdlib DIR]\n\
        jotnar emit-rust <file.asm> --payload FILE --outputs a,b [--out FILE.rs] [--stdlib DIR] (needs rustc)\n\
+       jotnar emit-step <file.asm> --payload FILE --outputs a,b [--out FILE.rs] [--stdlib DIR] (table-driven step, needs rustc)\n\
        jotnar build  <file.asm> --payload FILE --outputs a,b [--workdir DIR] [--name NAME] [--stdlib DIR] [--shape-only] [--stage-out FILE] [--descriptor-only]\n\
        jotnar repeat <file.asm> --payload FILE [--grow a,b] [--out FILE] [--stdlib DIR]\n\
        jotnar fusion <file.asm> --plan FILE --out FILE [--provenance FILE] [--stdlib DIR]\n\
@@ -296,7 +297,7 @@ fn real_main() -> Result<(), String> {
                 Err(format!("{} layout error(s)", report.errors.len()))
             }
         }
-        "emit-c" | "emit-rust" => {
+        "emit-c" | "emit-rust" | "emit-step" => {
             let cmd = args.cmd.clone();
             let payload_path = args
                 .payload
@@ -310,10 +311,10 @@ fn real_main() -> Result<(), String> {
                 payload::read_payload(&payload_path)
             }
             .map_err(|e| e.to_string())?;
-            let target = if args.cmd == "emit-rust" {
-                Target::Rust
-            } else {
-                Target::parse(&args.target).map_err(|e| e.to_string())?
+            let target = match args.cmd.as_str() {
+                "emit-rust" => Target::Rust,
+                "emit-step" => Target::RustStep,
+                _ => Target::parse(&args.target).map_err(|e| e.to_string())?,
             };
             let opts = CompileOptions {
                 target,

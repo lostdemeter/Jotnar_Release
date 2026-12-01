@@ -10,7 +10,7 @@ between the two codebases explicit so the port stays reviewable.
 | `chain/asm.py:expand/parse/assemble/verify` | `src/asm.rs` | textual macro expansion, origins, REPEAT, layout replay |
 | `chain/asm.py:_check_layouts/_resolve` | `src/layout.rs` | `$VAR`, `$VAR^T`, `*`, UNKNOWN |
 | `chain/asm.py:run/_check_shapes` | `src/runtime.rs` | loops, BREAK, kind cross-check, per-op shape rules |
-| `chain/asm_ops.py:REGISTRY/SIGS` | `src/ops/mod.rs` | all 106 mnemonics: the 86-op Python registry plus Rust-side extensions (`SADD/IMAX/ISAR/IDIVU/IMODU/IEQ/ILT/ISELECT` and later additions) |
+| `chain/asm_ops.py:REGISTRY/SIGS` | `src/ops/mod.rs` | all 124 mnemonics: the 86-op Python registry plus Rust-side extensions (`SADD/IMAX/ISAR/IDIVU/IMODU/IEQ/ILT/ISELECT` and later additions) |
 | `chain/asm_ops.py:op_*` | `src/ops/*.rs` | reference semantics |
 | `chain/emit_c.py` | `src/codegen/{c,infer}.rs` | C99 patterns + static shapes |
 | `chain/emit_nonfpu.py` | `src/codegen/nonfpu.rs` | integer-only patterns and tables |
