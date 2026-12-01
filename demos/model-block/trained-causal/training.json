@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "manifest": "/home/balrog/Documents/OpenCode/jotnar-release-integration/demos/model-block/trained-causal/manifest.json",
+  "manifest": "/tmp/opencode/trained-causal/manifest.json",
   "bytes": 464128,
   "config": {
     "blocks": 2,
