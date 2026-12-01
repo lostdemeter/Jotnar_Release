@@ -621,6 +621,25 @@ pub fn compile_rust(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     };
     let ty = if accept_f32 { "f32" } else { "f64" };
     let sz = if accept_f32 { 4 } else { 8 };
+    // NEON is an explicit optimization of the f32 acceptance lane, never a
+    // silent one: it requires `CONFIG accept f32`, and the emitted program
+    // falls back to the scalar path on non-aarch64 builds.
+    let neon = match bound.config.get("neon") {
+        None | Some("off") => false,
+        Some("on") => {
+            if !accept_f32 {
+                return Err(Error::asm(
+                    "CONFIG neon on requires CONFIG accept f32; the f64 and exact lanes stay scalar",
+                ));
+            }
+            true
+        }
+        Some(other) => {
+            return Err(Error::asm(format!(
+                "CONFIG neon '{other}': only 'on' or 'off'"
+            )))
+        }
+    };
     let read_fn = if accept_f32 {
         "read_f32_file"
     } else {
@@ -675,12 +694,18 @@ pub fn compile_rust(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
                 body.push(format!(
                     "    let {mutable}{n}: Vec<{ty}> = {read_fn}(&args[__ai]);"
                 ));
+                if let Some(cnt) = s.elems() {
+                    body.push(format!("    __expect_len({n}.len(), {cnt}, \"{n}\");"));
+                }
                 body.push("    __ai += 1;".into());
             }
             CKind::I => {
                 body.push(format!(
                     "    let {mutable}{n}: Vec<i64> = read_i64_file(&args[__ai]);"
                 ));
+                if let Some(cnt) = s.elems() {
+                    body.push(format!("    __expect_len({n}.len(), {cnt}, \"{n}\");"));
+                }
                 body.push("    __ai += 1;".into());
             }
             CKind::T => {
@@ -846,9 +871,11 @@ pub fn compile_rust(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     full.push('\n');
     full.push_str(io_helpers);
     full.push('\n');
-    if accept_f32 {
-        // NEON kernels are deferred with the Frame target. Emitting them here
-        // without a bounds gate was the B3 memory-safety finding.
+    if neon {
+        full.push_str(NEON_MATMUL_F32);
+        full.push('\n');
+        full.push_str(NEON_CONV_F32);
+        full.push('\n');
     }
     // skip parts[2] (generated decls) — body already contains loads
     for p in parts.iter().skip(3) {
@@ -889,6 +916,12 @@ fn write_i64_file(p: &str, v: &[i64]) {
     for x in v { buf.extend_from_slice(&x.to_le_bytes()); }
     std::fs::write(p, buf).expect("write output");
 }
+fn __expect_len(actual: usize, expected: usize, name: &str) {
+    if actual != expected {
+        eprintln!("input '{name}' has {actual} elements, expected {expected}; refusing");
+        std::process::exit(2);
+    }
+}
 "#;
 
 const IO_HELPERS_F32: &str = r#"
@@ -910,6 +943,12 @@ fn write_i64_file(p: &str, v: &[i64]) {
     for x in v { buf.extend_from_slice(&x.to_le_bytes()); }
     std::fs::write(p, buf).expect("write output");
 }
+fn __expect_len(actual: usize, expected: usize, name: &str) {
+    if actual != expected {
+        eprintln!("input '{name}' has {actual} elements, expected {expected}; refusing");
+        std::process::exit(2);
+    }
+}
 "#;
 
 // Explicit NEON matmul for the f32 acceptance mode. The shipped build is
@@ -921,11 +960,14 @@ fn write_i64_file(p: &str, v: &[i64]) {
 //
 // Deferred: the NEON kernels return with the Frame package, where they get a
 // length gate and an aarch64 test. Emitting them here was the B3 finding.
-#[allow(dead_code)]
 const NEON_MATMUL_F32: &str = r#"
 #[cfg(target_arch = "aarch64")]
 unsafe fn matmul_f32_rows(a: &[f32], b: &[f32], o: &mut [f32], m: usize, k: usize, n: usize) {
     use std::arch::aarch64::*;
+    // The caller's dims must match the slices before any raw-pointer load.
+    assert_eq!(a.len(), m * k, "NEON matmul: A length");
+    assert_eq!(b.len(), k * n, "NEON matmul: B length");
+    assert_eq!(o.len(), m * n, "NEON matmul: O length");
     let mut i = 0;
     while i + 4 <= m {
         let mut j = 0;
@@ -935,10 +977,10 @@ unsafe fn matmul_f32_rows(a: &[f32], b: &[f32], o: &mut [f32], m: usize, k: usiz
                 let bp = b.as_ptr().add(p * n + j);
                 let b0 = vld1q_f32(bp);
                 let b1 = vld1q_f32(bp.add(4));
-                let a0 = vdupq_n_f32(*a.get_unchecked(i * k + p));
-                let a1 = vdupq_n_f32(*a.get_unchecked((i + 1) * k + p));
-                let a2 = vdupq_n_f32(*a.get_unchecked((i + 2) * k + p));
-                let a3 = vdupq_n_f32(*a.get_unchecked((i + 3) * k + p));
+                let a0 = vdupq_n_f32(a[i * k + p]);
+                let a1 = vdupq_n_f32(a[(i + 1) * k + p]);
+                let a2 = vdupq_n_f32(a[(i + 2) * k + p]);
+                let a3 = vdupq_n_f32(a[(i + 3) * k + p]);
                 c[0] = vfmaq_f32(c[0], a0, b0);
                 c[1] = vfmaq_f32(c[1], a0, b1);
                 c[2] = vfmaq_f32(c[2], a1, b0);
@@ -958,9 +1000,9 @@ unsafe fn matmul_f32_rows(a: &[f32], b: &[f32], o: &mut [f32], m: usize, k: usiz
             for r in 0..4usize {
                 let mut acc = 0.0f32;
                 for p in 0..k {
-                    acc += *a.get_unchecked((i + r) * k + p) * *b.get_unchecked(p * n + j);
+                    acc += a[(i + r) * k + p] * b[p * n + j];
                 }
-                *o.get_unchecked_mut((i + r) * n + j) = acc;
+                o[(i + r) * n + j] = acc;
             }
             j += 1;
         }
@@ -970,9 +1012,9 @@ unsafe fn matmul_f32_rows(a: &[f32], b: &[f32], o: &mut [f32], m: usize, k: usiz
         for j in 0..n {
             let mut acc = 0.0f32;
             for p in 0..k {
-                acc += *a.get_unchecked(i * k + p) * *b.get_unchecked(p * n + j);
+                acc += a[i * k + p] * b[p * n + j];
             }
-            *o.get_unchecked_mut(i * n + j) = acc;
+            o[i * n + j] = acc;
         }
         i += 1;
     }
