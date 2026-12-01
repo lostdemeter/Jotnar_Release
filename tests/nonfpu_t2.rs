@@ -636,7 +636,9 @@ OUT = GATHER(T, IDS)
     assert_eq!(&got.e, &want.e, "exponent");
     assert_eq!(
         got.m.as_ref().expect("T2 output must keep the mantissa"),
-        want.m.as_ref().expect("T2 reference must keep the mantissa"),
+        want.m
+            .as_ref()
+            .expect("T2 reference must keep the mantissa"),
         "mantissa"
     );
     assert_eq!(&got.z, &want.z, "zero");

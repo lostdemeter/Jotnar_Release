@@ -63,7 +63,11 @@ fn run_cuda(
         argv.push(p.to_string_lossy().into_owned());
     }
     for o in &art.outputs {
-        argv.push(dir.join(format!("{o}.out.f32")).to_string_lossy().into_owned());
+        argv.push(
+            dir.join(format!("{o}.out.f32"))
+                .to_string_lossy()
+                .into_owned(),
+        );
     }
 
     let out = Command::new(&exe)
@@ -93,8 +97,7 @@ fn erf_approx(x: f64) -> f64 {
     let x = x.abs();
     let t = 1.0 / (1.0 + 0.3275911 * x);
     let y = 1.0
-        - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736)
-            * t
+        - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t
             + 0.254829592)
             * t
             * (-x * x).exp();
@@ -123,10 +126,7 @@ fn cuda_gelu_matches_rust_approximation() {
     );
     for (got, x) in outs[0].iter().zip(xs.iter()) {
         let want = gelu_ref(*x as f64) as f32;
-        assert!(
-            (got - want).abs() <= 3e-6,
-            "GELU({x}) = {got}, want {want}"
-        );
+        assert!((got - want).abs() <= 3e-6, "GELU({x}) = {got}, want {want}");
     }
 }
 
@@ -214,7 +214,19 @@ OUT = DECONV2D(X, W, B, 2, 0)
         "deconv",
     );
     let want = deconv_ref(
-        &x, &wt, &b, h, w, cin, cout, kh, kw, ho as usize, wo as usize, stride, pad,
+        &x,
+        &wt,
+        &b,
+        h,
+        w,
+        cin,
+        cout,
+        kh,
+        kw,
+        ho as usize,
+        wo as usize,
+        stride,
+        pad,
     );
     assert_eq!(outs[0].len(), want.len());
     for (i, (got, want)) in outs[0].iter().zip(want.iter()).enumerate() {
@@ -306,9 +318,7 @@ OUT = CONV2D(X, W, B, 1, 1)
         dir.path(),
         "conv_nchw",
     );
-    let want = conv_ref(
-        &x, &wt, &b, h, w, cin, cout, kh, kw, ho, wo, stride, pad,
-    );
+    let want = conv_ref(&x, &wt, &b, h, w, cin, cout, kh, kw, ho, wo, stride, pad);
     assert_eq!(outs[0].len(), want.len());
     for (i, (got, want)) in outs[0].iter().zip(want.iter()).enumerate() {
         assert!(
@@ -343,7 +353,10 @@ fn cuda_matmul_t_matches_reference() {
                 want += a[i * k + t] * b[j * k + t];
             }
             let got = outs[0][i * n + j];
-            assert!((got - want).abs() <= 1e-5, "MATMUL_T[{i},{j}] = {got}, want {want}");
+            assert!(
+                (got - want).abs() <= 1e-5,
+                "MATMUL_T[{i},{j}] = {got}, want {want}"
+            );
         }
     }
 }
@@ -378,7 +391,10 @@ fn cuda_matmul_bias_matches_reference() {
                 want += a[i * k + t] * b[t * n + j];
             }
             let got = outs[0][i * n + j];
-            assert!((got - want).abs() <= 1e-5, "MATMUL_BIAS[{i},{j}] = {got}, want {want}");
+            assert!(
+                (got - want).abs() <= 1e-5,
+                "MATMUL_BIAS[{i},{j}] = {got}, want {want}"
+            );
         }
     }
 }
@@ -396,15 +412,27 @@ fn cuda_matmul_bias_cublaslt_matches_reference() {
     let bias: Vec<f32> = vec![0.1, -0.2, 0.3, -0.4];
     let listing = "CONFIG cublaslt 1\nIN A AS F:HW\nIN B AS F:HW\nIN BIAS AS F:SEQ\nOUT = MATMUL_BIAS(A, B, BIAS)\n";
     let outs = run_cuda(
-        listing, &["OUT"],
-        &[("A", vec![m,k], a.clone()), ("B", vec![k,n], b.clone()), ("BIAS", vec![n], bias.clone())],
-        dir.path(), "matmul_bias_lt");
+        listing,
+        &["OUT"],
+        &[
+            ("A", vec![m, k], a.clone()),
+            ("B", vec![k, n], b.clone()),
+            ("BIAS", vec![n], bias.clone()),
+        ],
+        dir.path(),
+        "matmul_bias_lt",
+    );
     for i in 0..m {
         for j in 0..n {
             let mut want = bias[j];
-            for t in 0..k { want += a[i * k + t] * b[t * n + j]; }
+            for t in 0..k {
+                want += a[i * k + t] * b[t * n + j];
+            }
             let got = outs[0][i * n + j];
-            assert!((got - want).abs() <= 1e-5, "MATMUL_BIAS_LT[{i},{j}] = {got}, want {want}");
+            assert!(
+                (got - want).abs() <= 1e-5,
+                "MATMUL_BIAS_LT[{i},{j}] = {got}, want {want}"
+            );
         }
     }
 }
@@ -422,16 +450,28 @@ fn cuda_matmul_bias_gelu_cublaslt_matches_reference() {
     let bias: Vec<f32> = vec![0.1, -0.2, 0.3, -0.4];
     let listing = "CONFIG cublaslt 1\nIN A AS F:HW\nIN B AS F:HW\nIN BIAS AS F:SEQ\nOUT = MATMUL_BIAS_GELU(A, B, BIAS)\n";
     let outs = run_cuda(
-        listing, &["OUT"],
-        &[("A", vec![m,k], a.clone()), ("B", vec![k,n], b.clone()), ("BIAS", vec![n], bias.clone())],
-        dir.path(), "matmul_bias_gelu_lt");
+        listing,
+        &["OUT"],
+        &[
+            ("A", vec![m, k], a.clone()),
+            ("B", vec![k, n], b.clone()),
+            ("BIAS", vec![n], bias.clone()),
+        ],
+        dir.path(),
+        "matmul_bias_gelu_lt",
+    );
     for i in 0..m {
         for j in 0..n {
             let mut want = bias[j];
-            for t in 0..k { want += a[i * k + t] * b[t * n + j]; }
+            for t in 0..k {
+                want += a[i * k + t] * b[t * n + j];
+            }
             let want = gelu_ref(want as f64) as f32;
             let got = outs[0][i * n + j];
-            assert!((got - want).abs() <= 2e-4, "MATMUL_BIAS_GELU_LT[{i},{j}] = {got}, want {want}");
+            assert!(
+                (got - want).abs() <= 2e-4,
+                "MATMUL_BIAS_GELU_LT[{i},{j}] = {got}, want {want}"
+            );
         }
     }
 }
@@ -450,15 +490,28 @@ fn cuda_matmul_bias_residual_matches_reference() {
     let r: Vec<f32> = (0..m * n).map(|i| (i as f32) * 0.05 - 0.1).collect();
     let listing = "IN A AS F:HW\nIN B AS F:HW\nIN BIAS AS F:SEQ\nIN R AS F:HW\nOUT = MATMUL_BIAS_RESIDUAL(A, B, BIAS, R)\n";
     let outs = run_cuda(
-        listing, &["OUT"],
-        &[("A", vec![m,k], a.clone()), ("B", vec![k,n], b.clone()), ("BIAS", vec![n], bias.clone()), ("R", vec![m,n], r.clone())],
-        dir.path(), "matmul_bias_residual");
+        listing,
+        &["OUT"],
+        &[
+            ("A", vec![m, k], a.clone()),
+            ("B", vec![k, n], b.clone()),
+            ("BIAS", vec![n], bias.clone()),
+            ("R", vec![m, n], r.clone()),
+        ],
+        dir.path(),
+        "matmul_bias_residual",
+    );
     for i in 0..m {
         for j in 0..n {
             let mut want = bias[j] + r[i * n + j];
-            for t in 0..k { want += a[i * k + t] * b[t * n + j]; }
+            for t in 0..k {
+                want += a[i * k + t] * b[t * n + j];
+            }
             let got = outs[0][i * n + j];
-            assert!((got - want).abs() <= 1e-5, "MATMUL_BIAS_RESIDUAL[{i},{j}] = {got}, want {want}");
+            assert!(
+                (got - want).abs() <= 1e-5,
+                "MATMUL_BIAS_RESIDUAL[{i},{j}] = {got}, want {want}"
+            );
         }
     }
 }
@@ -474,18 +527,31 @@ fn cuda_matmul_bias_gelu_matches_reference() {
     let a: Vec<f32> = (0..m * k).map(|i| (i as f32) * 0.2 - 0.5).collect();
     let b: Vec<f32> = (0..k * n).map(|i| (i as f32) * 0.1 - 0.3).collect();
     let bias: Vec<f32> = vec![0.1, -0.2, 0.3, -0.4];
-    let listing = "IN A AS F:HW\nIN B AS F:HW\nIN BIAS AS F:SEQ\nOUT = MATMUL_BIAS_GELU(A, B, BIAS)\n";
+    let listing =
+        "IN A AS F:HW\nIN B AS F:HW\nIN BIAS AS F:SEQ\nOUT = MATMUL_BIAS_GELU(A, B, BIAS)\n";
     let outs = run_cuda(
-        listing, &["OUT"],
-        &[("A", vec![m,k], a.clone()), ("B", vec![k,n], b.clone()), ("BIAS", vec![n], bias.clone())],
-        dir.path(), "matmul_bias_gelu");
+        listing,
+        &["OUT"],
+        &[
+            ("A", vec![m, k], a.clone()),
+            ("B", vec![k, n], b.clone()),
+            ("BIAS", vec![n], bias.clone()),
+        ],
+        dir.path(),
+        "matmul_bias_gelu",
+    );
     for i in 0..m {
         for j in 0..n {
             let mut want = bias[j];
-            for t in 0..k { want += a[i * k + t] * b[t * n + j]; }
+            for t in 0..k {
+                want += a[i * k + t] * b[t * n + j];
+            }
             let want = gelu_ref(want as f64) as f32;
             let got = outs[0][i * n + j];
-            assert!((got - want).abs() <= 1e-5, "MATMUL_BIAS_GELU[{i},{j}] = {got}, want {want}");
+            assert!(
+                (got - want).abs() <= 1e-5,
+                "MATMUL_BIAS_GELU[{i},{j}] = {got}, want {want}"
+            );
         }
     }
 }
@@ -534,7 +600,10 @@ OUT = CONV2D_RELU(X, W, B, 1, 1)
     }
     assert_eq!(outs[0].len(), want.len());
     for (i, (got, want)) in outs[0].iter().zip(want.iter()).enumerate() {
-        assert!((got - want).abs() <= 1e-5, "CONV2D_RELU[{i}] = {got}, want {want}");
+        assert!(
+            (got - want).abs() <= 1e-5,
+            "CONV2D_RELU[{i}] = {got}, want {want}"
+        );
     }
 }
 
@@ -677,7 +746,8 @@ fn cuda_layernorm_matches_reference_for_wide_rows() {
         .collect();
     let w: Vec<f32> = (0..d).map(|j| 0.5 + (j % 7) as f32 * 0.1).collect();
     let b: Vec<f32> = (0..d).map(|j| (j % 5) as f32 * 0.02 - 0.04).collect();
-    let listing = "CONFIG eps_ln 1e-5\nIN A AS F:HW\nIN W AS F:HW\nIN B AS F:HW\nOUT = LAYERNORM(A, W, B)\n";
+    let listing =
+        "CONFIG eps_ln 1e-5\nIN A AS F:HW\nIN W AS F:HW\nIN B AS F:HW\nOUT = LAYERNORM(A, W, B)\n";
     let outs = run_cuda(
         listing,
         &["OUT"],
@@ -694,15 +764,10 @@ fn cuda_layernorm_matches_reference_for_wide_rows() {
     for r in 0..rows {
         let row = &xs[r * d..(r + 1) * d];
         let mean = row.iter().map(|x| *x as f64).sum::<f64>() / d as f64;
-        let var = row
-            .iter()
-            .map(|x| (*x as f64 - mean).powi(2))
-            .sum::<f64>()
-            / d as f64;
+        let var = row.iter().map(|x| (*x as f64 - mean).powi(2)).sum::<f64>() / d as f64;
         let rs = 1.0 / (var + eps).sqrt();
         for j in 0..d {
-            want[r * d + j] =
-                ((row[j] as f64 - mean) * rs * w[j] as f64 + b[j] as f64) as f32;
+            want[r * d + j] = ((row[j] as f64 - mean) * rs * w[j] as f64 + b[j] as f64) as f32;
         }
     }
     assert_close(&outs[0], &want, 1e-4, "LAYERNORM");
@@ -717,16 +782,17 @@ fn cuda_matmul_cublas_path_matches_reference() {
     let dir = tempfile::tempdir().unwrap();
     // m*n*k > 4096 selects the cuBLAS path (row-major mapping check).
     let (m, k, n) = (16usize, 16usize, 17usize);
-    let a: Vec<f32> = (0..m * k).map(|i| ((i * 13 % 23) as f32) * 0.05 - 0.5).collect();
-    let b: Vec<f32> = (0..k * n).map(|i| ((i * 7 % 19) as f32) * 0.05 - 0.45).collect();
+    let a: Vec<f32> = (0..m * k)
+        .map(|i| ((i * 13 % 23) as f32) * 0.05 - 0.5)
+        .collect();
+    let b: Vec<f32> = (0..k * n)
+        .map(|i| ((i * 7 % 19) as f32) * 0.05 - 0.45)
+        .collect();
     let listing = "IN A AS F:HW\nIN B AS F:HW\nOUT = MATMUL(A, B)\n";
     let outs = run_cuda(
         listing,
         &["OUT"],
-        &[
-            ("A", vec![m, k], a.clone()),
-            ("B", vec![k, n], b.clone()),
-        ],
+        &[("A", vec![m, k], a.clone()), ("B", vec![k, n], b.clone())],
         dir.path(),
         "matmul",
     );
@@ -788,10 +854,7 @@ OUT = MUL(E, B)
     let arena = format!("CONFIG cuda_arena 1\n{body}");
     let a: Vec<f32> = (0..16).map(|i| (i as f32) * 0.1 - 0.8).collect();
     let b: Vec<f32> = (0..16).map(|i| 1.5 - (i as f32) * 0.07).collect();
-    let inputs = [
-        ("A", vec![4, 4], a.clone()),
-        ("B", vec![4, 4], b.clone()),
-    ];
+    let inputs = [("A", vec![4, 4], a.clone()), ("B", vec![4, 4], b.clone())];
 
     // The opt-in build must use the pool.
     let mut feeds = Feeds::new();
@@ -822,12 +885,22 @@ fn cuda_linear_attn_matches_reference() {
     let dir = tempfile::tempdir().unwrap();
     let (n, nh, dh, hid, m) = (5usize, 2usize, 4usize, 6usize, 5usize);
     let h = nh * dh;
-    let q: Vec<f32> = (0..n * h).map(|i| ((i * 17 % 23) as f32) * 0.05 - 0.5).collect();
-    let k: Vec<f32> = (0..n * h).map(|i| ((i * 11 % 19) as f32) * 0.04 - 0.35).collect();
-    let v: Vec<f32> = (0..n * h).map(|i| ((i * 7 % 13) as f32) * 0.08 - 0.45).collect();
-    let w1: Vec<f32> = (0..dh * hid).map(|i| ((i * 5 % 17) as f32) * 0.03 - 0.2).collect();
+    let q: Vec<f32> = (0..n * h)
+        .map(|i| ((i * 17 % 23) as f32) * 0.05 - 0.5)
+        .collect();
+    let k: Vec<f32> = (0..n * h)
+        .map(|i| ((i * 11 % 19) as f32) * 0.04 - 0.35)
+        .collect();
+    let v: Vec<f32> = (0..n * h)
+        .map(|i| ((i * 7 % 13) as f32) * 0.08 - 0.45)
+        .collect();
+    let w1: Vec<f32> = (0..dh * hid)
+        .map(|i| ((i * 5 % 17) as f32) * 0.03 - 0.2)
+        .collect();
     let b1: Vec<f32> = (0..hid).map(|i| (i as f32) * 0.01 - 0.02).collect();
-    let w2: Vec<f32> = (0..hid * m).map(|i| ((i * 3 % 11) as f32) * 0.05 - 0.2).collect();
+    let w2: Vec<f32> = (0..hid * m)
+        .map(|i| ((i * 3 % 11) as f32) * 0.05 - 0.2)
+        .collect();
     let b2: Vec<f32> = (0..m).map(|i| (i as f32) * 0.02 - 0.05).collect();
     let lnq_w: Vec<f32> = (0..dh).map(|i| 0.8 + (i as f32) * 0.05).collect();
     let lnq_b: Vec<f32> = (0..dh).map(|i| (i as f32) * 0.01 - 0.02).collect();
@@ -888,12 +961,10 @@ fn cuda_linear_attn_matches_reference() {
             let rsq = 1.0 / (varq + 1e-5).sqrt();
             let rsk = 1.0 / (vark + 1e-5).sqrt();
             for d in 0..dh {
-                qn[d] = ((q[i * h + head * dh + d] as f64 - meanq) * rsq
-                    * lnq_w[d] as f64
+                qn[d] = ((q[i * h + head * dh + d] as f64 - meanq) * rsq * lnq_w[d] as f64
                     + lnq_b[d] as f64)
                     * qt;
-                kn[d] = (k[i * h + head * dh + d] as f64 - meank) * rsk
-                    * lnk_w[d] as f64
+                kn[d] = (k[i * h + head * dh + d] as f64 - meank) * rsk * lnk_w[d] as f64
                     + lnk_b[d] as f64;
             }
             for mm in 0..m {

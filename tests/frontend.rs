@@ -342,7 +342,10 @@ fn gather_infers_literal_output_geometry() {
     let text = "IN T AS T:[5,3]\nIN I AS I:[4]\nOUT = GATHER(T, I)\n";
     let report = asm::verify(text, &opts()).unwrap();
     assert!(report.errors.is_empty(), "{:?}", report.errors);
-    assert_eq!(report.layouts.get("OUT").map(String::as_str), Some("T:[4,3]"));
+    assert_eq!(
+        report.layouts.get("OUT").map(String::as_str),
+        Some("T:[4,3]")
+    );
     assert_eq!(report.resolved, report.total);
 }
 
@@ -350,7 +353,10 @@ fn gather_infers_literal_output_geometry() {
 fn gather_symbolic_geometry_is_reported_as_unresolved() {
     let text = "IN T AS T:HW\nIN I AS I:IDX\nOUT = GATHER(T, I)\n";
     let report = asm::verify(text, &opts()).unwrap();
-    assert_eq!(report.layouts.get("OUT").map(String::as_str), Some("UNKNOWN"));
+    assert_eq!(
+        report.layouts.get("OUT").map(String::as_str),
+        Some("UNKNOWN")
+    );
     assert!(report.resolved < report.total);
 }
 
@@ -373,7 +379,11 @@ fn input_layout_shorthand_accepts_one_name() {
         assert_eq!(bound.inputs[0].name, "A", "{text:?}");
         assert_eq!(
             bound.inputs[0].layout.as_deref(),
-            Some(if text.contains("[2,3]") { "F:[2,3]" } else { "F:HW" }),
+            Some(if text.contains("[2,3]") {
+                "F:[2,3]"
+            } else {
+                "F:HW"
+            }),
             "{text:?}"
         );
     }

@@ -46,7 +46,9 @@ pub fn apply(text: &str, plan: &Value) -> Result<(String, Value)> {
             .ok_or_else(|| Error::asm("fusion plan: group missing id"))?
             .to_string();
         if !seen_ids.insert(id.clone()) {
-            return Err(Error::asm(format!("fusion plan: duplicate group id {id:?}")));
+            return Err(Error::asm(format!(
+                "fusion plan: duplicate group id {id:?}"
+            )));
         }
         let kind = obj
             .get("kind")
@@ -144,7 +146,10 @@ fn fnv1a(text: &str) -> String {
 // The real implementations are below; the `obj_fail` indirection above is
 // replaced in this file by these concrete signatures.
 
-fn fuse_matmul_t(lines: &mut [String], obj: &serde_json::Map<String, Value>) -> Result<Vec<String>> {
+fn fuse_matmul_t(
+    lines: &mut [String],
+    obj: &serde_json::Map<String, Value>,
+) -> Result<Vec<String>> {
     let group = obj.get("id").and_then(|v| v.as_str()).unwrap_or("?");
     let kt = field(obj, "transpose", group)?;
     let mat = field(obj, "matmul", group)?;
@@ -178,7 +183,10 @@ fn fuse_matmul_t(lines: &mut [String], obj: &serde_json::Map<String, Value>) -> 
     Ok(vec![kt.to_string(), mat.to_string()])
 }
 
-fn fuse_conv_relu(lines: &mut [String], obj: &serde_json::Map<String, Value>) -> Result<Vec<String>> {
+fn fuse_conv_relu(
+    lines: &mut [String],
+    obj: &serde_json::Map<String, Value>,
+) -> Result<Vec<String>> {
     let group = obj.get("id").and_then(|v| v.as_str()).unwrap_or("?");
     let conv = field(obj, "conv", group)?;
     let relu = field(obj, "relu", group)?;
@@ -199,7 +207,10 @@ fn fuse_conv_relu(lines: &mut [String], obj: &serde_json::Map<String, Value>) ->
     Ok(vec![conv.to_string(), relu.to_string()])
 }
 
-fn fuse_head_attn(lines: &mut [String], obj: &serde_json::Map<String, Value>) -> Result<Vec<String>> {
+fn fuse_head_attn(
+    lines: &mut [String],
+    obj: &serde_json::Map<String, Value>,
+) -> Result<Vec<String>> {
     let group = obj.get("id").and_then(|v| v.as_str()).unwrap_or("?");
     let q = field(obj, "q", group)?;
     let k = field(obj, "k", group)?;
@@ -213,26 +224,45 @@ fn fuse_head_attn(lines: &mut [String], obj: &serde_json::Map<String, Value>) ->
     // streams. Stop at `out`; every other internal stream must be used only
     // inside the closure.
     #[derive(Clone)]
-    struct L<'a> { idx: usize, out: &'a str, op: &'a str, args: Vec<&'a str> }
+    struct L<'a> {
+        idx: usize,
+        out: &'a str,
+        op: &'a str,
+        args: Vec<&'a str>,
+    }
     let mut info: Vec<L> = Vec::new();
     for (idx, raw) in lines.iter().enumerate() {
         let line = raw.split('#').next().unwrap_or("").trim();
         if line.is_empty() || line.starts_with("IN ") || line.starts_with("CONFIG") {
             continue;
         }
-        let Some((lhs, rhs)) = line.split_once('=') else { continue };
+        let Some((lhs, rhs)) = line.split_once('=') else {
+            continue;
+        };
         let lhs = lhs.trim();
         let rhs = rhs.trim();
-        let Some((op, rest)) = rhs.split_once('(') else { continue };
-        let Some(args) = rest.strip_suffix(')') else { continue };
+        let Some((op, rest)) = rhs.split_once('(') else {
+            continue;
+        };
+        let Some(args) = rest.strip_suffix(')') else {
+            continue;
+        };
         let args: Vec<&str> = args.split(',').map(str::trim).collect();
-        info.push(L { idx, out: lhs, op: op.trim(), args });
+        info.push(L {
+            idx,
+            out: lhs,
+            op: op.trim(),
+            args,
+        });
     }
     let by_out = |name: &str| info.iter().find(|l| l.out == name).cloned();
     for name in [q, k, v] {
-        let d = by_out(name).ok_or_else(|| Error::asm(format!("fusion group {group}: missing {name:?}")))?;
+        let d = by_out(name)
+            .ok_or_else(|| Error::asm(format!("fusion group {group}: missing {name:?}")))?;
         if d.op != "MATMUL" {
-            return Err(Error::asm(format!("fusion group {group}: {name:?} is not a MATMUL")));
+            return Err(Error::asm(format!(
+                "fusion group {group}: {name:?} is not a MATMUL"
+            )));
         }
     }
     let mut names: HashSet<&str> = [q, k, v].into_iter().collect();
@@ -241,10 +271,13 @@ fn fuse_head_attn(lines: &mut [String], obj: &serde_json::Map<String, Value>) ->
     loop {
         let mut added = false;
         for l in &info {
-            if nodes.iter().any(|n| n.idx == l.idx) || [q,k,v].contains(&l.out) {
+            if nodes.iter().any(|n| n.idx == l.idx) || [q, k, v].contains(&l.out) {
                 continue;
             }
-            if !matches!(l.op, "SLICE" | "TRANSPOSE" | "MATMUL" | "SOFTMAX" | "CONCAT") {
+            if !matches!(
+                l.op,
+                "SLICE" | "TRANSPOSE" | "MATMUL" | "SOFTMAX" | "CONCAT"
+            ) {
                 continue;
             }
             if l.out == out {
@@ -262,10 +295,14 @@ fn fuse_head_attn(lines: &mut [String], obj: &serde_json::Map<String, Value>) ->
                 added = true;
             }
         }
-        if !added { break; }
+        if !added {
+            break;
+        }
     }
     if !nodes.iter().any(|n| n.out == out) {
-        return Err(Error::asm(format!("fusion group {group}: closure did not reach {out:?}")));
+        return Err(Error::asm(format!(
+            "fusion group {group}: closure did not reach {out:?}"
+        )));
     }
     // Expected local multiset for nh heads: 3*nh slices, nh transposes,
     // 2*nh matmuls, nh softmaxes, nh-1 concats.
@@ -287,16 +324,14 @@ fn fuse_head_attn(lines: &mut [String], obj: &serde_json::Map<String, Value>) ->
     for name in names.iter().copied().filter(|n| *n != out) {
         let internal = nodes.iter().filter(|n| n.args.contains(&name)).count();
         let total = token_count(&all_text, name);
-        let defs = if [q,k,v].contains(&name) { 1 } else { 1 };
+        let defs = if [q, k, v].contains(&name) { 1 } else { 1 };
         if total != defs + internal {
             return Err(Error::asm(format!(
                 "fusion group {group}: {name:?} has external uses; refusing a lossy rewrite"
             )));
         }
     }
-    let new_line = format!(
-        "{out} = SELF_ATTN({q}, {k}, {v}, {nh}, {dh}, {scale:?})"
-    );
+    let new_line = format!("{out} = SELF_ATTN({q}, {k}, {v}, {nh}, {dh}, {scale:?})");
     let out_idx = nodes.iter().find(|n| n.out == out).unwrap().idx;
     let node_idx: Vec<usize> = nodes.iter().map(|n| n.idx).collect();
     // Drop all borrows into `lines` before mutating it.
@@ -304,13 +339,23 @@ fn fuse_head_attn(lines: &mut [String], obj: &serde_json::Map<String, Value>) ->
     drop(info);
     drop(names);
     for idx in node_idx {
-        if idx != out_idx { lines[idx].clear(); }
+        if idx != out_idx {
+            lines[idx].clear();
+        }
     }
     lines[out_idx] = new_line;
-    Ok(vec![q.to_string(), k.to_string(), v.to_string(), out.to_string()])
+    Ok(vec![
+        q.to_string(),
+        k.to_string(),
+        v.to_string(),
+        out.to_string(),
+    ])
 }
 
-fn fuse_bias_residual(lines: &mut [String], obj: &serde_json::Map<String, Value>) -> Result<Vec<String>> {
+fn fuse_bias_residual(
+    lines: &mut [String],
+    obj: &serde_json::Map<String, Value>,
+) -> Result<Vec<String>> {
     let group = obj.get("id").and_then(|v| v.as_str()).unwrap_or("?");
     let mat = field(obj, "matmul_bias", group)?;
     let add = field(obj, "add", group)?;
@@ -324,7 +369,9 @@ fn fuse_bias_residual(lines: &mut [String], obj: &serde_json::Map<String, Value>
         .ok_or_else(|| Error::asm(format!("fusion group {group}: malformed MATMUL_BIAS")))?;
     let mparts: Vec<&str> = margs.split(',').map(str::trim).collect();
     if mparts.len() != 3 {
-        return Err(Error::asm(format!("fusion group {group}: MATMUL_BIAS needs 3 args")));
+        return Err(Error::asm(format!(
+            "fusion group {group}: MATMUL_BIAS needs 3 args"
+        )));
     }
     let aargs = lines[ai]
         .trim()
@@ -350,7 +397,10 @@ fn fuse_bias_residual(lines: &mut [String], obj: &serde_json::Map<String, Value>
     Ok(vec![mat.to_string(), add.to_string()])
 }
 
-fn fuse_bias_gelu(lines: &mut [String], obj: &serde_json::Map<String, Value>) -> Result<Vec<String>> {
+fn fuse_bias_gelu(
+    lines: &mut [String],
+    obj: &serde_json::Map<String, Value>,
+) -> Result<Vec<String>> {
     let group = obj.get("id").and_then(|v| v.as_str()).unwrap_or("?");
     let mat = field(obj, "matmul_bias", group)?;
     let gelu = field(obj, "gelu", group)?;
@@ -363,7 +413,9 @@ fn fuse_bias_gelu(lines: &mut [String], obj: &serde_json::Map<String, Value>) ->
         .ok_or_else(|| Error::asm(format!("fusion group {group}: malformed MATMUL_BIAS")))?;
     let mparts: Vec<&str> = margs.split(',').map(str::trim).collect();
     if mparts.len() != 3 {
-        return Err(Error::asm(format!("fusion group {group}: MATMUL_BIAS needs 3 args")));
+        return Err(Error::asm(format!(
+            "fusion group {group}: MATMUL_BIAS needs 3 args"
+        )));
     }
     if token_count(&lines.join("\n"), mat) != 2 {
         return Err(Error::asm(format!(
@@ -378,16 +430,21 @@ fn fuse_bias_gelu(lines: &mut [String], obj: &serde_json::Map<String, Value>) ->
     Ok(vec![mat.to_string(), gelu.to_string()])
 }
 
-fn fuse_bias_matmul(lines: &mut Vec<String>, obj: &serde_json::Map<String, Value>) -> Result<Vec<String>> {
+fn fuse_bias_matmul(
+    lines: &mut Vec<String>,
+    obj: &serde_json::Map<String, Value>,
+) -> Result<Vec<String>> {
     let group = obj.get("id").and_then(|v| v.as_str()).unwrap_or("?");
     let concat = field(obj, "concat", group)?;
     let x = field(obj, "x", group)?;
     let mut mats: Vec<(String, String, String)> = Vec::new();
     if let Some(arr) = obj.get("matmuls").and_then(|v| v.as_array()) {
         for item in arr {
-            let o = item.as_object().ok_or_else(|| Error::asm(format!(
-                "fusion group {group}: matmuls entries must be objects"
-            )))?;
+            let o = item.as_object().ok_or_else(|| {
+                Error::asm(format!(
+                    "fusion group {group}: matmuls entries must be objects"
+                ))
+            })?;
             mats.push((
                 field(o, "matmul", group)?.to_string(),
                 field(o, "weight", group)?.to_string(),

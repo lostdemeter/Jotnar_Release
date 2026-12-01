@@ -246,7 +246,9 @@ fn parse_expression(
     })?;
     let mn = name.trim().to_ascii_uppercase();
     if mn.is_empty() {
-        return Err(Error::asm(format!("line {line}: missing mnemonic in {expr:?}")));
+        return Err(Error::asm(format!(
+            "line {line}: missing mnemonic in {expr:?}"
+        )));
     }
     let def = ops::registry().get(&mn).ok_or_else(|| {
         Error::asm(format!(
@@ -306,9 +308,7 @@ fn edit_distance(a: &str, b: &str) -> usize {
         cur[0] = i + 1;
         for (j, cb) in b.iter().enumerate() {
             let cost = if ca == cb { 0 } else { 1 };
-            cur[j + 1] = (prev[j + 1] + 1)
-                .min(cur[j] + 1)
-                .min(prev[j] + cost);
+            cur[j + 1] = (prev[j + 1] + 1).min(cur[j] + 1).min(prev[j] + cost);
         }
         std::mem::swap(&mut prev, &mut cur);
     }
@@ -574,10 +574,7 @@ fn rewrite_formals(text: &str, mapping: &HashMap<String, String>, pre: &str) -> 
         let word = &caps[0];
         if let Some(actual) = mapping.get(word) {
             actual.clone()
-        } else if ops::registry()
-            .get(&word.to_ascii_uppercase())
-            .is_some()
-        {
+        } else if ops::registry().get(&word.to_ascii_uppercase()).is_some() {
             word.to_string()
         } else {
             format!("{pre}{word}")
@@ -1028,19 +1025,20 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
                     // The layout may contain commas (`F:[2,3]`), so do not
                     // use a comma test to reject the shorthand.
                     let trimmed = rest.trim();
-                    let shorthand = trimmed
-                        .split_once(char::is_whitespace)
-                        .and_then(|(first, tail)| {
-                            let name = first.trim().trim_end_matches(':').trim();
-                            let lay = tail.trim();
-                            if is_plain_ident(name)
-                                && (lay.contains(':') || lay.eq_ignore_ascii_case("UNKNOWN"))
-                            {
-                                Some((vec![name.to_string()], Some(lay.to_string())))
-                            } else {
-                                None
-                            }
-                        });
+                    let shorthand =
+                        trimmed
+                            .split_once(char::is_whitespace)
+                            .and_then(|(first, tail)| {
+                                let name = first.trim().trim_end_matches(':').trim();
+                                let lay = tail.trim();
+                                if is_plain_ident(name)
+                                    && (lay.contains(':') || lay.eq_ignore_ascii_case("UNKNOWN"))
+                                {
+                                    Some((vec![name.to_string()], Some(lay.to_string())))
+                                } else {
+                                    None
+                                }
+                            });
                     shorthand.unwrap_or_else(|| {
                         (
                             rest.split(',')
