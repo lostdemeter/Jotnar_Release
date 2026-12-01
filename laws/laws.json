@@ -1,0 +1,79 @@
+{
+  "schema": "jotnar.laws",
+  "version": 1,
+  "note": "Every law is a command with a witness and a negative control. A law that cannot say no is not a law. A skipped/blocked law is never a pass.",
+  "laws": [
+    {
+      "id": "registry-docs",
+      "required": true,
+      "external": false,
+      "witness": "tests/registry_docs.rs: registry count, TSV rows, HTML rows, PDF cover/register, page count agree",
+      "command": ["cargo", "test", "--quiet", "--test", "registry_docs"],
+      "falsifier": ["python3", "laws/checks/generated_artifacts.py", "--corrupt"],
+      "falsifier_note": "drops one op row from an HTML copy and requires the artifact check to reject it",
+      "boundary": "does not prove the PDF was built from this exact HTML; it checks the committed artifacts agree with the register source"
+    },
+    {
+      "id": "capability-witnesses",
+      "required": true,
+      "external": false,
+      "witness": "tests/capability_witness.rs: every supported cell runs its witness, every refused cell rejects its falsifier, MCP toolchain lane checks",
+      "command": ["cargo", "test", "--quiet", "--test", "capability_witness"],
+      "falsifier": ["bash", "-lc", "cargo test --quiet --test capability_witness supported_cell_without_a_witness_is_a_failure && cargo test --quiet --test capability_witness a_witness_that_cannot_say_no_is_not_a_witness"],
+      "falsifier_note": "a synthetic supported cell without a witness, and a witness with a wrong op, must both be rejected",
+      "boundary": "the first slice only; the deferred registry cells are not claimed (see SLICE_BOUNDARY)"
+    },
+    {
+      "id": "bounds",
+      "required": true,
+      "external": false,
+      "witness": "tests/nonfpu_t2.rs: T2IDX -1 through GATHER must exit nonzero and write no output",
+      "command": ["cargo", "test", "--quiet", "--test", "nonfpu_t2", "nonfpu_t2_gather_refuses_a_missing_code"],
+      "falsifier": ["cargo", "test", "--quiet", "--test", "nonfpu_t2", "nonfpu_t2_gather_refuses_a_missing_code"],
+      "falsifier_note": "the test itself feeds the -1 sentinel; a guard that read before the table would abort the test",
+      "boundary": "one guarded read; it does not prove every emitted index op is guarded"
+    },
+    {
+      "id": "lane-width",
+      "required": true,
+      "external": false,
+      "witness": "tests/lane_width.rs + jotnar-mcp toolchain::tests: lane/width resolve, target mismatch refusal, certificate lane record checked against the manifest",
+      "command": ["bash", "-lc", "cargo test --quiet --test lane_width && cargo test --quiet -p jotnar-mcp --bin jotnar-mcp toolchain::tests"],
+      "falsifier": ["bash", "-lc", "cargo test --quiet --test lane_width target_width_mismatch_refuses_before_emission && cargo test --quiet -p jotnar-mcp --bin jotnar-mcp missing_lane_is_historical_not_current"],
+      "falsifier_note": "a width the target cannot realize must refuse, and a certificate without the lane record must be reported not_recorded",
+      "boundary": "locally runnable targets; device lanes are external"
+    },
+    {
+      "id": "generated-artifacts",
+      "required": true,
+      "external": false,
+      "witness": "laws/checks/generated_artifacts.py: TSV rows, HTML rows, PDF cover/register and page count agree; manual/out is not dirty",
+      "command": ["python3", "laws/checks/generated_artifacts.py"],
+      "falsifier": ["python3", "laws/checks/generated_artifacts.py", "--corrupt"],
+      "falsifier_note": "a stale HTML copy with one fewer op row must be rejected",
+      "boundary": "does not rebuild the PDF; freshness is the committed bytes plus the register agreement"
+    },
+    {
+      "id": "postcheck-no-sealed-pass",
+      "required": false,
+      "external": false,
+      "future": true,
+      "witness": "not expressible on the current MCP surface",
+      "command": [],
+      "falsifier": [],
+      "falsifier_note": "none",
+      "boundary": "future law tied to the MCP resubmission; recorded as future, never as a pass"
+    },
+    {
+      "id": "vulkan-parity",
+      "required": false,
+      "external": true,
+      "witness": "scripts/parity_vulkan.py --bin target/release/jotnar (20 T/T2/F cases)",
+      "command": ["python3", "scripts/parity_vulkan.py", "--bin", "target/release/jotnar"],
+      "available": ["bash", "-lc", "command -v vulkaninfo >/dev/null"],
+      "falsifier": [],
+      "falsifier_note": "device-only; no local negative control",
+      "boundary": "requires a Vulkan device; when unavailable this law is blocked, never pass"
+    }
+  ]
+}
