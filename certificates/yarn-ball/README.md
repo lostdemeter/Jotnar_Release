@@ -22,6 +22,7 @@ canonical run directories live under the Jotnar MCP repo at
 | `atlas-frame-query` | 1 | the frame-indexed query selects the metric and returns the expected signal | `117c7470570acf751169073a686683d3fa61aeda7435619d9505c7c8579a0fd4` |
 | `atlas-frame-gate` | 2 | same-frame composition accepted; cross-frame composition refused | `4acbcbfb2b1cfaa1f88b98c78dc2faae1e4ef8635eef0ad153e8ca49514f7d18` |
 | `edit-ball` | 6 | two section edits stay in the frame, add as vectors, and compose additively in signal | `98da99e128b65c290253156486be7b20ff8beac18f4ec779aa9f485f2cef7ae5` |
+| `edit-ball-two-strand` | 7 | two distinct sections in one frame compose; the linear signal is additive and the quadratic norm carries the cross-term `-80` | `3e90b0bdf79c0f605610c3645eacd0402fdb1fd5e02a859e1ff95af45e54d389` |
 
 Every run is `verdict: pass`, `parity.exact: true`; every claim was
 re-evaluated from the artifact with `verify_claims`.
@@ -84,6 +85,43 @@ same-frame law.
 Boundary: both edits are scalar multiples of the **same** section. Two edits
 along different directions need a separate composition law; this one is the
 additive ball along a single strand.
+
+## The two-strand edit ball
+
+Two distinct sections in the same frame:
+
+```text
+R0 = [4,-1,0]    SIG0 = 9
+RA = [-4,1,0]    SIGA = -9
+RB = [4,-1,5]    SIGB = 29
+doses: dose_a = 1, dose_b = 2
+R_edit = R0 + dose_a RA + dose_b RB = [8,-2,10]
+SIG_edit = 58
+```
+
+Certified:
+
+```text
+g(R0,u)=0, g(RA,u)=0, g(RB,u)=0, g(R_edit,u)=0
+SIG_edit = SIG0 + dose_a SIGA + dose_b SIGB
+NORM_edit = N0
+          + 2 dose_a <R0,RA> + 2 dose_b <R0,RB>
+          + dose_a^2 <RA,RA> + 2 dose_a dose_b <RA,RB>
+          + dose_b^2 <RB,RB>
+```
+
+The quadratic cross-term is
+
+```text
+2 dose_a dose_b <RA,RB> = 2 * 1 * 2 * (-20) = -80
+```
+
+and the certificate claims that exact value. The linear signal has no
+cross-term; the interaction is visible in the norm. This is the difference
+between the single-strand ball and the two-strand ball.
+
+Cross-frame composition is still refused by `atlas-frame-gate`; both
+strands here share frame `g2`.
 
 ## Representation note
 
