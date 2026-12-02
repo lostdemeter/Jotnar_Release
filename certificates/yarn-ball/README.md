@@ -13,6 +13,10 @@ rank case split, the four rank-class chains, the two-strand ball, and the
 cross-project bridge to `whisper_reverse`. It uses Mermaid diagrams with
 ASCII fallbacks, so it renders on GitHub and reads as plain text.
 
+[`SUMMARY.md`](SUMMARY.md) is the retrospective and forward plan: the three
+moves, what is certified now, the invariants, the boundary, and the ranked
+next steps.
+
 ## Layers
 
 | run | claims | what it establishes | certificate sha |
