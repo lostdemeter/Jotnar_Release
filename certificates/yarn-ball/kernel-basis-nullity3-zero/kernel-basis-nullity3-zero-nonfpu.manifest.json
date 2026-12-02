@@ -1,0 +1,51 @@
+{
+  "argv": 19,
+  "dtype": "u64",
+  "executable": "kernel-basis-nullity3-zero-nonfpu",
+  "inputs": [
+    "G11",
+    "G12",
+    "G13",
+    "G22",
+    "G23",
+    "G33",
+    "ZERO",
+    "ONE",
+    "THREE",
+    "EXPECT_RANK",
+    "EXPECT_NULL"
+  ],
+  "outputs": [
+    "RANK",
+    "NULLITY",
+    "KERN1",
+    "KERN2",
+    "KERN3",
+    "INDEP_SCORE",
+    "RANK_CLAIM",
+    "NULL_CLAIM"
+  ],
+  "shapes": {
+    "EXPECT_NULL": [],
+    "EXPECT_RANK": [],
+    "G11": [],
+    "G12": [],
+    "G13": [],
+    "G22": [],
+    "G23": [],
+    "G33": [],
+    "INDEP_SCORE": [],
+    "KERN1": [],
+    "KERN2": [],
+    "KERN3": [],
+    "NULLITY": [],
+    "NULL_CLAIM": [],
+    "ONE": [],
+    "RANK": [],
+    "RANK_CLAIM": [],
+    "THREE": [],
+    "ZERO": []
+  },
+  "target": "nonfpu",
+  "warm_frame": false
+}

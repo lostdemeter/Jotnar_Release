@@ -46,6 +46,12 @@ canonical run directories live under the Jotnar MCP repo at
 | `block-pivot-zero-diag-1` | 10 | zero diagonal, `D'=diag(2,-2,-4)`; inertia `(1,2,0)`, det `-2` | `276a5341ec03a9044c6e1d55e7de75046b324b04217c55c6f254b72e3e51b0d2` |
 | `block-pivot-zero-diag-2` | 10 | zero diagonal, `D'=diag(2,-2,0)`; kernel `[0,-1,1]`, inertia `(1,1,1)` | `1b89c9fc76ce6786ce79ecebf02eb63a140f6ed8f4573788ded59f523e87167a` |
 | `block-pivot-zero-diag-3` | 10 | zero diagonal, `D'=diag(2,-2,4)`; inertia `(2,1,0)`, det `-2` | `91ac6d843826e92b22b69f73bc431c2ab4dcacc0fdd8ee2ca2eaa471e51298e1` |
+| `kernel-basis-nullity0` | 6 | rank 3, nullity 0; empty kernel basis | `754ecd195b6a8188b72e7403f0c92d80a6c96fef2d265ed7d72987cdf04c80f7` |
+| `kernel-basis-nullity1-pivot` | 6 | rank 2, nullity 1; basis `(80,-40,0) ∝ (2,-1,0)` | `d77e2683b9827fdbc7f98f24319215b04d87ad05068bb445c14dd394ed4b888a` |
+| `kernel-basis-nullity1-cross` | 6 | rank 2, nullity 1; basis `(0,0,-1)` | `6d09cdd9d40581e59af3111818749e0e0ae8252e25995b70a335076f41273978` |
+| `kernel-basis-nullity2-ballroot` | 6 | rank 1, nullity 2; basis `(-40,20,0),(0,0,20)` | `792390a9d5a68c37a4fa02e7182aa3e6a1dc45a2b43ca70f1098dfba653536a1` |
+| `kernel-basis-nullity2-ones` | 6 | rank 1, nullity 2; basis `(-1,1,0),(-1,0,1)` | `289aebd78c658eea6e121fdbaa67fde2c02dd42c0824d80d80f8c6c9cd5fea48` |
+| `kernel-basis-nullity3-zero` | 6 | rank 0, nullity 3; standard basis | `390c66e38252a5e0bd107682a44d21e797344cd2d4198343e04230384d340f8f` |
 
 Every run is `verdict: pass`, `parity.exact: true`; every claim was
 re-evaluated from the artifact with `verify_claims`.
@@ -259,6 +265,15 @@ column is `(-800,400,0) ∝ (2,-1,0)`, matching the documented
 gap: a single column is not a basis. `ball-null-cone` is a null cone
 (isotropic dose directions), not a kernel; its correct kernel nullity is 0,
 not 2.
+
+Post-freeze v1.6: [`kernel-basis`](KERNEL_BASIS.md) (`kernel-basis.asm`)
+closes the nullity-2 gap. It computes the rank from the determinant and the
+six 2×2 minors, then constructs an exact integer kernel basis by rank case
+split: standard basis for rank 0, two vectors orthogonal to a nonzero row for
+rank 1, a nonzero row cross product for rank 2, empty for rank 3. The gates
+are `rank`, `nullity`, three annihilation scores, and a conditional
+independence score. Six payloads cover nullity 0, 1, 2, and 3, including the
+raw rank-1 `ball-root` embedding; 36 claims.
 
 ## Representation note
 
