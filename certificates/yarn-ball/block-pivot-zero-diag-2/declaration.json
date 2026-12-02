@@ -1,0 +1,16 @@
+{
+  "claims": [
+    "zero_diagonal",
+    "a_nonzero",
+    "congruence",
+    "det",
+    "third_column",
+    "n_pos",
+    "n_neg",
+    "n_zero",
+    "rank",
+    "nullity"
+  ],
+  "invariant": "The payload is a 3x3 symmetric integer matrix with zero diagonal and a nonzero (1,2) entry a = G12. The listing forms the integer congruence M = [[a,a,-c],[a,-a,-b],[0,0,a]] with b = G13 and c = G23, and verifies M^T G M = D' = diag(2a^3, -2a^3, -2abc) exactly. It also checks that a is nonzero and the diagonal is zero, computes det M = -2a^3, maps the third column, and reads the inertia, rank, and nullity of D'.",
+  "shape": "map"
+}

@@ -1,0 +1,158 @@
+{
+  "streams": {
+    "A_ZERO_FLAG": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "CONG_SCORE": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "DET_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "DET_P": {
+      "data": [
+        "-2"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "Dp1": {
+      "data": [
+        "2"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "Dp2": {
+      "data": [
+        "-2"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "Dp3": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "Gc13": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "Gc23": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "Gc33": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "KCOL_SCORE": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "NEG_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "NULLITY": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "NULL_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "N_NEG": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "N_POS": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "N_ZERO": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "POS_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "RANK": {
+      "data": [
+        "2"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "RANK_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "ZDIAG_SCORE": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "ZERO_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    }
+  }
+}

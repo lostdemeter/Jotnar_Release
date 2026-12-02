@@ -43,6 +43,9 @@ canonical run directories live under the Jotnar MCP repo at
 | `canonicalize3-degenerate` | 8 | computes `P` and `D'=diag(1,1,0)`; kernel `[-1,-1,1]` | `b899e3b582399ca8da3959c9b17d98c6a2ddb489d2cc6063f4d67edf4d5c5eb2` |
 | `canonicalize3-pivot` | 9 | pivots to code 2 `(2,1,3)`; `D'=diag(1,-1,1)`, det 1, kernel image `[0,0,-1]` | `a7995372d9e186bfe3af9c51036e6f5665776bda810e6cfa4fe4801e0cdc87a0` |
 | `canonicalize3-pivot-regression` | 9 | non-pivot `G=I` stays at code 0; `D'=I`, det 1 | `163ddf5411c56e879b9712ef603f6cfc1df41594fc9272cb6aa863541bc85537` |
+| `block-pivot-zero-diag-1` | 10 | zero diagonal, `D'=diag(2,-2,-4)`; inertia `(1,2,0)`, det `-2` | `276a5341ec03a9044c6e1d55e7de75046b324b04217c55c6f254b72e3e51b0d2` |
+| `block-pivot-zero-diag-2` | 10 | zero diagonal, `D'=diag(2,-2,0)`; kernel `[0,-1,1]`, inertia `(1,1,1)` | `1b89c9fc76ce6786ce79ecebf02eb63a140f6ed8f4573788ded59f523e87167a` |
+| `block-pivot-zero-diag-3` | 10 | zero diagonal, `D'=diag(2,-2,4)`; inertia `(2,1,0)`, det `-2` | `91ac6d843826e92b22b69f73bc431c2ab4dcacc0fdd8ee2ca2eaa471e51298e1` |
 
 Every run is `verdict: pass`, `parity.exact: true`; every claim was
 re-evaluated from the artifact with `verify_claims`.
@@ -238,6 +241,15 @@ It tries the six coordinate permutations in order, selects the first whose
 leading minors are both nonzero, reports that pivot code, and then runs the
 same canonicalization in pivot coordinates. Two payloads: a genuine pivot
 (`(2,1,3)`) and the `G=I` regression. Eighteen claims.
+
+Post-freeze v1.5: [`block-pivot`](BLOCK_PIVOT.md)
+(`block-pivot-zero-diag.asm`) certifies the all-zero-diagonal 2×2 block
+pivot. With `G = [[0,a,b],[a,0,c],[b,c,0]]` and `a ≠ 0`, it forms
+`M = [[a,a,-c],[a,-a,-b],[0,0,a]]` and verifies
+`Mᵀ G M = diag(2a³, −2a³, −2abc)`, `det M = −2a³`. Three payloads cover
+`(1,2,0)`, `(1,1,1)` with a kernel, and `(2,1,0)`; 30 claims. The note also
+records why a 2×2 block pivot alone does not close the 3×3 gap, and names
+the remaining branches.
 
 ## Representation note
 
