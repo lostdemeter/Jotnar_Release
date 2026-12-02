@@ -1,0 +1,226 @@
+{
+  "assertions": {
+    "declared": 4,
+    "evaluated": 4,
+    "evaluated_against": "nonfpu",
+    "failed": 0,
+    "not_run": [],
+    "not_tested": 0,
+    "passed": 4,
+    "ran": [
+      "disc",
+      "sign",
+      "regime",
+      "null_lines"
+    ]
+  },
+  "boundary": {
+    "claimed_streams": [
+      "D_CLAIM",
+      "NULL_CLAIM",
+      "REGIME_CLAIM",
+      "SIGN_CLAIM"
+    ],
+    "derived": true,
+    "inputs": {
+      "analysis_sha256": "4a4353d68bc53ed6f1fd6359b1c6d937a49b3d379d201665cb0c71b3304afa53",
+      "declared": [
+        "RA",
+        "RB",
+        "G",
+        "ZERO",
+        "EXPECT_D",
+        "EXPECT_SIGN",
+        "EXPECT_REGIME",
+        "EXPECT_NULL"
+      ],
+      "declared_free": [],
+      "determined": [
+        "EXPECT_D",
+        "EXPECT_NULL",
+        "EXPECT_REGIME",
+        "EXPECT_SIGN",
+        "G",
+        "RA",
+        "RB",
+        "ZERO"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "lossy_ops": [],
+      "note": "X2 static identifiability; free inputs are either unreachable or declared as prior-bound gauges and are not recoverable from the declared outputs",
+      "priors": {},
+      "status": "computed"
+    },
+    "rule": "every output stream not named by a claim is listed here automatically; the input side is computed by X2",
+    "statements": [
+      "stream 'A' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'B' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'C' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'D' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'SIGN' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'REGIME' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'NULL_LINES' is not covered by any claim; its exact value is gated by parity only, not by an asserted law"
+    ],
+    "unclaimed_streams": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "SIGN",
+      "REGIME",
+      "NULL_LINES"
+    ]
+  },
+  "claims": [
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "disc",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "D_CLAIM",
+      "subject": "discriminant-matches-500",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "sign",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "SIGN_CLAIM",
+      "subject": "sign-is-plus-one",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "regime",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "REGIME_CLAIM",
+      "subject": "regime-is-definite",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "null_lines",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "NULL_CLAIM",
+      "subject": "zero-null-lines",
+      "total": 1
+    }
+  ],
+  "evaluation": {
+    "bound_policy": {
+      "K": 2.0,
+      "bridge_ops": 0,
+      "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+      "output_scale_sum": 0.0,
+      "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+      "rung_rel": 0.0009403086590678011,
+      "structural": 0.0
+    },
+    "bridge_op_count": 0,
+    "bridge_ops": [],
+    "common_e": null,
+    "common_exponent": null,
+    "common_exponent_range": null,
+    "gate": "interpreter_vs_nonfpu_exact",
+    "identifiability": {
+      "analysis_sha256": "4a4353d68bc53ed6f1fd6359b1c6d937a49b3d379d201665cb0c71b3304afa53",
+      "declared_free": [],
+      "determined": [
+        "EXPECT_D",
+        "EXPECT_NULL",
+        "EXPECT_REGIME",
+        "EXPECT_SIGN",
+        "G",
+        "RA",
+        "RB",
+        "ZERO"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "gauges": [],
+      "inputs": [
+        "EXPECT_D",
+        "EXPECT_NULL",
+        "EXPECT_REGIME",
+        "EXPECT_SIGN",
+        "G",
+        "RA",
+        "RB",
+        "ZERO"
+      ],
+      "lossy_ops": [],
+      "outputs": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "SIGN",
+        "REGIME",
+        "NULL_LINES",
+        "D_CLAIM",
+        "SIGN_CLAIM",
+        "REGIME_CLAIM",
+        "NULL_CLAIM"
+      ],
+      "priors": {},
+      "quantisation": {
+        "contractions": [],
+        "events_if_block_aligned": "0",
+        "events_per_element_max": 0,
+        "note": "a count, not an accuracy bound: it says how many quantisation events a forward pass accumulates, not how large each is",
+        "ratio": null,
+        "rule": "events = sum over contractions of (re-quantisations per output element) x (output elements). A ladder contraction re-quantises k times per element; a block-aligned one re-quantises once, so `events_if_block_aligned` is the same graph with every contraction aligned and `ratio` is the weighted average k",
+        "total_events": "0"
+      },
+      "rule": "determined = clean path and not declared free; dropped = only lossy paths and not declared free; free = no path to any output, or declared free/prior-bound",
+      "unbound_free": [],
+      "unknown_free": []
+    },
+    "lane": "I/U8/Bool",
+    "lattice_closed_op_count": 20,
+    "lattice_closed_ops": [
+      "IADD",
+      "IEQ",
+      "ILT",
+      "IMUL",
+      "ISUB"
+    ],
+    "parity_exact": true,
+    "rounding": "unclassified",
+    "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+    "unclassified_ops": [
+      "IREDUCE_SUM"
+    ],
+    "verdict": "pass"
+  },
+  "listing_sha256": "ec61b67494e97ebdf9e3452856919969ec5feee43e024c50a08cd9f558de2daa",
+  "payload_sha256": "64857799d9199384d01bb27e2e8264f49865599ef8152f56f98c4ac6e3b0c710",
+  "schema": "jotnar.claims",
+  "schema_version": 1
+}

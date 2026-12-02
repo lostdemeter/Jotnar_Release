@@ -1,0 +1,81 @@
+{
+  "streams": {
+    "A": {
+      "data": [
+        "20"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "B": {
+      "data": [
+        "40"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "C": {
+      "data": [
+        "80"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "D": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "D_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "NULL_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "NULL_LINES": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "REGIME": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "REGIME_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SIGN": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SIGN_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    }
+  }
+}

@@ -26,6 +26,9 @@ canonical run directories live under the Jotnar MCP repo at
 | `ball-root` | 5 | the collinear two-strand ball: Gram discriminant `0`, doses `2,-1` cancel to the zero vector | `df435d433bd85aace70cac1a08000683749d4b8df80f975b511be1ff852389ef` |
 | `ball-no-root` | 5 | the non-collinear pair: discriminant `500`; the same construction gives `[0,0,-5]`, not zero | `35d3647a6d6e848b56111d3244ffd5460278ddba444abd0383dd1c2a6b73ed37` |
 | `ball-null-cone` | 7 | indefinite `g=[1,-1,1]`, `D=-1`; two real null lines with nonzero lightlike edits | `788051626d9d40509737d2d847966e31b50f65cfb1814b4ac8d0433c9b9a1851` |
+| `regime-definite` | 4 | classifier: `D=500`, sign `1`, regime `0`, zero null lines | `be7bde5135a56f2c3cb0d35faf9e7619f82b28d22d23b074ff862da26c4b7857` |
+| `regime-degenerate` | 4 | classifier: `D=0`, sign `0`, regime `1`, one null line | `ea34e9eeab7cd1669aa8df3943e3fb198f7dbce955488ba35ac2f853a867011b` |
+| `regime-indefinite` | 4 | classifier: `D=-1`, sign `-1`, regime `2`, two null lines | `ada193ecdf3d240ac1d4ec821709d919ff8769ccade2e0c301f1c71415031cfe` |
 
 Every run is `verdict: pass`, `parity.exact: true`; every claim was
 re-evaluated from the artifact with `verify_claims`.
@@ -191,6 +194,11 @@ That is the concrete ball-model version of the quadratic formula: `D` is
 the discriminant; `D=0` is the tangency/double-root boundary; `D<0` is the
 hyperbolic cone; the root is the null set of the strand sum. The three
 certificates are the same program on three shapes.
+
+The same three payloads are the regression suite for the
+[`regime-classifier`](REGIME_CLASSIFIER.md) (`regime-classifier.asm`),
+which turns the sign of `D` into `SIGN`, `REGIME`, and `NULL_LINES` — a
+validity check for the structure itself, not just a number.
 
 ## Representation note
 
