@@ -21,6 +21,7 @@ canonical run directories live under the Jotnar MCP repo at
 | `atlas-entries` | 9 | the 3x3 frame × concept atlas entries | `dafb59340a92d49f90b67f7f889a6ae540bfaab1696c081ef8124f8cdf0b495e` |
 | `atlas-frame-query` | 1 | the frame-indexed query selects the metric and returns the expected signal | `117c7470570acf751169073a686683d3fa61aeda7435619d9505c7c8579a0fd4` |
 | `atlas-frame-gate` | 2 | same-frame composition accepted; cross-frame composition refused | `4acbcbfb2b1cfaa1f88b98c78dc2faae1e4ef8635eef0ad153e8ca49514f7d18` |
+| `edit-ball` | 6 | two section edits stay in the frame, add as vectors, and compose additively in signal | `98da99e128b65c290253156486be7b20ff8beac18f4ec779aa9f485f2cef7ae5` |
 
 Every run is `verdict: pass`, `parity.exact: true`; every claim was
 re-evaluated from the artifact with `verify_claims`.
@@ -56,6 +57,33 @@ Final claims:
 The chain certificate cites child copies under `yarn-ball-chain/children/`;
 `verify_chain` re-ran from those copies and passed. No child verdict is
 inherited.
+
+## The edit ball
+
+The section is `R = [4,-1,0]` in frame 1, with `SIG0 = <R,W> = 9`.
+Two edits along the same section:
+
+```text
+DOSE1 = 2   E1  = 2R = [8,-2,0]    R1  = 3R = [12,-3,0]   SIG1  = 27
+DOSE2 = 3   E2  = 3R = [12,-3,0]   R2  = 4R = [16,-4,0]   SIG2  = 36
+E12 = E1 + E2 = 5R = [20,-5,0]     R12 = 6R = [24,-6,0]   SIG12 = 54
+```
+
+Certified:
+
+```text
+g(R, u) = 0, g(R1, u) = 0, g(R2, u) = 0, g(R12, u) = 0
+E12 = E1 + E2
+SIG12 = SIG1 + SIG2 - SIG0
+```
+
+So the edit stays in the frame and the ball composes additively. A
+cross-frame edit is refused by `atlas-frame-gate`; this certificate is the
+same-frame law.
+
+Boundary: both edits are scalar multiples of the **same** section. Two edits
+along different directions need a separate composition law; this one is the
+additive ball along a single strand.
 
 ## Representation note
 
