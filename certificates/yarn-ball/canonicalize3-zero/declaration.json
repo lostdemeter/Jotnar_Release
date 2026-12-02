@@ -1,0 +1,14 @@
+{
+  "claims": [
+    "zero_matrix",
+    "congruence",
+    "det",
+    "n_pos",
+    "n_neg",
+    "n_zero",
+    "rank",
+    "nullity"
+  ],
+  "invariant": "The payload is the zero 3x3 symmetric matrix. The listing sets P = I and D' = 0, verifies the payload is zero, verifies P^T G P = 0, computes det P = 1, and reads the inertia (0,0,3), rank 0, and nullity 3.",
+  "shape": "map"
+}

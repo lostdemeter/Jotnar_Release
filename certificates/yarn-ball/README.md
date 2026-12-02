@@ -55,6 +55,15 @@ canonical run directories live under the Jotnar MCP repo at
 | `block-pivot-zero-diag-2-kernel` | 10 | block pivot with the third column exposed as streams | `023dd12a53746e9d36110f89bd588b790725bde6fdc336b775425faf4e4aa6bd` |
 | `kernel-basis-block2` | 6 | kernel basis with `V1` exposed; `(0,-1,1)` | `de910f24c575a0f3839b8196b045ebdf95c0478d0de4497b5bcbea8580ce776d` |
 | `block-pivot-kernel-chain` | 7 | chain: canonical third column `=` kernel basis `(0,-1,1)`; rank/nullity agree | `8cb03ca92fc92207ad43831ab6e0415ad90443d57a5552b50fdbf66e9e56ab64` |
+| `canonicalize3-rank1-ballroot` | 10 | rank 1, `P=[u,v1,v2]`, `D'=diag(20,0,0)`, det 400 | `683fdd6add99c81b264112c9206931770b042190909bd8633e5abff7fdb96424` |
+| `canonicalize3-rank1-e2` | 10 | rank 1, `u=e2`, `D'=diag(1,0,0)`, det -1 | `aa04cf0cd88f5fe4a60594ec8966967a77ac3beaf1749a252a7b15ea4f778696` |
+| `canonicalize3-rank1-negative` | 10 | rank 1, `u=e3`, `D'=diag(-1,0,0)`, inertia `(0,1,2)` | `e475f00cf3e8f4bb6c1094f0c4eb930b7cd0e7aa5b81a693d58b34f11ac50670` |
+| `canonicalize3-zero` | 8 | zero matrix; `P=I`, `D'=0`, inertia `(0,0,3)` | `3cb93d5237729b237065fbc9aeae809c6a4b855051884661d767f83673bce96e` |
+| `kernel-basis-nullity2-ballroot-vectors` | 6 | kernel basis with `V1,V2` exposed | `94d6f1cbc8b201054c882ef102d0be25aa2acbc1b9acd6894efc480d864be366` |
+| `kernel-basis-identity` | 6 | identity, rank 3, nullity 0 | `67a4dcdbb0a501b216ae6426290fdfb9d16fd504bc1408849b0e8c3c5f46cb69` |
+| `ballroot-nullity2-chain` | 11 | rank-1 `P` columns `=` kernel basis `V1,V2`; nullity 2 | `3d741f5772f79cfa47b4a1399bbd066f8959993fc528e1dc097a4a4704c327c2` |
+| `identity-nullity0-chain` | 3 | rank 3 canonical + kernel basis agree; nullity 0 | `5b859d15d11798ca83dd576b30f7a15c4df37f11cafbfa1a049294753aeae464` |
+| `zero-nullity3-chain` | 3 | zero canonical + kernel basis agree; nullity 3 | `7bbcceb49625aaf1d1e88db5f1071eeef8e9f50d877d43be54bb5ea69f934ed6` |
 
 Every run is `verdict: pass`, `parity.exact: true`; every claim was
 re-evaluated from the artifact with `verify_claims`.
@@ -287,6 +296,17 @@ block pivot's third column equals the kernel basis vector `(0,-1,1)`
 componentwise, and both the third-column image and the basis annihilation
 score are zero. This is the first certificate that carries both the
 isometry class and the fiber.
+
+Post-freeze v1.8: [`rank-class-composition`](RANK_CLASS_COMPOSITION.md)
+closes the rank-1 case and chains all four rank classes. The new
+`canonicalize3-rank1.asm` picks the first nonzero diagonal `g=G_ii`, sets
+`u=e_i`, uses the same two kernel vectors as the kernel-basis rank-1 branch,
+and forms `P=[u,v1,v2]` with `D'=diag(g,0,0)`. On the raw `ball-root`
+embedding the two kernel columns are exactly `(-40,20,0)` and `(0,0,20)`,
+matching `kernel-basis-nullity2-ballroot-vectors` componentwise. The zero
+case is a separate 25-instruction `canonicalize3-zero.asm`. Chains now cover
+nullity 0 (identity), 1 (zero-diagonal block), 2 (raw rank-1 ball-root), and
+3 (zero).
 
 ## Representation note
 

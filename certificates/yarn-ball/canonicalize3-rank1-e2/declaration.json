@@ -1,0 +1,16 @@
+{
+  "claims": [
+    "rank",
+    "nullity",
+    "g_nonzero",
+    "congruence",
+    "det",
+    "annihilate_1",
+    "annihilate_2",
+    "n_pos",
+    "n_neg",
+    "n_zero"
+  ],
+  "invariant": "The payload is a rank-1 symmetric 3x3 integer matrix. The listing picks the first nonzero diagonal g = G_ii, sets u = e_i, computes the same two kernel vectors v1, v2 as the kernel-basis rank-1 branch, and forms P = [u, v1, v2]. It verifies P^T G P = diag(g,0,0) exactly, computes det P, verifies g is nonzero, verifies G*v1 = G*v2 = 0, and reads the inertia (rank 1, nullity 2) from the diagonal.",
+  "shape": "map"
+}

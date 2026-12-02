@@ -1,0 +1,627 @@
+{
+  "artifacts": [
+    {
+      "bytes": 9781,
+      "path": "chain.json",
+      "role": "chain",
+      "sha256": "d1606b6f0342e5e91e06f3b78bd22ed0f861cd5bb858d5f444e61f640d4845b8"
+    },
+    {
+      "bytes": 235,
+      "path": "toolchain.json",
+      "role": "toolchain",
+      "sha256": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc"
+    },
+    {
+      "bytes": 29283,
+      "path": "children/0/certificate.json",
+      "role": "child:0:certificate.json",
+      "sha256": "68c06edb4f44c0725a63a4f82c37fdd8f33b40e6f03a88fe5b1b695e7dd216e0"
+    },
+    {
+      "bytes": 4734,
+      "path": "children/0/listing.asm",
+      "role": "child:0:listing.asm",
+      "sha256": "2dbe023f4790ae8937a0c19c02a0cece00ce67bf6408fb5aae4f787a0bc4389c"
+    },
+    {
+      "bytes": 1454,
+      "path": "children/0/payload.json",
+      "role": "child:0:payload.json",
+      "sha256": "c65ad396930643c41e88470cf6f247765ee22ae86eccb11d1e63ebed275b7b2b"
+    },
+    {
+      "bytes": 2400,
+      "path": "children/0/outputs.json",
+      "role": "child:0:outputs.json",
+      "sha256": "57b09d9e113852220817b1f53aef0868d1cf26cb2ab9e46ce9cb70b7890468bb"
+    },
+    {
+      "bytes": 10587,
+      "path": "children/0/claims.json",
+      "role": "child:0:claims.json",
+      "sha256": "61d15f06f479051a2fa8a74699e515110b7948d8b5ba191e4fbe40b1f09f95a6"
+    },
+    {
+      "bytes": 235,
+      "path": "children/0/toolchain.json",
+      "role": "child:0:toolchain.json",
+      "sha256": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc"
+    },
+    {
+      "bytes": 21828,
+      "path": "children/1/certificate.json",
+      "role": "child:1:certificate.json",
+      "sha256": "a3e1f1f40768ddaa32e6bb26795e0d9c955afb58aa8a28822a32999b0432ee19"
+    },
+    {
+      "bytes": 4663,
+      "path": "children/1/listing.asm",
+      "role": "child:1:listing.asm",
+      "sha256": "eae2461568c65bf95ba8cebb8f7aed0d95a09839762804d38e583841bead487a"
+    },
+    {
+      "bytes": 1055,
+      "path": "children/1/payload.json",
+      "role": "child:1:payload.json",
+      "sha256": "f560ec7e261f15bf7a0565025dea1b30f04f9065f5450fe5e4639255ddb7e15b"
+    },
+    {
+      "bytes": 1408,
+      "path": "children/1/outputs.json",
+      "role": "child:1:outputs.json",
+      "sha256": "435314d22aab4137f4246bd6c967e3c11099b7bba770828a6386af3e4d5d507c"
+    },
+    {
+      "bytes": 7794,
+      "path": "children/1/claims.json",
+      "role": "child:1:claims.json",
+      "sha256": "277a0c2267df2f1c923a770ddfbc11606f6004a3868e255226bc6506a2be9d46"
+    },
+    {
+      "bytes": 235,
+      "path": "children/1/toolchain.json",
+      "role": "child:1:toolchain.json",
+      "sha256": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc"
+    }
+  ],
+  "assertions": {
+    "declared": 11,
+    "evaluated": 11,
+    "failed": 0,
+    "not_run": [],
+    "not_tested": 0,
+    "passed": 11,
+    "ran": [
+      "nullity_agree",
+      "rank_agree",
+      "canonical_kernel_dim",
+      "kernel1_x",
+      "kernel1_y",
+      "kernel1_z",
+      "kernel2_x",
+      "kernel2_y",
+      "kernel2_z",
+      "kernel_image1",
+      "kernel_image2"
+    ]
+  },
+  "assumptions": [
+    "the child listings and payloads are the cited artifacts",
+    "the reference interpreter is the executor for every link",
+    "the chain payload is the one supplied here, not the child payloads"
+  ],
+  "bench": {
+    "clock": "none",
+    "kind": "not_tested",
+    "max_ms": null,
+    "note": "no timing claim",
+    "p50_ms": null,
+    "p99_ms": null,
+    "runs": 0,
+    "scope": "not_tested",
+    "units": "ms"
+  },
+  "boundary": {
+    "claimed_streams": [
+      "link0.NULLITY",
+      "link0.RANK",
+      "link0.N_ZERO",
+      "link0.P12",
+      "link0.P22",
+      "link0.P32",
+      "link0.P13",
+      "link0.P23",
+      "link0.P33",
+      "link0.IMG1",
+      "link0.IMG2"
+    ],
+    "derived": true,
+    "inputs": {
+      "analysis_sha256": "ba4379837876ca99d05e995fbb607fca179d95a1e804f59b7d140a5974a7d793",
+      "declared": [
+        "EXPECT_DET",
+        "EXPECT_NEG",
+        "EXPECT_NULL",
+        "EXPECT_POS",
+        "EXPECT_RANK",
+        "EXPECT_ZERO",
+        "G11",
+        "G12",
+        "G13",
+        "G22",
+        "G23",
+        "G33",
+        "L1_EXPECT_NULL",
+        "L1_EXPECT_RANK",
+        "L1_ONE",
+        "L1_THREE",
+        "L1_ZERO",
+        "ONE",
+        "THREE",
+        "ZERO"
+      ],
+      "determined": [
+        "G11",
+        "G12",
+        "G13",
+        "G22",
+        "G23",
+        "G33",
+        "ONE",
+        "THREE",
+        "ZERO"
+      ],
+      "dropped": [],
+      "free": [
+        "EXPECT_DET",
+        "EXPECT_NEG",
+        "EXPECT_NULL",
+        "EXPECT_POS",
+        "EXPECT_RANK",
+        "EXPECT_ZERO",
+        "L1_EXPECT_NULL",
+        "L1_EXPECT_RANK",
+        "L1_ONE",
+        "L1_THREE",
+        "L1_ZERO"
+      ],
+      "lossy_ops": [],
+      "note": "X2 static identifiability over the composed seam graph; free/dropped inputs are not recoverable from the claimed outputs",
+      "status": "computed"
+    },
+    "rule": "a chain claim is its own gate; child verdicts are cited, not inherited",
+    "statements": [],
+    "unclaimed_streams": []
+  },
+  "certificate_sha256": "3d741f5772f79cfa47b4a1399bbd066f8959993fc528e1dc097a4a4704c327c2",
+  "chain_schema": "jotnar.chain",
+  "claims": [
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "nullity_agree",
+      "left": "link0.NULLITY",
+      "left_hash": "e6bd86443df8ce07",
+      "left_kind": "I",
+      "left_shape": [],
+      "predicate": "assert_zero",
+      "right": "link1.NULLITY",
+      "right_hash": "e6bd86443df8ce07",
+      "right_kind": "I",
+      "right_shape": [],
+      "status": "pass"
+    },
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "rank_agree",
+      "left": "link0.RANK",
+      "left_hash": "89cd31291d2aefa4",
+      "left_kind": "I",
+      "left_shape": [],
+      "predicate": "assert_zero",
+      "right": "link1.RANK",
+      "right_hash": "89cd31291d2aefa4",
+      "right_kind": "I",
+      "right_shape": [],
+      "status": "pass"
+    },
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "canonical_kernel_dim",
+      "left": "link0.N_ZERO",
+      "left_hash": "e6bd86443df8ce07",
+      "left_kind": "I",
+      "left_shape": [],
+      "predicate": "assert_zero",
+      "right": "link1.NULLITY",
+      "right_hash": "e6bd86443df8ce07",
+      "right_kind": "I",
+      "right_shape": [],
+      "status": "pass"
+    },
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "kernel1_x",
+      "left": "link0.P12",
+      "left_hash": "641a12baa9c0ebba",
+      "left_kind": "I",
+      "left_shape": [],
+      "predicate": "assert_zero",
+      "right": "link1.V1_1",
+      "right_hash": "641a12baa9c0ebba",
+      "right_kind": "I",
+      "right_shape": [],
+      "status": "pass"
+    },
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "kernel1_y",
+      "left": "link0.P22",
+      "left_hash": "1c894c9eab51b351",
+      "left_kind": "I",
+      "left_shape": [],
+      "predicate": "assert_zero",
+      "right": "link1.V1_2",
+      "right_hash": "1c894c9eab51b351",
+      "right_kind": "I",
+      "right_shape": [],
+      "status": "pass"
+    },
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "kernel1_z",
+      "left": "link0.P32",
+      "left_hash": "a8c7f832281a39c5",
+      "left_kind": "I",
+      "left_shape": [],
+      "predicate": "assert_zero",
+      "right": "link1.V1_3",
+      "right_hash": "a8c7f832281a39c5",
+      "right_kind": "I",
+      "right_shape": [],
+      "status": "pass"
+    },
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "kernel2_x",
+      "left": "link0.P13",
+      "left_hash": "a8c7f832281a39c5",
+      "left_kind": "I",
+      "left_shape": [],
+      "predicate": "assert_zero",
+      "right": "link1.V2_1",
+      "right_hash": "a8c7f832281a39c5",
+      "right_kind": "I",
+      "right_shape": [],
+      "status": "pass"
+    },
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "kernel2_y",
+      "left": "link0.P23",
+      "left_hash": "a8c7f832281a39c5",
+      "left_kind": "I",
+      "left_shape": [],
+      "predicate": "assert_zero",
+      "right": "link1.V2_2",
+      "right_hash": "a8c7f832281a39c5",
+      "right_kind": "I",
+      "right_shape": [],
+      "status": "pass"
+    },
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "kernel2_z",
+      "left": "link0.P33",
+      "left_hash": "1c894c9eab51b351",
+      "left_kind": "I",
+      "left_shape": [],
+      "predicate": "assert_zero",
+      "right": "link1.V2_3",
+      "right_hash": "1c894c9eab51b351",
+      "right_kind": "I",
+      "right_shape": [],
+      "status": "pass"
+    },
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "kernel_image1",
+      "left": "link0.IMG1",
+      "left_hash": "a8c7f832281a39c5",
+      "left_kind": "I",
+      "left_shape": [],
+      "predicate": "assert_zero",
+      "right": "link1.KERN1",
+      "right_hash": "a8c7f832281a39c5",
+      "right_kind": "I",
+      "right_shape": [],
+      "status": "pass"
+    },
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "kernel_image2",
+      "left": "link0.IMG2",
+      "left_hash": "a8c7f832281a39c5",
+      "left_kind": "I",
+      "left_shape": [],
+      "predicate": "assert_zero",
+      "right": "link1.KERN2",
+      "right_hash": "a8c7f832281a39c5",
+      "right_kind": "I",
+      "right_shape": [],
+      "status": "pass"
+    }
+  ],
+  "derivation": {
+    "trace": "verify child certificates -> run 2 link(s) -> inject 6 seam(s) -> evaluate 11 claim(s)"
+  },
+  "does_not_prove": [
+    "any child certificate's verdict for its own payload is inherited by this chain",
+    "the child emitted artifacts were re-run in sequence; the chain executes the reference interpreter",
+    "inputs outside the supplied chain payload",
+    "timing, memory, or portability claims"
+  ],
+  "evaluation": {
+    "bound_policy": {
+      "K": 2.0,
+      "bridge_ops": 0,
+      "rule": "bound <= K * sum(one rung at each bridge op's output magnitude across the chain)",
+      "rung_rel": 0.0009403086590678011,
+      "structural": 0.0
+    },
+    "bridge_op_count": 0,
+    "bridge_ops": [],
+    "lane": "chain",
+    "lattice_closed_op_count": 461,
+    "lattice_closed_ops": [
+      "IADD",
+      "IEQ",
+      "ILT",
+      "IMUL",
+      "ISELECT",
+      "ISUB"
+    ],
+    "rounding": "lattice_closed",
+    "rule": "parity-exact is emission parity; the chain's final claims are the gate. Child verdicts are cited, not inherited."
+  },
+  "falsifiers": [
+    {
+      "actual": "fail",
+      "caught_by": "exact_hash",
+      "corruption": "right side of claim 'nullity_agree' changed",
+      "expected": "fail",
+      "not_caught": false
+    }
+  ],
+  "gate": {
+    "can_say_no": true,
+    "frozen_at": "pre-registered",
+    "gate_sha256": "836d4a41d93737e0f1093773340c82fa8e4561efa481bcea8cc925df0fc0a71d",
+    "level": "seam_and_claim",
+    "name": "chain_seams_and_claims",
+    "reference": "child certificate hashes, injected seam values, and final claims on the chained payload"
+  },
+  "id": "chain/ballroot-nullity2-chain",
+  "links": [
+    {
+      "certificate": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/canonicalize3-rank1-ballroot/certificate.json",
+      "certificate_sha256": "68c06edb4f44c0725a63a4f82c37fdd8f33b40e6f03a88fe5b1b695e7dd216e0",
+      "cited_verdict": "PASS",
+      "index": 0,
+      "inputs": {},
+      "reused_child_payload": true,
+      "source_certificate": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/canonicalize3-rank1-ballroot/certificate.json"
+    },
+    {
+      "certificate": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/kernel-basis-nullity2-ballroot-vectors/certificate.json",
+      "certificate_sha256": "a3e1f1f40768ddaa32e6bb26795e0d9c955afb58aa8a28822a32999b0432ee19",
+      "cited_verdict": "PASS",
+      "index": 1,
+      "inputs": {
+        "G11": "link0.input.G11",
+        "G12": "link0.input.G12",
+        "G13": "link0.input.G13",
+        "G22": "link0.input.G22",
+        "G23": "link0.input.G23",
+        "G33": "link0.input.G33"
+      },
+      "reused_child_payload": false,
+      "source_certificate": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/kernel-basis-nullity2-ballroot-vectors/certificate.json"
+    }
+  ],
+  "nulls": [
+    {
+      "actual": "error",
+      "control": "first input changed by +1",
+      "effect": "perturbed chain failed: links[0]: re-run of 'DET_CLAIM' does not reproduce the child certificate",
+      "expected": "reject",
+      "name": "perturbed_first_input",
+      "status": "not_tested"
+    }
+  ],
+  "outcome": "solved",
+  "proof": {
+    "contract": "the seams resolve and the final claims hold on this chained payload; no child verdict is inherited",
+    "gate": "chain_seams_and_claims"
+  },
+  "proposal": {
+    "candidate": "chain sha256 d1606b6f0342e5e91e06f3b78bd22ed0f861cd5bb858d5f444e61f640d4845b8",
+    "kind": "jotnar-chain",
+    "provenance": {
+      "name": "ballroot-nullity2-chain",
+      "proposer": "jotnar-mcp"
+    }
+  },
+  "provenance": {
+    "command": "jotnar-mcp certify_chain ballroot-nullity2-chain",
+    "commit": "cb02fdc3d8bd",
+    "cwd": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/ballroot-nullity2-chain",
+    "environment": {
+      "jotnar_commit": "cb02fdc3d8bd",
+      "mcp_version": "0.1.0",
+      "ops_ledger_entries": "0",
+      "ops_ledger_sha256": "none",
+      "registry_count": "126",
+      "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787"
+    },
+    "host": "balrog"
+  },
+  "proves": [
+    "2 child certificate(s) were cited and re-read by hash",
+    "6 seam(s) resolved and were injected into the next link",
+    "11 final claim(s) were evaluated on the chained payload",
+    "claim 'nullity_agree' held: \"link0.NULLITY\" equals \"link1.NULLITY\" exactly",
+    "claim 'rank_agree' held: \"link0.RANK\" equals \"link1.RANK\" exactly",
+    "claim 'canonical_kernel_dim' held: \"link0.N_ZERO\" equals \"link1.NULLITY\" exactly",
+    "claim 'kernel1_x' held: \"link0.P12\" equals \"link1.V1_1\" exactly",
+    "claim 'kernel1_y' held: \"link0.P22\" equals \"link1.V1_2\" exactly",
+    "claim 'kernel1_z' held: \"link0.P32\" equals \"link1.V1_3\" exactly",
+    "claim 'kernel2_x' held: \"link0.P13\" equals \"link1.V2_1\" exactly",
+    "claim 'kernel2_y' held: \"link0.P23\" equals \"link1.V2_2\" exactly",
+    "claim 'kernel2_z' held: \"link0.P33\" equals \"link1.V2_3\" exactly",
+    "claim 'kernel_image1' held: \"link0.IMG1\" equals \"link1.KERN1\" exactly",
+    "claim 'kernel_image2' held: \"link0.IMG2\" equals \"link1.KERN2\" exactly"
+  ],
+  "refusal": null,
+  "schema": "jotnar.certificate",
+  "schema_version": 1,
+  "seams": [
+    {
+      "exact_hash": "1c894c9eab51b351",
+      "from": "link0.input.G11",
+      "kind": "I",
+      "match": true,
+      "shape": [],
+      "to": "link1.input.G11"
+    },
+    {
+      "exact_hash": "c1454f5921ab46ad",
+      "from": "link0.input.G12",
+      "kind": "I",
+      "match": true,
+      "shape": [],
+      "to": "link1.input.G12"
+    },
+    {
+      "exact_hash": "a8c7f832281a39c5",
+      "from": "link0.input.G13",
+      "kind": "I",
+      "match": true,
+      "shape": [],
+      "to": "link1.input.G13"
+    },
+    {
+      "exact_hash": "57262b0592e16415",
+      "from": "link0.input.G22",
+      "kind": "I",
+      "match": true,
+      "shape": [],
+      "to": "link1.input.G22"
+    },
+    {
+      "exact_hash": "a8c7f832281a39c5",
+      "from": "link0.input.G23",
+      "kind": "I",
+      "match": true,
+      "shape": [],
+      "to": "link1.input.G23"
+    },
+    {
+      "exact_hash": "a8c7f832281a39c5",
+      "from": "link0.input.G33",
+      "kind": "I",
+      "match": true,
+      "shape": [],
+      "to": "link1.input.G33"
+    }
+  ],
+  "space": {
+    "bounds": [
+      "one chain payload; no property sweep",
+      "child verdicts are cited, not inherited"
+    ],
+    "family": "agent-chain",
+    "hashes": {
+      "chain.json": "d1606b6f0342e5e91e06f3b78bd22ed0f861cd5bb858d5f444e61f640d4845b8",
+      "children/0/certificate.json": "68c06edb4f44c0725a63a4f82c37fdd8f33b40e6f03a88fe5b1b695e7dd216e0",
+      "children/0/claims.json": "61d15f06f479051a2fa8a74699e515110b7948d8b5ba191e4fbe40b1f09f95a6",
+      "children/0/listing.asm": "2dbe023f4790ae8937a0c19c02a0cece00ce67bf6408fb5aae4f787a0bc4389c",
+      "children/0/outputs.json": "57b09d9e113852220817b1f53aef0868d1cf26cb2ab9e46ce9cb70b7890468bb",
+      "children/0/payload.json": "c65ad396930643c41e88470cf6f247765ee22ae86eccb11d1e63ebed275b7b2b",
+      "children/0/toolchain.json": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc",
+      "children/1/certificate.json": "a3e1f1f40768ddaa32e6bb26795e0d9c955afb58aa8a28822a32999b0432ee19",
+      "children/1/claims.json": "277a0c2267df2f1c923a770ddfbc11606f6004a3868e255226bc6506a2be9d46",
+      "children/1/listing.asm": "eae2461568c65bf95ba8cebb8f7aed0d95a09839762804d38e583841bead487a",
+      "children/1/outputs.json": "435314d22aab4137f4246bd6c967e3c11099b7bba770828a6386af3e4d5d507c",
+      "children/1/payload.json": "f560ec7e261f15bf7a0565025dea1b30f04f9065f5450fe5e4639255ddb7e15b",
+      "children/1/toolchain.json": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc",
+      "toolchain.json": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc"
+    },
+    "label": "ballroot-nullity2-chain composition",
+    "map": "chain.json",
+    "primitive": "composed typed-stream dataflow",
+    "reference": "child certificate hashes + injected seam values + final claims",
+    "sample": {
+      "domain": "chained payload",
+      "forced_corners": [
+        "nullity_agree",
+        "rank_agree",
+        "canonical_kernel_dim",
+        "kernel1_x",
+        "kernel1_y",
+        "kernel1_z",
+        "kernel2_x",
+        "kernel2_y",
+        "kernel2_z",
+        "kernel_image1",
+        "kernel_image2"
+      ],
+      "seed": 0,
+      "size": "2 link(s), 11 claim(s)"
+    }
+  },
+  "status": "current",
+  "superseded_by": null,
+  "supersedes": null,
+  "toolchain": {
+    "jotnar_commit": "cb02fdc3d8bd",
+    "mcp_version": "0.1.0",
+    "ops_ledger_entries": 0,
+    "ops_ledger_sha256": "none",
+    "registry_count": 126,
+    "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787"
+  },
+  "unknowns": [
+    "the behaviour of this chain on inputs the payload did not include",
+    "the null control did not distinguish a perturbed input"
+  ],
+  "verdict": "pass",
+  "witness": {
+    "input": "children/",
+    "map": "chain.json",
+    "output": "chain.json",
+    "trace": "links 2 -> seams 6 -> claims 11"
+  }
+}

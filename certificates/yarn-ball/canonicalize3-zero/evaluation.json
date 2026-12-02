@@ -1,0 +1,101 @@
+{
+  "bound_policy": {
+    "K": 2.0,
+    "bridge_ops": 0,
+    "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+    "output_scale_sum": 0.0,
+    "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+    "rung_rel": 0.0009403086590678011,
+    "structural": 0.0
+  },
+  "bridge_op_count": 0,
+  "bridge_ops": [],
+  "common_e": null,
+  "common_exponent": null,
+  "common_exponent_range": null,
+  "gate": "interpreter_vs_nonfpu_exact",
+  "identifiability": {
+    "analysis_sha256": "6c6ae654d680ba0df4ee554ebe0e1b7e05bd3e183ad7858deb7a856f930e4739",
+    "declared_free": [],
+    "determined": [
+      "EXPECT_DET",
+      "EXPECT_NEG",
+      "EXPECT_NULL",
+      "EXPECT_POS",
+      "EXPECT_RANK",
+      "EXPECT_ZERO",
+      "G11",
+      "G12",
+      "G13",
+      "G22",
+      "G23",
+      "G33",
+      "ONE",
+      "THREE",
+      "ZERO"
+    ],
+    "dropped": [],
+    "fiber": [],
+    "free": [],
+    "gauges": [],
+    "inputs": [
+      "EXPECT_DET",
+      "EXPECT_NEG",
+      "EXPECT_NULL",
+      "EXPECT_POS",
+      "EXPECT_RANK",
+      "EXPECT_ZERO",
+      "G11",
+      "G12",
+      "G13",
+      "G22",
+      "G23",
+      "G33",
+      "ONE",
+      "THREE",
+      "ZERO"
+    ],
+    "lossy_ops": [],
+    "outputs": [
+      "GSUM",
+      "CONG_SCORE",
+      "DET_P",
+      "N_ZERO",
+      "RANK",
+      "NULLITY",
+      "ZMAT_CLAIM",
+      "DET_CLAIM",
+      "POS_CLAIM",
+      "NEG_CLAIM",
+      "ZERO_CLAIM",
+      "RANK_CLAIM",
+      "NULL_CLAIM"
+    ],
+    "priors": {},
+    "quantisation": {
+      "contractions": [],
+      "events_if_block_aligned": "0",
+      "events_per_element_max": 0,
+      "note": "a count, not an accuracy bound: it says how many quantisation events a forward pass accumulates, not how large each is",
+      "ratio": null,
+      "rule": "events = sum over contractions of (re-quantisations per output element) x (output elements). A ladder contraction re-quantises k times per element; a block-aligned one re-quantises once, so `events_if_block_aligned` is the same graph with every contraction aligned and `ratio` is the weighted average k",
+      "total_events": "0"
+    },
+    "rule": "determined = clean path and not declared free; dropped = only lossy paths and not declared free; free = no path to any output, or declared free/prior-bound",
+    "unbound_free": [],
+    "unknown_free": []
+  },
+  "lane": "I/U8/Bool",
+  "lattice_closed_op_count": 23,
+  "lattice_closed_ops": [
+    "IADD",
+    "ISUB"
+  ],
+  "parity_exact": true,
+  "rounding": "unclassified",
+  "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+  "unclassified_ops": [
+    "IMAX"
+  ],
+  "verdict": "pass"
+}
