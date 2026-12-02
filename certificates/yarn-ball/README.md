@@ -33,6 +33,10 @@ canonical run directories live under the Jotnar MCP repo at
 | `inertia3-mixed` | 5 | rank-3 inertia `(2,1,0)`, rank 3, nullity 0 | `f8527d61b2d439552090f6aa5d417cdac3d9d8822951ebc71d2ed2d58f5787fe` |
 | `inertia3-mixed2` | 5 | rank-3 inertia `(1,2,0)`, rank 3, nullity 0 | `de487c9f90f77ac26fc9e93cb2dfec0c9d4b4b4e46c6cdcc75e4f8bf9f6d53a5` |
 | `inertia3-degenerate` | 5 | rank-3 degenerate `(2,0,1)`, rank 2, nullity 1 | `ed95258ef5e3c0ef593022d59e6bbbd8e6485768a8691fe037fd87661389cc05` |
+| `canonical-positive` | 8 | explicit congruence to `diag(1,1,1)`; inertia `(3,0,0)` | `15497c81e1e9d67e08ecf55ee74869d9492b6d8d0a034e98069a18ca10d2a51f` |
+| `canonical-mixed` | 8 | explicit congruence to `diag(1,1,-1)`; inertia `(2,1,0)` | `70d4c781e6347496cd5cfe22924aee871e879299dfa4ec5c415f9667be4d3dbf` |
+| `canonical-mixed2` | 8 | explicit congruence to `diag(1,-1,-1)`; inertia `(1,2,0)` | `c883d645a065014599da1fb15523ff4b53fcff15cffe28fb7058f8dfb370195c` |
+| `canonical-degenerate` | 8 | congruence to `diag(1,1,0)`; kernel `[1,1,-1]`, inertia `(2,0,1)` | `daba2a6d11bb93b19fcaca546e3a7f4ca1f54ab4dcd91d5ff7d2748cbf9a0e84` |
 
 Every run is `verdict: pass`, `parity.exact: true`; every claim was
 re-evaluated from the artifact with `verify_claims`.
@@ -209,6 +213,12 @@ Post-freeze v1.1: the [`inertia-classifier`](INERTIA_CLASSIFIER.md)
 reading the inertia `(n+, n−, n0)`, rank, and nullity of the 3×3 Gram
 matrix. Four payloads cover `(3,0,0)`, `(2,1,0)`, `(1,2,0)`, and the
 degenerate `(2,0,1)`.
+
+Post-freeze v1.2: the [`canonical-ball`](CANONICAL_BALL.md)
+(`canonical-ball.asm`) exhibits the explicit congruence
+`Pᵀ G P = D_CANON`, checks `det P`, and reads the kernel column. The
+four canonical payloads prove the isometry class and the minimal ball;
+the degenerate case carries the kernel `[1,1,-1]`.
 
 ## Representation note
 

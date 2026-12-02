@@ -1,0 +1,240 @@
+{
+  "streams": {
+    "D11": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "D22": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "D33": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "DCANON": {
+      "data": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "kind": "I",
+      "shape": [
+        3,
+        3
+      ]
+    },
+    "DET_EXPECT": {
+      "data": [
+        -1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_NEG": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_NULL": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_POS": {
+      "data": [
+        2
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_RANK": {
+      "data": [
+        2
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_ZERO": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "G": {
+      "data": [
+        1,
+        0,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        2
+      ],
+      "kind": "I",
+      "shape": [
+        3,
+        3
+      ]
+    },
+    "KCOL_EXPECT": {
+      "data": [
+        0,
+        0,
+        0
+      ],
+      "kind": "I",
+      "shape": [
+        3,
+        1
+      ]
+    },
+    "P": {
+      "data": [
+        1,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        -1
+      ],
+      "kind": "I",
+      "shape": [
+        3,
+        3
+      ]
+    },
+    "P11": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "P12": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "P13": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "P21": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "P22": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "P23": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "P3": {
+      "data": [
+        1,
+        1,
+        -1
+      ],
+      "kind": "I",
+      "shape": [
+        3,
+        1
+      ]
+    },
+    "P31": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "P32": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "P33": {
+      "data": [
+        -1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "PT": {
+      "data": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        -1
+      ],
+      "kind": "I",
+      "shape": [
+        3,
+        3
+      ]
+    },
+    "THREE": {
+      "data": [
+        3
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "ZERO": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    }
+  }
+}
