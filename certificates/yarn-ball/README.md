@@ -251,6 +251,15 @@ pivot. With `G = [[0,a,b],[a,0,c],[b,c,0]]` and `a ≠ 0`, it forms
 records why a 2×2 block pivot alone does not close the 3×3 gap, and names
 the remaining branches.
 
+Cross-check with `whisper_reverse`: [`CROSS_CHECK_WHISPER.md`](CROSS_CHECK_WHISPER.md)
+embeds the two-strand `ball-root` Gram and the `ball-null-cone` metric in
+3×3 and runs them through `symmetric-pivoting.asm`. The `ball-root` kernel
+column is `(-800,400,0) ∝ (2,-1,0)`, matching the documented
+`identify::kernel` basis. The raw rank-1 embedding exposes the nullity-2
+gap: a single column is not a basis. `ball-null-cone` is a null cone
+(isotropic dose directions), not a kernel; its correct kernel nullity is 0,
+not 2.
+
 ## Representation note
 
 The atlas is stored as nine named scalar entries, not a single 2D tensor.
