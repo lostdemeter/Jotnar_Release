@@ -41,6 +41,8 @@ canonical run directories live under the Jotnar MCP repo at
 | `canonicalize3-mixed` | 8 | computes `P` and `D'=diag(1,1,-1)`; inertia `(2,1,0)` | `f461f9ce672454cfe06d0beb14dffc040cf2858ba07bb70cd2d76a071794af17` |
 | `canonicalize3-mixed2` | 8 | computes `P` and `D'=diag(1,-1,-1)`; inertia `(1,2,0)` | `f965c43515826e1ed0381cc9daf7c2b70025c840635492ec85587f2566873f05` |
 | `canonicalize3-degenerate` | 8 | computes `P` and `D'=diag(1,1,0)`; kernel `[-1,-1,1]` | `b899e3b582399ca8da3959c9b17d98c6a2ddb489d2cc6063f4d67edf4d5c5eb2` |
+| `canonicalize3-pivot` | 9 | pivots to code 2 `(2,1,3)`; `D'=diag(1,-1,1)`, det 1, kernel image `[0,0,-1]` | `a7995372d9e186bfe3af9c51036e6f5665776bda810e6cfa4fe4801e0cdc87a0` |
+| `canonicalize3-pivot-regression` | 9 | non-pivot `G=I` stays at code 0; `D'=I`, det 1 | `163ddf5411c56e879b9712ef603f6cfc1df41594fc9272cb6aa863541bc85537` |
 
 Every run is `verdict: pass`, `parity.exact: true`; every claim was
 re-evaluated from the artifact with `verify_claims`.
@@ -229,6 +231,13 @@ Post-freeze v1.3: [`canonicalization`](CANONICALIZATION.md)
 payload supplies only the six Gram entries; the program computes the
 basis change, the integer-scaled Sylvester diagonal, the determinant,
 the kernel column, and the inertia. Four payloads, 32 claims.
+
+Post-freeze v1.4: [`symmetric-pivoting`](SYMMETRIC_PIVOTING.md)
+(`symmetric-pivoting.asm`) removes the `D1 ≠ 0`, `D2 ≠ 0` assumption.
+It tries the six coordinate permutations in order, selects the first whose
+leading minors are both nonzero, reports that pivot code, and then runs the
+same canonicalization in pivot coordinates. Two payloads: a genuine pivot
+(`(2,1,3)`) and the `G=I` regression. Eighteen claims.
 
 ## Representation note
 
