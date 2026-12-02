@@ -1,0 +1,123 @@
+{
+  "streams": {
+    "DET_EXPECT": {
+      "data": [
+        -1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_NEG": {
+      "data": [
+        2
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_NULL": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_POS": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_RANK": {
+      "data": [
+        3
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_ZERO": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "G11": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "G12": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "G13": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "G22": {
+      "data": [
+        -1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "G23": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "G33": {
+      "data": [
+        -1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "K1": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "K2": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "K3": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "THREE": {
+      "data": [
+        3
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "ZERO": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    }
+  }
+}

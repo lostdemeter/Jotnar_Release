@@ -1,0 +1,14 @@
+{
+  "claims": [
+    "congruence",
+    "third_column",
+    "det",
+    "n_pos",
+    "n_neg",
+    "n_zero",
+    "rank",
+    "nullity"
+  ],
+  "invariant": "The payload supplies only the six independent entries of G; the listing computes D1, D2, D3, the scaling matrix P (upper triangular, columns c1, c2, c3), and the diagonal D' = diag(D1, D1*D2, D1^2*D2*D3), then verifies P^T G P = D' exactly (sum of absolute entrywise differences is zero), the third-column image G*c3, det P = D1^2*D2, and the inertia of D'. The algorithm assumes D1 and D2 are nonzero.",
+  "shape": "map"
+}

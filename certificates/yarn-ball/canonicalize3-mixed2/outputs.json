@@ -1,0 +1,186 @@
+{
+  "streams": {
+    "CONG_SCORE": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "D1": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "D2": {
+      "data": [
+        "-1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "D3": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "DET_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "DET_P": {
+      "data": [
+        "-1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "Dp1": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "Dp2": {
+      "data": [
+        "-1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "Dp3": {
+      "data": [
+        "-1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "GC31": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "GC32": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "GC33": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "KCOL_SCORE": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "NEG_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "NULLITY": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "NULL_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "N_NEG": {
+      "data": [
+        "2"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "N_POS": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "N_ZERO": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "P13": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "P23": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "P33": {
+      "data": [
+        "-1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "POS_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "RANK": {
+      "data": [
+        "3"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "RANK_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "ZERO_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    }
+  }
+}

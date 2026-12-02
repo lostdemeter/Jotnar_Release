@@ -37,6 +37,10 @@ canonical run directories live under the Jotnar MCP repo at
 | `canonical-mixed` | 8 | explicit congruence to `diag(1,1,-1)`; inertia `(2,1,0)` | `70d4c781e6347496cd5cfe22924aee871e879299dfa4ec5c415f9667be4d3dbf` |
 | `canonical-mixed2` | 8 | explicit congruence to `diag(1,-1,-1)`; inertia `(1,2,0)` | `c883d645a065014599da1fb15523ff4b53fcff15cffe28fb7058f8dfb370195c` |
 | `canonical-degenerate` | 8 | congruence to `diag(1,1,0)`; kernel `[1,1,-1]`, inertia `(2,0,1)` | `daba2a6d11bb93b19fcaca546e3a7f4ca1f54ab4dcd91d5ff7d2748cbf9a0e84` |
+| `canonicalize3-positive` | 8 | computes `P` and `D'=I` from `G=I`; inertia `(3,0,0)` | `28122c63e823613a0e9883a3b2de2962b0ae47d4f9f1b00507d273fbbb1a7f3d` |
+| `canonicalize3-mixed` | 8 | computes `P` and `D'=diag(1,1,-1)`; inertia `(2,1,0)` | `f461f9ce672454cfe06d0beb14dffc040cf2858ba07bb70cd2d76a071794af17` |
+| `canonicalize3-mixed2` | 8 | computes `P` and `D'=diag(1,-1,-1)`; inertia `(1,2,0)` | `f965c43515826e1ed0381cc9daf7c2b70025c840635492ec85587f2566873f05` |
+| `canonicalize3-degenerate` | 8 | computes `P` and `D'=diag(1,1,0)`; kernel `[-1,-1,1]` | `b899e3b582399ca8da3959c9b17d98c6a2ddb489d2cc6063f4d67edf4d5c5eb2` |
 
 Every run is `verdict: pass`, `parity.exact: true`; every claim was
 re-evaluated from the artifact with `verify_claims`.
@@ -219,6 +223,12 @@ Post-freeze v1.2: the [`canonical-ball`](CANONICAL_BALL.md)
 `Pᵀ G P = D_CANON`, checks `det P`, and reads the kernel column. The
 four canonical payloads prove the isometry class and the minimal ball;
 the degenerate case carries the kernel `[1,1,-1]`.
+
+Post-freeze v1.3: [`canonicalization`](CANONICALIZATION.md)
+(`canonicalization.asm`) computes `P` and `D'` from `G` itself. The
+payload supplies only the six Gram entries; the program computes the
+basis change, the integer-scaled Sylvester diagonal, the determinant,
+the kernel column, and the inertia. Four payloads, 32 claims.
 
 ## Representation note
 
