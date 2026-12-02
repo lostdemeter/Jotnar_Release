@@ -52,6 +52,9 @@ canonical run directories live under the Jotnar MCP repo at
 | `kernel-basis-nullity2-ballroot` | 6 | rank 1, nullity 2; basis `(-40,20,0),(0,0,20)` | `792390a9d5a68c37a4fa02e7182aa3e6a1dc45a2b43ca70f1098dfba653536a1` |
 | `kernel-basis-nullity2-ones` | 6 | rank 1, nullity 2; basis `(-1,1,0),(-1,0,1)` | `289aebd78c658eea6e121fdbaa67fde2c02dd42c0824d80d80f8c6c9cd5fea48` |
 | `kernel-basis-nullity3-zero` | 6 | rank 0, nullity 3; standard basis | `390c66e38252a5e0bd107682a44d21e797344cd2d4198343e04230384d340f8f` |
+| `block-pivot-zero-diag-2-kernel` | 10 | block pivot with the third column exposed as streams | `023dd12a53746e9d36110f89bd588b790725bde6fdc336b775425faf4e4aa6bd` |
+| `kernel-basis-block2` | 6 | kernel basis with `V1` exposed; `(0,-1,1)` | `de910f24c575a0f3839b8196b045ebdf95c0478d0de4497b5bcbea8580ce776d` |
+| `block-pivot-kernel-chain` | 7 | chain: canonical third column `=` kernel basis `(0,-1,1)`; rank/nullity agree | `8cb03ca92fc92207ad43831ab6e0415ad90443d57a5552b50fdbf66e9e56ab64` |
 
 Every run is `verdict: pass`, `parity.exact: true`; every claim was
 re-evaluated from the artifact with `verify_claims`.
@@ -274,6 +277,16 @@ rank 1, a nonzero row cross product for rank 2, empty for rank 3. The gates
 are `rank`, `nullity`, three annihilation scores, and a conditional
 independence score. Six payloads cover nullity 0, 1, 2, and 3, including the
 raw rank-1 `ball-root` embedding; 36 claims.
+
+Post-freeze v1.7: [`composition`](COMPOSITION.md) chains the block pivot
+and the kernel basis on the nullity-1 payload
+`G=[[0,1,1],[1,0,0],[1,0,0]]`. The chain re-runs both children, injects
+the six `G` entries as seams, and gates seven final claims: rank and
+nullity agree, the canonical zero count equals the kernel dimension, the
+block pivot's third column equals the kernel basis vector `(0,-1,1)`
+componentwise, and both the third-column image and the basis annihilation
+score are zero. This is the first certificate that carries both the
+isometry class and the fiber.
 
 ## Representation note
 
