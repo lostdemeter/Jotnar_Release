@@ -127,6 +127,9 @@ strands here share frame `g2`.
 
 ## The root as a cancellation
 
+Full write-up: [`ROOT_AS_CANCELLATION.md`](ROOT_AS_CANCELLATION.md).
+Shared program: [`root-cancellation.asm`](root-cancellation.asm).
+
 Two strands `R_a`, `R_b` in the same frame define the Gram data
 
 ```text
