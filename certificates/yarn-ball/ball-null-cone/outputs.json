@@ -1,0 +1,129 @@
+{
+  "streams": {
+    "A": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "B": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "C": {
+      "data": [
+        "-1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "DISC": {
+      "data": [
+        "-1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "DISC_CLAIM": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "E_MINUS": {
+      "data": [
+        "1",
+        "-1",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        1,
+        3
+      ]
+    },
+    "E_MINUS_CLAIM": {
+      "data": [
+        "0",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        1,
+        3
+      ]
+    },
+    "E_PLUS": {
+      "data": [
+        "1",
+        "1",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        1,
+        3
+      ]
+    },
+    "E_PLUS_CLAIM": {
+      "data": [
+        "0",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        1,
+        3
+      ]
+    },
+    "Q_LAW_MINUS": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "Q_LAW_PLUS": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "Q_MINUS": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "Q_PLUS": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "Q_SUM_MINUS": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "Q_SUM_PLUS": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    }
+  }
+}

@@ -25,6 +25,7 @@ canonical run directories live under the Jotnar MCP repo at
 | `edit-ball-two-strand` | 7 | two distinct sections in one frame compose; the linear signal is additive and the quadratic norm carries the cross-term `-80` | `3e90b0bdf79c0f605610c3645eacd0402fdb1fd5e02a859e1ff95af45e54d389` |
 | `ball-root` | 5 | the collinear two-strand ball: Gram discriminant `0`, doses `2,-1` cancel to the zero vector | `df435d433bd85aace70cac1a08000683749d4b8df80f975b511be1ff852389ef` |
 | `ball-no-root` | 5 | the non-collinear pair: discriminant `500`; the same construction gives `[0,0,-5]`, not zero | `35d3647a6d6e848b56111d3244ffd5460278ddba444abd0383dd1c2a6b73ed37` |
+| `ball-null-cone` | 7 | indefinite `g=[1,-1,1]`, `D=-1`; two real null lines with nonzero lightlike edits | `788051626d9d40509737d2d847966e31b50f65cfb1814b4ac8d0433c9b9a1851` |
 
 Every run is `verdict: pass`, `parity.exact: true`; every claim was
 re-evaluated from the artifact with `verify_claims`.
@@ -163,10 +164,33 @@ Q = 25
 The same construction does **not** cancel. `D ≠ 0` says the only real
 null is the trivial `(0,0)`; the chosen doses leave a nonzero edit.
 
+**`ball-null-cone`** — indefinite metric `g = [1,-1,1]`,
+`R_a = [1,0,0]`, `R_b = [0,1,0]`:
+
+```text
+A=1, B=0, C=-1, D = 1·(-1) − 0² = -1
+Q(α,β) = α² − β²
+null lines: α = β and α = -β
+
+(1, 1)  -> E = [1, 1, 0],  Q = 0
+(1, -1) -> E = [1,-1, 0],  Q = 0
+```
+
+The edits are nonzero; their norm is zero. The root is a norm
+cancellation, not an edit cancellation.
+
+The full quadratic classification is now covered:
+
+| signature | `D` | null set | edit on the null |
+|---|---:|---|---|
+| positive definite | `> 0` | only `(0,0)` | none |
+| degenerate | `0` | one line | `E = 0` |
+| indefinite | `< 0` | two lines | `E ≠ 0`, lightlike |
+
 That is the concrete ball-model version of the quadratic formula: `D` is
-the discriminant, `D=0` is the tangency/double-root boundary, and the
-root is the null line of the strand sum. The two certificates are the
-same program on two shapes.
+the discriminant; `D=0` is the tangency/double-root boundary; `D<0` is the
+hyperbolic cone; the root is the null set of the strand sum. The three
+certificates are the same program on three shapes.
 
 ## Representation note
 

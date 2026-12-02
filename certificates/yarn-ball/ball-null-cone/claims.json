@@ -1,0 +1,270 @@
+{
+  "assertions": {
+    "declared": 7,
+    "evaluated": 7,
+    "evaluated_against": "nonfpu",
+    "failed": 0,
+    "not_run": [],
+    "not_tested": 0,
+    "passed": 7,
+    "ran": [
+      "disc",
+      "q_plus",
+      "q_minus",
+      "q_law_plus",
+      "q_law_minus",
+      "e_plus",
+      "e_minus"
+    ]
+  },
+  "boundary": {
+    "claimed_streams": [
+      "DISC_CLAIM",
+      "E_MINUS_CLAIM",
+      "E_PLUS_CLAIM",
+      "Q_LAW_MINUS",
+      "Q_LAW_PLUS",
+      "Q_MINUS",
+      "Q_PLUS"
+    ],
+    "derived": true,
+    "inputs": {
+      "analysis_sha256": "0346f2cb6ded5b349786790a1b202b9ac7e603a8efe0b02083f5abd0ddf3885e",
+      "declared": [
+        "RA",
+        "RB",
+        "G",
+        "E_PLUS_EXPECT",
+        "E_MINUS_EXPECT",
+        "EXPECT_DISC"
+      ],
+      "declared_free": [],
+      "determined": [
+        "EXPECT_DISC",
+        "E_MINUS_EXPECT",
+        "E_PLUS_EXPECT",
+        "G",
+        "RA",
+        "RB"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "lossy_ops": [],
+      "note": "X2 static identifiability; free inputs are either unreachable or declared as prior-bound gauges and are not recoverable from the declared outputs",
+      "priors": {},
+      "status": "computed"
+    },
+    "rule": "every output stream not named by a claim is listed here automatically; the input side is computed by X2",
+    "statements": [
+      "stream 'A' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'B' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'C' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'DISC' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'E_PLUS' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'E_MINUS' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'Q_SUM_PLUS' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'Q_SUM_MINUS' is not covered by any claim; its exact value is gated by parity only, not by an asserted law"
+    ],
+    "unclaimed_streams": [
+      "A",
+      "B",
+      "C",
+      "DISC",
+      "E_PLUS",
+      "E_MINUS",
+      "Q_SUM_PLUS",
+      "Q_SUM_MINUS"
+    ]
+  },
+  "claims": [
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "disc",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "DISC_CLAIM",
+      "subject": "gram-discriminant-is-minus-one",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "q_plus",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "Q_PLUS",
+      "subject": "plus-null-line-has-zero-norm",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "q_minus",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "Q_MINUS",
+      "subject": "minus-null-line-has-zero-norm",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "q_law_plus",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "Q_LAW_PLUS",
+      "subject": "quadratic-form-expansion-plus",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "q_law_minus",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "Q_LAW_MINUS",
+      "subject": "quadratic-form-expansion-minus",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "e_plus",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "E_PLUS_CLAIM",
+      "subject": "plus-null-edit-is-the-nonzero-lightlike-vector",
+      "total": 3
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "e_minus",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "E_MINUS_CLAIM",
+      "subject": "minus-null-edit-is-the-nonzero-lightlike-vector",
+      "total": 3
+    }
+  ],
+  "evaluation": {
+    "bound_policy": {
+      "K": 2.0,
+      "bridge_ops": 0,
+      "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+      "output_scale_sum": 0.0,
+      "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+      "rung_rel": 0.0009403086590678011,
+      "structural": 0.0
+    },
+    "bridge_op_count": 0,
+    "bridge_ops": [],
+    "common_e": null,
+    "common_exponent": null,
+    "common_exponent_range": null,
+    "gate": "interpreter_vs_nonfpu_exact",
+    "identifiability": {
+      "analysis_sha256": "0346f2cb6ded5b349786790a1b202b9ac7e603a8efe0b02083f5abd0ddf3885e",
+      "declared_free": [],
+      "determined": [
+        "EXPECT_DISC",
+        "E_MINUS_EXPECT",
+        "E_PLUS_EXPECT",
+        "G",
+        "RA",
+        "RB"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "gauges": [],
+      "inputs": [
+        "EXPECT_DISC",
+        "E_MINUS_EXPECT",
+        "E_PLUS_EXPECT",
+        "G",
+        "RA",
+        "RB"
+      ],
+      "lossy_ops": [],
+      "outputs": [
+        "A",
+        "B",
+        "C",
+        "DISC",
+        "DISC_CLAIM",
+        "E_PLUS",
+        "E_MINUS",
+        "E_PLUS_CLAIM",
+        "E_MINUS_CLAIM",
+        "Q_PLUS",
+        "Q_MINUS",
+        "Q_SUM_PLUS",
+        "Q_SUM_MINUS",
+        "Q_LAW_PLUS",
+        "Q_LAW_MINUS"
+      ],
+      "priors": {},
+      "quantisation": {
+        "contractions": [],
+        "events_if_block_aligned": "0",
+        "events_per_element_max": 0,
+        "note": "a count, not an accuracy bound: it says how many quantisation events a forward pass accumulates, not how large each is",
+        "ratio": null,
+        "rule": "events = sum over contractions of (re-quantisations per output element) x (output elements). A ladder contraction re-quantises k times per element; a block-aligned one re-quantises once, so `events_if_block_aligned` is the same graph with every contraction aligned and `ratio` is the weighted average k",
+        "total_events": "0"
+      },
+      "rule": "determined = clean path and not declared free; dropped = only lossy paths and not declared free; free = no path to any output, or declared free/prior-bound",
+      "unbound_free": [],
+      "unknown_free": []
+    },
+    "lane": "I/U8/Bool",
+    "lattice_closed_op_count": 34,
+    "lattice_closed_ops": [
+      "IADD",
+      "IMUL",
+      "ISUB"
+    ],
+    "parity_exact": true,
+    "rounding": "unclassified",
+    "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+    "unclassified_ops": [
+      "IREDUCE_SUM"
+    ],
+    "verdict": "pass"
+  },
+  "listing_sha256": "a36f6bd574f92fcefaae34241e61154cc1eaedaabe2f50a8dc7d4421d05f0049",
+  "payload_sha256": "1828c98ec68719c4c4812c77c06009a9b01d871d617474e1961f1bb6bf6d4cbe",
+  "schema": "jotnar.claims",
+  "schema_version": 1
+}

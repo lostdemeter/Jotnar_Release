@@ -1,0 +1,608 @@
+{
+  "artifacts": [
+    {
+      "bytes": 801,
+      "path": "listing.asm",
+      "role": "listing",
+      "sha256": "a36f6bd574f92fcefaae34241e61154cc1eaedaabe2f50a8dc7d4421d05f0049"
+    },
+    {
+      "bytes": 851,
+      "path": "payload.json",
+      "role": "payload",
+      "sha256": "1828c98ec68719c4c4812c77c06009a9b01d871d617474e1961f1bb6bf6d4cbe"
+    },
+    {
+      "bytes": 1745,
+      "path": "outputs.json",
+      "role": "outputs",
+      "sha256": "e55d7c9964b16db5a43eed156c823002f3bb93c9b9915c3e2f063ebe11208381"
+    },
+    {
+      "bytes": 18027,
+      "path": "ball-null-cone-nonfpu.c",
+      "role": "source:nonfpu",
+      "sha256": "0fee47d6a15184353b83520e239defd5c9f7eeec032e3619d196c29b985b8a80"
+    },
+    {
+      "bytes": 22032,
+      "path": "ball-null-cone-nonfpu",
+      "role": "executable:nonfpu",
+      "sha256": "f7454985a5f4bbd2c66bacdb281b4f1b26a6eccdebbb3150810ab6d61e139cdb"
+    },
+    {
+      "bytes": 1099,
+      "path": "ball-null-cone-nonfpu.manifest.json",
+      "role": "manifest:nonfpu",
+      "sha256": "5072420ee07f6126de78f7ff96efb01e3a9ace1532068f1922c2d3a448cbeff8"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.A.bin",
+      "role": "nonfpu-output",
+      "sha256": "7c9fa136d4413fa6173637e883b6998d32e1d675f88cddff9dcbcf331820f4b8"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.B.bin",
+      "role": "nonfpu-output",
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.C.bin",
+      "role": "nonfpu-output",
+      "sha256": "12a3ae445661ce5dee78d0650d33362dec29c4f82af05e7e57fb595bbbacf0ca"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.DISC.bin",
+      "role": "nonfpu-output",
+      "sha256": "12a3ae445661ce5dee78d0650d33362dec29c4f82af05e7e57fb595bbbacf0ca"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.DISC_CLAIM.bin",
+      "role": "nonfpu-output",
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.E_PLUS.bin",
+      "role": "nonfpu-output",
+      "sha256": "2dab308cb068a699e95029eb3f3893fa28b026a46950d57233712057fcd8bf99"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.E_MINUS.bin",
+      "role": "nonfpu-output",
+      "sha256": "b3636c41d57621e37e4a9a7de621b074d28f03439e9d78818b2aa04b703a2c35"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.E_PLUS_CLAIM.bin",
+      "role": "nonfpu-output",
+      "sha256": "9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.E_MINUS_CLAIM.bin",
+      "role": "nonfpu-output",
+      "sha256": "9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.Q_PLUS.bin",
+      "role": "nonfpu-output",
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.Q_MINUS.bin",
+      "role": "nonfpu-output",
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.Q_SUM_PLUS.bin",
+      "role": "nonfpu-output",
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.Q_SUM_MINUS.bin",
+      "role": "nonfpu-output",
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.Q_LAW_PLUS.bin",
+      "role": "nonfpu-output",
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.Q_LAW_MINUS.bin",
+      "role": "nonfpu-output",
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "bytes": 7987,
+      "path": "claims.json",
+      "role": "claims",
+      "sha256": "825959ccdeafb887634ab7012b5513c16567b46614805c0f3e52abae170a0818"
+    },
+    {
+      "bytes": 2564,
+      "path": "evaluation.json",
+      "role": "evaluation",
+      "sha256": "7e23e2045b8990f34e1e59062d687c5ec3954e18255ca5987c6818d948beb7e9"
+    },
+    {
+      "bytes": 235,
+      "path": "toolchain.json",
+      "role": "toolchain",
+      "sha256": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc"
+    },
+    {
+      "bytes": 435,
+      "path": "declaration.json",
+      "role": "declaration",
+      "sha256": "0b3cd01eb020be6003fee3834280776cd9bd1f15d27d05c3e4042285aaacb1ef"
+    }
+  ],
+  "assertions": {
+    "declared": 7,
+    "evaluated": 7,
+    "evaluated_against": "nonfpu",
+    "failed": 0,
+    "not_run": [],
+    "not_tested": 0,
+    "passed": 7,
+    "ran": [
+      "disc",
+      "q_plus",
+      "q_minus",
+      "q_law_plus",
+      "q_law_minus",
+      "e_plus",
+      "e_minus"
+    ]
+  },
+  "assumptions": [
+    "the payload streams match the listing's declared inputs",
+    "the host's cc/rustc are deterministic for this run"
+  ],
+  "bench": {
+    "clock": "none",
+    "kind": "not_tested",
+    "max_ms": null,
+    "note": "no timing claim",
+    "p50_ms": null,
+    "p99_ms": null,
+    "runs": 0,
+    "scope": "not_tested",
+    "units": "ms"
+  },
+  "boundary": {
+    "claimed_streams": [
+      "DISC_CLAIM",
+      "E_MINUS_CLAIM",
+      "E_PLUS_CLAIM",
+      "Q_LAW_MINUS",
+      "Q_LAW_PLUS",
+      "Q_MINUS",
+      "Q_PLUS"
+    ],
+    "derived": true,
+    "inputs": {
+      "analysis_sha256": "0346f2cb6ded5b349786790a1b202b9ac7e603a8efe0b02083f5abd0ddf3885e",
+      "declared": [
+        "RA",
+        "RB",
+        "G",
+        "E_PLUS_EXPECT",
+        "E_MINUS_EXPECT",
+        "EXPECT_DISC"
+      ],
+      "declared_free": [],
+      "determined": [
+        "EXPECT_DISC",
+        "E_MINUS_EXPECT",
+        "E_PLUS_EXPECT",
+        "G",
+        "RA",
+        "RB"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "lossy_ops": [],
+      "note": "X2 static identifiability; free inputs are either unreachable or declared as prior-bound gauges and are not recoverable from the declared outputs",
+      "priors": {},
+      "status": "computed"
+    },
+    "rule": "every output stream not named by a claim is listed here automatically; the input side is computed by X2",
+    "statements": [
+      "stream 'A' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'B' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'C' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'DISC' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'E_PLUS' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'E_MINUS' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'Q_SUM_PLUS' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'Q_SUM_MINUS' is not covered by any claim; its exact value is gated by parity only, not by an asserted law"
+    ],
+    "unclaimed_streams": [
+      "A",
+      "B",
+      "C",
+      "DISC",
+      "E_PLUS",
+      "E_MINUS",
+      "Q_SUM_PLUS",
+      "Q_SUM_MINUS"
+    ]
+  },
+  "certificate_sha256": "788051626d9d40509737d2d847966e31b50f65cfb1814b4ac8d0433c9b9a1851",
+  "claims": [
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "disc",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "DISC_CLAIM",
+      "subject": "gram-discriminant-is-minus-one",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "q_plus",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "Q_PLUS",
+      "subject": "plus-null-line-has-zero-norm",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "q_minus",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "Q_MINUS",
+      "subject": "minus-null-line-has-zero-norm",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "q_law_plus",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "Q_LAW_PLUS",
+      "subject": "quadratic-form-expansion-plus",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "q_law_minus",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "Q_LAW_MINUS",
+      "subject": "quadratic-form-expansion-minus",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "e_plus",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "E_PLUS_CLAIM",
+      "subject": "plus-null-edit-is-the-nonzero-lightlike-vector",
+      "total": 3
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "e_minus",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "E_MINUS_CLAIM",
+      "subject": "minus-null-edit-is-the-nonzero-lightlike-vector",
+      "total": 3
+    }
+  ],
+  "derivation": {
+    "trace": "check -> verify (45/45) -> run -> emit [nonfpu] -> parity"
+  },
+  "does_not_prove": [
+    "any input outside the supplied payload",
+    "timing, memory, or portability claims",
+    "execution of emitted targets other than nonfpu (only the gated target is run)",
+    "stream 'A' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'B' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'C' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'DISC' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'E_PLUS' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'E_MINUS' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'Q_SUM_PLUS' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'Q_SUM_MINUS' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "the metric is the diagonal indefinite g=[1,-1,1]; a general indefinite metric is not covered",
+    "the null lines are in dose space; the edits are lightlike but nonzero, not zero edits",
+    "D<0 is the indefinite case; D=0 is ball-root and D>0 is ball-no-root",
+    "the two null lines are found by inspection (alpha=+/-beta); a general indefinite form would need the quadratic formula with a square root",
+    "one integer payload",
+    "parity.exact is emission parity, not a proof of rounding-free floating evaluation; this lane has no floating point",
+    "the free set is caller-declared; a graph-level analysis proves reachability, not that a declared gauge is unobservable, and a free input is not recoverable from the declared outputs"
+  ],
+  "evaluation": {
+    "bound_policy": {
+      "K": 2.0,
+      "bridge_ops": 0,
+      "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+      "output_scale_sum": 0.0,
+      "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+      "rung_rel": 0.0009403086590678011,
+      "structural": 0.0
+    },
+    "bridge_op_count": 0,
+    "bridge_ops": [],
+    "common_e": null,
+    "common_exponent": null,
+    "common_exponent_range": null,
+    "gate": "interpreter_vs_nonfpu_exact",
+    "identifiability": {
+      "analysis_sha256": "0346f2cb6ded5b349786790a1b202b9ac7e603a8efe0b02083f5abd0ddf3885e",
+      "declared_free": [],
+      "determined": [
+        "EXPECT_DISC",
+        "E_MINUS_EXPECT",
+        "E_PLUS_EXPECT",
+        "G",
+        "RA",
+        "RB"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "gauges": [],
+      "inputs": [
+        "EXPECT_DISC",
+        "E_MINUS_EXPECT",
+        "E_PLUS_EXPECT",
+        "G",
+        "RA",
+        "RB"
+      ],
+      "lossy_ops": [],
+      "outputs": [
+        "A",
+        "B",
+        "C",
+        "DISC",
+        "DISC_CLAIM",
+        "E_PLUS",
+        "E_MINUS",
+        "E_PLUS_CLAIM",
+        "E_MINUS_CLAIM",
+        "Q_PLUS",
+        "Q_MINUS",
+        "Q_SUM_PLUS",
+        "Q_SUM_MINUS",
+        "Q_LAW_PLUS",
+        "Q_LAW_MINUS"
+      ],
+      "priors": {},
+      "quantisation": {
+        "contractions": [],
+        "events_if_block_aligned": "0",
+        "events_per_element_max": 0,
+        "note": "a count, not an accuracy bound: it says how many quantisation events a forward pass accumulates, not how large each is",
+        "ratio": null,
+        "rule": "events = sum over contractions of (re-quantisations per output element) x (output elements). A ladder contraction re-quantises k times per element; a block-aligned one re-quantises once, so `events_if_block_aligned` is the same graph with every contraction aligned and `ratio` is the weighted average k",
+        "total_events": "0"
+      },
+      "rule": "determined = clean path and not declared free; dropped = only lossy paths and not declared free; free = no path to any output, or declared free/prior-bound",
+      "unbound_free": [],
+      "unknown_free": []
+    },
+    "lane": "I/U8/Bool",
+    "lattice_closed_op_count": 34,
+    "lattice_closed_ops": [
+      "IADD",
+      "IMUL",
+      "ISUB"
+    ],
+    "parity_exact": true,
+    "rounding": "unclassified",
+    "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+    "unclassified_ops": [
+      "IREDUCE_SUM"
+    ],
+    "verdict": "pass"
+  },
+  "falsifiers": [
+    {
+      "actual": "fail",
+      "caught_by": "exact_hash",
+      "corruption": "reference output 'A' changed by +1",
+      "expected": "fail",
+      "not_caught": false
+    }
+  ],
+  "gate": {
+    "can_say_no": true,
+    "frozen_at": "pre-registered",
+    "gate_sha256": "03121eee6a447934f91cf1ca58a91bfad943d5c679b3c400393fd6f48ea27e3c",
+    "level": "exact_bytes",
+    "name": "interpreter_vs_nonfpu_exact",
+    "reference": "canonical FNV-1a over exact arithmetic bytes; equality is emission parity, not a rounding-free evaluation"
+  },
+  "id": "agent/ball-null-cone",
+  "nulls": [
+    {
+      "actual": "reject",
+      "control": "input 'EXPECT_DISC' changed by +1",
+      "effect": "output differs from the reference",
+      "expected": "reject",
+      "name": "perturbed_input",
+      "status": "pass"
+    }
+  ],
+  "outcome": "solved",
+  "proof": {
+    "contract": "for outputs [\"A\", \"B\", \"C\", \"DISC\", \"DISC_CLAIM\", \"E_PLUS\", \"E_MINUS\", \"E_PLUS_CLAIM\", \"E_MINUS_CLAIM\", \"Q_PLUS\", \"Q_MINUS\", \"Q_SUM_PLUS\", \"Q_SUM_MINUS\", \"Q_LAW_PLUS\", \"Q_LAW_MINUS\"], exact_hash(interpreter) equals exact_hash(nonfpu) on this payload; claims [disc, q_plus, q_minus, q_law_plus, q_law_minus, e_plus, e_minus] are evaluated against nonfpu and can fail this certificate",
+    "gate": "interpreter_vs_nonfpu_exact"
+  },
+  "proposal": {
+    "candidate": "listing sha256 a36f6bd574f92fcefaae34241e61154cc1eaedaabe2f50a8dc7d4421d05f0049",
+    "kind": "jotnar-listing",
+    "provenance": {
+      "name": "ball-null-cone",
+      "proposer": "jotnar-mcp"
+    }
+  },
+  "provenance": {
+    "command": "jotnar-mcp certify ball-null-cone",
+    "commit": "cb02fdc3d8bd",
+    "cwd": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/ball-null-cone",
+    "environment": {
+      "jotnar_commit": "cb02fdc3d8bd",
+      "jotnar_version": "cb02fdc3d8bd",
+      "mcp_version": "0.1.0",
+      "ops_ledger_entries": "0",
+      "ops_ledger_sha256": "none",
+      "registry_count": "126",
+      "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787",
+      "targets": "nonfpu"
+    },
+    "host": "balrog"
+  },
+  "proves": [
+    "the listing assembles and binds (39 instructions)",
+    "layout unification produced 0 errors (45 of 45 patterns bound; undeclared inputs stay implicit)",
+    "the reference interpreter produced 15 output stream(s) on the payload",
+    "the nonfpu emitted program produced byte-identical outputs to the interpreter on this payload",
+    "assert_zero(DISC_CLAIM) held on the nonfpu outputs (0 of 1 elements nonzero) [claim 'disc']",
+    "assert_zero(Q_PLUS) held on the nonfpu outputs (0 of 1 elements nonzero) [claim 'q_plus']",
+    "assert_zero(Q_MINUS) held on the nonfpu outputs (0 of 1 elements nonzero) [claim 'q_minus']",
+    "assert_zero(Q_LAW_PLUS) held on the nonfpu outputs (0 of 1 elements nonzero) [claim 'q_law_plus']",
+    "assert_zero(Q_LAW_MINUS) held on the nonfpu outputs (0 of 1 elements nonzero) [claim 'q_law_minus']",
+    "assert_zero(E_PLUS_CLAIM) held on the nonfpu outputs (0 of 3 elements nonzero) [claim 'e_plus']",
+    "assert_zero(E_MINUS_CLAIM) held on the nonfpu outputs (0 of 3 elements nonzero) [claim 'e_minus']"
+  ],
+  "refusal": null,
+  "schema": "jotnar.certificate",
+  "schema_version": 1,
+  "space": {
+    "bounds": [
+      "one payload; no property sweep",
+      "no timing claim"
+    ],
+    "family": "agent-listing",
+    "hashes": {
+      "claims.json": "825959ccdeafb887634ab7012b5513c16567b46614805c0f3e52abae170a0818",
+      "declaration.json": "0b3cd01eb020be6003fee3834280776cd9bd1f15d27d05c3e4042285aaacb1ef",
+      "evaluation.json": "7e23e2045b8990f34e1e59062d687c5ec3954e18255ca5987c6818d948beb7e9",
+      "listing.asm": "a36f6bd574f92fcefaae34241e61154cc1eaedaabe2f50a8dc7d4421d05f0049",
+      "output/A": "89cd31291d2aefa4",
+      "output/B": "a8c7f832281a39c5",
+      "output/C": "8cf51a8bfca3883d",
+      "output/DISC": "8cf51a8bfca3883d",
+      "output/DISC_CLAIM": "a8c7f832281a39c5",
+      "output/E_MINUS": "0be07a6bb3dbac1c",
+      "output/E_MINUS_CLAIM": "81d23fd7003c2305",
+      "output/E_PLUS": "aa28ac6355e750e5",
+      "output/E_PLUS_CLAIM": "81d23fd7003c2305",
+      "output/Q_LAW_MINUS": "a8c7f832281a39c5",
+      "output/Q_LAW_PLUS": "a8c7f832281a39c5",
+      "output/Q_MINUS": "a8c7f832281a39c5",
+      "output/Q_PLUS": "a8c7f832281a39c5",
+      "output/Q_SUM_MINUS": "a8c7f832281a39c5",
+      "output/Q_SUM_PLUS": "a8c7f832281a39c5",
+      "payload.json": "1828c98ec68719c4c4812c77c06009a9b01d871d617474e1961f1bb6bf6d4cbe",
+      "toolchain.json": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc"
+    },
+    "label": "ball-null-cone listing",
+    "map": "listing.asm",
+    "primitive": "typed-stream dataflow",
+    "reference": "interpreter exact_hash vs the non-FPU emitted artifact on A,B,C,DISC,DISC_CLAIM,E_PLUS,E_MINUS,E_PLUS_CLAIM,E_MINUS_CLAIM,Q_PLUS,Q_MINUS,Q_SUM_PLUS,Q_SUM_MINUS,Q_LAW_PLUS,Q_LAW_MINUS",
+    "sample": {
+      "domain": "agent-supplied payload",
+      "forced_corners": [
+        "A",
+        "B",
+        "C",
+        "DISC",
+        "DISC_CLAIM",
+        "E_PLUS",
+        "E_MINUS",
+        "E_PLUS_CLAIM",
+        "E_MINUS_CLAIM",
+        "Q_PLUS",
+        "Q_MINUS",
+        "Q_SUM_PLUS",
+        "Q_SUM_MINUS",
+        "Q_LAW_PLUS",
+        "Q_LAW_MINUS"
+      ],
+      "seed": 0,
+      "size": "6 stream(s) in the payload"
+    }
+  },
+  "status": "current",
+  "superseded_by": null,
+  "supersedes": null,
+  "toolchain": {
+    "jotnar_commit": "cb02fdc3d8bd",
+    "mcp_version": "0.1.0",
+    "ops_ledger_entries": 0,
+    "ops_ledger_sha256": "none",
+    "registry_count": 126,
+    "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787"
+  },
+  "unknowns": [
+    "the behaviour of this listing on inputs the payload did not include",
+    "CUDA/HIP/Vulkan parity was not tested here"
+  ],
+  "verdict": "pass",
+  "witness": {
+    "input": "payload.json",
+    "map": "listing.asm",
+    "output": "outputs.json",
+    "trace": "\"A\": target=\"nonfpu\" interpreter=\"89cd31291d2aefa4\" artifact=\"89cd31291d2aefa4\" equal=true; \"B\": target=\"nonfpu\" interpreter=\"a8c7f832281a39c5\" artifact=\"a8c7f832281a39c5\" equal=true; \"C\": target=\"nonfpu\" interpreter=\"8cf51a8bfca3883d\" artifact=\"8cf51a8bfca3883d\" equal=true; \"DISC\": target=\"nonfpu\" interpreter=\"8cf51a8bfca3883d\" artifact=\"8cf51a8bfca3883d\" equal=true; \"DISC_CLAIM\": target=\"nonfpu\" interpreter=\"a8c7f832281a39c5\" artifact=\"a8c7f832281a39c5\" equal=true; \"E_PLUS\": target=\"nonfpu\" interpreter=\"aa28ac6355e750e5\" artifact=\"aa28ac6355e750e5\" equal=true; \"E_MINUS\": target=\"nonfpu\" interpreter=\"0be07a6bb3dbac1c\" artifact=\"0be07a6bb3dbac1c\" equal=true; \"E_PLUS_CLAIM\": target=\"nonfpu\" interpreter=\"81d23fd7003c2305\" artifact=\"81d23fd7003c2305\" equal=true; \"E_MINUS_CLAIM\": target=\"nonfpu\" interpreter=\"81d23fd7003c2305\" artifact=\"81d23fd7003c2305\" equal=true; \"Q_PLUS\": target=\"nonfpu\" interpreter=\"a8c7f832281a39c5\" artifact=\"a8c7f832281a39c5\" equal=true; \"Q_MINUS\": target=\"nonfpu\" interpreter=\"a8c7f832281a39c5\" artifact=\"a8c7f832281a39c5\" equal=true; \"Q_SUM_PLUS\": target=\"nonfpu\" interpreter=\"a8c7f832281a39c5\" artifact=\"a8c7f832281a39c5\" equal=true; \"Q_SUM_MINUS\": target=\"nonfpu\" interpreter=\"a8c7f832281a39c5\" artifact=\"a8c7f832281a39c5\" equal=true; \"Q_LAW_PLUS\": target=\"nonfpu\" interpreter=\"a8c7f832281a39c5\" artifact=\"a8c7f832281a39c5\" equal=true; \"Q_LAW_MINUS\": target=\"nonfpu\" interpreter=\"a8c7f832281a39c5\" artifact=\"a8c7f832281a39c5\" equal=true"
+  }
+}
