@@ -23,6 +23,8 @@ canonical run directories live under the Jotnar MCP repo at
 | `atlas-frame-gate` | 2 | same-frame composition accepted; cross-frame composition refused | `4acbcbfb2b1cfaa1f88b98c78dc2faae1e4ef8635eef0ad153e8ca49514f7d18` |
 | `edit-ball` | 6 | two section edits stay in the frame, add as vectors, and compose additively in signal | `98da99e128b65c290253156486be7b20ff8beac18f4ec779aa9f485f2cef7ae5` |
 | `edit-ball-two-strand` | 7 | two distinct sections in one frame compose; the linear signal is additive and the quadratic norm carries the cross-term `-80` | `3e90b0bdf79c0f605610c3645eacd0402fdb1fd5e02a859e1ff95af45e54d389` |
+| `ball-root` | 5 | the collinear two-strand ball: Gram discriminant `0`, doses `2,-1` cancel to the zero vector | `df435d433bd85aace70cac1a08000683749d4b8df80f975b511be1ff852389ef` |
+| `ball-no-root` | 5 | the non-collinear pair: discriminant `500`; the same construction gives `[0,0,-5]`, not zero | `35d3647a6d6e848b56111d3244ffd5460278ddba444abd0383dd1c2a6b73ed37` |
 
 Every run is `verdict: pass`, `parity.exact: true`; every claim was
 re-evaluated from the artifact with `verify_claims`.
@@ -122,6 +124,46 @@ between the single-strand ball and the two-strand ball.
 
 Cross-frame composition is still refused by `atlas-frame-gate`; both
 strands here share frame `g2`.
+
+## The root as a cancellation
+
+Two strands `R_a`, `R_b` in the same frame define the Gram data
+
+```text
+A = <R_a,R_a>    B = <R_a,R_b>    C = <R_b,R_b>
+D = A C − B²
+Q(α,β) = <α R_a + β R_b, α R_a + β R_b>
+       = A α² + 2 B α β + C β²
+```
+
+`D` is the discriminant of the two-strand quadratic form. A nontrivial
+cancellation `α R_a + β R_b = 0` exists exactly when `D = 0`.
+
+**`ball-root`** — collinear strands `R_a = [4,-1,0]`, `R_b = 2 R_a = [8,-2,0]`:
+
+```text
+A=20, B=40, C=80, D=20·80 − 40² = 0
+doses 2, -1  ->  E = 2 R_a - R_b = [0,0,0]
+Q = 0
+```
+
+The null line is `2 R_a - R_b = 0`. The root is a cancellation.
+
+**`ball-no-root`** — non-collinear strands `R_a = [4,-1,0]`, `R_b = [4,-1,5]`:
+
+```text
+A=20, B=20, C=45, D=20·45 − 20² = 500
+doses 1, -1  ->  E = R_a - R_b = [0,0,-5]
+Q = 25
+```
+
+The same construction does **not** cancel. `D ≠ 0` says the only real
+null is the trivial `(0,0)`; the chosen doses leave a nonzero edit.
+
+That is the concrete ball-model version of the quadratic formula: `D` is
+the discriminant, `D=0` is the tangency/double-root boundary, and the
+root is the null line of the strand sum. The two certificates are the
+same program on two shapes.
 
 ## Representation note
 

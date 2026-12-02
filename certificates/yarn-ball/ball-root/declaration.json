@@ -1,0 +1,11 @@
+{
+  "claims": [
+    "orth_a",
+    "orth_b",
+    "disc",
+    "q_law",
+    "edit"
+  ],
+  "invariant": "The two-strand ball has a nontrivial null iff the Gram discriminant A*C - B^2 is zero; the quadratic form expands as Q(alpha,beta) = A alpha^2 + 2 B alpha beta + C beta^2; the edit equals the predicted vector.",
+  "shape": "map"
+}
