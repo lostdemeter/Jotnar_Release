@@ -1,0 +1,79 @@
+# Yarn ball — certified frame/section/signal suite
+
+Status: 2026-12-02. Exact integer lane (`I/U8/Bool`), `nonfpu` parity.
+This directory preserves the certified runs and their emitted sources. The
+canonical run directories live under the Jotnar MCP repo at
+`runs/<name>/`; the certificates below are copied here for a local commit.
+
+## Layers
+
+| run | claims | what it establishes | certificate sha |
+|---|---:|---|---|
+| `section-laws` | 12 | orthogonality, decomposition, readout split, idempotence, gauge invariance, homogeneity under two metrics | `18e94390dd2aca9c52fd0062d5af895bc59e7dfe78701df2e711099ef4217445` |
+| `gauge-stable-rank` | 10 | the section score is invariant under `d -> d + alpha u`; the raw score is not | `bfbf6b49380519b2576df5125094895688e9d4796cf3eb8dd8c118cbd414229f` |
+| `metric-sweep` | 15 | the section is invariant under the representative gauge for each fixed metric, but changes with the metric | `e177537e1a89739ea841e607d975d131c6c4b30b1f79ed66b78c51914e299ac6` |
+| `frame-matrix-detector` | 9 | a section paired with a foreign metric is detected: three diagonal zeros, six nonzero off-diagonals | `271456fb7d49eefd5f0cbd687dfb916dfeaa969a3ce697a77eb68baecb0ae8c4` |
+| `frame-contract` | 4 | one `FRAME` selects the metric and readout; the frame-indexed query is correct | `4adb423db674202cf7c6dc6e39e621b28ee74488ef788e777c904928093acada` |
+| `yarn-link-frame-v2` | 2 | link 0: `FRAME -> G, W` | `ba192e272c038c6b11259fcb4aae1cb4b84fee5d7cc2e42417e1ca0ce184dd12` |
+| `yarn-link-section` | 2 | link 1: `D, U, G -> R, ORTH` | `33557f7839064eac202ec2144b696d692becdda8d47c21d6cdc79e07664133c6` |
+| `yarn-link-signal` | 1 | link 2: `R, W, EXPECT -> SIGNAL` | `75df92d397dd76e2b365507943d2eb227665f3afb588f3e7a5313423a5ef6c78` |
+| `yarn-ball-chain` | 2 | the composition: `FRAME -> section -> signal`, seams injected | `20e41a4b30a7689684fd610754df23b293589a36998fb9d5e2bb410c75c530c3` |
+| `atlas-entries` | 9 | the 3x3 frame × concept atlas entries | `dafb59340a92d49f90b67f7f889a6ae540bfaab1696c081ef8124f8cdf0b495e` |
+| `atlas-frame-query` | 1 | the frame-indexed query selects the metric and returns the expected signal | `117c7470570acf751169073a686683d3fa61aeda7435619d9505c7c8579a0fd4` |
+| `atlas-frame-gate` | 2 | same-frame composition accepted; cross-frame composition refused | `4acbcbfb2b1cfaa1f88b98c78dc2faae1e4ef8635eef0ad153e8ca49514f7d18` |
+
+Every run is `verdict: pass`, `parity.exact: true`; every claim was
+re-evaluated from the artifact with `verify_claims`.
+
+## The atlas
+
+Rows are frames, columns are concepts. The same concept has different
+signals in different frames.
+
+|  | concept 0 | concept 1 | concept 2 |
+|---|---:|---:|---:|
+| **frame 0** (`g1`) | 3 | 1 | -1 |
+| **frame 1** (`g2`) | 9 | 4 | -1 |
+| **frame 2** (`g3`) | 6 | 1 | -4 |
+
+The query at frame 1 / concept 0 is `9`; the same-frame gate passes, the
+cross-frame gate returns `0` (refused).
+
+## The chain
+
+```text
+link0.G              -> link1.input.G       3e2d0684016d21c1  match
+link0.W              -> link2.input.W       ce9258c42c2dbcbb  match
+link1.R              -> link2.input.R       f4c454ec0410cef9  match
+link0.input.EXPECT   -> link2.input.EXPECT  81a3697174a540ac  match
+```
+
+Final claims:
+
+- `frame_seam`: `link0.G == link0.input.G_EXPECT` (`3e2d0684016d21c1`)
+- `signal_seam`: `link2.SIGNAL == link0.input.EXPECT` (`81a3697174a540ac`)
+
+The chain certificate cites child copies under `yarn-ball-chain/children/`;
+`verify_chain` re-ran from those copies and passed. No child verdict is
+inherited.
+
+## Representation note
+
+The atlas is stored as nine named scalar entries, not a single 2D tensor.
+The nonfpu exact emitter refuses `CONCAT` on `I` (`CONCAT needs same-kind
+F/T`), `TRANSPOSE` on `I` (`F-only`), and F-indexed `IGET`. The semantics is
+the same table; the certificate is about the entries, not the presentation.
+
+## Boundary
+
+- Integer lane only; no floating point, no unit-normalised section signal
+  (the `sqrt` frame conversion is a definition, not an exact identity here).
+- The metrics are diagonal positive; indefinite and non-diagonal metrics
+  are not covered.
+- `frame-contract` is a contextual contract (one `FRAME`), not a static
+  dependent type. A second frame named `FRAME2` is still writable; the
+  `frame-matrix-detector` is the run-time backstop.
+- The atlas is one 3×3 payload; the query uses a directly supplied concept
+  readout.
+- `parity.exact` is emission parity, not a proof of rounding-free floating
+  evaluation. This suite has no floating point.

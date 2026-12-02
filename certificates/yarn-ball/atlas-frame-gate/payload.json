@@ -1,0 +1,40 @@
+{
+  "streams": {
+    "FRAME_CROSS_A": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": [
+        1
+      ]
+    },
+    "FRAME_CROSS_B": {
+      "data": [
+        2
+      ],
+      "kind": "I",
+      "shape": [
+        1
+      ]
+    },
+    "FRAME_SAME_A": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": [
+        1
+      ]
+    },
+    "FRAME_SAME_B": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": [
+        1
+      ]
+    }
+  }
+}

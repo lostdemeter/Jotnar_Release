@@ -1,0 +1,16 @@
+{
+  "claims": [
+    "orth_a",
+    "dec_a",
+    "split_a",
+    "orth_b",
+    "dec_b",
+    "split_b",
+    "gauge_a",
+    "sec_gauge_a",
+    "split_ag",
+    "sec_rank_stable"
+  ],
+  "invariant": "For a candidate direction d and nuisance u, the section score g(R,w) with R = g(u,u)d - g(d,u)u is invariant under the representative gauge d -> d + alpha u, while the raw readout g(d,w) changes; therefore a section-based ranking is gauge-stable and a raw-readout ranking is not.",
+  "shape": "map"
+}

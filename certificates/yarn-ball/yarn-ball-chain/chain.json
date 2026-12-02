@@ -1,0 +1,214 @@
+{
+  "assertions": {
+    "declared": 2,
+    "evaluated": 2,
+    "failed": 0,
+    "not_run": [],
+    "not_tested": 0,
+    "passed": 2,
+    "ran": [
+      "frame_seam",
+      "signal_seam"
+    ]
+  },
+  "boundary": {
+    "claimed_streams": [
+      "link0.G",
+      "link2.SIGNAL"
+    ],
+    "derived": true,
+    "inputs": {
+      "analysis_sha256": "d5be1c79845bd7aa05b60a6c9d8dd431d59cfb242d05891fbcf47e6804ed6451",
+      "declared": [
+        "EXPECT",
+        "FRAME",
+        "GTABLE",
+        "G_EXPECT",
+        "L1_D",
+        "L1_U",
+        "WTABLE",
+        "W_EXPECT",
+        "ZERO"
+      ],
+      "determined": [
+        "FRAME",
+        "GTABLE",
+        "L1_D",
+        "L1_U",
+        "WTABLE"
+      ],
+      "dropped": [],
+      "free": [
+        "EXPECT",
+        "G_EXPECT",
+        "W_EXPECT",
+        "ZERO"
+      ],
+      "lossy_ops": [],
+      "note": "X2 static identifiability over the composed seam graph; free/dropped inputs are not recoverable from the claimed outputs",
+      "status": "computed"
+    },
+    "rule": "a chain claim is its own gate; child verdicts are cited, not inherited",
+    "statements": [],
+    "unclaimed_streams": []
+  },
+  "claims": [
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "frame_seam",
+      "left": "link0.G",
+      "left_hash": "3e2d0684016d21c1",
+      "left_kind": "I",
+      "left_shape": [
+        1,
+        3
+      ],
+      "predicate": "assert_zero",
+      "right": "link0.input.G_EXPECT",
+      "right_hash": "3e2d0684016d21c1",
+      "right_kind": "I",
+      "right_shape": [
+        1,
+        3
+      ],
+      "status": "pass"
+    },
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "signal_seam",
+      "left": "link2.SIGNAL",
+      "left_hash": "81a3697174a540ac",
+      "left_kind": "I",
+      "left_shape": [
+        1,
+        1
+      ],
+      "predicate": "assert_zero",
+      "right": "link0.input.EXPECT",
+      "right_hash": "81a3697174a540ac",
+      "right_kind": "I",
+      "right_shape": [
+        1,
+        1
+      ],
+      "status": "pass"
+    }
+  ],
+  "evaluation": {
+    "bound_policy": {
+      "K": 2.0,
+      "bridge_ops": 0,
+      "rule": "bound <= K * sum(one rung at each bridge op's output magnitude across the chain)",
+      "rung_rel": 0.0009403086590678011,
+      "structural": 0.0
+    },
+    "bridge_op_count": 0,
+    "bridge_ops": [],
+    "lane": "chain",
+    "lattice_closed_op_count": 19,
+    "lattice_closed_ops": [
+      "GATHER",
+      "IADD",
+      "IMUL",
+      "ISUB",
+      "RESHAPE2"
+    ],
+    "rounding": "lattice_closed",
+    "rule": "parity-exact is emission parity; the chain's final claims are the gate. Child verdicts are cited, not inherited."
+  },
+  "links": [
+    {
+      "certificate": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/yarn-link-frame-v2/certificate.json",
+      "certificate_sha256": "99532cce7ebccca0ea25d0050b9c8be67c344ac15a28db7ef6a4e9ca27b14f6c",
+      "cited_verdict": "PASS",
+      "index": 0,
+      "inputs": {},
+      "reused_child_payload": true,
+      "source_certificate": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/yarn-link-frame-v2/certificate.json"
+    },
+    {
+      "certificate": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/yarn-link-section/certificate.json",
+      "certificate_sha256": "e760f2cb54edec69b87f62528206b7d543f3b62d13cb21676d305f3d98184f01",
+      "cited_verdict": "PASS",
+      "index": 1,
+      "inputs": {
+        "G": "link0.G"
+      },
+      "reused_child_payload": false,
+      "source_certificate": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/yarn-link-section/certificate.json"
+    },
+    {
+      "certificate": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/yarn-link-signal/certificate.json",
+      "certificate_sha256": "9af0c1f5ad6c7d5578a6b5e87f38474e4463a246506f80f4b44d1079177c348d",
+      "cited_verdict": "PASS",
+      "index": 2,
+      "inputs": {
+        "EXPECT": "link0.input.EXPECT",
+        "R": "link1.R",
+        "W": "link0.W"
+      },
+      "reused_child_payload": false,
+      "source_certificate": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/yarn-link-signal/certificate.json"
+    }
+  ],
+  "schema": "jotnar.chain",
+  "schema_version": 1,
+  "seams": [
+    {
+      "exact_hash": "3e2d0684016d21c1",
+      "from": "link0.G",
+      "kind": "I",
+      "match": true,
+      "shape": [
+        1,
+        3
+      ],
+      "to": "link1.input.G"
+    },
+    {
+      "exact_hash": "81a3697174a540ac",
+      "from": "link0.input.EXPECT",
+      "kind": "I",
+      "match": true,
+      "shape": [
+        1,
+        1
+      ],
+      "to": "link2.input.EXPECT"
+    },
+    {
+      "exact_hash": "f4c454ec0410cef9",
+      "from": "link1.R",
+      "kind": "I",
+      "match": true,
+      "shape": [
+        1,
+        3
+      ],
+      "to": "link2.input.R"
+    },
+    {
+      "exact_hash": "ce9258c42c2dbcbb",
+      "from": "link0.W",
+      "kind": "I",
+      "match": true,
+      "shape": [
+        1,
+        3
+      ],
+      "to": "link2.input.W"
+    }
+  ],
+  "toolchain": {
+    "jotnar_commit": "cb02fdc3d8bd",
+    "mcp_version": "0.1.0",
+    "ops_ledger_entries": 0,
+    "ops_ledger_sha256": "none",
+    "registry_count": 126,
+    "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787"
+  }
+}

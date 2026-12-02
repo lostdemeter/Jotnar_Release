@@ -1,0 +1,381 @@
+{
+  "artifacts": [
+    {
+      "bytes": 222,
+      "path": "listing.asm",
+      "role": "listing",
+      "sha256": "3deb6173d583596478c21ce48804e6626a95e86c70be49ef798bea1eebbc5a9a"
+    },
+    {
+      "bytes": 495,
+      "path": "payload.json",
+      "role": "payload",
+      "sha256": "30a06d4c268995a07fe8978f5d9de3cacc3f269015b4f4044df95a0c4012ed5c"
+    },
+    {
+      "bytes": 377,
+      "path": "outputs.json",
+      "role": "outputs",
+      "sha256": "5309da4e32a6d0862e10aaa760fdf241a01b3dc87d834b0da6d19fab2e1bb5a2"
+    },
+    {
+      "bytes": 3180,
+      "path": "atlas-frame-gate-nonfpu.c",
+      "role": "source:nonfpu",
+      "sha256": "8684feccd4e239dcf97c43e22bbb462f8d335308afb9eae3a075abcced38c839"
+    },
+    {
+      "bytes": 16648,
+      "path": "atlas-frame-gate-nonfpu",
+      "role": "executable:nonfpu",
+      "sha256": "dcfd24a618c65e75edcada5a810a918ca85eff19bcea0cb3a58d5168358d6d59"
+    },
+    {
+      "bytes": 559,
+      "path": "atlas-frame-gate-nonfpu.manifest.json",
+      "role": "manifest:nonfpu",
+      "sha256": "3d46b8b14d81101deb9dc623d2ec18de056283a068d793b66de7ff1056091da6"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.SAME_GATE.bin",
+      "role": "nonfpu-output",
+      "sha256": "7c9fa136d4413fa6173637e883b6998d32e1d675f88cddff9dcbcf331820f4b8"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.SAME_OK.bin",
+      "role": "nonfpu-output",
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.CROSS_GATE.bin",
+      "role": "nonfpu-output",
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "bytes": 4757,
+      "path": "claims.json",
+      "role": "claims",
+      "sha256": "c5f089cd22f61a541c8f2a425e8786c636cb247a82c3e55968a20dadff1cfac9"
+    },
+    {
+      "bytes": 2300,
+      "path": "evaluation.json",
+      "role": "evaluation",
+      "sha256": "15ba0f0bf7d8642b05930d8cad1363c4cb514deafef0f1ceae75065537a708f1"
+    },
+    {
+      "bytes": 235,
+      "path": "toolchain.json",
+      "role": "toolchain",
+      "sha256": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc"
+    },
+    {
+      "bytes": 273,
+      "path": "declaration.json",
+      "role": "declaration",
+      "sha256": "d617133807729983ee28b1c8eed9854405ce93b1667b800a2dcebb93aa32dd56"
+    }
+  ],
+  "assertions": {
+    "declared": 2,
+    "evaluated": 2,
+    "evaluated_against": "nonfpu",
+    "failed": 0,
+    "not_run": [],
+    "not_tested": 0,
+    "passed": 2,
+    "ran": [
+      "same_frame",
+      "cross_frame"
+    ]
+  },
+  "assumptions": [
+    "the payload streams match the listing's declared inputs",
+    "the host's cc/rustc are deterministic for this run"
+  ],
+  "bench": {
+    "clock": "none",
+    "kind": "not_tested",
+    "max_ms": null,
+    "note": "no timing claim",
+    "p50_ms": null,
+    "p99_ms": null,
+    "runs": 0,
+    "scope": "not_tested",
+    "units": "ms"
+  },
+  "boundary": {
+    "claimed_streams": [
+      "CROSS_GATE",
+      "SAME_OK"
+    ],
+    "derived": true,
+    "inputs": {
+      "analysis_sha256": "226e061387c02fcfc16623aa46843ed8477025449cf7e330a93df34ba99540a8",
+      "declared": [
+        "FRAME_SAME_A",
+        "FRAME_SAME_B",
+        "FRAME_CROSS_A",
+        "FRAME_CROSS_B"
+      ],
+      "declared_free": [],
+      "determined": [
+        "FRAME_CROSS_A",
+        "FRAME_CROSS_B",
+        "FRAME_SAME_A",
+        "FRAME_SAME_B"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "lossy_ops": [],
+      "note": "X2 static identifiability; free inputs are either unreachable or declared as prior-bound gauges and are not recoverable from the declared outputs",
+      "priors": {},
+      "status": "computed"
+    },
+    "rule": "every output stream not named by a claim is listed here automatically; the input side is computed by X2",
+    "statements": [
+      "stream 'SAME_GATE' is not covered by any claim; its exact value is gated by parity only, not by an asserted law"
+    ],
+    "unclaimed_streams": [
+      "SAME_GATE"
+    ]
+  },
+  "certificate_sha256": "4acbcbfb2b1cfaa1f88b98c78dc2faae1e4ef8635eef0ad153e8ca49514f7d18",
+  "claims": [
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "same_frame",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "SAME_OK",
+      "subject": "same-frame-composition-accepted",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "cross_frame",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "CROSS_GATE",
+      "subject": "cross-frame-composition-refused",
+      "total": 1
+    }
+  ],
+  "derivation": {
+    "trace": "check -> verify (7/7) -> run -> emit [nonfpu] -> parity"
+  },
+  "does_not_prove": [
+    "any input outside the supplied payload",
+    "timing, memory, or portability claims",
+    "execution of emitted targets other than nonfpu (only the gated target is run)",
+    "stream 'SAME_GATE' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "the gate compares frame indices; it does not prove the underlying signals are equal or unequal",
+    "one pair of same-frame inputs and one pair of cross-frame inputs",
+    "the frame index is assumed in range",
+    "parity.exact is emission parity, not a proof of rounding-free floating evaluation; this lane has no floating point",
+    "the free set is caller-declared; a graph-level analysis proves reachability, not that a declared gauge is unobservable, and a free input is not recoverable from the declared outputs"
+  ],
+  "evaluation": {
+    "bound_policy": {
+      "K": 2.0,
+      "bridge_ops": 0,
+      "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+      "output_scale_sum": 0.0,
+      "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+      "rung_rel": 0.0009403086590678011,
+      "structural": 0.0
+    },
+    "bridge_op_count": 0,
+    "bridge_ops": [],
+    "common_e": null,
+    "common_exponent": null,
+    "common_exponent_range": null,
+    "gate": "interpreter_vs_nonfpu_exact",
+    "identifiability": {
+      "analysis_sha256": "226e061387c02fcfc16623aa46843ed8477025449cf7e330a93df34ba99540a8",
+      "declared_free": [],
+      "determined": [
+        "FRAME_CROSS_A",
+        "FRAME_CROSS_B",
+        "FRAME_SAME_A",
+        "FRAME_SAME_B"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "gauges": [],
+      "inputs": [
+        "FRAME_CROSS_A",
+        "FRAME_CROSS_B",
+        "FRAME_SAME_A",
+        "FRAME_SAME_B"
+      ],
+      "lossy_ops": [],
+      "outputs": [
+        "SAME_GATE",
+        "SAME_OK",
+        "CROSS_GATE"
+      ],
+      "priors": {},
+      "quantisation": {
+        "contractions": [],
+        "events_if_block_aligned": "0",
+        "events_per_element_max": 0,
+        "note": "a count, not an accuracy bound: it says how many quantisation events a forward pass accumulates, not how large each is",
+        "ratio": null,
+        "rule": "events = sum over contractions of (re-quantisations per output element) x (output elements). A ladder contraction re-quantises k times per element; a block-aligned one re-quantises once, so `events_if_block_aligned` is the same graph with every contraction aligned and `ratio` is the weighted average k",
+        "total_events": "0"
+      },
+      "rule": "determined = clean path and not declared free; dropped = only lossy paths and not declared free; free = no path to any output, or declared free/prior-bound",
+      "unbound_free": [],
+      "unknown_free": []
+    },
+    "lane": "I/U8/Bool",
+    "lattice_closed_op_count": 3,
+    "lattice_closed_ops": [
+      "IEQ",
+      "ISUB"
+    ],
+    "parity_exact": true,
+    "rounding": "integer_exact",
+    "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+    "unclassified_ops": [],
+    "verdict": "pass"
+  },
+  "falsifiers": [
+    {
+      "actual": "fail",
+      "caught_by": "exact_hash",
+      "corruption": "reference output 'SAME_GATE' changed by +1",
+      "expected": "fail",
+      "not_caught": false
+    }
+  ],
+  "gate": {
+    "can_say_no": true,
+    "frozen_at": "pre-registered",
+    "gate_sha256": "2440339c0bf73938cecd091a0e024b77e25461169b58b67e6b83f82b3849d88e",
+    "level": "exact_bytes",
+    "name": "interpreter_vs_nonfpu_exact",
+    "reference": "canonical FNV-1a over exact arithmetic bytes; equality is emission parity, not a rounding-free evaluation"
+  },
+  "id": "agent/atlas-frame-gate",
+  "nulls": [
+    {
+      "actual": "reject",
+      "control": "input 'FRAME_CROSS_A' changed by +1",
+      "effect": "output differs from the reference",
+      "expected": "reject",
+      "name": "perturbed_input",
+      "status": "pass"
+    }
+  ],
+  "outcome": "solved",
+  "proof": {
+    "contract": "for outputs [\"SAME_GATE\", \"SAME_OK\", \"CROSS_GATE\"], exact_hash(interpreter) equals exact_hash(nonfpu) on this payload; claims [same_frame, cross_frame] are evaluated against nonfpu and can fail this certificate",
+    "gate": "interpreter_vs_nonfpu_exact"
+  },
+  "proposal": {
+    "candidate": "listing sha256 3deb6173d583596478c21ce48804e6626a95e86c70be49ef798bea1eebbc5a9a",
+    "kind": "jotnar-listing",
+    "provenance": {
+      "name": "atlas-frame-gate",
+      "proposer": "jotnar-mcp"
+    }
+  },
+  "provenance": {
+    "command": "jotnar-mcp certify atlas-frame-gate",
+    "commit": "cb02fdc3d8bd",
+    "cwd": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/atlas-frame-gate",
+    "environment": {
+      "jotnar_commit": "cb02fdc3d8bd",
+      "jotnar_version": "cb02fdc3d8bd",
+      "mcp_version": "0.1.0",
+      "ops_ledger_entries": "0",
+      "ops_ledger_sha256": "none",
+      "registry_count": "126",
+      "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787",
+      "targets": "nonfpu"
+    },
+    "host": "balrog"
+  },
+  "proves": [
+    "the listing assembles and binds (3 instructions)",
+    "layout unification produced 0 errors (7 of 7 patterns bound; undeclared inputs stay implicit)",
+    "the reference interpreter produced 3 output stream(s) on the payload",
+    "the nonfpu emitted program produced byte-identical outputs to the interpreter on this payload",
+    "assert_zero(SAME_OK) held on the nonfpu outputs (0 of 1 elements nonzero) [claim 'same_frame']",
+    "assert_zero(CROSS_GATE) held on the nonfpu outputs (0 of 1 elements nonzero) [claim 'cross_frame']"
+  ],
+  "refusal": null,
+  "schema": "jotnar.certificate",
+  "schema_version": 1,
+  "space": {
+    "bounds": [
+      "one payload; no property sweep",
+      "no timing claim"
+    ],
+    "family": "agent-listing",
+    "hashes": {
+      "claims.json": "c5f089cd22f61a541c8f2a425e8786c636cb247a82c3e55968a20dadff1cfac9",
+      "declaration.json": "d617133807729983ee28b1c8eed9854405ce93b1667b800a2dcebb93aa32dd56",
+      "evaluation.json": "15ba0f0bf7d8642b05930d8cad1363c4cb514deafef0f1ceae75065537a708f1",
+      "listing.asm": "3deb6173d583596478c21ce48804e6626a95e86c70be49ef798bea1eebbc5a9a",
+      "output/CROSS_GATE": "a8c7f832281a39c5",
+      "output/SAME_GATE": "89cd31291d2aefa4",
+      "output/SAME_OK": "a8c7f832281a39c5",
+      "payload.json": "30a06d4c268995a07fe8978f5d9de3cacc3f269015b4f4044df95a0c4012ed5c",
+      "toolchain.json": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc"
+    },
+    "label": "atlas-frame-gate listing",
+    "map": "listing.asm",
+    "primitive": "typed-stream dataflow",
+    "reference": "interpreter exact_hash vs the non-FPU emitted artifact on SAME_GATE,SAME_OK,CROSS_GATE",
+    "sample": {
+      "domain": "agent-supplied payload",
+      "forced_corners": [
+        "SAME_GATE",
+        "SAME_OK",
+        "CROSS_GATE"
+      ],
+      "seed": 0,
+      "size": "4 stream(s) in the payload"
+    }
+  },
+  "status": "current",
+  "superseded_by": null,
+  "supersedes": null,
+  "toolchain": {
+    "jotnar_commit": "cb02fdc3d8bd",
+    "mcp_version": "0.1.0",
+    "ops_ledger_entries": 0,
+    "ops_ledger_sha256": "none",
+    "registry_count": 126,
+    "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787"
+  },
+  "unknowns": [
+    "the behaviour of this listing on inputs the payload did not include",
+    "CUDA/HIP/Vulkan parity was not tested here"
+  ],
+  "verdict": "pass",
+  "witness": {
+    "input": "payload.json",
+    "map": "listing.asm",
+    "output": "outputs.json",
+    "trace": "\"SAME_GATE\": target=\"nonfpu\" interpreter=\"89cd31291d2aefa4\" artifact=\"89cd31291d2aefa4\" equal=true; \"SAME_OK\": target=\"nonfpu\" interpreter=\"a8c7f832281a39c5\" artifact=\"a8c7f832281a39c5\" equal=true; \"CROSS_GATE\": target=\"nonfpu\" interpreter=\"a8c7f832281a39c5\" artifact=\"a8c7f832281a39c5\" equal=true"
+  }
+}

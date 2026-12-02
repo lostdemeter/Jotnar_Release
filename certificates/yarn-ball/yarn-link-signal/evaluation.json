@@ -1,0 +1,77 @@
+{
+  "bound_policy": {
+    "K": 2.0,
+    "bridge_ops": 0,
+    "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+    "output_scale_sum": 0.0,
+    "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+    "rung_rel": 0.0009403086590678011,
+    "structural": 0.0
+  },
+  "bridge_op_count": 0,
+  "bridge_ops": [],
+  "common_e": null,
+  "common_exponent": null,
+  "common_exponent_range": null,
+  "gate": "interpreter_vs_nonfpu_exact",
+  "identifiability": {
+    "analysis_sha256": "f20238176738b02d3db0af55b8d426e0cdc1fa4f7c9b8d0b9d53c9e736476f1c",
+    "declared_free": [],
+    "determined": [
+      "EXPECT",
+      "R",
+      "W"
+    ],
+    "dropped": [],
+    "fiber": [],
+    "free": [],
+    "gauges": [],
+    "inputs": [
+      "EXPECT",
+      "R",
+      "W"
+    ],
+    "lossy_ops": [],
+    "outputs": [
+      "WCOL",
+      "SIGNAL",
+      "SIGNAL_DIFF"
+    ],
+    "priors": {},
+    "quantisation": {
+      "contractions": [
+        {
+          "class": "per_output",
+          "events": null,
+          "events_per_element": 1,
+          "k": null,
+          "op": "IMATMUL",
+          "output_elements": null,
+          "stream": "SIGNAL"
+        }
+      ],
+      "events_if_block_aligned": "0",
+      "events_per_element_max": 1,
+      "note": "a count, not an accuracy bound: it says how many quantisation events a forward pass accumulates, not how large each is",
+      "ratio": null,
+      "rule": "events = sum over contractions of (re-quantisations per output element) x (output elements). A ladder contraction re-quantises k times per element; a block-aligned one re-quantises once, so `events_if_block_aligned` is the same graph with every contraction aligned and `ratio` is the weighted average k",
+      "total_events": "0"
+    },
+    "rule": "determined = clean path and not declared free; dropped = only lossy paths and not declared free; free = no path to any output, or declared free/prior-bound",
+    "unbound_free": [],
+    "unknown_free": []
+  },
+  "lane": "I/U8/Bool",
+  "lattice_closed_op_count": 2,
+  "lattice_closed_ops": [
+    "ISUB",
+    "RESHAPE2"
+  ],
+  "parity_exact": true,
+  "rounding": "unclassified",
+  "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+  "unclassified_ops": [
+    "IMATMUL"
+  ],
+  "verdict": "pass"
+}

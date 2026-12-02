@@ -1,0 +1,36 @@
+{
+  "streams": {
+    "SIGNAL": {
+      "data": [
+        "9"
+      ],
+      "kind": "I64",
+      "shape": [
+        1,
+        1
+      ]
+    },
+    "SIGNAL_DIFF": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        1,
+        1
+      ]
+    },
+    "WCOL": {
+      "data": [
+        "2",
+        "-1",
+        "4"
+      ],
+      "kind": "I64",
+      "shape": [
+        3,
+        1
+      ]
+    }
+  }
+}

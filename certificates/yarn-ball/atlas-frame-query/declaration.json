@@ -1,0 +1,7 @@
+{
+  "claims": [
+    "query"
+  ],
+  "invariant": "The frame selects the metric, the section is computed in that frame, and the pairing with the concept readout equals the expected signal.",
+  "shape": "map"
+}

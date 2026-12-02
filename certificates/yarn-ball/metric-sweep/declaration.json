@@ -1,0 +1,21 @@
+{
+  "claims": [
+    "orth_1",
+    "orth_2",
+    "orth_3",
+    "dec_1",
+    "dec_2",
+    "dec_3",
+    "split_1",
+    "split_2",
+    "split_3",
+    "gauge_1",
+    "gauge_2",
+    "gauge_3",
+    "sec_gauge_1",
+    "sec_gauge_2",
+    "sec_gauge_3"
+  ],
+  "invariant": "For each metric g_i, the scaled section R_i = g_i(u,u)d - g_i(d,u)u is g_i-orthogonal to u, decomposes d exactly, splits the fixed dual pairing <d,w> exactly, and is invariant under d -> d + alpha u; the section and its fixed-readout signal change with the metric, while the raw pairing <d,w> does not.",
+  "shape": "map"
+}

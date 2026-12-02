@@ -1,0 +1,10 @@
+{
+  "claims": [
+    "frame_g",
+    "frame_w",
+    "orth",
+    "signal"
+  ],
+  "invariant": "A single FRAME index selects both the projection metric and the readout; the section is orthogonal in that metric and the signal is the expected value. The frame is one context, so the section and the signal cannot be in different frames within a traversal.",
+  "shape": "map"
+}
