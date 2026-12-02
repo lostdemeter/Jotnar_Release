@@ -5,6 +5,14 @@ This directory preserves the certified runs and their emitted sources. The
 canonical run directories live under the Jotnar MCP repo at
 `runs/<name>/`; the certificates below are copied here for a local commit.
 
+## Visual guide
+
+[`DIAGRAMS.md`](DIAGRAMS.md) is the one-page visual companion: the left/right
+duality (canonical form vs kernel basis), the canonicalization pipeline, the
+rank case split, the four rank-class chains, the two-strand ball, and the
+cross-project bridge to `whisper_reverse`. It uses Mermaid diagrams with
+ASCII fallbacks, so it renders on GitHub and reads as plain text.
+
 ## Layers
 
 | run | claims | what it establishes | certificate sha |

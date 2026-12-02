@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820" role="img" aria-labelledby="title desc">
+  <title id="title">Yarn ball: canonical form and kernel basis</title>
+  <desc id="desc">A one-page diagram. A symmetric 3x3 Gram matrix splits into two dual computations: the canonical form gives the isometry class, and the kernel basis gives the fiber. A chain certificate carries both.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#52606d"/>
+    </marker>
+    <style>
+      .box { fill: #f7f9fc; stroke: #3b4a5a; stroke-width: 2; }
+      .canon { fill: #e8f1fb; stroke: #2f6fb3; }
+      .kernel { fill: #e9f7ee; stroke: #2e8b57; }
+      .claim { fill: #fff4e5; stroke: #c77c1a; }
+      .title { font: 700 28px sans-serif; fill: #1f2933; }
+      .head { font: 700 18px sans-serif; fill: #1f2933; }
+      .body { font: 15px sans-serif; fill: #243b53; }
+      .small { font: 13px sans-serif; fill: #52606d; }
+      .arrow { stroke: #52606d; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <text class="title" x="600" y="42" text-anchor="middle">Yarn ball: canonical form + kernel basis</text>
+
+  <!-- Root object -->
+  <rect class="box" x="390" y="70" width="420" height="62" rx="10"/>
+  <text class="body" x="600" y="98" text-anchor="middle">G — 3×3 symmetric integer Gram</text>
+  <text class="small" x="600" y="118" text-anchor="middle">Pᵀ G P is a congruence; the inertia is the invariant</text>
+
+  <!-- Split arrows -->
+  <path class="arrow" d="M600 132 L600 152 L300 152 L300 170"/>
+  <path class="arrow" d="M600 132 L600 152 L900 152 L900 170"/>
+
+  <!-- Left column -->
+  <rect class="box canon" x="80" y="170" width="440" height="42" rx="10"/>
+  <text class="head" x="300" y="197" text-anchor="middle">Canonical form — isometry class</text>
+
+  <rect class="box canon" x="80" y="236" width="440" height="78" rx="10"/>
+  <text class="body" x="300" y="265" text-anchor="middle">D1 = G11</text>
+  <text class="body" x="300" y="287" text-anchor="middle">D2 = G11G22 − G12²     D3 = det G</text>
+
+  <rect class="box canon" x="80" y="338" width="440" height="70" rx="10"/>
+  <text class="body" x="300" y="368" text-anchor="middle">P and D′ with Pᵀ G P = D′</text>
+  <text class="small" x="300" y="390" text-anchor="middle">verified entrywise</text>
+
+  <rect class="box canon" x="80" y="432" width="440" height="70" rx="10"/>
+  <text class="body" x="300" y="462" text-anchor="middle">inertia (n+, n−, n0)</text>
+  <text class="small" x="300" y="484" text-anchor="middle">rank = n+ + n−,  nullity = n0</text>
+
+  <!-- Right column -->
+  <rect class="box kernel" x="680" y="170" width="440" height="42" rx="10"/>
+  <text class="head" x="900" y="197" text-anchor="middle">Kernel basis — the fiber</text>
+
+  <rect class="box kernel" x="680" y="236" width="440" height="78" rx="10"/>
+  <text class="body" x="900" y="265" text-anchor="middle">rank from det + six 2×2 minors</text>
+  <text class="small" x="900" y="287" text-anchor="middle">exact integer arithmetic, no division</text>
+
+  <rect class="box kernel" x="680" y="338" width="440" height="70" rx="10"/>
+  <text class="body" x="900" y="368" text-anchor="middle">basis v1, v2, v3</text>
+  <text class="small" x="900" y="390" text-anchor="middle">rank 1 → two vectors, rank 2 → one, rank 0 → three</text>
+
+  <rect class="box kernel" x="680" y="432" width="440" height="70" rx="10"/>
+  <text class="body" x="900" y="462" text-anchor="middle">G·vi = 0   and   independence</text>
+  <text class="small" x="900" y="484" text-anchor="middle">v1 ≠ 0, v1 × v2 ≠ 0, or det(v1,v2,v3) ≠ 0</text>
+
+  <!-- Vertical arrows, left -->
+  <path class="arrow" d="M300 212 L300 236"/>
+  <path class="arrow" d="M300 314 L300 338"/>
+  <path class="arrow" d="M300 408 L300 432"/>
+
+  <!-- Vertical arrows, right -->
+  <path class="arrow" d="M900 212 L900 236"/>
+  <path class="arrow" d="M900 314 L900 338"/>
+  <path class="arrow" d="M900 408 L900 432"/>
+
+  <!-- Join to chain -->
+  <path class="arrow" d="M300 502 L300 566 L470 566 L470 620"/>
+  <path class="arrow" d="M900 502 L900 566 L730 566 L730 620"/>
+
+  <!-- Chain certificate -->
+  <rect class="box claim" x="350" y="620" width="500" height="96" rx="12"/>
+  <text class="head" x="600" y="652" text-anchor="middle">Chain certificate</text>
+  <text class="body" x="600" y="678" text-anchor="middle">one claim carries the isometry class and the fiber</text>
+  <text class="small" x="600" y="700" text-anchor="middle">rank/nullity agree; canonical kernel columns = basis vectors</text>
+
+  <!-- Footer -->
+  <text class="small" x="600" y="772" text-anchor="middle">Exact lane: I / U8 / Bool, nonfpu parity. A chain re-runs its children and gates its own claims; no child verdict is inherited.</text>
+</svg>
