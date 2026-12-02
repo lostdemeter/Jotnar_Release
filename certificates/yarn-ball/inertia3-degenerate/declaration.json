@@ -1,0 +1,11 @@
+{
+  "claims": [
+    "n_pos",
+    "n_neg",
+    "n_zero",
+    "rank",
+    "nullity"
+  ],
+  "invariant": "For a 3-strand ball with Gram matrix G and nonzero leading principal minors D1 and D2, the inertia is read from the signs of D1, D2*D1, and D3*D2; n+ is the count of positive pivots, n- the count of negative pivots, n0 = 3 - n+ - n-, rank = n+ + n-, nullity = n0. The four payloads cover (3,0,0), (2,1,0), (1,2,0), and the degenerate (2,0,1).",
+  "shape": "map"
+}

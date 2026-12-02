@@ -29,6 +29,10 @@ canonical run directories live under the Jotnar MCP repo at
 | `regime-definite` | 4 | classifier: `D=500`, sign `1`, regime `0`, zero null lines | `be7bde5135a56f2c3cb0d35faf9e7619f82b28d22d23b074ff862da26c4b7857` |
 | `regime-degenerate` | 4 | classifier: `D=0`, sign `0`, regime `1`, one null line | `ea34e9eeab7cd1669aa8df3943e3fb198f7dbce955488ba35ac2f853a867011b` |
 | `regime-indefinite` | 4 | classifier: `D=-1`, sign `-1`, regime `2`, two null lines | `ada193ecdf3d240ac1d4ec821709d919ff8769ccade2e0c301f1c71415031cfe` |
+| `inertia3-positive` | 5 | rank-3 inertia `(3,0,0)`, rank 3, nullity 0 | `8011734f5343d8b9b674c9016b9c81dabd13315faade57e0a7f025bd735d30b6` |
+| `inertia3-mixed` | 5 | rank-3 inertia `(2,1,0)`, rank 3, nullity 0 | `f8527d61b2d439552090f6aa5d417cdac3d9d8822951ebc71d2ed2d58f5787fe` |
+| `inertia3-mixed2` | 5 | rank-3 inertia `(1,2,0)`, rank 3, nullity 0 | `de487c9f90f77ac26fc9e93cb2dfec0c9d4b4b4e46c6cdcc75e4f8bf9f6d53a5` |
+| `inertia3-degenerate` | 5 | rank-3 degenerate `(2,0,1)`, rank 2, nullity 1 | `ed95258ef5e3c0ef593022d59e6bbbd8e6485768a8691fe037fd87661389cc05` |
 
 Every run is `verdict: pass`, `parity.exact: true`; every claim was
 re-evaluated from the artifact with `verify_claims`.
@@ -199,6 +203,12 @@ The same three payloads are the regression suite for the
 [`regime-classifier`](REGIME_CLASSIFIER.md) (`regime-classifier.asm`),
 which turns the sign of `D` into `SIGN`, `REGIME`, and `NULL_LINES` — a
 validity check for the structure itself, not just a number.
+
+Post-freeze v1.1: the [`inertia-classifier`](INERTIA_CLASSIFIER.md)
+(`inertia-classifier.asm`) extends the idea from two strands to three,
+reading the inertia `(n+, n−, n0)`, rank, and nullity of the 3×3 Gram
+matrix. Four payloads cover `(3,0,0)`, `(2,1,0)`, `(1,2,0)`, and the
+degenerate `(2,0,1)`.
 
 ## Representation note
 

@@ -1,0 +1,101 @@
+{
+  "streams": {
+    "EXPECT_NEG": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_NULL": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_POS": {
+      "data": [
+        3
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_RANK": {
+      "data": [
+        3
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_ZERO": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "G": {
+      "data": [
+        1,
+        1,
+        1
+      ],
+      "kind": "I",
+      "shape": [
+        1,
+        3
+      ]
+    },
+    "R1": {
+      "data": [
+        1,
+        0,
+        0
+      ],
+      "kind": "I",
+      "shape": [
+        1,
+        3
+      ]
+    },
+    "R2": {
+      "data": [
+        0,
+        1,
+        0
+      ],
+      "kind": "I",
+      "shape": [
+        1,
+        3
+      ]
+    },
+    "R3": {
+      "data": [
+        0,
+        0,
+        1
+      ],
+      "kind": "I",
+      "shape": [
+        1,
+        3
+      ]
+    },
+    "THREE": {
+      "data": [
+        3
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "ZERO": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    }
+  }
+}
