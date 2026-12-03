@@ -366,54 +366,45 @@ def head_one(x):
     return int(dec(H1_P, "LOGITS", (1, V))[0].argmax())
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--n", type=int, default=8)
-    ap.add_argument("--prompts", default="p1,p2,p3,p4")
-    ap.add_argument("--out", default="/tmp/opencode/kv_batch.json")
-    ap.add_argument("--load-prefill", action="store_true",
-                    help="reuse saved prefill states (decode-only changes)")
-    ap.add_argument("--parallel-attn", action="store_true",
-                    help="run the four attention binaries concurrently")
-    ap.add_argument("--bmm-attn", action="store_true",
-                    help="use the single BATCH_MATMUL attention for the batch")
-    ap.add_argument("--trace", action="store_true", help="per-layer timing")
-    ap.add_argument("--ram-mlp", action="store_true",
-                    help="hold MLP weights in RAM and feed tmpfs")
-    ap.add_argument("--tmpfs-attn", action="store_true",
-                    help="preload attention/head weights to tmpfs")
-    ap.add_argument("--batch", type=int, default=4)
-    ap.add_argument("--split-prefill", action="store_true",
-                    help="attention per sequence + MLP over B*S rows")
-    ap.add_argument("--ref", choices=["cached", "full"], default="cached",
-                    help="reference lane: HF generate (cache) or full forward")
-    a = ap.parse_args()
 
+
+def setup_batch(batch_size):
     global BATCH, MLP, HB, MLPM, HBM, BIAS_CACHE
-    BATCH = a.batch
+    BATCH = batch_size
     MLP = f"/tmp/opencode/build_mlp_b{BATCH}"
     HB = f"/tmp/opencode/build_head_b{BATCH}"
     MLPM = json.load(open(os.path.join(MLP, f"mlp_b{BATCH}.manifest.json")))
     HBM = json.load(open(os.path.join(HB, f"head_b{BATCH}.manifest.json")))
     BIAS_CACHE = f"/tmp/opencode/qwen_cache_b{BATCH}bias"
 
-    prompt_ids = [p for p in a.prompts.split(",") if p]
+
+def run_batch(prompt_ids, n=8, ref="full", out_path=None, trace=False,
+              use_split=True, load_cache=True, quiet=False):
     assert len(prompt_ids) == BATCH, f"expected {BATCH} prompts, got {len(prompt_ids)}"
     slots = [f"s{i}" for i in range(BATCH)]
-
     t_all = time.time()
     states = {}
-    if a.split_prefill:
-        Xs, Kc_all, Vc_all = prefill_batch(slots, prompt_ids)
-        for b, (slot, pid) in enumerate(zip(slots, prompt_ids)):
-            tok0 = head_first(Xs[b])
-            states[slot] = dict(Xfull=Xs[b], x=EMB[tok0].reshape(1, H),
-                                Kc=Kc_all[slot], Vc=Vc_all[slot],
-                                tokens=[tok0], pid=pid)
+    if use_split:
+        cached = (load_cache and all(
+            os.path.exists(os.path.join(PCACHE, f"{pid}.npz"))
+            for pid in set(prompt_ids)))
+        if cached:
+            for slot, pid in zip(slots, prompt_ids):
+                Xfull, Kc, Vc, tok0 = load_prefill(pid)
+                states[slot] = dict(Xfull=Xfull, x=EMB[tok0].reshape(1, H),
+                                    Kc=Kc, Vc=Vc, tokens=[tok0], pid=pid)
+        else:
+            Xs, Kc_all, Vc_all = prefill_batch(slots, prompt_ids)
+            for b, (slot, pid) in enumerate(zip(slots, prompt_ids)):
+                tok0 = head_first(Xs[b])
+                states[slot] = dict(Xfull=Xs[b], x=EMB[tok0].reshape(1, H),
+                                    Kc=Kc_all[slot], Vc=Vc_all[slot],
+                                    tokens=[tok0], pid=pid)
+                save_prefill(pid, Xs[b], Kc_all[slot], Vc_all[slot], tok0)
     else:
         for slot, pid in zip(slots, prompt_ids):
             cache = os.path.join(PCACHE, f"{pid}.npz")
-            if a.load_prefill and os.path.exists(cache):
+            if load_cache and os.path.exists(cache):
                 Xfull, Kc, Vc, tok0 = load_prefill(pid)
             else:
                 Xfull, Kc, Vc = prefill(pid)
@@ -421,34 +412,21 @@ def main():
                 save_prefill(pid, Xfull, Kc, Vc, tok0)
             states[slot] = dict(Xfull=Xfull, x=EMB[tok0].reshape(1, H), Kc=Kc, Vc=Vc,
                                 tokens=[tok0], pid=pid)
-    print(f"prefill all: {time.time()-t_all:.1f}s; first tokens "
-          f"{ {s: states[s]['tokens'][0] for s in slots} }", flush=True)
+    if not quiet:
+        print(f"prefill all: {time.time()-t_all:.1f}s; first tokens "
+              f"{ {s: states[s]['tokens'][0] for s in slots} }", flush=True)
 
-    if a.tmpfs_attn:
-        preload_tmpfs()
-    if a.ram_mlp:
-        load_mlp_ram()
-
-    for step in range(a.n - 1):
+    for step in range(n - 1):
         T = S + step
         tstep = time.time()
         for i in range(28):
             ta = time.time()
-            if a.bmm_attn:
-                res_list, n2_list = attention_bmm(i, T, slots, states)
-            elif a.parallel_attn:
-                res_list, n2_list = attention_parallel(i, T, slots, states)
-            else:
-                res_list, n2_list = [], []
-                for slot in slots:
-                    st = states[slot]
-                    res, n2 = attention(i, T, st["x"], st["Kc"], st["Vc"])
-                    res_list.append(res); n2_list.append(n2)
+            res_list, n2_list = attention_bmm(i, T, slots, states)
             ta = time.time() - ta
             tm = time.time()
             outs = mlp_batch(i, res_list, n2_list)
             tm = time.time() - tm
-            if a.trace:
+            if trace:
                 print(f"    L{i:02d} attn={ta:.2f}s mlp={tm:.2f}s", flush=True)
             for b, slot in enumerate(slots):
                 states[slot]["x"] = outs[b:b + 1]
@@ -457,38 +435,68 @@ def main():
         enc("X", xb, HB_P)
         hsrc = HEAD_TMPFS if TMPFS_ATTN else HEADP
         run(os.path.join(HB, f"head_b{BATCH}"), HBM,
-            {n: (HB_P if n == "X" else hsrc) for n in HBM["inputs"]}, HB_P)
+            {k: (HB_P if k == "X" else hsrc) for k in HBM["inputs"]}, HB_P)
         logits = dec(HB_P, "LOGITS", (BATCH, V))
         th = time.time() - th
         for b, slot in enumerate(slots):
             tok = int(logits[b].argmax())
             states[slot]["tokens"].append(tok)
-            # next decode input is the embedding of the token just generated
             states[slot]["x"] = EMB[tok].reshape(1, H)
-        print(f"step {step+1}: {time.time()-tstep:.1f}s head={th:.1f}s "
-              f"{ {s: states[s]['tokens'][-1] for s in slots} }", flush=True)
+        if not quiet:
+            print(f"step {step+1}: {time.time()-tstep:.1f}s head={th:.1f}s "
+                  f"{ {s: states[s]['tokens'][-1] for s in slots} }", flush=True)
 
     res = {}
     all_ok = True
     for slot, pid in zip(slots, prompt_ids):
-        ref_file = f"/tmp/opencode/hf_greedy{'_full' if a.ref == 'full' else ''}_{pid}.json"
+        ref_file = f"/tmp/opencode/hf_greedy{'_full' if ref == 'full' else ''}_{pid}.json"
         hf = json.load(open(ref_file))["generated"][S:]
         got = states[slot]["tokens"]
-        ok = got == hf
+        hf_n = hf[:len(got)]
+        ok = got == hf_n
         all_ok = all_ok and ok
-        res[slot] = dict(prompt=pid, t2=got, hf=hf, match=ok,
-                         first_div=next((i for i, (x, y) in enumerate(zip(got, hf)) if x != y), None))
-        print(f"{slot}({pid}): match={ok} first_div={res[slot]['first_div']} "
-              f"t2={got} hf={hf}", flush=True)
+        res[slot] = dict(prompt=pid, t2=got, hf=hf_n, match=ok,
+                         first_div=next((i for i, (x, y) in enumerate(zip(got, hf_n)) if x != y), None))
+        if not quiet:
+            print(f"{slot}({pid}): match={ok} first_div={res[slot]['first_div']} "
+                  f"t2={got} hf={hf_n}", flush=True)
     man = dict(job="batched-attn-mlp", state="done",
                verdict="pass" if all_ok else "fail",
-               reference=("HF f32 full forward (use_cache=False)" if a.ref == "full"
+               reference=("HF f32 full forward (use_cache=False)" if ref == "full"
                           else "HF f32 generate (KV cache)"),
                batch=prompt_ids, slots={s: states[s]["pid"] for s in slots},
-               batch_size=BATCH, horizon=a.n, prompts=res,
+               batch_size=BATCH, horizon=n, prompts=res,
                elapsed_s=round(time.time() - t_all, 1))
-    os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
-    json.dump(man, open(a.out, "w"), indent=1)
+    if out_path:
+        os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+        json.dump(man, open(out_path, "w"), indent=1)
+    return man
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--n", type=int, default=8)
+    ap.add_argument("--prompts", default="p1,p2,p3,p4")
+    ap.add_argument("--out", default="/tmp/opencode/kv_batch.json")
+    ap.add_argument("--load-prefill", action="store_true",
+                    help="reuse saved prefill states")
+    ap.add_argument("--parallel-attn", action="store_true")
+    ap.add_argument("--bmm-attn", action="store_true")
+    ap.add_argument("--trace", action="store_true")
+    ap.add_argument("--ram-mlp", action="store_true")
+    ap.add_argument("--tmpfs-attn", action="store_true")
+    ap.add_argument("--batch", type=int, default=4)
+    ap.add_argument("--split-prefill", action="store_true")
+    ap.add_argument("--ref", choices=["cached", "full"], default="cached")
+    a = ap.parse_args()
+    setup_batch(a.batch)
+    if a.tmpfs_attn:
+        preload_tmpfs()
+    if a.ram_mlp:
+        load_mlp_ram()
+    prompt_ids = [p for p in a.prompts.split(",") if p]
+    man = run_batch(prompt_ids, a.n, a.ref, a.out, trace=a.trace,
+                    use_split=a.split_prefill, load_cache=a.load_prefill, quiet=False)
     print("VERDICT", man["verdict"], "wrote", a.out, flush=True)
 
 

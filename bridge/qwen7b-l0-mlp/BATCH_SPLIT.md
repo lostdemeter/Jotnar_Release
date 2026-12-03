@@ -181,10 +181,28 @@ reference.
 
 The prefill is no longer the largest cost; the decode/residency is.
 
+## Persistent service
+
+`qwen_service.py` loads the MLP/attention/head weights once (74 s MLP RAM +
+25 s tmpfs), prints `READY`, then serves JSON-line jobs. Each job calls
+`run_batch`; per-prompt prefill states are cached in
+`/tmp/opencode/batch_prefill`, so repeated prompts skip the ~263 s prefill.
+Progress goes to stderr; stdout carries only `READY`/JSON/`STOP`.
+
+Test: two jobs, p1–p8, n=2:
+
+| job | elapsed | verdict |
+|---|---:|---|
+| j1 | 77.8 s | pass |
+| j2 | 76.6 s | pass |
+
+Startup 98 s once, no reload between jobs. For an n=8 job with cached prompts:
+~537 s decode; a new prompt set adds ~263 s prefill. This is the worker the W2
+queue/supervisor will drive.
+
 ## Next
 
-1. **Persistent service** (remove the ~78 s MLP reload and tmpfs copy).
-2. **W2 runtime** (queue, watchdog, 7B service).
-3. Longer horizons; the per-token cost is now dominated by the decode.
+1. **W2 runtime** (dependency-sealed queue, watchdog, service endpoint).
+2. Longer horizons; the per-token cost is now dominated by the decode.
 
 Gate for every item: every sequence matches the HF f32 full-forward reference.
