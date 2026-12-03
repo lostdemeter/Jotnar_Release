@@ -1,0 +1,395 @@
+{
+  "artifacts": [
+    {
+      "bytes": 308,
+      "path": "listing.asm",
+      "role": "listing",
+      "sha256": "99b16f9f1634b00e2434bcc66fc4e933d75ce2d89ef53424b2eac8e349bf0eec"
+    },
+    {
+      "bytes": 672,
+      "path": "payload.json",
+      "role": "payload",
+      "sha256": "b0cb79bd30a5c7c9e136d4d95f9954828b627c80fc1827fe860f0e84dd470017"
+    },
+    {
+      "bytes": 629,
+      "path": "outputs.json",
+      "role": "outputs",
+      "sha256": "5b6c3d46ca08c0d11a1b8e3187c3afffaa913facbbedbdeda88c76fa3bd4b6ef"
+    },
+    {
+      "bytes": 5053,
+      "path": "qwen-dose-regime-nonfpu.c",
+      "role": "source:nonfpu",
+      "sha256": "f60f5639c26c982c9af59562dd41332ee23eab609c7656c1c218cb6b82c46fe8"
+    },
+    {
+      "bytes": 16816,
+      "path": "qwen-dose-regime-nonfpu",
+      "role": "executable:nonfpu",
+      "sha256": "c87c446a4e5d02efb283f7602eef0797de475ed2b98d559c2f3390cc9bd0c4f0"
+    },
+    {
+      "bytes": 608,
+      "path": "qwen-dose-regime-nonfpu.manifest.json",
+      "role": "manifest:nonfpu",
+      "sha256": "6a09f2dbfde2cf0bf23c58f476cf472007a7660a00b16a961ea0fa62dc2793b2"
+    },
+    {
+      "bytes": 40,
+      "path": "parity.out.BALL_OK.bin",
+      "role": "nonfpu-output",
+      "sha256": "00026c99bfe39e6f7afdfa71a85dfec6909cc9210d43d230b66bc82713bc2857"
+    },
+    {
+      "bytes": 40,
+      "path": "parity.out.BALL_RESID.bin",
+      "role": "nonfpu-output",
+      "sha256": "2c34ce1df23b838c5abf2a7f6437cca3d3067ed509ff25f11df6b11b582b51eb"
+    },
+    {
+      "bytes": 16,
+      "path": "parity.out.FUNNEL_OK.bin",
+      "role": "nonfpu-output",
+      "sha256": "814dd7b9784d57c15b9c2972e9b4fd6cf7e164f8162a934bdb2452a413dab1f7"
+    },
+    {
+      "bytes": 16,
+      "path": "parity.out.FUNNEL_RESID.bin",
+      "role": "nonfpu-output",
+      "sha256": "374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb"
+    },
+    {
+      "bytes": 4948,
+      "path": "claims.json",
+      "role": "claims",
+      "sha256": "4500a3a75f12d594688b02c0785a0ad9c65ef330ac48a30c7b0395dcc96bc055"
+    },
+    {
+      "bytes": 2326,
+      "path": "evaluation.json",
+      "role": "evaluation",
+      "sha256": "56bd3a9f49a78610354fadc642dc0d522d0947dca457ec71e3c623561aa978ab"
+    },
+    {
+      "bytes": 235,
+      "path": "toolchain.json",
+      "role": "toolchain",
+      "sha256": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc"
+    },
+    {
+      "bytes": 281,
+      "path": "declaration.json",
+      "role": "declaration",
+      "sha256": "5b361f1107186fa21649fbafb6c8834bc01247f06ba08f8822f0f04c40add62a"
+    }
+  ],
+  "assertions": {
+    "declared": 2,
+    "evaluated": 2,
+    "evaluated_against": "nonfpu",
+    "failed": 0,
+    "not_run": [],
+    "not_tested": 0,
+    "passed": 2,
+    "ran": [
+      "ball_gauge",
+      "funnel_active"
+    ]
+  },
+  "assumptions": [
+    "the payload streams match the listing's declared inputs",
+    "the host's cc/rustc are deterministic for this run"
+  ],
+  "bench": {
+    "clock": "none",
+    "kind": "not_tested",
+    "max_ms": null,
+    "note": "no timing claim",
+    "p50_ms": null,
+    "p99_ms": null,
+    "runs": 0,
+    "scope": "not_tested",
+    "units": "ms"
+  },
+  "boundary": {
+    "claimed_streams": [
+      "BALL_RESID",
+      "FUNNEL_RESID"
+    ],
+    "derived": true,
+    "inputs": {
+      "analysis_sha256": "41680e884ed84e8729e5ca10d5f61850eaa80150550463710d6fbbddbe73e913",
+      "declared": [
+        "DELTA_BALL",
+        "LOGITS_BALL",
+        "DELTA_FUNNEL",
+        "LOGITS_FUNNEL"
+      ],
+      "declared_free": [],
+      "determined": [
+        "DELTA_BALL",
+        "DELTA_FUNNEL",
+        "LOGITS_BALL",
+        "LOGITS_FUNNEL"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "lossy_ops": [],
+      "note": "X2 static identifiability; free inputs are either unreachable or declared as prior-bound gauges and are not recoverable from the declared outputs",
+      "priors": {},
+      "status": "computed"
+    },
+    "rule": "every output stream not named by a claim is listed here automatically; the input side is computed by X2",
+    "statements": [
+      "stream 'BALL_OK' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'FUNNEL_OK' is not covered by any claim; its exact value is gated by parity only, not by an asserted law"
+    ],
+    "unclaimed_streams": [
+      "BALL_OK",
+      "FUNNEL_OK"
+    ]
+  },
+  "certificate_sha256": "1a1d33f703f95ffcc53b36d78defcc34691513d418c1f62ec17cdc0ea7f08fa5",
+  "claims": [
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "ball_gauge",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "BALL_RESID",
+      "subject": "ball dose: relative logit change <= 3.5%",
+      "total": 5
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "funnel_active",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "FUNNEL_RESID",
+      "subject": "funnel dose: relative logit change >= 15%",
+      "total": 2
+    }
+  ],
+  "derivation": {
+    "trace": "check -> verify (12/12) -> run -> emit [nonfpu] -> parity"
+  },
+  "does_not_prove": [
+    "any input outside the supplied payload",
+    "timing, memory, or portability claims",
+    "execution of emitted targets other than nonfpu (only the gated target is run)",
+    "stream 'BALL_OK' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'FUNNEL_OK' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "The bounds come from one prompt, one target token, and a 10% dose scale in fp16; they are local finite-difference measurements, not a global proof.",
+    "The direction is the data top strand, not the dynamical eigen-strand.",
+    "The bounds are on the relative logit vector change, not on the argmax; the argmax did not change in any measured case.",
+    "the free set is caller-declared; a graph-level analysis proves reachability, not that a declared gauge is unobservable, and a free input is not recoverable from the declared outputs",
+    "the null control did not distinguish a perturbed input"
+  ],
+  "evaluation": {
+    "bound_policy": {
+      "K": 2.0,
+      "bridge_ops": 0,
+      "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+      "output_scale_sum": 0.0,
+      "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+      "rung_rel": 0.0009403086590678011,
+      "structural": 0.0
+    },
+    "bridge_op_count": 0,
+    "bridge_ops": [],
+    "common_e": null,
+    "common_exponent": null,
+    "common_exponent_range": null,
+    "gate": "interpreter_vs_nonfpu_exact",
+    "identifiability": {
+      "analysis_sha256": "41680e884ed84e8729e5ca10d5f61850eaa80150550463710d6fbbddbe73e913",
+      "declared_free": [],
+      "determined": [
+        "DELTA_BALL",
+        "DELTA_FUNNEL",
+        "LOGITS_BALL",
+        "LOGITS_FUNNEL"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "gauges": [],
+      "inputs": [
+        "DELTA_BALL",
+        "DELTA_FUNNEL",
+        "LOGITS_BALL",
+        "LOGITS_FUNNEL"
+      ],
+      "lossy_ops": [],
+      "outputs": [
+        "BALL_OK",
+        "BALL_RESID",
+        "FUNNEL_OK",
+        "FUNNEL_RESID"
+      ],
+      "priors": {},
+      "quantisation": {
+        "contractions": [],
+        "events_if_block_aligned": "0",
+        "events_per_element_max": 0,
+        "note": "a count, not an accuracy bound: it says how many quantisation events a forward pass accumulates, not how large each is",
+        "ratio": null,
+        "rule": "events = sum over contractions of (re-quantisations per output element) x (output elements). A ladder contraction re-quantises k times per element; a block-aligned one re-quantises once, so `events_if_block_aligned` is the same graph with every contraction aligned and `ratio` is the weighted average k",
+        "total_events": "0"
+      },
+      "rule": "determined = clean path and not declared free; dropped = only lossy paths and not declared free; free = no path to any output, or declared free/prior-bound",
+      "unbound_free": [],
+      "unknown_free": []
+    },
+    "lane": "I/U8/Bool",
+    "lattice_closed_op_count": 8,
+    "lattice_closed_ops": [
+      "ILT",
+      "IMUL",
+      "ISUB"
+    ],
+    "parity_exact": true,
+    "rounding": "integer_exact",
+    "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+    "unclassified_ops": [],
+    "verdict": "pass"
+  },
+  "falsifiers": [
+    {
+      "actual": "fail",
+      "caught_by": "exact_hash",
+      "corruption": "reference output 'BALL_OK' changed by +1",
+      "expected": "fail",
+      "not_caught": false
+    }
+  ],
+  "gate": {
+    "can_say_no": true,
+    "frozen_at": "pre-registered",
+    "gate_sha256": "f516fb1c311f53e8218272fc8d016bb4cc1e131931376cfa77b88cd859c3776b",
+    "level": "exact_bytes",
+    "name": "interpreter_vs_nonfpu_exact",
+    "reference": "canonical FNV-1a over exact arithmetic bytes; equality is emission parity, not a rounding-free evaluation"
+  },
+  "id": "agent/qwen-dose-regime",
+  "nulls": [
+    {
+      "actual": "same output",
+      "control": "each input changed by +1",
+      "effect": "no perturbation changed the output; the control is not informative",
+      "expected": "reject",
+      "name": "perturbed_input",
+      "status": "not_tested"
+    }
+  ],
+  "outcome": "solved",
+  "proof": {
+    "contract": "for outputs [\"BALL_OK\", \"BALL_RESID\", \"FUNNEL_OK\", \"FUNNEL_RESID\"], exact_hash(interpreter) equals exact_hash(nonfpu) on this payload; claims [ball_gauge, funnel_active] are evaluated against nonfpu and can fail this certificate",
+    "gate": "interpreter_vs_nonfpu_exact"
+  },
+  "proposal": {
+    "candidate": "listing sha256 99b16f9f1634b00e2434bcc66fc4e933d75ce2d89ef53424b2eac8e349bf0eec",
+    "kind": "jotnar-listing",
+    "provenance": {
+      "name": "qwen-dose-regime",
+      "proposer": "jotnar-mcp"
+    }
+  },
+  "provenance": {
+    "command": "jotnar-mcp certify qwen-dose-regime",
+    "commit": "cb02fdc3d8bd",
+    "cwd": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/qwen-dose-regime",
+    "environment": {
+      "jotnar_commit": "cb02fdc3d8bd",
+      "jotnar_version": "cb02fdc3d8bd",
+      "mcp_version": "0.1.0",
+      "ops_ledger_entries": "0",
+      "ops_ledger_sha256": "none",
+      "registry_count": "126",
+      "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787",
+      "targets": "nonfpu"
+    },
+    "host": "balrog"
+  },
+  "proves": [
+    "the listing assembles and binds (8 instructions)",
+    "layout unification produced 0 errors (12 of 12 patterns bound; undeclared inputs stay implicit)",
+    "the reference interpreter produced 4 output stream(s) on the payload",
+    "the nonfpu emitted program produced byte-identical outputs to the interpreter on this payload",
+    "assert_zero(BALL_RESID) held on the nonfpu outputs (0 of 5 elements nonzero) [claim 'ball_gauge']",
+    "assert_zero(FUNNEL_RESID) held on the nonfpu outputs (0 of 2 elements nonzero) [claim 'funnel_active']"
+  ],
+  "refusal": null,
+  "schema": "jotnar.certificate",
+  "schema_version": 1,
+  "space": {
+    "bounds": [
+      "one payload; no property sweep",
+      "no timing claim"
+    ],
+    "family": "agent-listing",
+    "hashes": {
+      "claims.json": "4500a3a75f12d594688b02c0785a0ad9c65ef330ac48a30c7b0395dcc96bc055",
+      "declaration.json": "5b361f1107186fa21649fbafb6c8834bc01247f06ba08f8822f0f04c40add62a",
+      "evaluation.json": "56bd3a9f49a78610354fadc642dc0d522d0947dca457ec71e3c623561aa978ab",
+      "listing.asm": "99b16f9f1634b00e2434bcc66fc4e933d75ce2d89ef53424b2eac8e349bf0eec",
+      "output/BALL_OK": "b0eeedac6bd5e5e4",
+      "output/BALL_RESID": "40d69e0cf0f65c45",
+      "output/FUNNEL_OK": "581cd0fa58d99645",
+      "output/FUNNEL_RESID": "88201fb960ff6465",
+      "payload.json": "b0cb79bd30a5c7c9e136d4d95f9954828b627c80fc1827fe860f0e84dd470017",
+      "toolchain.json": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc"
+    },
+    "label": "qwen-dose-regime listing",
+    "map": "listing.asm",
+    "primitive": "typed-stream dataflow",
+    "reference": "interpreter exact_hash vs the non-FPU emitted artifact on BALL_OK,BALL_RESID,FUNNEL_OK,FUNNEL_RESID",
+    "sample": {
+      "domain": "agent-supplied payload",
+      "forced_corners": [
+        "BALL_OK",
+        "BALL_RESID",
+        "FUNNEL_OK",
+        "FUNNEL_RESID"
+      ],
+      "seed": 0,
+      "size": "4 stream(s) in the payload"
+    }
+  },
+  "status": "current",
+  "superseded_by": null,
+  "supersedes": null,
+  "toolchain": {
+    "jotnar_commit": "cb02fdc3d8bd",
+    "mcp_version": "0.1.0",
+    "ops_ledger_entries": 0,
+    "ops_ledger_sha256": "none",
+    "registry_count": 126,
+    "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787"
+  },
+  "unknowns": [
+    "the behaviour of this listing on inputs the payload did not include",
+    "CUDA/HIP/Vulkan parity was not tested here",
+    "the null control did not distinguish a perturbed input"
+  ],
+  "verdict": "pass",
+  "witness": {
+    "input": "payload.json",
+    "map": "listing.asm",
+    "output": "outputs.json",
+    "trace": "\"BALL_OK\": target=\"nonfpu\" interpreter=\"b0eeedac6bd5e5e4\" artifact=\"b0eeedac6bd5e5e4\" equal=true; \"BALL_RESID\": target=\"nonfpu\" interpreter=\"40d69e0cf0f65c45\" artifact=\"40d69e0cf0f65c45\" equal=true; \"FUNNEL_OK\": target=\"nonfpu\" interpreter=\"581cd0fa58d99645\" artifact=\"581cd0fa58d99645\" equal=true; \"FUNNEL_RESID\": target=\"nonfpu\" interpreter=\"88201fb960ff6465\" artifact=\"88201fb960ff6465\" equal=true"
+  }
+}

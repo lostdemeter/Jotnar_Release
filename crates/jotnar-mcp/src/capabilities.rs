@@ -20,6 +20,8 @@ use jotnar::ir::BoundProgram;
 /// Ops the T2 interpreter reference implements.
 pub const T2_INTERPRETER: &[&str] = &[
     "ADD",
+    "ARGMAX",
+    "BATCH_MATMUL",
     "CONCAT",
     "CONV2D",
     "DECONV2D",
@@ -34,6 +36,8 @@ pub const T2_INTERPRETER: &[&str] = &[
     "RESHAPE2",
     "RESHAPE3",
     "RESIZE2D",
+    "RMSNORM",
+    "ROTARY",
     "SELECT",
     "SILU",
     "SLICE",

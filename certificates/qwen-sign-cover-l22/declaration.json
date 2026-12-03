@@ -1,0 +1,7 @@
+{
+  "claims": [
+    "cocycle_zero"
+  ],
+  "invariant": "The Z2 edge signs H0,V0,H1,V1 trivialize the measured Berry curvature: the product of the four edge signs around every plaquette equals the measured plaquette phase, so the signed cover is a valid Z2 cocycle.",
+  "shape": "map"
+}

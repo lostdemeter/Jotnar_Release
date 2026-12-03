@@ -1,0 +1,21 @@
+{
+  "case": "ball",
+  "listing": "demos/qwen2-7b/readout-linear.asm",
+  "analysis_sha256": "5dd9f6ca2ccc0d1fb65eaa38a6e65b507babd9c4a9af3cd452902098e80d5471",
+  "declared_free": ["DOSE"],
+  "free": ["DOSE"],
+  "determined": ["SECTION", "WD", "WS"],
+  "dropped": [],
+  "fiber": [
+    {
+      "input": "DOSE",
+      "kind": "prior_bound",
+      "prior": "ball readout sensitivity <= 3.5% (finite-difference, p1); certified by qwen-dose-regime",
+      "reachable": true
+    }
+  ],
+  "outputs": ["LOGIT"],
+  "status": "analyzed",
+  "refused": false,
+  "note": "Dose is declared free and bound by a prior; the numeric bound is certified by qwen-dose-regime."
+}

@@ -64,7 +64,7 @@ pub fn resolve(pat: &str, actual: &str, bindings: &mut HashMap<String, String>) 
     // unconstrained wildcard.
     if let (Some((pk, pg)), Some((ak, _ag))) = (pat.split_once(':'), actual.split_once(':')) {
         if pg == "*" {
-            if pk != ak {
+            if !pk.split('|').any(|k| k == ak) {
                 return Err(Error::asm(format!(
                     "layout kind mismatch: want {pat}, got {actual}"
                 )));

@@ -192,7 +192,8 @@ T2 stream to `src/ops/t2.rs`, which calls it; an op without a T2
 reference fails loud (never silently drops the mantissa). Supported:
 `MUL`, `SQUARE`, `ADD`, `SUB`, `DIV`, `MATMUL`, `LAYERNORM`, `GELU`, `SILU`,
 `SOFTMAX`, `SOFTMAX_WIDE`, `TRANSPOSE`, `CONCAT`, `CONV2D`, `DECONV2D`,
-`RESIZE2D`, `RELU`, `SLICE`, `RESHAPE2`, `RESHAPE3`.
+`RESIZE2D`, `RELU`, `SLICE`, `RESHAPE2`, `RESHAPE3`, `RMSNORM`,
+`BATCH_MATMUL`, `ROTARY`, `ARGMAX`.
 
 `DIV` uses `m0 = e_a - e_b + BIAS`, the mantissa ratio
 `(2^M + m_a) / (2^M + m_b)`, and round-half-away-from-zero. A zero
@@ -205,6 +206,9 @@ numerator or divisor yields T2 zero (the T2 algebra has no infinity), and
   **bit-identical on all four planes**, for MUL, ADD, SUB, DIV, MATMUL,
   LAYERNORM, GELU, SILU, SOFTMAX, TRANSPOSE; the source passes the NonFpu
   float trap.
+- `src/capability.rs`: interpreter + nonfpu byte-parity witnesses for
+  `RMSNORM`, `BATCH_MATMUL`, `ROTARY`, `ARGMAX`; the witness suite refuses a
+  supported cell without a bound witness.
 - The DAV2 application gates layer 0 with `CONFIG t2 24`, stage-wise
   against the float oracle.
 
@@ -275,8 +279,19 @@ this is a **speed-only** profile: no accuracy waiver. It is the
   `RESIZE2D`, `RELU`; the backbone→neck seam uses exact `SLICE`,
   `RESHAPE2`, `RESHAPE3`. The language tests gate all four planes
   against the interpreter.
-- `BATCH_MATMUL`, `ROTARY`, `ARGMAX`, `RMSNORM`, `SILU`, `T2I`, `TSHIFT`
-  have no T2 lowering yet and refuse with a typed `Unimplemented` error.
+- `T2I` and `TSHIFT` still have no T2 lowering and refuse with a typed
+  `Unimplemented` error.
+- `RMSNORM`, `BATCH_MATMUL`, `ROTARY`, `ARGMAX` now have T2 lowerings:
+  RMSNORM is the mean-free sibling of LAYERNORM (row-local max exponent, eps
+  from `CONFIG eps_ln`); BATCH_MATMUL loops the per-output block-floating dot
+  and broadcasts a single batch; ROTARY is a pair rotation on the baked rope
+  tables (cos/sin are T-encoded, `m=0`); ARGMAX compares sign class then
+  exponent/mantissa and returns an index stream. Each has an interpreter
+  witness and a nonfpu byte-parity witness, and
+  `demos/model-block/attn4-causal-t2.asm` composes them in a causal 4-head
+  block (`verify`: 42 instructions, `representation=T2`, no errors).
+- `SILU` already has a T2 lowering (LUT + `tmul`); the older refusal list here
+  was stale.
 - `SELECT` copies all four planes exactly, so a T2 branch keeps its residual.
   `GT` compares T2 values numerically (negative < zero < positive). The
   comparison is exact at the bridge scale; if two values tie there, the larger

@@ -1,0 +1,12 @@
+{
+  "prompt": "The capital of France is",
+  "seq": 5,
+  "token": "last",
+  "reference": "Qwen2-7B-Instruct bf16, CPU, transformers 5.18",
+  "binary_seconds": 4.7,
+  "X_roundtrip": {"max_abs": 5.781437e-08, "rel_max": 2.534e-08},
+  "H_vs_xnorm": {"max_abs": 5.131382e-03, "rel_max": 6.082e-04},
+  "OUT_vs_mlp_out": {"max_abs": 2.981184e-03, "rel_max": 2.144e-03},
+  "Y_vs_residual_plus_mlp": {"max_abs": 2.981113e-03, "rel_max": 8.153e-04},
+  "note": "measured, not certified: full-scale T2 payload exceeds the MCP path (B-005). Weights are frozen T (m=0), so the dominant gap is lattice weight quantization."
+}

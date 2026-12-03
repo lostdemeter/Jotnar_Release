@@ -1,0 +1,140 @@
+{
+  "assertions": {
+    "declared": 1,
+    "evaluated": 1,
+    "evaluated_against": "nonfpu",
+    "failed": 0,
+    "not_run": [],
+    "not_tested": 0,
+    "passed": 1,
+    "ran": [
+      "cocycle_zero"
+    ]
+  },
+  "boundary": {
+    "claimed_streams": [
+      "DIFF"
+    ],
+    "derived": true,
+    "inputs": {
+      "analysis_sha256": "9e9093bdf3edf029afe1d5a6b6f8fcfb5bf2411949a2732d025ae73f838e5398",
+      "declared": [
+        "H0",
+        "V0",
+        "H1",
+        "V1",
+        "EXPECT"
+      ],
+      "declared_free": [],
+      "determined": [
+        "EXPECT",
+        "H0",
+        "H1",
+        "V0",
+        "V1"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "lossy_ops": [],
+      "note": "X2 static identifiability; free inputs are either unreachable or declared as prior-bound gauges and are not recoverable from the declared outputs",
+      "priors": {},
+      "status": "computed"
+    },
+    "rule": "every output stream not named by a claim is listed here automatically; the input side is computed by X2",
+    "statements": [
+      "stream 'PLAQ' is not covered by any claim; its exact value is gated by parity only, not by an asserted law"
+    ],
+    "unclaimed_streams": [
+      "PLAQ"
+    ]
+  },
+  "claims": [
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "cocycle_zero",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "DIFF",
+      "subject": "every plaquette's four edge signs reproduce the measured Berry phase",
+      "total": 36
+    }
+  ],
+  "evaluation": {
+    "bound_policy": {
+      "K": 2.0,
+      "bridge_ops": 0,
+      "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+      "output_scale_sum": 0.0,
+      "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+      "rung_rel": 0.0009403086590678011,
+      "structural": 0.0
+    },
+    "bridge_op_count": 0,
+    "bridge_ops": [],
+    "common_e": null,
+    "common_exponent": null,
+    "common_exponent_range": null,
+    "gate": "interpreter_vs_nonfpu_exact",
+    "identifiability": {
+      "analysis_sha256": "9e9093bdf3edf029afe1d5a6b6f8fcfb5bf2411949a2732d025ae73f838e5398",
+      "declared_free": [],
+      "determined": [
+        "EXPECT",
+        "H0",
+        "H1",
+        "V0",
+        "V1"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "gauges": [],
+      "inputs": [
+        "EXPECT",
+        "H0",
+        "H1",
+        "V0",
+        "V1"
+      ],
+      "lossy_ops": [],
+      "outputs": [
+        "PLAQ",
+        "DIFF"
+      ],
+      "priors": {},
+      "quantisation": {
+        "contractions": [],
+        "events_if_block_aligned": "0",
+        "events_per_element_max": 0,
+        "note": "a count, not an accuracy bound: it says how many quantisation events a forward pass accumulates, not how large each is",
+        "ratio": null,
+        "rule": "events = sum over contractions of (re-quantisations per output element) x (output elements). A ladder contraction re-quantises k times per element; a block-aligned one re-quantises once, so `events_if_block_aligned` is the same graph with every contraction aligned and `ratio` is the weighted average k",
+        "total_events": "0"
+      },
+      "rule": "determined = clean path and not declared free; dropped = only lossy paths and not declared free; free = no path to any output, or declared free/prior-bound",
+      "unbound_free": [],
+      "unknown_free": []
+    },
+    "lane": "I/U8/Bool",
+    "lattice_closed_op_count": 4,
+    "lattice_closed_ops": [
+      "IMUL",
+      "ISUB"
+    ],
+    "parity_exact": true,
+    "rounding": "integer_exact",
+    "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+    "unclassified_ops": [],
+    "verdict": "pass"
+  },
+  "listing_sha256": "8e08ecadbb22cff44e2d14808ec4f531fee01077b9ddac03e0d7fca320e2c7c1",
+  "payload_sha256": "19f3aabe86c5af182220b3c61866afb38a1bf70b5897e175c568b250194e66e4",
+  "schema": "jotnar.claims",
+  "schema_version": 1
+}

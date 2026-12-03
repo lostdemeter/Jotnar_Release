@@ -1,0 +1,65 @@
+{
+  "bound_policy": {
+    "K": 2.0,
+    "bridge_ops": 23,
+    "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+    "output_scale_sum": 654.7290391514817,
+    "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+    "rung_rel": 0.0009403086590678011,
+    "structural": 0.6156473848572797
+  },
+  "bridge_op_count": 23,
+  "bridge_ops": [
+    "ADD",
+    "MATMUL",
+    "RMSNORM",
+    "SOFTMAX"
+  ],
+  "common_e": null,
+  "common_exponent": null,
+  "common_exponent_range": null,
+  "gate": "interpreter_vs_nonfpu_exact",
+  "identifiability": {
+    "analysis_sha256": "99614d19fd7da43c16a3a164a69d9e9fcd5e963b7297a80f588f2fca4a93bdda",
+    "determined": [
+      "MASK",
+      "R1",
+      "R2",
+      "WK",
+      "WO",
+      "WQ",
+      "WV",
+      "X"
+    ],
+    "dropped": [],
+    "free": [],
+    "inputs": [
+      "MASK",
+      "R1",
+      "R2",
+      "WK",
+      "WO",
+      "WQ",
+      "WV",
+      "X"
+    ],
+    "lossy_ops": [],
+    "outputs": [
+      "N2",
+      "RES"
+    ],
+    "rule": "determined = clean path to an output; dropped = only lossy paths; free = no path to any output"
+  },
+  "lane": "T2",
+  "lattice_closed_op_count": 19,
+  "lattice_closed_ops": [
+    "CONCAT",
+    "SLICE",
+    "TRANSPOSE"
+  ],
+  "parity_exact": true,
+  "rounding": "bridge_quantized",
+  "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+  "unclassified_ops": [],
+  "verdict": "pass"
+}

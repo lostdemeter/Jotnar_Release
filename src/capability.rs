@@ -245,6 +245,31 @@ fn t2_binary_build() -> Feeds {
 fn t2_matmul_build() -> Feeds {
     feed_t2(&[("A", &[2, 3], &MM_A), ("B", &[3, 2], &MM_B)])
 }
+const RMS_W: [f64; 3] = [1.0, 0.5, 2.0];
+fn t2_rmsnorm_build() -> Feeds {
+    feed_t2(&[("X", &[2, 3], &A), ("W", &[3], &RMS_W)])
+}
+fn t2_bmm_build() -> Feeds {
+    let mut a = Vec::new();
+    let mut b = Vec::new();
+    for _ in 0..2 {
+        a.extend_from_slice(&MM_A);
+        b.extend_from_slice(&MM_B);
+    }
+    feed_t2(&[("A", &[2, 2, 3], &a), ("B", &[2, 3, 2], &b)])
+}
+const ROT_X: [f64; 8] = [1.0, 0.0, 0.0, 1.0, 0.5, -0.5, 1.0, 2.0];
+fn t2_rotary_build() -> Feeds {
+    let mut f = feed_t2(&[("X", &[2, 4], &ROT_X)]);
+    f.insert(
+        "POS".into(),
+        Value::I64(ArrayD::from_shape_vec(IxDyn(&[2]), vec![0i64, 1]).unwrap()),
+    );
+    f
+}
+fn t2_argmax_build() -> Feeds {
+    feed_t2(&[("X", &[2, 3], &A)])
+}
 fn matmul_build() -> Feeds {
     feed_f(&[("A", &[2, 3], &MM_A), ("B", &[3, 2], &MM_B)])
 }
@@ -277,6 +302,59 @@ fn check_matmul(f: &Feeds) -> Result<(), String> {
         }
     }
     check_one(f, "O", &want, 1e-9)
+}
+
+fn check_rmsnorm(f: &Feeds) -> Result<(), String> {
+    let mut want = Vec::with_capacity(6);
+    for r in 0..2 {
+        let row = &A[r * 3..(r + 1) * 3];
+        let ms: f64 = row.iter().map(|v| v * v).sum::<f64>() / 3.0 + 1e-6;
+        let rs = 1.0 / ms.sqrt();
+        for j in 0..3 {
+            want.push(row[j] * rs * RMS_W[j]);
+        }
+    }
+    check_one(f, "O", &want, 5e-3)
+}
+
+fn check_bmm(f: &Feeds) -> Result<(), String> {
+    let mut want = Vec::with_capacity(8);
+    for _ in 0..2 {
+        for i in 0..2 {
+            for j in 0..2 {
+                let mut s = 0.0;
+                for k in 0..3 {
+                    s += MM_A[i * 3 + k] * MM_B[k * 2 + j];
+                }
+                want.push(s);
+            }
+        }
+    }
+    check_one(f, "O", &want, 1e-5)
+}
+
+fn check_rotary(f: &Feeds) -> Result<(), String> {
+    let base = 10000.0f64;
+    let pos = [0i64, 1];
+    let mut want = Vec::with_capacity(8);
+    for r in 0..2 {
+        for j in 0..2 {
+            let ang = pos[r] as f64 * base.powf(-2.0 * j as f64 / 4.0);
+            let (c, s) = (ang.cos(), ang.sin());
+            let x0 = ROT_X[r * 4 + 2 * j];
+            let x1 = ROT_X[r * 4 + 2 * j + 1];
+            want.push(x0 * c - x1 * s);
+            want.push(x0 * s + x1 * c);
+        }
+    }
+    // Cos/sin are T-encoded (m=0), so the ideal-float comparison is bounded by
+    // one lattice rung (~0.094%) on the table, not by the T2 mantissa.
+    check_one(f, "O", &want, 1e-2)
+}
+
+fn check_argmax(f: &Feeds) -> Result<(), String> {
+    // A = [0.5,-1.25,2.0, -0.75,3.5,0.125]: row maxima at col 2 and col 1.
+    check_i64(f, "O", &[2, 1])
 }
 
 fn check_softmax(f: &Feeds) -> Result<(), String> {
@@ -413,6 +491,10 @@ const L_T2_SUB: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN A\nIN B\nO = SUB(A,
 const L_T2_MUL: &str = "CONFIG t2 24\nIN A\nIN B\nO = MUL(A, B)\n";
 const L_T2_SQUARE: &str = "CONFIG t2 24\nIN A\nO = SQUARE(A)\n";
 const L_T2_MATMUL: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN A\nIN B\nO = MATMUL(A, B)\n";
+const L_T2_RMSNORM: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nCONFIG eps_ln 1e-6\nIN X\nIN W\nO = RMSNORM(X, W)\n";
+const L_T2_BMM: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN A\nIN B\nO = BATCH_MATMUL(A, B)\n";
+const L_T2_ROTARY: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nCONFIG rope_base 10000\nIN X\nIN POS\nO = ROTARY(X, POS)\n";
+const L_T2_ARGMAX: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN X\nO = ARGMAX(X, 1)\n";
 const L_T2_GT: &str = "CONFIG t2 24\nIN X\nIN Y\nO = GT(X, Y)\n";
 const L_T2_SELECT: &str = "CONFIG t2 24\nIN X\nIN Y\nIN MASK\nO = SELECT(MASK, X, Y)\n";
 const L_T2_CONST: &str = "CONFIG t2 24\nIN A\nO = T2CONST(2.5, 2, 3)\n";
@@ -474,6 +556,42 @@ pub static WITNESSES: &[Witness] = &[
         body: Body::Values {
             build: matmul_build,
             check: check_matmul,
+        },
+    },
+    Witness {
+        id: "t2_rmsnorm",
+        listing: L_T2_RMSNORM,
+        outputs: &["O"],
+        body: Body::Values {
+            build: t2_rmsnorm_build,
+            check: check_rmsnorm,
+        },
+    },
+    Witness {
+        id: "t2_bmm",
+        listing: L_T2_BMM,
+        outputs: &["O"],
+        body: Body::Values {
+            build: t2_bmm_build,
+            check: check_bmm,
+        },
+    },
+    Witness {
+        id: "t2_rotary",
+        listing: L_T2_ROTARY,
+        outputs: &["O"],
+        body: Body::Values {
+            build: t2_rotary_build,
+            check: check_rotary,
+        },
+    },
+    Witness {
+        id: "t2_argmax",
+        listing: L_T2_ARGMAX,
+        outputs: &["O"],
+        body: Body::Values {
+            build: t2_argmax_build,
+            check: check_argmax,
         },
     },
     Witness {
@@ -560,6 +678,46 @@ pub static WITNESSES: &[Witness] = &[
         outputs: &["O"],
         body: Body::EmitsParity {
             build: t2_matmul_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_rmsnorm",
+        listing: L_T2_RMSNORM,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_rmsnorm_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_bmm",
+        listing: L_T2_BMM,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_bmm_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_rotary",
+        listing: L_T2_ROTARY,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_rotary_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_argmax",
+        listing: L_T2_ARGMAX,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_argmax_build,
             target: "nonfpu",
             m_bits: 24,
         },
@@ -1233,6 +1391,10 @@ pub fn slice_cells() -> Vec<Cell> {
         ("MUL", "t2_mul", "t2_nonfpu_mul"),
         ("SQUARE", "t2_square", "t2_nonfpu_square"),
         ("MATMUL", "t2_matmul", "t2_nonfpu_matmul"),
+        ("RMSNORM", "t2_rmsnorm", "t2_nonfpu_rmsnorm"),
+        ("BATCH_MATMUL", "t2_bmm", "t2_nonfpu_bmm"),
+        ("ROTARY", "t2_rotary", "t2_nonfpu_rotary"),
+        ("ARGMAX", "t2_argmax", "t2_nonfpu_argmax"),
         ("GT", "t2_gt", "t2_nonfpu_gt"),
         ("SELECT", "t2_select", "t2_nonfpu_select"),
         ("T2CONST", "t2_const", "t2_nonfpu_const"),

@@ -524,7 +524,7 @@ fn build_registry() -> Registry {
         "SELECT",
         3,
         1,
-        sig(&["I:*", "$A", "$A"], &["$A"]),
+        sig(&["I|Bool:*", "$A", "$A"], &["$A"]),
         Some(op_select),
     );
     add(

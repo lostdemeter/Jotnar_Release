@@ -235,6 +235,7 @@ fn input_load(
     idx: usize,
     frepr: &str,
     t2: bool,
+    e_u16: bool,
 ) -> Result<String> {
     match s.kind {
         CKind::F => {
@@ -270,9 +271,15 @@ fn input_load(
                 ]
             };
             for (comp, ct) in comps {
-                out.push_str(&format!(
-                    "  {{ FILE *_fp = fopen(argv[{j}], \"rb\"); if (!_fp) return 1;\n    {name}_{comp} = malloc(({cnt}) * sizeof({ct})); if (fread({name}_{comp}, sizeof({ct}), ({cnt}), _fp) != (size_t)({cnt})) return 2; fclose(_fp); }}\n"
-                ));
+                if *comp == "e" && e_u16 {
+                    out.push_str(&format!(
+                        "  {{ FILE *_fp = fopen(argv[{j}], \"rb\"); if (!_fp) return 1;\n    {name}_e = malloc(({cnt}) * sizeof(int32_t));\n    uint16_t *_t = malloc(({cnt}) * sizeof(uint16_t));\n    if (fread(_t, sizeof(uint16_t), ({cnt}), _fp) != (size_t)({cnt})) return 2; fclose(_fp);\n    for (int64_t _i = 0; _i < ({cnt}); ++_i) {name}_e[_i] = (int32_t)_t[_i];\n    free(_t); }}\n"
+                    ));
+                } else {
+                    out.push_str(&format!(
+                        "  {{ FILE *_fp = fopen(argv[{j}], \"rb\"); if (!_fp) return 1;\n    {name}_{comp} = malloc(({cnt}) * sizeof({ct})); if (fread({name}_{comp}, sizeof({ct}), ({cnt}), _fp) != (size_t)({cnt})) return 2; fclose(_fp); }}\n"
+                    ));
+                }
                 j += 1;
             }
             Ok(out)
@@ -558,8 +565,9 @@ pub fn compile_program(text: &str, opts: &CompileOptions, sample: Feeds) -> Resu
     main.push("int main(int argc, char **argv) {".to_string());
     main.push(format!("  if (argc != {}) return 9;", n_argv + 1));
     let mut idx = 1usize;
+    let e_u16 = bound.config.get("plane_e") == Some("16");
     for n in &in_names {
-        main.push(input_load(n, streams.get(n).unwrap(), idx, frepr, t2)?);
+        main.push(input_load(n, streams.get(n).unwrap(), idx, frepr, t2, e_u16)?);
         idx += plane_count(streams.get(n).unwrap().kind, t2);
     }
     for x in &inter {

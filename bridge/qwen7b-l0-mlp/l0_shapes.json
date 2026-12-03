@@ -1,0 +1,1 @@
+{"streams":{"X":{"kind":"T","shape":[1,3584]},"WUP":{"kind":"T","shape":[3584,18944]},"WGATE":{"kind":"T","shape":[3584,18944]},"WDOWN":{"kind":"T","shape":[18944,3584]}}}

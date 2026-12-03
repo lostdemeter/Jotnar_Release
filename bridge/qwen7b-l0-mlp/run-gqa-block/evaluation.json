@@ -1,0 +1,87 @@
+{
+  "bound_policy": {
+    "K": 2.0,
+    "bridge_ops": 30,
+    "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+    "output_scale_sum": 11.96342987285321,
+    "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+    "rung_rel": 0.0009403086590678011,
+    "structural": 0.011249316701594276
+  },
+  "bridge_op_count": 30,
+  "bridge_ops": [
+    "ADD",
+    "MATMUL",
+    "RMSNORM",
+    "ROTARY",
+    "SILU",
+    "SOFTMAX"
+  ],
+  "common_e": null,
+  "common_exponent": null,
+  "common_exponent_range": null,
+  "gate": "interpreter_vs_nonfpu_exact",
+  "identifiability": {
+    "analysis_sha256": "3d4ed61babc8f16b79f648ac363d303fc096196625a514981baf0db6cc0786fe",
+    "determined": [
+      "LN2",
+      "LNW",
+      "MASK",
+      "NEG",
+      "POS",
+      "WDOWN",
+      "WGATE",
+      "WK",
+      "WO",
+      "WQ",
+      "WUP",
+      "WV",
+      "X"
+    ],
+    "dropped": [],
+    "free": [],
+    "inputs": [
+      "LN2",
+      "LNW",
+      "MASK",
+      "NEG",
+      "POS",
+      "WDOWN",
+      "WGATE",
+      "WK",
+      "WO",
+      "WQ",
+      "WUP",
+      "WV",
+      "X"
+    ],
+    "lossy_ops": [
+      {
+        "line": "/tmp/opencode/runs/t2_gqa_causal_block:65",
+        "op": "ARGMAX",
+        "reason": "lossy op; an input on this path cannot be recovered from the output"
+      }
+    ],
+    "outputs": [
+      "Y",
+      "IDX"
+    ],
+    "rule": "determined = clean path to an output; dropped = only lossy paths; free = no path to any output"
+  },
+  "lane": "T2",
+  "lattice_closed_op_count": 14,
+  "lattice_closed_ops": [
+    "CONCAT",
+    "MUL",
+    "SLICE",
+    "TRANSPOSE"
+  ],
+  "parity_exact": true,
+  "rounding": "bridge_quantized",
+  "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+  "unclassified_ops": [
+    "ARGMAX",
+    "SELECT"
+  ],
+  "verdict": "pass"
+}

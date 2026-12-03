@@ -1,0 +1,54 @@
+{
+  "bound_policy": {
+    "K": 2.0,
+    "bridge_ops": 5,
+    "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+    "output_scale_sum": 50.31395198727418,
+    "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+    "rung_rel": 0.0009403086590678011,
+    "structural": 0.04731064472555551
+  },
+  "bridge_op_count": 5,
+  "bridge_ops": [
+    "ADD",
+    "MATMUL",
+    "SILU"
+  ],
+  "common_e": null,
+  "common_exponent": null,
+  "common_exponent_range": null,
+  "gate": "interpreter_vs_nonfpu_exact",
+  "identifiability": {
+    "analysis_sha256": "a41aba1b82acf59da7dba42cd4a2fb4fe6f9ffe9e0f361690443209e76e20cb3",
+    "determined": [
+      "WDOWN",
+      "WGATE",
+      "WUP",
+      "X"
+    ],
+    "dropped": [],
+    "free": [],
+    "inputs": [
+      "WDOWN",
+      "WGATE",
+      "WUP",
+      "X"
+    ],
+    "lossy_ops": [],
+    "outputs": [
+      "OUT",
+      "Y"
+    ],
+    "rule": "determined = clean path to an output; dropped = only lossy paths; free = no path to any output"
+  },
+  "lane": "T2",
+  "lattice_closed_op_count": 1,
+  "lattice_closed_ops": [
+    "MUL"
+  ],
+  "parity_exact": true,
+  "rounding": "bridge_quantized",
+  "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+  "unclassified_ops": [],
+  "verdict": "pass"
+}

@@ -301,13 +301,34 @@ pub fn feeds_from_json_shapes(v: &Json) -> Result<Feeds> {
         let val = match kind {
             "F64" | "F" => Value::F64(ArrayD::zeros(ndarray::IxDyn(&shape))),
             "F32" => Value::F32(ArrayD::zeros(ndarray::IxDyn(&shape))),
-            "I64" | "I" => Value::I64(ArrayD::zeros(ndarray::IxDyn(&shape))),
+            "I64" | "I" => {
+                let expected: usize = shape.iter().product();
+                let vals: Vec<i64> = match sv.get("data") {
+                    Some(d) => d
+                        .as_array()
+                        .ok_or_else(|| {
+                            Error::runtime(format!("stream '{name}': data must be an array"))
+                        })?
+                        .iter()
+                        .map(|x| num_i64(x, "I64.data"))
+                        .collect::<Result<_>>()?,
+                    None => vec![0; expected],
+                };
+                if vals.len() != expected {
+                    return Err(Error::runtime(format!(
+                        "stream '{name}': I64 data does not match shape {shape:?}"
+                    )));
+                }
+                Value::I64(crate::value::array_from_vec(&shape, vals)?)
+            }
             "U8" => Value::U8(ArrayD::zeros(ndarray::IxDyn(&shape))),
             "Bool" => Value::Bool(ArrayD::from_elem(ndarray::IxDyn(&shape), false)),
             "T" => {
-                return Err(Error::runtime(format!(
-                    "stream '{name}': shape-only T payload is not supported"
-                )))
+                let n: usize = shape.iter().product();
+                Value::Triple(
+                    Triple::from_vecs(&shape, vec![1i8; n], vec![0i32; n], vec![0u8; n])
+                        .map_err(|e| Error::runtime(format!("stream '{name}': {e}")))?,
+                )
             }
             other => {
                 return Err(Error::runtime(format!(
