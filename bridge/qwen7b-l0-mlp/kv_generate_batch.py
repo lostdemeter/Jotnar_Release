@@ -42,6 +42,7 @@ ATTN_TMPFS = "/dev/shm/qwen_attn"
 HEAD_TMPFS = "/dev/shm/qwen_head"
 ATTN_NAMES = ("WQ", "BQ", "WK", "BK", "WV", "BV", "WO", "LN1", "LN2")
 TMPFS_ATTN = False
+BATCH = 4
 for d in (PF_P, ATT_P, MLP_P, H1_P, HB_P, BMM_P):
     os.makedirs(d, exist_ok=True)
 
@@ -213,9 +214,9 @@ def attention_parallel(i, T, pids, states):
 def attention_bmm(i, T, pids, states):
     """One BATCH_MATMUL attention for the whole batch."""
     d = BMM_P
-    base = f"/tmp/opencode/build_attn_bmm_t{T}_b4"
-    exe = os.path.join(base, f"attn_bmm_t{T}_b4")
-    man = json.load(open(os.path.join(base, f"attn_bmm_t{T}_b4.manifest.json")))
+    base = f"/tmp/opencode/build_attn_bmm_t{T}_b{BATCH}"
+    exe = os.path.join(base, f"attn_bmm_t{T}_b{BATCH}")
+    man = json.load(open(os.path.join(base, f"attn_bmm_t{T}_b{BATCH}.manifest.json")))
     B = len(pids)
     enc("X", np.concatenate([states[p]["x"] for p in pids], 0), d)
     for g in range(4):
@@ -301,8 +302,8 @@ def mlp_batch(i, res_list, n2_list):
     else:
         wsrc = os.path.join(CACHE, f"layer{i}")
     dirs = {n: (wsrc if n in WEIGHTS else d) for n in MLPM["inputs"]}
-    run(os.path.join(MLP, "mlp_b4"), MLPM, dirs, d)
-    return dec(d, "OUT", (4, H))
+    run(os.path.join(MLP, f"mlp_b{BATCH}"), MLPM, dirs, d)
+    return dec(d, "OUT", (BATCH, H))
 
 
 def head_first(Xfull):
@@ -335,13 +336,24 @@ def main():
                     help="hold MLP weights in RAM and feed tmpfs")
     ap.add_argument("--tmpfs-attn", action="store_true",
                     help="preload attention/head weights to tmpfs")
+    ap.add_argument("--batch", type=int, default=4)
     a = ap.parse_args()
-    pids = [p for p in a.prompts.split(",") if p]
-    assert len(pids) == 4, "mlp_b4 expects exactly 4 prompts"
+
+    global BATCH, MLP, HB, MLPM, HBM, BIAS_CACHE
+    BATCH = a.batch
+    MLP = f"/tmp/opencode/build_mlp_b{BATCH}"
+    HB = f"/tmp/opencode/build_head_b{BATCH}"
+    MLPM = json.load(open(os.path.join(MLP, f"mlp_b{BATCH}.manifest.json")))
+    HBM = json.load(open(os.path.join(HB, f"head_b{BATCH}.manifest.json")))
+    BIAS_CACHE = f"/tmp/opencode/qwen_cache_b{BATCH}bias"
+
+    prompt_ids = [p for p in a.prompts.split(",") if p]
+    assert len(prompt_ids) == BATCH, f"expected {BATCH} prompts, got {len(prompt_ids)}"
+    slots = [f"s{i}" for i in range(BATCH)]
 
     t_all = time.time()
     states = {}
-    for pid in pids:
+    for slot, pid in zip(slots, prompt_ids):
         cache = os.path.join(PCACHE, f"{pid}.npz")
         if a.load_prefill and os.path.exists(cache):
             Xfull, Kc, Vc, tok0 = load_prefill(pid)
@@ -349,10 +361,10 @@ def main():
             Xfull, Kc, Vc = prefill(pid)
             tok0 = head_first(Xfull)
             save_prefill(pid, Xfull, Kc, Vc, tok0)
-        states[pid] = dict(Xfull=Xfull, x=EMB[tok0].reshape(1, H), Kc=Kc, Vc=Vc,
-                           tokens=[tok0])
+        states[slot] = dict(Xfull=Xfull, x=EMB[tok0].reshape(1, H), Kc=Kc, Vc=Vc,
+                            tokens=[tok0], pid=pid)
     print(f"prefill all: {time.time()-t_all:.1f}s; first tokens "
-          f"{ {p: states[p]['tokens'][0] for p in pids} }", flush=True)
+          f"{ {s: states[s]['tokens'][0] for s in slots} }", flush=True)
 
     if a.tmpfs_attn:
         preload_tmpfs()
@@ -365,13 +377,13 @@ def main():
         for i in range(28):
             ta = time.time()
             if a.bmm_attn:
-                res_list, n2_list = attention_bmm(i, T, pids, states)
+                res_list, n2_list = attention_bmm(i, T, slots, states)
             elif a.parallel_attn:
-                res_list, n2_list = attention_parallel(i, T, pids, states)
+                res_list, n2_list = attention_parallel(i, T, slots, states)
             else:
                 res_list, n2_list = [], []
-                for b, pid in enumerate(pids):
-                    st = states[pid]
+                for slot in slots:
+                    st = states[slot]
                     res, n2 = attention(i, T, st["x"], st["Kc"], st["Vc"])
                     res_list.append(res); n2_list.append(n2)
             ta = time.time() - ta
@@ -380,38 +392,39 @@ def main():
             tm = time.time() - tm
             if a.trace:
                 print(f"    L{i:02d} attn={ta:.2f}s mlp={tm:.2f}s", flush=True)
-            for b, pid in enumerate(pids):
-                states[pid]["x"] = outs[b:b + 1]
+            for b, slot in enumerate(slots):
+                states[slot]["x"] = outs[b:b + 1]
         th = time.time()
-        xb = np.concatenate([states[pid]["x"] for pid in pids], 0)
+        xb = np.concatenate([states[slot]["x"] for slot in slots], 0)
         enc("X", xb, HB_P)
         hsrc = HEAD_TMPFS if TMPFS_ATTN else HEADP
-        run(os.path.join(HB, "head_b4"), HBM,
+        run(os.path.join(HB, f"head_b{BATCH}"), HBM,
             {n: (HB_P if n == "X" else hsrc) for n in HBM["inputs"]}, HB_P)
-        logits = dec(HB_P, "LOGITS", (4, V))
+        logits = dec(HB_P, "LOGITS", (BATCH, V))
         th = time.time() - th
-        for b, pid in enumerate(pids):
+        for b, slot in enumerate(slots):
             tok = int(logits[b].argmax())
-            states[pid]["tokens"].append(tok)
+            states[slot]["tokens"].append(tok)
             # next decode input is the embedding of the token just generated
-            states[pid]["x"] = EMB[tok].reshape(1, H)
+            states[slot]["x"] = EMB[tok].reshape(1, H)
         print(f"step {step+1}: {time.time()-tstep:.1f}s head={th:.1f}s "
-              f"{ {p: states[p]['tokens'][-1] for p in pids} }", flush=True)
+              f"{ {s: states[s]['tokens'][-1] for s in slots} }", flush=True)
 
     res = {}
     all_ok = True
-    for pid in pids:
+    for slot, pid in zip(slots, prompt_ids):
         hf = json.load(open(f"/tmp/opencode/hf_greedy_{pid}.json"))["generated"][S:]
-        got = states[pid]["tokens"]
+        got = states[slot]["tokens"]
         ok = got == hf
         all_ok = all_ok and ok
-        res[pid] = dict(t2=got, hf=hf, match=ok,
-                        first_div=next((i for i, (x, y) in enumerate(zip(got, hf)) if x != y), None))
-        print(f"{pid}: match={ok} first_div={res[pid]['first_div']} "
+        res[slot] = dict(prompt=pid, t2=got, hf=hf, match=ok,
+                         first_div=next((i for i, (x, y) in enumerate(zip(got, hf)) if x != y), None))
+        print(f"{slot}({pid}): match={ok} first_div={res[slot]['first_div']} "
               f"t2={got} hf={hf}", flush=True)
     man = dict(job="batched-attn-mlp", state="done",
-               verdict="pass" if all_ok else "fail", batch=pids,
-               horizon=a.n, prompts=res,
+               verdict="pass" if all_ok else "fail",
+               batch=prompt_ids, slots={s: states[s]["pid"] for s in slots},
+               batch_size=BATCH, horizon=a.n, prompts=res,
                elapsed_s=round(time.time() - t_all, 1))
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     json.dump(man, open(a.out, "w"), indent=1)

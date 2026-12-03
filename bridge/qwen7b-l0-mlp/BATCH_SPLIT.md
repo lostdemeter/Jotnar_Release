@@ -137,13 +137,21 @@ One-time load: 17.6 s (tmpfs) + 70.0 s (MLP RAM). Including both, **570.2 s
 for 32 tokens ≈ 17.8 s/token**. Memory: ~35.6 GB MLP anon + ~9.7 GB tmpfs +
 ~2 GB MLP child; fits 61 GB.
 
+## B=8
+
+Eight slots, p1–p4 duplicated (only four HF references exist). Full gate
+**8/8 slots match**. Step ~77 s; seven steps **539.7 s for 56 decode tokens =
+9.64 s/token**; with the 86.8 s load, **626.5 s for 64 tokens ≈ 9.79 s/token**.
+That is **1.8× better per token than B=4** (17.2 s). Per-layer: MLP ~2.4 s,
+attention ~0.29 s, head ~4.6 s.
+
+The gate uses four unique references over eight slots; a diversity run needs
+four new reference prompts.
+
 ## Next
 
-1. **B=8.** The MLP unpack/compute (~2.0 s/layer) is now the fixed cost; the
-   same cost covers twice the tokens. Needs four more references or duplicate
-   slots for a throughput gate.
-2. **Persistent service.** A C service could avoid the tmpfs copy and the
-   ~1.5 min reload.
+1. **Eight diverse prompts** with HF references; the B=8 mechanics are proven.
+2. **Persistent service** to avoid the tmpfs copy and the ~1.5 min reload.
 3. **Batch the prefill** (439–556 s) and **W2 runtime**.
 
 Gate for every item: every sequence still matches HF token-for-token.
