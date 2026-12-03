@@ -145,13 +145,32 @@ Eight slots, p1–p4 duplicated (only four HF references exist). Full gate
 That is **1.8× better per token than B=4** (17.2 s). Per-layer: MLP ~2.4 s,
 attention ~0.29 s, head ~4.6 s.
 
-The gate uses four unique references over eight slots; a diversity run needs
-four new reference prompts.
+The duplicate-slot gate proved the mechanics; it is not a diversity gate.
+
+## B=8 unique prompts (full-forward reference)
+
+p5–p8 (Norway, Peru, Kenya, Egypt) are new 5-token prompts with HF f32
+references. Full gate **8/8 unique prompts pass**.
+
+The reference protocol matters:
+- p5's third token is a near-tie. HF f32 **full forward** (`use_cache=False`)
+  puts `" of"` (315) at 15.0567 and `" that"` (429) at 14.9442; the exact lane
+  chooses `" of"`.
+- HF `generate` (KV-cache path) chooses `" that"`, so the cached reference
+  differs on p5 only. p1–p4 and p6–p8 agree under both paths.
+- The exact lane is faithful to the **full-sequence forward**, not to the
+  cached `generate` path. Use the full-forward reference (or report both) for
+  the stability gate.
+
+Cost: p5–p8 prefill **603.2 s**, tmpfs 13.5 s + MLP RAM 68.7 s, decode
+**571.8 s** (56 tokens, 10.2 s/token), total **1257.1 s for 64 tokens ≈
+19.6 s/token including the prefill**. The prefill is now the largest single
+cost.
 
 ## Next
 
-1. **Eight diverse prompts** with HF references; the B=8 mechanics are proven.
-2. **Persistent service** to avoid the tmpfs copy and the ~1.5 min reload.
-3. **Batch the prefill** (439–556 s) and **W2 runtime**.
+1. **Batch the prefill** (603 s for four new prompts); the decode is ~572 s.
+2. **Persistent service** to remove the ~82 s load and tmpfs copy.
+3. **W2 runtime** (queue, watchdog, 7B service).
 
-Gate for every item: every sequence still matches HF token-for-token.
+Gate for every item: every sequence matches the HF f32 full-forward reference.
