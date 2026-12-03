@@ -96,10 +96,16 @@ broadcast is not read as a same-shape requirement.
 An additive mask needs headroom. In the T2 path the exponential table is
 integer, and a masked score contributes a nonzero weight until it is more
 than 16 exponent units below the row maximum; from there the weight is
-canonical zero. On tiny.en the logits are byte-stable from a mask of `-16`,
-and `-30` is the tested choice. A small mask chosen by float intuition
-(`-5`, say) is not necessarily zero. A Bool mask op would remove the rule
-by construction; until then, keep the mask far below the row maximum.
+canonical zero. The exact cutoff is a property of the bridge and the graph,
+not a universal exponent: a mask chosen by float intuition (`-5`, say) is
+not necessarily zero. Keep the mask far below the row maximum, or measure
+the graph's cutoff. A Bool mask op would remove the rule by construction.
+
+T2 elementwise loops (MUL, SQUARE, ADD, SUB, DIV, GELU, SILU) are
+parallelised when `CONFIG threads` is greater than one and the element count
+is at least `CONFIG par_min` (default 256). `par_min` gates those loops only;
+softmax uses a fixed 256 threshold and MATMUL chooses its partition from the
+shape.
 
 `ATTN` takes query, key, value, a mask, and four integers: number of heads, number of KV heads, head dimension, and sequence length. The mask is `(per, S)`, where `per = nh / nkv`. It applies the mask by writing a large negative value into the scores, not by branching.
 

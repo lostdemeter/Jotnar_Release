@@ -124,6 +124,9 @@ pub fn allowed(mn: &str) -> bool {
 
 /// OpenMP prefix for element-independent T2 loops. Every element is computed by
 /// its own `nf_t2_*` call, so the partition cannot change the arithmetic.
+/// `CONFIG par_min` (default 256) gates these elementwise loops only; the T2
+/// softmax helper uses its own fixed 256 threshold and MATMUL chooses its
+/// partition from the shape.
 fn omp_prefix(ctx: &Ctx, elems: usize) -> String {
     let threads = ctx.config.get_i64_or("threads", 1);
     let min = ctx.config.get_i64_or("par_min", 256);
