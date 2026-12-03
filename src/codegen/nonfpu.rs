@@ -2222,7 +2222,9 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
 
 /// The non-FPU float trap: comments stripped, then no FPU types/symbols.
 pub fn float_trap(source: &str) -> Result<()> {
-    let block = Regex::new(r"/\*.*?\*/").expect("regex");
+    // `(?s)`: a block comment spans lines, so `.` must match newlines or a
+    // commented-out `float` becomes a false positive.
+    let block = Regex::new(r"(?s)/\*.*?\*/").expect("regex");
     let line = Regex::new(r"//.*").expect("regex");
     let stripped = block.replace_all(source, "");
     let code = line.replace_all(&stripped, "");
@@ -2240,4 +2242,21 @@ pub fn float_trap(source: &str) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod float_trap_tests {
+    use super::*;
+
+    #[test]
+    fn multiline_comments_are_stripped() {
+        let src = "/* a note\n   double precision is not used here\n*/\nint x = 0;";
+        assert!(float_trap(src).is_ok());
+    }
+
+    #[test]
+    fn a_float_outside_a_comment_is_still_trapped() {
+        let src = "/* float is fine here */\nint x = 0;\ndouble y = 1.0;";
+        assert!(float_trap(src).is_err());
+    }
 }
