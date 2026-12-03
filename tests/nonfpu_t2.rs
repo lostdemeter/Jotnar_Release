@@ -871,8 +871,17 @@ IDX = T2IDX(X, CODES)
 OUT = GATHER(TABLE, IDX)
 ";
 
-#[test]
-fn nonfpu_t2_gather_refuses_a_missing_code() {
+const T2_GATHER_MISS_THREADS: &str = "\
+CONFIG t2 24
+CONFIG threads 4
+IN X
+IN CODES
+IN TABLE
+IDX = T2IDX(X, CODES)
+OUT = GATHER(TABLE, IDX)
+";
+
+fn gather_refusal(listing: &str, exe_name: &str) {
     let x = arr(&[2, 3], &[0.5, -1.25, 2.0, -0.75, 3.5, 0.125]);
     let mut codes: Vec<i64> = (0..6).map(|i| pack_code(&x, i)).collect();
     codes.remove(2); // x[2] is absent from the table
@@ -887,7 +896,7 @@ fn nonfpu_t2_gather_refuses_a_missing_code() {
     f.insert("TABLE".into(), Value::Triple(table.clone()));
 
     // The interpreter refuses the negative index from T2IDX's -1 sentinel.
-    let err = jotnar::run_text(T2_GATHER_MISS, &AsmOptions::new("."), &f).unwrap_err();
+    let err = jotnar::run_text(listing, &AsmOptions::new("."), &f).unwrap_err();
     assert!(
         format!("{err:?}").contains("ids out of range"),
         "unexpected interpreter error: {err:?}"
@@ -901,9 +910,9 @@ fn nonfpu_t2_gather_refuses_a_missing_code() {
         asm: AsmOptions::new("."),
         use_fp16: false,
     };
-    let art = compile_program(T2_GATHER_MISS, &opts, f).expect("compile nonfpu gather");
+    let art = compile_program(listing, &opts, f).expect("compile nonfpu gather");
     let dir = tempfile::tempdir().unwrap();
-    let exe = build(&art.source, dir.path(), "nft2gather", Target::NonFpu).expect("build");
+    let exe = build(&art.source, dir.path(), exe_name, Target::NonFpu).expect("build");
 
     let mut argv: Vec<String> = Vec::new();
     argv.extend(write_planes(dir.path(), "X", &x));
@@ -933,6 +942,16 @@ fn nonfpu_t2_gather_refuses_a_missing_code() {
             && !dir.path().join("OUT_z.bin").exists(),
         "a refused GATHER must not write any plane of an output row"
     );
+}
+
+#[test]
+fn nonfpu_t2_gather_refuses_a_missing_code() {
+    gather_refusal(T2_GATHER_MISS, "nft2gather");
+}
+
+#[test]
+fn nonfpu_t2_gather_refuses_a_missing_code_with_threads() {
+    gather_refusal(T2_GATHER_MISS_THREADS, "nft2gather_t");
 }
 
 #[test]
@@ -1044,6 +1063,16 @@ int main(void) {
     st = st * 6364136223846793005ULL + 1442695040888963407ULL;
     int64_t q = (int64_t)st;
     int m0 = (int)((st >> 33) % 200001) - 100000;
+    if (check(q, m0)) return 1;
+  }
+  /* Targeted fast-path sweep: full-width random q almost never satisfies
+     a < 2^39, so exercise the 64-bit branch directly. */
+  uint64_t st2 = 0x9e3779b97f4a7c15ULL;
+  for (long i = 0; i < 2000000; ++i) {
+    st2 = st2 * 6364136223846793005ULL + 1442695040888963407ULL;
+    int64_t mag = (int64_t)((st2 >> 1) % (1ULL << 39));
+    int64_t q = (st2 & 1) ? mag : -mag;
+    int m0 = (int)((st2 >> 40) % 200001) - 100000;
     if (check(q, m0)) return 1;
   }
   int64_t qs[] = {0, 1, -1, 2, -2, (int64_t)((1ULL << 39) - 1),
