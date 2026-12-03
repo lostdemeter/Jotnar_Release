@@ -101,14 +101,34 @@ Attention is no longer the bottleneck. The 35.6 GB MLP weight set (87.4% of the
 layer weights) is not staying resident in page cache; the later layers re-read
 it from disk. That is the ~1.9 s/layer gap between the warm L00 and the rest.
 
+## RAM-resident MLP (`--ram-mlp`)
+
+The 28 layers' packed MLP planes (35.6 GB) are loaded into process memory and
+one layer (1.27 GB) at a time is streamed into a single
+`/dev/shm/qwen_mlp/current` directory for the existing MLP binary.
+
+- Full gate: **4/4 pass**.
+- Decode: **879.1 s → 544.4 s**; per token **31.4 s → 19.4 s** (excluding the
+  one-time load).
+- With the load (113.6 s): **658.0 s for 32 tokens ≈ 20.6 s/token**.
+- Per-layer MLP: **3.5 s → 1.9 s**.
+- Memory: ~37 GB Python + ~2 GB MLP child + 1.27 GB tmpfs; fits 61 GB.
+- Cost: the 35.6 GB resident set evicts the attention/head page cache, so
+  attention goes 0.24 → 0.55 s and the head 3.8 → ~4 s (occasionally ~10 s).
+  The net is still a 1.6× decode win.
+
+The first attempt OOM-killed Python: it created a new tmpfs directory per
+layer, so `/dev/shm` accumulated 20 GB on top of 37 GB anon. One overwritten
+`current` directory fixes it.
+
 ## Next
 
-1. **Keep the MLP weights resident.** A persistent MLP service (or a pinned
-   page cache) removes the ~1.9 s/layer I/O and should take a step from ~108 s
-   toward ~60 s.
-2. **B=8.** The same 35.6 GB is read per step; eight tokens instead of four
-   halves the per-token I/O. Needs four more HF references.
-3. **Batch the prefill** (439–556 s here).
-4. **W2 runtime**: dependency-sealed job queue, watchdog, and the 7B service.
+1. **Feed the head/attention from RAM too** (or keep their page cache) to
+   recover the ~0.3 s/layer attention and ~5 s head penalty.
+2. **B=8.** The MLP unpack/compute (~1.9 s/layer) is now the fixed cost; the
+   same cost covers twice the tokens. Needs four more HF references.
+3. **Persistent service.** A C service could avoid the tmpfs copy and the
+   ~2 min reload, but the Python RAM feed already captures most of the I/O win.
+4. **Batch the prefill** (439–556 s) and **W2 runtime**.
 
 Gate for every item: every sequence still matches HF token-for-token.

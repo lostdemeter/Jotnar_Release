@@ -34,6 +34,9 @@ MLP_P = os.path.join(KV, "mlp")
 H1_P = os.path.join(KV, "head1")
 HB_P = os.path.join(KV, "headb")
 BMM_P = os.path.join(KV, "bmm")
+RAM_DIR = "/dev/shm/qwen_mlp"
+RAM_MLP = None
+MLP_NAMES = ("WGATE", "WUP", "WDOWN")
 for d in (PF_P, ATT_P, MLP_P, H1_P, HB_P, BMM_P):
     os.makedirs(d, exist_ok=True)
 
@@ -231,14 +234,39 @@ def attention_bmm(i, T, pids, states):
     return res_list, n2_list
 
 
+def load_mlp_ram():
+    """Read the 28 layers' packed MLP weights into process memory."""
+    global RAM_MLP
+    RAM_MLP = {}
+    t0 = time.time()
+    for i in range(28):
+        row = {}
+        for name in MLP_NAMES:
+            row[name] = {p: open(os.path.join(CACHE, f"layer{i}", f"{name}.{p}.bin"), "rb").read()
+                         for p in ("s", "e", "m", "z")}
+        RAM_MLP[i] = row
+        if i % 4 == 3:
+            print(f"  ram-mlp {i+1}/28 ({time.time()-t0:.1f}s)", flush=True)
+    print(f"ram-mlp loaded in {time.time()-t0:.1f}s", flush=True)
+
+
 def mlp_batch(i, res_list, n2_list):
     d = MLP_P
     for name, lst in (("N2", n2_list), ("RES", res_list)):
         for p in ("s", "e", "m", "z"):
             np.concatenate([x[p] for x in lst], 0).tofile(
                 os.path.join(d, f"{name}.{p}.bin"))
-    dirs = {n: (os.path.join(CACHE, f"layer{i}") if n in WEIGHTS else d)
-            for n in MLPM["inputs"]}
+    if RAM_MLP is not None:
+        wd = os.path.join(RAM_DIR, "current")
+        os.makedirs(wd, exist_ok=True)
+        for name in MLP_NAMES:
+            for p in ("s", "e", "m", "z"):
+                with open(os.path.join(wd, f"{name}.{p}.bin"), "wb") as f:
+                    f.write(RAM_MLP[i][name][p])
+        wsrc = wd
+    else:
+        wsrc = os.path.join(CACHE, f"layer{i}")
+    dirs = {n: (wsrc if n in WEIGHTS else d) for n in MLPM["inputs"]}
     run(os.path.join(MLP, "mlp_b4"), MLPM, dirs, d)
     return dec(d, "OUT", (4, H))
 
@@ -269,6 +297,8 @@ def main():
     ap.add_argument("--bmm-attn", action="store_true",
                     help="use the single BATCH_MATMUL attention for the batch")
     ap.add_argument("--trace", action="store_true", help="per-layer timing")
+    ap.add_argument("--ram-mlp", action="store_true",
+                    help="hold MLP weights in RAM and feed tmpfs")
     a = ap.parse_args()
     pids = [p for p in a.prompts.split(",") if p]
     assert len(pids) == 4, "mlp_b4 expects exactly 4 prompts"
@@ -287,6 +317,9 @@ def main():
                            tokens=[tok0])
     print(f"prefill all: {time.time()-t_all:.1f}s; first tokens "
           f"{ {p: states[p]['tokens'][0] for p in pids} }", flush=True)
+
+    if a.ram_mlp:
+        load_mlp_ram()
 
     for step in range(a.n - 1):
         T = S + step
