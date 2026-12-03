@@ -431,8 +431,9 @@ fn build_registry() -> Registry {
         "LAYERNORM",
         3,
         1,
-        // W and B are not the activation's layout: they broadcast over the
-        // leading axes ([C] against [T,C]). Keep them a separate variable.
+        // `$V` is the weight/bias vector variable: it broadcasts over the
+        // leading axes ([C] against [T,C]). The rename from `$W` is metadata;
+        // the runtime already accepted this broadcast.
         sig(&["$X", "$V", "$V"], &["$X"]),
         Some(op_layernorm),
     );
