@@ -42,7 +42,12 @@ resident across tokens.
 | 28-layer chain, p1 | `final_sha=e8fd42b6a45a`, `pre_norm_rel=1.762e-03` (unchanged) |
 | layer-0 raw vs packed | same `sha256=891012317599f17df6f1a67696a1c754c94dd49b7ad0e3cb799c8dd1788a9831` |
 | p1, 8 greedy tokens | **8/8 match HF**, ` Paris. It is the most populous city` |
+| p2, 8 greedy tokens | **8/8 match HF**, ` ________.\nTokyo\nOsaka` |
+| p3, 8 greedy tokens | **8/8 match HF**, ` Rome. It is also the largest city` |
+| p4, 8 greedy tokens | **8/8 match HF**, ` cold. The opposite of fast is slow` |
 | old binary on packed cache | rc=2 (rejects it, as expected) |
+
+**The packed cache is exact on the full four-prompt stability set (4/4).**
 
 The layer-0 check also showed the new loader is *more* robust than the old one:
 it reads an int32 `X.e` correctly, where the old binary assumed u16.
@@ -53,7 +58,12 @@ it reads an int32 `X.e` correctly, where the old binary assumed u16.
 |---|---:|---:|---:|
 | int32 (handoff) | ~70–77 s | ~62 s | ~504–524 s |
 | u16 (handoff) | — | 64–94 s | — |
-| **packed (this run)** | **~113–120 s** | **~108–168 s** (median ~117 s) | **~0.9–1.1 ks** |
+| **packed (measured)** | **84–150 s** | **70–168 s** (median ~117 s) | **630–1067 s** |
+
+Per-prompt totals: p1 ~937 s, p2 ~1067 s, p3 ~886 s, p4 ~630 s. p4 is the best
+case and nearly reaches the int32 range; p2 is the worst. The spread is
+consistent with fixed per-layer load/unpack plus machine noise, not with
+weight I/O (the cache is 42 GB and resident).
 
 Per-layer decode trace: ~3.5–4.0 s/layer; prefill is ~2.1 s/layer for 5 tokens.
 The packed cache loses on single-token latency because the per-layer cost is
@@ -71,7 +81,15 @@ u16→int32 widening.
   load/unpack is paid once for N sequences. The prefill trace (~0.42 s/token/
   layer at S=5 vs ~3.6 s at S=1) shows the lever is real.
 
-## Next: batched decode (W1 item 2)
+## Next: batched decode (W1 item 2) — implemented
+
+**Done:** `BATCH_SPLIT.md`. Attention per sequence + MLP batched at B=4 is
+bit-exact on one layer and passes the full 4/4 prompt gate. Whole-batch time
+1495.8 s vs ~3520 s for four single-sequence runs (~2.35× end-to-end, ~3× on
+decode only). The remaining levers are batched attention, a batched head, and
+B=8.
+
+The original design notes follow.
 
 Two viable layouts:
 
