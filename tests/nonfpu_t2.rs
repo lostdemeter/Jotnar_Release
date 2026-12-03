@@ -1314,19 +1314,56 @@ fn bridge_f_clamp_is_explicit_in_t2() {
 }
 
 #[test]
-fn concat_axis_zero_is_refused_by_emission() {
-    // The verifier refusal must also stop the C/NonFpu emitter; axis 0 must
-    // never reach the axis-1 row-append path.
-    let listing = "CONFIG t2 24\nIN A AS T:[2,3]\nIN B AS T:[2,3]\nC = CONCAT(A, B, 0)\n";
+fn concat_axis_zero_matches_interpreter() {
+    // Axis 0 with differing rows: the T2 reference and the C/NonFpu emitter
+    // must agree on the [3,3] result, including the mantissa plane.
+    let listing = "CONFIG t2 24\nIN A AS T:[2,3]\nIN B AS T:[1,3]\nC = CONCAT(A, B, 0)\n";
     let mut f = Feeds::new();
-    f.insert("A".into(), Value::Triple(arr(&[2, 3], &[0.5; 6])));
-    f.insert("B".into(), Value::Triple(arr(&[2, 3], &[0.25; 6])));
+    f.insert(
+        "A".into(),
+        Value::Triple(arr(&[2, 3], &[0.5, -1.25, 2.0, -0.75, 3.5, 0.125])),
+    );
+    f.insert("B".into(), Value::Triple(arr(&[1, 3], &[0.25, 0.75, -1.5])));
+    let expected = jotnar::run_text(listing, &AsmOptions::new("."), &f).expect("interpreter");
     let opts = CompileOptions {
         target: Target::NonFpu,
         outputs: vec!["C".into()],
         asm: AsmOptions::new("."),
         use_fp16: false,
     };
-    let err = compile_program(listing, &opts, f).expect_err("axis 0 must refuse at emission");
-    assert!(err.to_string().contains("axis 0"), "{err}");
+    let art = compile_program(listing, &opts, f.clone()).expect("compile axis 0");
+    let dir = tempfile::tempdir().unwrap();
+    let exe = build(&art.source, dir.path(), "nft2c0", Target::NonFpu).expect("build");
+    let mut argv: Vec<String> = Vec::new();
+    for name in ["A", "B"] {
+        let t = match f.get(name).unwrap() {
+            Value::Triple(t) => t,
+            _ => unreachable!(),
+        };
+        argv.extend(write_planes(dir.path(), name, t));
+    }
+    for comp in ["s", "e", "m", "z"] {
+        argv.push(
+            dir.path()
+                .join(format!("C_{comp}.bin"))
+                .to_string_lossy()
+                .into_owned(),
+        );
+    }
+    assert!(Command::new(&exe).args(&argv).status().unwrap().success());
+    let got = read_planes(dir.path(), "C", &[3, 3]);
+    let want = match expected.get("C").unwrap() {
+        Value::Triple(t) => t,
+        _ => unreachable!(),
+    };
+    assert_eq!(&got.s, &want.s, "sign");
+    assert_eq!(&got.e, &want.e, "exponent");
+    assert_eq!(
+        got.m.as_ref().expect("T2 output must keep the mantissa"),
+        want.m
+            .as_ref()
+            .expect("T2 reference must keep the mantissa"),
+        "mantissa"
+    );
+    assert_eq!(&got.z, &want.z, "zero");
 }

@@ -2092,59 +2092,94 @@ for (int64_t w_i = 0; w_i < {o}_N; ++w_i) {
         }
         "CONCAT" => {
             let (a, b, o) = (args[0].as_str(), args[1].as_str(), outs[0].as_str());
-            // This pattern is a row-append (axis 1). Axis 0 has no C/NonFpu
-            // realization yet; refuse it here as well as in check_layouts so
-            // compile_program cannot bypass the verifier and emit axis 1.
             let axis = int_lit(&args[2], "CONCAT axis")?;
-            if axis != 1 {
-                return Err(Error::unimplemented(
-                    "C CONCAT axis 0 is not supported; use axis 1",
-                ));
+            let ash = ctx.s(a)?.shape.clone();
+            let bsh = ctx.s(b)?.shape.clone();
+            if ash.len() != 2 || bsh.len() != 2 {
+                return Err(Error::unimplemented("C CONCAT needs 2-D inputs"));
             }
-            let da = ctx.s(a)?.shape[1]
+            let ar =
+                ash[0].ok_or_else(|| Error::unimplemented("C backend CONCAT needs baked rows"))?;
+            let da = ash[1]
                 .ok_or_else(|| Error::unimplemented("C backend CONCAT needs baked widths"))?;
-            let db = ctx.s(b)?.shape[1]
+            let br =
+                bsh[0].ok_or_else(|| Error::unimplemented("C backend CONCAT needs baked rows"))?;
+            let db = bsh[1]
                 .ok_or_else(|| Error::unimplemented("C backend CONCAT needs baked widths"))?;
+            match axis {
+                0 if da == db => {}
+                1 if ar == br => {}
+                0 => return Err(Error::asm("C CONCAT axis 0 needs equal widths")),
+                1 => return Err(Error::asm("C CONCAT axis 1 needs equal rows")),
+                _ => return Err(Error::unimplemented("C CONCAT supports axis 0/1")),
+            }
             let threads = ctx.config.get_i64_or("threads", 1);
-            let omp = if threads > 1 {
+            let omp = if threads > 1 && axis == 1 {
                 format!("#pragma omp parallel for schedule(static) num_threads({threads}) if ({o}_N >= 2 * {threads})\n")
             } else {
                 String::new()
             };
             match ctx.s(a)?.kind {
                 CKind::T => {
-                    let mut body = format!("/* {o} = CONCAT({a},{b},1) triples, exact */\n");
+                    let mut body = format!("/* {o} = CONCAT({a},{b},{axis}) triples, exact */\n");
                     let comps: &[&str] = if ctx.t2_m.is_some() {
                         &["s", "e", "m", "z"]
                     } else {
                         &["s", "e", "z"]
                     };
                     for comp in comps {
-                        body.push_str(&format!(
-                            "{}for (int64_t n_i = 0; n_i < {o}_N; ++n_i) {{\n  memcpy(&{o}_{comp}[n_i * {}], &{a}_{comp}[n_i * {da}], {da} * sizeof({o}_{comp}[0]));\n  memcpy(&{o}_{comp}[n_i * {} + {da}], &{b}_{comp}[n_i * {db}], {db} * sizeof({o}_{comp}[0]));\n}}\n",
-                            omp, da + db, da + db
-                        ));
+                        if axis == 1 {
+                            body.push_str(&format!(
+                                "{}for (int64_t n_i = 0; n_i < {o}_N; ++n_i) {{\n  memcpy(&{o}_{comp}[n_i * {}], &{a}_{comp}[n_i * {da}], {da} * sizeof({o}_{comp}[0]));\n  memcpy(&{o}_{comp}[n_i * {} + {da}], &{b}_{comp}[n_i * {db}], {db} * sizeof({o}_{comp}[0]));\n}}\n",
+                                omp, da + db, da + db
+                            ));
+                        } else {
+                            body.push_str(&format!(
+                                "memcpy(&{o}_{comp}[0], &{a}_{comp}[0], {} * sizeof({o}_{comp}[0]));\nmemcpy(&{o}_{comp}[{}], &{b}_{comp}[0], {} * sizeof({o}_{comp}[0]));\n",
+                                ar * da, ar * da, br * db
+                            ));
+                        }
                     }
                     Ok((body, None))
                 }
-                CKind::F => Ok((
-                    fill(
-                        r#"/* {o} = CONCAT({a},{b},1) */
+                CKind::F => {
+                    if axis == 1 {
+                        Ok((
+                            fill(
+                                r#"/* {o} = CONCAT({a},{b},1) */
 for (int64_t n_i = 0; n_i < {o}_N; ++n_i) {
   memcpy(&{o}[n_i * {dab}], &{a}[n_i * {da}], {da} * sizeof(double));
   memcpy(&{o}[n_i * {dab} + {da}], &{b}[n_i * {db}], {db} * sizeof(double));
 }"#,
-                        &[
-                            ("o", o.into()),
-                            ("a", a.into()),
-                            ("b", b.into()),
-                            ("da", da.to_string()),
-                            ("db", db.to_string()),
-                            ("dab", (da + db).to_string()),
-                        ],
-                    ),
-                    None,
-                )),
+                                &[
+                                    ("o", o.into()),
+                                    ("a", a.into()),
+                                    ("b", b.into()),
+                                    ("da", da.to_string()),
+                                    ("db", db.to_string()),
+                                    ("dab", (da + db).to_string()),
+                                ],
+                            ),
+                            None,
+                        ))
+                    } else {
+                        Ok((
+                            fill(
+                                r#"/* {o} = CONCAT({a},{b},0) */
+memcpy(&{o}[0], &{a}[0], {an} * sizeof(double));
+memcpy(&{o}[{an}], &{b}[0], {bn} * sizeof(double));"#,
+                                &[
+                                    ("o", o.into()),
+                                    ("a", a.into()),
+                                    ("b", b.into()),
+                                    ("an", (ar * da).to_string()),
+                                    ("bn", (br * db).to_string()),
+                                ],
+                            ),
+                            None,
+                        ))
+                    }
+                }
                 CKind::I => Err(Error::unimplemented("C backend CONCAT-I not ported")),
             }
         }
