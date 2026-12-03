@@ -15,7 +15,7 @@ import argparse
 import json
 from pathlib import Path
 
-REPO = Path("/home/balrog/Documents/OpenCode/jotnar_staging")
+REPO = Path(__file__).resolve().parents[2]
 DEMOS = REPO / "demos/qwen2-7b"
 H, NH, NKV, DH, INTER, KVD = 3584, 28, 4, 128, 18944, 512
 

@@ -19,7 +19,7 @@ SNAP = os.path.expanduser(
     "~/.cache/huggingface/hub/models--Qwen--Qwen2-7B-Instruct/snapshots/"
     "f2826a00ceef68f0f2b946d945ecc0477ce4450c"
 )
-REPO = "/home/balrog/Documents/OpenCode/jotnar_staging"
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _ap = argparse.ArgumentParser()
 _ap.add_argument("--dtype", default="fp16", choices=["bf16", "fp16"])
 _ap.add_argument("--out", default="/tmp/opencode/shape_atlas_fp16")

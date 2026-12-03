@@ -5,7 +5,7 @@ from pathlib import Path
 
 S_IN, T_CACHE = 1, (int(sys.argv[1]) if len(sys.argv)>1 else 4)
 H, NH, NKV, DH, INTER, KVD = 3584, 28, 4, 128, 18944, 512
-OUT = Path(f"/home/balrog/Documents/OpenCode/jotnar_staging/demos/qwen2-7b/kv-decode-t{T_CACHE}.asm")
+OUT = Path(__file__).resolve().parents[2] / "demos/qwen2-7b" / f"kv-decode-t{T_CACHE}.asm"
 
 lines = ["CONFIG t2 30", "CONFIG bridge_f 30", "CONFIG threads 32", "CONFIG plane_e 16",
          "CONFIG eps_ln 1e-6", "CONFIG rope_base 1000000"]

@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-OUT = Path("/home/balrog/Documents/OpenCode/jotnar_staging/demos/model-block/sentence-t2.asm")
+OUT = Path(__file__).resolve().parents[2] / "demos/model-block/sentence-t2.asm"
 SH = Path("/tmp/opencode/sentence-shapes.json")
 D, N, H, DH, INTER, V = 64, 16, 4, 16, 128, 256
 

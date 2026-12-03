@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 S, H, NH, NKV, DH, INTER = 5, 3584, 28, 4, 128, 18944
-OUT = Path("/home/balrog/Documents/OpenCode/jotnar_staging/demos/qwen2-7b/layer0-t2.asm")
+OUT = Path(__file__).resolve().parents[2] / "demos/qwen2-7b/layer0-t2.asm"
 SH = Path("/tmp/opencode/qwen_layer0/shapes.json")
 OUT.parent.mkdir(parents=True, exist_ok=True)
 

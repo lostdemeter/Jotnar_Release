@@ -10,7 +10,7 @@ import json, sys
 from pathlib import Path
 import numpy as np
 
-ROOT = Path("/home/balrog/Documents/OpenCode/jotnar_staging")
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts")); sys.path.insert(0, "/tmp/opencode")
 import model_common as mc
 from mcp_probe import MCP

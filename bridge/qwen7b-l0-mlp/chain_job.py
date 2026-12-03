@@ -17,7 +17,7 @@ DIR = _a.data_dir
 BASE = "/tmp/opencode/build_qwen_l0"; PL = os.path.join(BASE, "planes")
 OUT = _a.outdir
 CACHE = "/tmp/opencode/qwen_cache"; STATIC = os.path.join(CACHE, "static")
-LISTING = "/home/balrog/Documents/OpenCode/jotnar_staging/demos/qwen2-7b/layer0-t2.asm"
+LISTING = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../demos/qwen2-7b/layer0-t2.asm")
 os.makedirs(OUT, exist_ok=True); os.makedirs(PL, exist_ok=True)
 PHI = (1 + 5 ** 0.5) / 2; BIAS = 32768; K = 512; MB = 30; NLVL = 65536
 S, H, INTER, KVD, DH = 5, 3584, 18944, 512, 128
