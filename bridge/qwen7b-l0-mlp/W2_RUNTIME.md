@@ -40,9 +40,37 @@ QUEUE FAIL: service closed during bad
 Queue manifest `verdict=fail`, status `failed`, no next job runs. The watchdog
 and the EOF path both stop the queue; it does not hang.
 
+## HTTP endpoint (`qwen_http.py`)
+
+A long-lived `ThreadingHTTPServer` spawns the worker once and serves:
+
+```
+GET  /health
+GET  /v1/models
+GET  /v1/jotnar/state
+POST /v1/chat/completions      (synchronous, OpenAI-shaped)
+POST /v1/jotnar/jobs           (async; returns a job id)
+GET  /v1/jotnar/jobs/<id>
+```
+
+The port is bound **before** the worker is spawned, so a bind conflict does not
+leak a 35 GB worker. `/health` is 503 while the worker loads and 200 when ready.
+Unknown prompts are refused with 400; the exact lane supports the prepared
+p1–p8 five-token prompts.
+
+Test on `:8899`:
+
+| request | result |
+|---|---|
+| `/health` | ready after ~95 s |
+| `/v1/models` | `qwen2-7b-instruct-t2-exact` |
+| chat p1, n=2 | `" Paris."`, tokens `[12095,13]`, verdict pass |
+| async job p1, n=2 | queued → done, `" Paris."`, verdict pass |
+
+The service stays up across requests: the load and the prefill cache are reused.
+
 ## Next
 
-1. Socket/HTTP endpoint over the JSON-line protocol (`/health`,
-   `/v1/jotnar/state`, OpenAI-compatible `/v1/chat/completions`).
-2. Longer horizons and a real job queue; an n=8 cached job is ~537 s decode.
-3. Optionally run the watchdog as a separate process to cover main-loop hangs.
+1. Variable-length prompts, or a real queue driving the async endpoint.
+2. Longer horizons; an n=8 cached job is ~537 s decode.
+3. Optionally run the watchdog as a separate process for main-loop liveness.
