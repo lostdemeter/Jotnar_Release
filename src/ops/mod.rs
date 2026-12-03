@@ -431,7 +431,9 @@ fn build_registry() -> Registry {
         "LAYERNORM",
         3,
         1,
-        sig(&["$X", "$W", "$W"], &["$X"]),
+        // W and B are not the activation's layout: they broadcast over the
+        // leading axes ([C] against [T,C]). Keep them a separate variable.
+        sig(&["$X", "$V", "$V"], &["$X"]),
         Some(op_layernorm),
     );
     add("SILU", 1, 1, sig(&["$A"], &["$A"]), Some(op_silu));

@@ -64,12 +64,17 @@ The listing is a graph: `t00` and `t01` feed `c00`; `t10` and `t11` feed `c10`; 
 | Mnemonic | Signature | Behavior |
 |---|---|---|
 | `RMSNORM` | `$X, $W -> $X` | RMSNorm over the last axis. |
-| `LAYERNORM` | `$X, $W, $W -> $X` | LayerNorm over the last axis; 2D input. |
+| `LAYERNORM` | `$X, $V, $V -> $X` | LayerNorm over the last axis; 2D input. `$V` broadcasts over the leading axes. |
 | `SILU` | `$A -> $A` | `x * sigmoid(x)`. |
 | `GELU` | `$A -> $A` | GELU through frozen LUTs. |
 | `SIGMOID` | `$A -> $A` | Logistic sigmoid. |
 | `SWIGLU` | `$A, F:SCALAR -> $A` | `silu(gate) * up`; the input is `2*inter` wide. |
 | `SCAN` | `$X, $X, $X -> $X` | Recurrence step `h*abar + bx`. |
+
+The weight and bias of `LAYERNORM` are not the activation's layout: a
+`[C]` weight against a `[T,C]` activation is the normal case, and the
+last axis is the one that is normalized. The signature says `$V` so the
+broadcast is not read as a same-shape requirement.
 
 `RMSNORM` and `LAYERNORM` take their epsilon from `CONFIG` (`eps_rms`, `eps_ln`) or from explicit count values (`eps_rms_c`, `eps_ln_c`). The default is 4514 counts at the coverage scale. That is a deliberate, frozen calibration, not a magic float.
 

@@ -48,7 +48,7 @@ SOFTMAX	1	1	$A -> $A	linalg	Softmax over the last axis at BIAS scale.
 SOFTMAX_WIDE	1	1	$A -> $A	linalg	Softmax with the wide fixed-point range.
 TSHIFT	1	1	$A -> $A	linalg	Subtract the per-row maximum (softmax stabilization).
 RMSNORM	2	1	$X, $W -> $X	linalg	RMSNorm over the last axis with a weight vector.
-LAYERNORM	3	1	$X, $W, $W -> $X	linalg	LayerNorm over the last axis (2D input).
+LAYERNORM	3	1	$X, $V, $V -> $X	linalg	LayerNorm over the last axis (2D input); weight/bias broadcast over the leading axes.
 SILU	1	1	$A -> $A	linalg	SiLU activation: x * sigmoid(x).
 GELU	1	1	$A -> $A	linalg	GELU activation through frozen LUTs.
 RELU	1	1	$A -> $A	linalg	Rectified linear unit: max(x, 0).

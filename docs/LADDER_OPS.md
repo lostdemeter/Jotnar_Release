@@ -113,7 +113,7 @@ the scale. This is a model/contract parameter, not a hidden constant.
 | op | signature | behavior | lowering |
 | --- | --- | --- | --- |
 | `RMSNORM` | `$X, $W -> $X` | RMSNorm over the last axis | both |
-| `LAYERNORM` | `$X, $W, $W -> $X` | LayerNorm over the last axis | C |
+| `LAYERNORM` | `$X, $V, $V -> $X` | LayerNorm over the last axis; `$V` broadcasts over leading axes | C |
 | `SILU` | `$A -> $A` | `x * sigmoid(x)` | both |
 | `SIGMOID` | `$A -> $A` | logistic sigmoid | not lowered |
 | `GELU` | `$A -> $A` | GELU through frozen LUTs | not lowered |
