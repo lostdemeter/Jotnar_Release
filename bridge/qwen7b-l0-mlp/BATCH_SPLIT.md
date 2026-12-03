@@ -121,14 +121,29 @@ The first attempt OOM-killed Python: it created a new tmpfs directory per
 layer, so `/dev/shm` accumulated 20 GB on top of 37 GB anon. One overwritten
 `current` directory fixes it.
 
+## Attention/head tmpfs (`--tmpfs-attn`)
+
+Preloading the attention weights (5.2 GB) and the head (3.4 GB) into `/dev/shm`
+recovers the eviction penalty. Full gate **4/4 pass**.
+
+| | RAM-MLP only | + tmpfs attention/head |
+|---|---:|---:|
+| attention / layer | 0.55 s | **0.21–0.27 s** |
+| head / step | 3.8–10 s | **3.9 s** |
+| decode | 544.4 s | **482.6 s** |
+| per token | 19.4 s | **17.2 s** |
+
+One-time load: 17.6 s (tmpfs) + 70.0 s (MLP RAM). Including both, **570.2 s
+for 32 tokens ≈ 17.8 s/token**. Memory: ~35.6 GB MLP anon + ~9.7 GB tmpfs +
+~2 GB MLP child; fits 61 GB.
+
 ## Next
 
-1. **Feed the head/attention from RAM too** (or keep their page cache) to
-   recover the ~0.3 s/layer attention and ~5 s head penalty.
-2. **B=8.** The MLP unpack/compute (~1.9 s/layer) is now the fixed cost; the
-   same cost covers twice the tokens. Needs four more HF references.
-3. **Persistent service.** A C service could avoid the tmpfs copy and the
-   ~2 min reload, but the Python RAM feed already captures most of the I/O win.
-4. **Batch the prefill** (439–556 s) and **W2 runtime**.
+1. **B=8.** The MLP unpack/compute (~2.0 s/layer) is now the fixed cost; the
+   same cost covers twice the tokens. Needs four more references or duplicate
+   slots for a throughput gate.
+2. **Persistent service.** A C service could avoid the tmpfs copy and the
+   ~1.5 min reload.
+3. **Batch the prefill** (439–556 s) and **W2 runtime**.
 
 Gate for every item: every sequence still matches HF token-for-token.

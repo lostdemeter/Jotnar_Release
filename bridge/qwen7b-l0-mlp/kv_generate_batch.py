@@ -8,6 +8,7 @@ sequence. Every sequence is gated independently against its HF reference.
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import time
 
@@ -37,6 +38,10 @@ BMM_P = os.path.join(KV, "bmm")
 RAM_DIR = "/dev/shm/qwen_mlp"
 RAM_MLP = None
 MLP_NAMES = ("WGATE", "WUP", "WDOWN")
+ATTN_TMPFS = "/dev/shm/qwen_attn"
+HEAD_TMPFS = "/dev/shm/qwen_head"
+ATTN_NAMES = ("WQ", "BQ", "WK", "BK", "WV", "BV", "WO", "LN1", "LN2")
+TMPFS_ATTN = False
 for d in (PF_P, ATT_P, MLP_P, H1_P, HB_P, BMM_P):
     os.makedirs(d, exist_ok=True)
 
@@ -180,7 +185,10 @@ def attention_parallel(i, T, pids, states):
             enc(f"KC{g}", st["Kc"][(i, g)], d)
             enc(f"VC{g}", st["Vc"][(i, g)], d)
         np.array([T], dtype=np.int64).tofile(os.path.join(d, "POS.bin"))
-        dirs = {n: (os.path.join(CACHE, f"layer{i}") if n in WEIGHTS else d)
+        wsrc = (os.path.join(ATTN_TMPFS, f"layer{i}") if TMPFS_ATTN
+                else os.path.join(CACHE, f"layer{i}"))
+        dirs = {n: (os.path.join(BIAS_CACHE, f"layer{i}") if n in BIASES
+                    else (wsrc if n in WEIGHTS else d))
                 for n in man["inputs"]}
         procs.append(subprocess.Popen(argv_for(exe, man, dirs, d),
                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE))
@@ -214,8 +222,10 @@ def attention_bmm(i, T, pids, states):
         enc(f"KC{g}", np.concatenate([states[p]["Kc"][(i, g)] for p in pids], 0), d)
         enc(f"VC{g}", np.concatenate([states[p]["Vc"][(i, g)] for p in pids], 0), d)
     np.full(B, T, dtype=np.int64).tofile(os.path.join(d, "POS.bin"))
+    wsrc = (os.path.join(ATTN_TMPFS, f"layer{i}") if TMPFS_ATTN
+            else os.path.join(CACHE, f"layer{i}"))
     dirs = {n: (os.path.join(BIAS_CACHE, f"layer{i}") if n in BIASES
-                else (os.path.join(CACHE, f"layer{i}") if n in WEIGHTS else d))
+                else (wsrc if n in WEIGHTS else d))
             for n in man["inputs"]}
     run(exe, man, dirs, d)
     dtypes = {"s": np.int8, "e": np.int32, "m": np.int32, "z": np.uint8}
@@ -232,6 +242,30 @@ def attention_bmm(i, T, pids, states):
     res_list = [{p: res[p][b * H:(b + 1) * H] for p in res} for b in range(B)]
     n2_list = [{p: n2[p][b * H:(b + 1) * H] for p in n2} for b in range(B)]
     return res_list, n2_list
+
+
+def preload_tmpfs():
+    """Copy attention and head weights to tmpfs so the resident MLP does not
+    evict them from page cache."""
+    global TMPFS_ATTN
+    t0 = time.time()
+    os.makedirs(ATTN_TMPFS, exist_ok=True)
+    os.makedirs(HEAD_TMPFS, exist_ok=True)
+    for i in range(28):
+        dst = os.path.join(ATTN_TMPFS, f"layer{i}")
+        os.makedirs(dst, exist_ok=True)
+        for n in ATTN_NAMES:
+            for p in ("s", "e", "m", "z"):
+                shutil.copyfile(os.path.join(CACHE, f"layer{i}", f"{n}.{p}.bin"),
+                                os.path.join(dst, f"{n}.{p}.bin"))
+        if i % 4 == 3:
+            print(f"  tmpfs-attn {i+1}/28 ({time.time()-t0:.1f}s)", flush=True)
+    for n in ("R", "HEAD"):
+        for p in ("s", "e", "m", "z"):
+            shutil.copyfile(os.path.join(HEADP, f"{n}.{p}.bin"),
+                            os.path.join(HEAD_TMPFS, f"{n}.{p}.bin"))
+    TMPFS_ATTN = True
+    print(f"tmpfs weights ready in {time.time()-t0:.1f}s", flush=True)
 
 
 def load_mlp_ram():
@@ -299,6 +333,8 @@ def main():
     ap.add_argument("--trace", action="store_true", help="per-layer timing")
     ap.add_argument("--ram-mlp", action="store_true",
                     help="hold MLP weights in RAM and feed tmpfs")
+    ap.add_argument("--tmpfs-attn", action="store_true",
+                    help="preload attention/head weights to tmpfs")
     a = ap.parse_args()
     pids = [p for p in a.prompts.split(",") if p]
     assert len(pids) == 4, "mlp_b4 expects exactly 4 prompts"
@@ -318,6 +354,8 @@ def main():
     print(f"prefill all: {time.time()-t_all:.1f}s; first tokens "
           f"{ {p: states[p]['tokens'][0] for p in pids} }", flush=True)
 
+    if a.tmpfs_attn:
+        preload_tmpfs()
     if a.ram_mlp:
         load_mlp_ram()
 
@@ -347,8 +385,9 @@ def main():
         th = time.time()
         xb = np.concatenate([states[pid]["x"] for pid in pids], 0)
         enc("X", xb, HB_P)
+        hsrc = HEAD_TMPFS if TMPFS_ATTN else HEADP
         run(os.path.join(HB, "head_b4"), HBM,
-            {n: (HB_P if n == "X" else HEADP) for n in HBM["inputs"]}, HB_P)
+            {n: (HB_P if n == "X" else hsrc) for n in HBM["inputs"]}, HB_P)
         logits = dec(HB_P, "LOGITS", (4, V))
         th = time.time() - th
         for b, pid in enumerate(pids):
