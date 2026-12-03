@@ -79,6 +79,7 @@ _ap.add_argument("--prompt", default="p1")
 _ap.add_argument("--n", type=int, default=8)
 _ap.add_argument("--hf", default="/tmp/opencode/hf_greedy_p1.json")
 _ap.add_argument("--out", default="/tmp/opencode/kv_horizon.json")
+_ap.add_argument("--trace", action="store_true", help="print per-layer timings")
 _a = _ap.parse_args()
 PID, N_NEW = _a.prompt, _a.n
 
@@ -112,6 +113,7 @@ for step in range(N_NEW - 1):
     dcm = json.load(open(f"{dec}/kv_dec{T}.manifest.json"))
     X = EMB[tokens[-1]].reshape(1, H)
     for i in range(28):
+        tlay = time.time()
         enc("X", X, DC_P)
         for g in range(4):
             enc(f"KC{g}", Kc[(i, g)], DC_P); enc(f"VC{g}", Vc[(i, g)], DC_P)
@@ -122,6 +124,8 @@ for step in range(N_NEW - 1):
         for g in range(4):
             Kc[(i, g)] = rd(DC_P, f"KC{g}N", (128, T + 1))
             Vc[(i, g)] = rd(DC_P, f"VC{g}N", (128, T + 1))
+        if _a.trace:
+            print(f"    L{i:02d} {time.time()-tlay:.2f}s", flush=True)
     enc("X", X, H1P)
     run(os.path.join(H1, "head_s1"), H1M, {n: (H1P if n == "X" else HEADP) for n in H1M["inputs"]}, H1P)
     tokens.append(int(rd(H1P, "LOGITS", (1, 152064))[0].argmax()))

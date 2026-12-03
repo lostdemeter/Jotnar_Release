@@ -907,6 +907,22 @@ pub fn prologue(ctx: &Ctx) -> Result<String> {
     let mut l = String::from(
         "#define _GNU_SOURCE\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <sys/mman.h>\n#include <sys/stat.h>\n#include <unistd.h>\n\n",
     );
+    // Byte -> 8 values tables for expanding bit-packed s/z planes. The
+    // per-element shift loop is the decode bottleneck; an 8-byte memcpy from
+    // these tables is ~an order of magnitude cheaper.
+    l.push_str(
+        "static int8_t NF_S_TAB[256][8];\n\
+         static uint8_t NF_Z_TAB[256][8];\n\
+         static void nf_init_tabs(void) {\n\
+           for (int b = 0; b < 256; ++b) {\n\
+             for (int k = 0; k < 8; ++k) {\n\
+               int bit = (b >> k) & 1;\n\
+               NF_S_TAB[b][k] = bit ? 1 : -1;\n\
+               NF_Z_TAB[b][k] = (uint8_t)bit;\n\
+             }\n\
+           }\n\
+         }\n\n",
+    );
     let mns = &ctx.mns;
     let has = |x: &str| mns.iter().any(|m| m == x);
     if has("F2I") {
