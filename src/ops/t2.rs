@@ -456,7 +456,14 @@ fn run(name: &str, args: &[Arg], config: &Config) -> Result<Vec<Value>> {
             one(phi_core::t2::reshape3(triple(args, 0, name)?, d0, d1, d2)?)
         }
         "TRANSPOSE" => one(transpose(triple(args, 0, name)?)?),
-        "CONCAT" => one(concat(triple(args, 0, name)?, triple(args, 1, name)?)?),
+        "CONCAT" => {
+            let axis = arg_i64(args, 2, name, "axis")?;
+            one(concat(
+                triple(args, 0, name)?,
+                triple(args, 1, name)?,
+                axis,
+            )?)
+        }
         // GATHER selects whole rows. The general reference copies all four
         // planes when the table carries a mantissa, so delegate rather than
         // dropping `m` here.
@@ -500,38 +507,78 @@ fn transpose(t: &Triple) -> Result<Triple> {
     Triple::from_vecs_opt(&[c, r], s, e, z, Some(mv))
 }
 
-fn concat(a: &Triple, b: &Triple) -> Result<Triple> {
+fn concat(a: &Triple, b: &Triple, axis: i64) -> Result<Triple> {
     let ash = a.shape();
     let bsh = b.shape();
-    if ash.len() != 2 || bsh.len() != 2 || ash[0] != bsh[0] {
-        return Err(Error::runtime("T2 CONCAT needs 2-D same-row inputs"));
+    if ash.len() != 2 || bsh.len() != 2 {
+        return Err(Error::runtime("T2 CONCAT needs 2-D inputs"));
     }
-    let (rows, da, db) = (ash[0], ash[1], bsh[1]);
-    let am = a.m.as_ref().expect("t2");
-    let bm = b.m.as_ref().expect("t2");
-    let mut s = vec![1i8; rows * (da + db)];
-    let mut e = vec![0i32; rows * (da + db)];
-    let mut m = vec![0i32; rows * (da + db)];
-    let mut z = vec![0u8; rows * (da + db)];
-    for i in 0..rows {
-        for j in 0..da {
-            let src = i * da + j;
-            let dst = i * (da + db) + j;
-            s[dst] = a.s.as_slice().unwrap()[src];
-            e[dst] = a.e.as_slice().unwrap()[src];
-            m[dst] = am.as_slice().unwrap()[src];
-            z[dst] = a.z.as_slice().unwrap()[src];
+    let (ar, ac) = (ash[0], ash[1]);
+    let (br, bc) = (bsh[0], bsh[1]);
+    let (rows, cols) = match axis {
+        1 if ar == br => (ar, ac + bc),
+        0 if ac == bc => (ar + br, ac),
+        _ => {
+            return Err(Error::runtime(
+                "T2 CONCAT needs same rows on axis 1 or same width on axis 0",
+            ))
         }
-        for j in 0..db {
-            let src = i * db + j;
-            let dst = i * (da + db) + da + j;
-            s[dst] = b.s.as_slice().unwrap()[src];
-            e[dst] = b.e.as_slice().unwrap()[src];
-            m[dst] = bm.as_slice().unwrap()[src];
-            z[dst] = b.z.as_slice().unwrap()[src];
+    };
+    let n = rows * cols;
+    let mut s = vec![1i8; n];
+    let mut e = vec![0i32; n];
+    let mut m = vec![0i32; n];
+    let mut z = vec![0u8; n];
+    {
+        let (as_, ae_, am_, az_) = (
+            a.s.as_slice().unwrap(),
+            a.e.as_slice().unwrap(),
+            a.m.as_ref().expect("t2").as_slice().unwrap(),
+            a.z.as_slice().unwrap(),
+        );
+        let (bs_, be_, bm_, bz_) = (
+            b.s.as_slice().unwrap(),
+            b.e.as_slice().unwrap(),
+            b.m.as_ref().expect("t2").as_slice().unwrap(),
+            b.z.as_slice().unwrap(),
+        );
+        match axis {
+            1 => {
+                for i in 0..ar {
+                    for j in 0..ac {
+                        let src = i * ac + j;
+                        let dst = i * cols + j;
+                        s[dst] = as_[src];
+                        e[dst] = ae_[src];
+                        m[dst] = am_[src];
+                        z[dst] = az_[src];
+                    }
+                    for j in 0..bc {
+                        let src = i * bc + j;
+                        let dst = i * cols + ac + j;
+                        s[dst] = bs_[src];
+                        e[dst] = be_[src];
+                        m[dst] = bm_[src];
+                        z[dst] = bz_[src];
+                    }
+                }
+            }
+            0 => {
+                let an = ar * ac;
+                let bn = br * bc;
+                s[..an].copy_from_slice(&as_[..an]);
+                e[..an].copy_from_slice(&ae_[..an]);
+                m[..an].copy_from_slice(&am_[..an]);
+                z[..an].copy_from_slice(&az_[..an]);
+                s[an..an + bn].copy_from_slice(&bs_[..bn]);
+                e[an..an + bn].copy_from_slice(&be_[..bn]);
+                m[an..an + bn].copy_from_slice(&bm_[..bn]);
+                z[an..an + bn].copy_from_slice(&bz_[..bn]);
+            }
+            _ => unreachable!(),
         }
     }
-    Triple::from_vecs_opt(&[rows, da + db], s, e, z, Some(m))
+    Triple::from_vecs_opt(&[rows, cols], s, e, z, Some(m))
 }
 
 #[cfg(test)]
