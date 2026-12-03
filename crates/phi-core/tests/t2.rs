@@ -194,6 +194,10 @@ fn config_widths_are_typed_errors() {
     assert!(t2::check_widths(None, Some(63)).is_err());
     let (_, f) = t2::check_widths(Some(24), Some(18)).unwrap();
     assert_eq!(f, 24);
+    // Above the clamp the effective width follows bridge_f: 40 must not be
+    // reported as inert for T2.
+    let (_, f) = t2::check_widths(Some(24), Some(40)).unwrap();
+    assert_eq!(f, 40);
     let (_, f) = t2::check_widths(Some(30), Some(30)).unwrap();
     assert_eq!(f, 30);
     let (_, f) = t2::check_widths(None, None).unwrap();

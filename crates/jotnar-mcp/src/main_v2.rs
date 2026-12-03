@@ -60,8 +60,9 @@ listing.\n\
 Numeric model: T is a phi-ladder triple (s,e,z); T2 adds a binary mantissa \
 (s,e,m,z). Neither is IEEE float. The exponent is a rung on a log-phi grid \
 (K=512, BIAS=32768). The scale (m_acc/m_cov) is part of the contract, and \
-bridge_f is not a precision knob. Before a numeric listing, call \
-`numeric_model` and declare representation, m_bits, exactness, and op support.\n\
+bridge_f is not a precision knob; its effective width is max(bridge_f, M, 24), \
+inert at or below the clamp and changing T2 above it. Before a numeric listing, \
+call `numeric_model` and declare representation, m_bits, exactness, and op support.\n\
 \n\
 Recall mnemonics with `ops` and `explain`; never invent one. Work skeleton-first: \
 declare streams and layouts, `check` that it assembles, `verify` that layouts \
@@ -580,16 +581,6 @@ fn t_help(_args: &Json) -> Result<Json, String> {
 // tools
 // ---------------------------------------------------------------------------
 
-const T2_NOT_YET: &[&str] = &[
-    "BATCH_MATMUL",
-    "ROTARY",
-    "ARGMAX",
-    "RMSNORM",
-    "T2I",
-    "GT",
-    "TSHIFT",
-];
-
 fn t2_supported(name: &str) -> bool {
     capabilities::T2_INTERPRETER.contains(&name)
 }
@@ -660,7 +651,7 @@ fn t_explain(args: &Json) -> Result<Json, String> {
     let t2 = t2_supported(&name);
     let t2_note = if t2 {
         "T2 interpreter reference present; check target=nonfpu for the emitter subset"
-    } else if T2_NOT_YET.contains(&name.as_str()) {
+    } else if capabilities::T2_NOT_YET.contains(&name.as_str()) {
         "no T2 lowering yet; restructure the math or use an agreement claim"
     } else {
         "not in the T2 supported list; verify before use"
@@ -763,53 +754,7 @@ fn t_explain(args: &Json) -> Result<Json, String> {
 }
 
 fn t_numeric_model(_args: &Json) -> Result<Json, String> {
-    Ok(json!({
-        "ladder": {
-            "value": "s * phi^((e - BIAS)/K)",
-            "phi": 1.618033988749895,
-            "K": 512,
-            "BIAS": 32768,
-            "planes": ["s: i8 sign", "e: i32 exponent", "z: u8 zero flag"]
-        },
-        "t2": {
-            "value": "s * phi^((e - BIAS)/K) * (1 + m / 2^M)",
-            "planes": ["s: i8", "e: i32", "m: i32", "z: u8"],
-            "m_bits_default": 24,
-            "config": "CONFIG t2 M",
-            "runtime": "integer-only; encode/decode at the boundary with t2_encode/t2_decode"
-        },
-        "spoof_identity": "IEEE-754 and the phi-ladder share sign XOR, biased exponent add, and mantissa multiply; a phi-spoofed value is a valid float whose multiplication computes phi-multiplication.",
-        "scale_contract": "CONFIG m_acc/m_cov set max = phi^((m - BIAS)/K); values above saturate. The scale is part of the contract.",
-        "bridge_f": "CONFIG bridge_f is the fixed-point bridge, not a precision knob. The fraction lives in m (T2).",
-        "preflight": [
-            "state representation (T/T2/F/I)",
-            "state m_bits for T2",
-            "state exactness (exact/agreement)",
-            "check t2_supported for every op"
-        ],
-        "t2_supported": capabilities::T2_INTERPRETER,
-        "t2_nonfpu_supported": capabilities::T2_NONFPU,
-        "t2_not_yet": T2_NOT_YET,
-        "refusals": T2_NOT_YET.iter().map(|op| json!({
-            "op": op,
-            "reason": "no T2 lowering; a refusal is a result, not a silent approximation"
-        })).collect::<Vec<_>>(),
-        "common_e": {
-            "preserves": capabilities::COMMON_E_PRESERVING,
-            "does_not_preserve": capabilities::COMMON_E_NONPRESERVING,
-            "rule": "a common_e stream must not pass through an op that re-canonicalizes e; unknown ops are refused",
-            "min_significant_steps": 16,
-            "min_significant_steps_policy": "MCP caller floor; the language does not enforce a floor",
-            "range": "[0,2); m in [-2^M, 2^M-1]",
-            "off_grid": "round to the nearest step at encode_at; at or below delta/2 returns canonical zero; non-finite and out-of-range refuse"
-        },
-        "rules": [
-            "T2 is exact on its four integer planes; float is an agreement class",
-            "do not treat T2 as IEEE float",
-            "do not widen bridge_f and call it a fix",
-            "if an op refuses, treat it as unsupported and report it"
-        ]
-    }))
+    Ok(capabilities::numeric_model_card())
 }
 
 fn t_check(args: &Json) -> Result<Json, String> {
@@ -1592,7 +1537,7 @@ fn tool_defs() -> Json {
         },
         {
             "name": "numeric_model",
-            "description": "Return the numeric model card: the phi-ladder, T2 planes, spoof identity, scale contract, bridge_f caveat, preflight checklist, and T2-supported ops. Call before any T2 or precision task.",
+            "description": "Return the numeric model card: the phi-ladder, T2 planes, spoof identity, scale contract, bridge_f clamp caveat, preflight checklist, and T2-supported ops. Call before any T2 or precision task.",
             "inputSchema": {
                 "type": "object",
                 "properties": {},

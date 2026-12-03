@@ -1277,3 +1277,38 @@ fn shape_only_t2_payload_compiles() {
     let art = compile_program(listing, &opts, payload).expect("compile from shapes");
     assert!(art.source.contains("nf_t2_add"), "T2 emitter did not run");
 }
+
+fn triple_ref<'a>(feeds: &'a Feeds, name: &str) -> &'a Triple {
+    match feeds.get(name).unwrap() {
+        Value::Triple(t) => t,
+        other => panic!("expected Triple for {name}, got {other:?}"),
+    }
+}
+
+fn same_planes(a: &Triple, b: &Triple) -> bool {
+    a.s == b.s && a.e == b.e && a.m == b.m && a.z == b.z
+}
+
+#[test]
+fn bridge_f_clamp_is_explicit_in_t2() {
+    // The effective bridge is max(bridge_f, M, 24). At or below the clamp the
+    // knob is inert; above it the fixed bridge changes and T2 results change.
+    let listing =
+        "CONFIG t2 24\nCONFIG bridge_f 24\nIN A AS T:[2]\nIN B AS T:[2]\nOUT = ADD(A, B)\n";
+    let mut f = Feeds::new();
+    f.insert("A".into(), Value::Triple(arr(&[2], &[0.5, 1.0])));
+    f.insert("B".into(), Value::Triple(arr(&[2], &[0.25, 0.5])));
+    let narrow = listing.replace("CONFIG bridge_f 24", "CONFIG bridge_f 18");
+    let high = listing.replace("CONFIG bridge_f 24", "CONFIG bridge_f 40");
+    let wide = jotnar::run_text(listing, &AsmOptions::new("."), &f).expect("wide");
+    let narrow = jotnar::run_text(&narrow, &AsmOptions::new("."), &f).expect("narrow");
+    let high = jotnar::run_text(&high, &AsmOptions::new("."), &f).expect("high");
+    assert!(
+        same_planes(triple_ref(&wide, "OUT"), triple_ref(&narrow, "OUT")),
+        "bridge_f 18 vs 24 must be inert (both clamp to 24)"
+    );
+    assert!(
+        !same_planes(triple_ref(&wide, "OUT"), triple_ref(&high, "OUT")),
+        "bridge_f 40 must change the T2 result"
+    );
+}

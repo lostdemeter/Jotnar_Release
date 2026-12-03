@@ -51,6 +51,72 @@ pub const T2_INTERPRETER: &[&str] = &[
 /// which already carries the mantissa plane when `CONFIG t2` is set.
 pub const T2_NONFPU: &[&str] = T2_INTERPRETER;
 
+/// Ops the T2 reference does not lower yet.
+pub const T2_NOT_YET: &[&str] = &[
+    "BATCH_MATMUL",
+    "ROTARY",
+    "ARGMAX",
+    "RMSNORM",
+    "T2I",
+    "TSHIFT",
+];
+
+/// The numeric model card returned by `numeric_model`.
+///
+/// `bridge_f` is called out as inert for T2: the fraction lives in `m`, and
+/// changing `bridge_f` alone produces a byte-identical T2 result in this
+/// build. That distinction matters because it reads like a precision knob.
+pub fn numeric_model_card() -> Json {
+    json!({
+        "ladder": {
+            "value": "s * phi^((e - BIAS)/K)",
+            "phi": 1.618033988749895,
+            "K": 512,
+            "BIAS": 32768,
+            "planes": ["s: i8 sign", "e: i32 exponent", "z: u8 zero flag"]
+        },
+        "t2": {
+            "value": "s * phi^((e - BIAS)/K) * (1 + m / 2^M)",
+            "planes": ["s: i8", "e: i32", "m: i32", "z: u8"],
+            "m_bits_default": 24,
+            "config": "CONFIG t2 M",
+            "runtime": "integer-only; encode/decode at the boundary with t2_encode/t2_decode"
+        },
+        "spoof_identity": "IEEE-754 and the phi-ladder share sign XOR, biased exponent add, and mantissa multiply; a phi-spoofed value is a valid float whose multiplication computes phi-multiplication.",
+        "scale_contract": "CONFIG m_acc/m_cov set max = phi^((m - BIAS)/K); values above saturate. The scale is part of the contract.",
+        "bridge_f": "CONFIG bridge_f sets the fixed-point bridge width. The effective width is max(bridge_f, M, 24); at or below that clamp it is inert for T2, and above it widening changes the fixed bridge and can change T2 results.",
+        "preflight": [
+            "state representation (T/T2/F/I)",
+            "state m_bits for T2",
+            "state exactness (exact/agreement)",
+            "check t2_supported for every op"
+        ],
+        "t2_supported": T2_INTERPRETER,
+        "t2_nonfpu_supported": T2_NONFPU,
+        "t2_not_yet": T2_NOT_YET,
+        "refusals": T2_NOT_YET.iter().map(|op| json!({
+            "op": op,
+            "reason": "no T2 lowering; a refusal is a result, not a silent approximation"
+        })).collect::<Vec<_>>(),
+        "common_e": {
+            "preserves": COMMON_E_PRESERVING,
+            "does_not_preserve": COMMON_E_NONPRESERVING,
+            "rule": "a common_e stream must not pass through an op that re-canonicalizes e; unknown ops are refused",
+            "min_significant_steps": 16,
+            "min_significant_steps_policy": "MCP caller floor; the language does not enforce a floor",
+            "range": "[0,2); m in [-2^M, 2^M-1]",
+            "off_grid": "round to the nearest step at encode_at; at or below delta/2 returns canonical zero; non-finite and out-of-range refuse"
+        },
+        "rules": [
+            "T2 is exact on its four integer planes; float is an agreement class",
+            "do not treat T2 as IEEE float",
+            "bridge_f is inert for T2 in this build; widening it changes no T2 result",
+            "do not widen bridge_f and call it a fix",
+            "if an op refuses, treat it as unsupported and report it"
+        ]
+    })
+}
+
 /// Ops the Vulkan backend lowers with four-plane T2 support. The GPU path is
 /// integer-only here: MUL/SQUARE are the ladder identity, ADD/SUB use the
 /// baked bridge tables, and MATMUL is the tiled four-plane dot product.
@@ -908,6 +974,24 @@ fn t2_drift_errors(cells: &[jotnar::capability::Cell]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn numeric_model_card_states_the_bridge_f_clamp() {
+        let card = numeric_model_card();
+        let text = card["bridge_f"].as_str().expect("bridge_f string");
+        assert!(text.contains("max(bridge_f, M, 24)"), "{text}");
+        assert!(text.contains("clamp"), "{text}");
+        assert_eq!(card["t2_not_yet"], json!(T2_NOT_YET));
+    }
+
+    #[test]
+    fn t2_not_yet_is_disjoint_from_supported() {
+        assert!(!T2_NOT_YET.contains(&"GT"), "{T2_NOT_YET:?}");
+        assert!(
+            T2_NOT_YET.iter().all(|op| !T2_INTERPRETER.contains(op)),
+            "{T2_NOT_YET:?}"
+        );
+    }
 
     #[test]
     fn capability_matrix_matches_core() {
