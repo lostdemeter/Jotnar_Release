@@ -19,9 +19,9 @@ fn x_feeds() -> Feeds {
     f
 }
 
-fn opts(outputs: Vec<String>) -> CompileOptions {
+fn opts(target: Target, outputs: Vec<String>) -> CompileOptions {
     CompileOptions {
-        target: Target::NonFpu,
+        target,
         outputs,
         asm: AsmOptions::new("."),
         use_fp16: false,
@@ -31,7 +31,7 @@ fn opts(outputs: Vec<String>) -> CompileOptions {
 #[test]
 fn emit_refuses_an_instruction_output_that_rebinds_an_input() {
     let text = "IN X AS I:[2]\nY = IADD(X, X)\nX = IADD(Y, Y)\n";
-    let err = compile_program(text, &opts(vec!["X".into()]), x_feeds())
+    let err = compile_program(text, &opts(Target::NonFpu, vec!["X".into()]), x_feeds())
         .expect_err("rebinding a declared input must be refused");
     let msg = err.to_string();
     assert!(msg.contains("io-shadow"), "{msg}");
@@ -41,5 +41,18 @@ fn emit_refuses_an_instruction_output_that_rebinds_an_input() {
 #[test]
 fn emit_still_accepts_a_distinct_output_name() {
     let text = "IN X AS I:[2]\nY = IADD(X, X)\nZ = IADD(Y, Y)\n";
-    compile_program(text, &opts(vec!["Z".into()]), x_feeds()).expect("distinct output");
+    compile_program(text, &opts(Target::NonFpu, vec!["Z".into()]), x_feeds())
+        .expect("distinct output");
+}
+
+#[test]
+fn emit_refuses_io_shadow_on_c_too() {
+    // The refusal lives in the C/NonFpu tail of compile_program; CUDA/HIP/
+    // Rust/Vulkan return earlier. Exercise the other C-family target.
+    let text = "IN X AS I:[2]\nY = IADD(X, X)\nX = IADD(Y, Y)\n";
+    let err = compile_program(text, &opts(Target::C, vec!["X".into()]), x_feeds())
+        .expect_err("C rebinding a declared input must be refused");
+    let msg = err.to_string();
+    assert!(msg.contains("io-shadow"), "{msg}");
+    assert!(msg.contains('X'), "{msg}");
 }
