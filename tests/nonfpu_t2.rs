@@ -934,3 +934,138 @@ fn nonfpu_t2_gather_refuses_a_missing_code() {
         "a refused GATHER must not write any plane of an output row"
     );
 }
+
+#[test]
+fn codec_fast_paths_match_the_128_bit_reference() {
+    // `nf_from_fixed` now uses one lzcnt and `nf_t2_from_fixed` takes a
+    // 64-bit divide when the numerator fits. Both must agree with the
+    // original branchy / 128-bit bodies for every input. The differential
+    // harness is appended to a real emitted T2 runtime, so it exercises the
+    // generated functions and the real tables, not a Rust reimplementation.
+    let listing = "CONFIG t2 24\nIN A AS T:[1,1]\nOUT = ADD(A, A)\n";
+    let mut f = Feeds::new();
+    f.insert("A".into(), Value::Triple(arr(&[1, 1], &[0.5])));
+    let opts = CompileOptions {
+        target: Target::NonFpu,
+        outputs: vec!["OUT".into()],
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let art = compile_program(listing, &opts, f).expect("compile T2 runtime");
+    assert!(art.source.contains("static void nf_t2_from_fixed"));
+    assert!(art.source.contains("static void nf_from_fixed"));
+    let src = art.source.replacen("int main(", "int artifact_main(", 1);
+    assert_ne!(src, art.source, "emitted main not found");
+
+    let harness = r#"
+#include <stdio.h>
+
+static void nf_from_fixed_ref(int64_t q, int m, int8_t *s, int32_t *e, uint8_t *z) {
+  *z = (q == 0);
+  *s = (q > 0) ? 1 : -1;
+  uint64_t a = (q >= 0) ? (uint64_t)q : (uint64_t)(-(q + 1)) + 1u;
+  int bl = 0; uint64_t x = a;
+  if (x >> 32) { bl += 32; x >>= 32; }
+  if (x >> 16) { bl += 16; x >>= 16; }
+  if (x >> 8) { bl += 8; x >>= 8; }
+  if (x >> 4) { bl += 4; x >>= 4; }
+  if (x >> 2) { bl += 2; x >>= 2; }
+  if (x >> 1) { bl += 1; }
+  bl += (a != 0);
+  int shift = bl - 15;
+  uint64_t mant = (shift >= 0) ? ((shift > 0) ? (a >> shift) : a)
+                               : (a << (-shift));
+  int t = shift + 14 - NF_FIXED_F;
+  int idx = t + 64;
+  if (idx < 0) idx = 0;
+  if (idx > 192) idx = 192;
+  int64_t fi = (int64_t)mant - 16384;
+  if (fi < 0) fi = 0;
+  if (fi > 16383) fi = 16383;
+  int64_t ev = (int64_t)m + NF_COARSE[idx] + NF_FINE[fi];
+  if (ev < 0) ev = 0;
+  if (ev > 65535) ev = 65535;
+  *e = (int32_t)ev;
+}
+
+static void nf_t2_from_fixed_ref(int64_t q, int m0, int8_t *s, int32_t *e,
+                                 int32_t *m, uint8_t *z) {
+  if (q == 0) { *z = 1; *s = 1; *e = 32768; *m = 0; return; }
+  *z = 0; *s = (q > 0) ? 1 : -1;
+  uint64_t a = (q >= 0) ? (uint64_t)q : (uint64_t)(-(q + 1)) + 1u;
+  int bl = 0; uint64_t x = a;
+  if (x >> 32) { bl += 32; x >>= 32; }
+  if (x >> 16) { bl += 16; x >>= 16; }
+  if (x >> 8) { bl += 8; x >>= 8; }
+  if (x >> 4) { bl += 4; x >>= 4; }
+  if (x >> 2) { bl += 2; x >>= 2; }
+  if (x >> 1) { bl += 1; }
+  bl += (a != 0);
+  int shift = bl - 15;
+  uint64_t mant = (shift >= 0) ? ((shift > 0) ? (a >> shift) : a) : (a << (-shift));
+  int t = shift + 14 - NF_FIXED_F;
+  int idx = t + 64; if (idx < 0) idx = 0; if (idx > 192) idx = 192;
+  int64_t fi = (int64_t)mant - 16384; if (fi < 0) fi = 0; if (fi > 16383) fi = 16383;
+  int64_t ev = (int64_t)m0 + NF_COARSE[idx] + NF_FINE[fi];
+  if (ev < 0) ev = 0; if (ev > 65535) ev = 65535;
+  *e = (int32_t)ev;
+  int64_t base = nf_t2_base((int)((int64_t)m0 - ev));
+  if (base == 0) { *m = 0; return; }
+  __int128 num = ((__int128)a) << NF_T2_M;
+  __int128 ratio = (num + base / 2) / base;
+  __int128 mm = ratio - NF_T2_SCALE;
+  if (mm < -NF_T2_HALF) mm = -NF_T2_HALF;
+  if (mm > NF_T2_HALF - 1) mm = NF_T2_HALF - 1;
+  *m = (int32_t)mm;
+}
+
+static int check(int64_t q, int m0) {
+  int8_t s1, s2; int32_t e1, e2, m1, m2; uint8_t z1, z2;
+  nf_from_fixed(q, m0, &s1, &e1, &z1);
+  nf_from_fixed_ref(q, m0, &s2, &e2, &z2);
+  if (s1 != s2 || e1 != e2 || z1 != z2) {
+    printf("nf_from_fixed mismatch q=%lld m0=%d: (%d,%d,%d) vs (%d,%d,%d)\n",
+           (long long)q, m0, s1, e1, z1, s2, e2, z2);
+    return 1;
+  }
+  nf_t2_from_fixed(q, m0, &s1, &e1, &m1, &z1);
+  nf_t2_from_fixed_ref(q, m0, &s2, &e2, &m2, &z2);
+  if (s1 != s2 || e1 != e2 || m1 != m2 || z1 != z2) {
+    printf("nf_t2_from_fixed mismatch q=%lld m0=%d: (%d,%d,%d,%d) vs (%d,%d,%d,%d)\n",
+           (long long)q, m0, s1, e1, m1, z1, s2, e2, m2, z2);
+    return 1;
+  }
+  return 0;
+}
+
+int main(void) {
+  uint64_t st = 0x243f6a8885a308d3ULL;
+  for (long i = 0; i < 20000000; ++i) {
+    st = st * 6364136223846793005ULL + 1442695040888963407ULL;
+    int64_t q = (int64_t)st;
+    int m0 = (int)((st >> 33) % 200001) - 100000;
+    if (check(q, m0)) return 1;
+  }
+  int64_t qs[] = {0, 1, -1, 2, -2, (int64_t)((1ULL << 39) - 1),
+                  (int64_t)(1ULL << 39), (int64_t)((1ULL << 39) + 1),
+                  (int64_t)(1ULL << 62), (int64_t)((1ULL << 63) - 1),
+                  -(int64_t)((1ULL << 63) - 1), (int64_t)(1ULL << 63)};
+  int m0s[] = {-200000, -100000, -1, 0, 1, 32767, 32768, 32769, 65535,
+               100000, 200000};
+  for (unsigned i = 0; i < sizeof(qs) / sizeof(qs[0]); ++i)
+    for (unsigned j = 0; j < sizeof(m0s) / sizeof(m0s[0]); ++j)
+      if (check(qs[i], m0s[j])) return 1;
+  return 0;
+}
+"#;
+    let full = format!("{src}\n{harness}");
+    let dir = tempfile::tempdir().unwrap();
+    let exe =
+        build(&full, dir.path(), "nft2codec", Target::NonFpu).expect("build codec differential");
+    let out = Command::new(&exe).output().expect("run codec differential");
+    assert!(
+        out.status.success(),
+        "codec differential failed: {}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+}

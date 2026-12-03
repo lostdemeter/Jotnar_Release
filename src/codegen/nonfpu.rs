@@ -228,14 +228,9 @@ static void nf_from_fixed(int64_t q, int m, int8_t *s, int32_t *e, uint8_t *z) {
   *z = (q == 0);
   *s = (q > 0) ? 1 : -1;
   uint64_t a = (q >= 0) ? (uint64_t)q : (uint64_t)(-(q + 1)) + 1u;
-  int bl = 0; uint64_t x = a;
-  if (x >> 32) { bl += 32; x >>= 32; }
-  if (x >> 16) { bl += 16; x >>= 16; }
-  if (x >> 8) { bl += 8; x >>= 8; }
-  if (x >> 4) { bl += 4; x >>= 4; }
-  if (x >> 2) { bl += 2; x >>= 2; }
-  if (x >> 1) { bl += 1; }
-  bl += (a != 0);
+  /* One lzcnt replaces six unpredictable branches for a > 0. a == 0 is a
+     legal zero here, and clz is undefined for it, so keep bl = 0 there. */
+  int bl = (a == 0) ? 0 : 64 - __builtin_clzll(a);
   int shift = bl - 15;
   uint64_t mant = (shift >= 0) ? ((shift > 0) ? (a >> shift) : a)
                                : (a << (-shift));
@@ -496,9 +491,20 @@ static void nf_t2_from_fixed(int64_t q, int m0, int8_t *s, int32_t *e, int32_t *
   *e = (int32_t)ev;
   int64_t base = nf_t2_base((int)((int64_t)m0 - ev));
   if (base == 0) { *m = 0; return; }
-  __int128 num = ((__int128)a) << NF_T2_M;
-  __int128 ratio = (num + base / 2) / base;
-  __int128 mm = ratio - NF_T2_SCALE;
+  /* The canonical case: a<<NF_T2_M < 2^63 and base <= 2^NF_T2_M means
+     a<<NF_T2_M + base/2 fits in 64 bits, so the division is a 64-bit divide,
+     not __divti3. Same quotient. The 128-bit path remains for the rare
+     out-of-range case. */
+  __int128 mm;
+  if (a < (1ULL << (63 - NF_T2_M)) && base > 0 && base <= (int64_t)NF_T2_SCALE) {
+    uint64_t num = a << NF_T2_M;
+    int64_t ratio = (int64_t)((num + (uint64_t)(base >> 1)) / (uint64_t)base);
+    mm = (__int128)ratio - NF_T2_SCALE;
+  } else {
+    __int128 num = ((__int128)a) << NF_T2_M;
+    __int128 ratio = (num + base / 2) / base;
+    mm = ratio - NF_T2_SCALE;
+  }
   if (mm < -NF_T2_HALF) mm = -NF_T2_HALF;
   if (mm > NF_T2_HALF - 1) mm = NF_T2_HALF - 1;
   *m = (int32_t)mm;
