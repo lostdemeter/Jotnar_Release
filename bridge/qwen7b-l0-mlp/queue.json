@@ -1,0 +1,8 @@
+{
+ "queue": "qwen-w2-smoke",
+ "batch": 8,
+ "jobs": [
+  {"id": "j1", "prompts": ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"], "n": 2, "ref": "full", "deps": []},
+  {"id": "j2", "prompts": ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"], "n": 2, "ref": "full", "deps": ["j1"]}
+ ]
+}

@@ -47,7 +47,7 @@ def main():
         sys.stdout = sys.stderr
         try:
             man = eng.run_batch(prompts, n, ref, out, use_split=True,
-                                load_cache=True, quiet=True)
+                                load_cache=True, quiet=False)
         finally:
             sys.stdout = real_stdout
         resp = dict(id=job, verdict=man["verdict"],
