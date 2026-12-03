@@ -182,6 +182,43 @@ pub fn check_layouts(
                 }
             }
         }
+        // SLICE and CONCAT change the geometry. Their signature only preserves
+        // the kind (`$A -> $A`), so the extent is derived here; otherwise a
+        // sliced half-width tensor is reported at full width and a downstream
+        // contraction silently gets the wrong `k`.
+        if mn == "SLICE" && out_lays.len() == 1 && args.len() == 4 {
+            if let (Ok(ax), Ok(lo), Ok(hi)) = (
+                args[1].trim().parse::<usize>(),
+                args[2].trim().parse::<i64>(),
+                args[3].trim().parse::<i64>(),
+            ) {
+                if let Some(x) = layouts.get(&args[0]) {
+                    if let Some(inferred) = infer_slice_layout(x, ax, lo, hi) {
+                        out_lays[0] = inferred;
+                    }
+                }
+            }
+        }
+        if mn == "CONCAT" && out_lays.len() == 1 && args.len() >= 3 {
+            // The signature no longer unifies the operands (they cannot share a
+            // layout), so the kind equality it used to enforce is checked here.
+            if let (Some(a), Some(b)) = (layouts.get(&args[0]), layouts.get(&args[1])) {
+                if let (Some(ka), Some(kb)) = (layout_kind(a), layout_kind(b)) {
+                    if ka != kb {
+                        return Err(Error::asm(format!(
+                            "{line}: CONCAT operands must be the same kind, got {ka} and {kb}"
+                        )));
+                    }
+                }
+            }
+            if let Ok(ax) = args[2].trim().parse::<usize>() {
+                if let (Some(a), Some(b)) = (layouts.get(&args[0]), layouts.get(&args[1])) {
+                    if let Some(inferred) = infer_concat_layout(a, b, ax) {
+                        out_lays[0] = inferred;
+                    }
+                }
+            }
+        }
         // T2IDX returns one flat dense index per T2 element.
         if mn == "T2IDX" && out_lays.len() == 1 && out_lays[0] == UNKNOWN && !args.is_empty() {
             if let Some(a) = layouts.get(&args[0]) {
@@ -260,6 +297,41 @@ fn infer_matmul_layout(left: &str, right: &str) -> Option<String> {
         return None;
     }
     Some(format!("{lk}:[{},{}]", lshape[0], rshape[1]))
+}
+
+/// SLICE narrows the geometry: `SLICE(X, ax, lo, hi)` keeps `hi - lo` on axis
+/// `ax`. Without this the output inherits the input's extent, and every
+/// downstream op that reads a width (a matmul's contraction, for one) is wrong.
+fn infer_slice_layout(x: &str, ax: usize, lo: i64, hi: i64) -> Option<String> {
+    let (kind, mut shape) = effective_layout(x)?;
+    if ax >= shape.len() || lo < 0 || hi < lo || (hi as usize) > shape[ax] {
+        return None;
+    }
+    shape[ax] = (hi - lo) as usize;
+    Some(format!(
+        "{kind}:[{}]",
+        shape
+            .iter()
+            .map(|d| d.to_string())
+            .collect::<Vec<_>>()
+            .join(",")
+    ))
+}
+
+/// CONCAT extends one axis by the sum of the two literal extents.
+fn infer_concat_layout(a: &str, b: &str, ax: usize) -> Option<String> {
+    let (ak, ashape) = effective_layout(a)?;
+    let (bk, bshape) = effective_layout(b)?;
+    if ak != bk || ashape.len() != 2 || bshape.len() != 2 {
+        return None;
+    }
+    let mut shape = ashape.clone();
+    match ax {
+        1 if ashape[0] == bshape[0] => shape[1] = ashape[1] + bshape[1],
+        0 if ashape[1] == bshape[1] => shape[0] = ashape[0] + bshape[0],
+        _ => return None,
+    }
+    Some(format!("{ak}:[{},{}]", shape[0], shape[1]))
 }
 
 /// `KIND` prefix of a layout, if it has one.
@@ -345,6 +417,64 @@ mod tests {
     #[test]
     fn matmul_refuses_symbolic_geometry() {
         assert_eq!(infer_matmul_layout("T2:[N,1]", "T2:[1,1]"), None);
+    }
+
+    #[test]
+    fn slice_narrows_the_geometry() {
+        assert_eq!(
+            infer_slice_layout("T2:[1,384]", 1, 64, 128).as_deref(),
+            Some("T2:[1,64]")
+        );
+        // `^T` is logical: [128,64]^T is [64,128], so slicing axis 1 to 32
+        // gives [64,32] and the result is a plain (non-transposed) layout.
+        assert_eq!(
+            infer_slice_layout("T2:[128,64]^T", 1, 0, 32).as_deref(),
+            Some("T2:[64,32]")
+        );
+        assert_eq!(infer_slice_layout("T2:[1,384]", 1, 0, 400), None);
+    }
+
+    #[test]
+    fn concat_extends_the_concatenated_axis() {
+        assert_eq!(
+            infer_concat_layout("T2:[1,64]", "T2:[1,64]", 1).as_deref(),
+            Some("T2:[1,128]")
+        );
+        assert_eq!(
+            infer_concat_layout("T2:[1,128]", "T2:[1,64]", 1).as_deref(),
+            Some("T2:[1,192]")
+        );
+        // chaining works because the left operand is the running total
+        assert_eq!(
+            infer_concat_layout("T2:[1,192]", "T2:[1,64]", 1).as_deref(),
+            Some("T2:[1,256]")
+        );
+    }
+
+    #[test]
+    fn concat_refuses_a_row_mismatch_on_axis_one() {
+        assert_eq!(infer_concat_layout("T2:[1,64]", "T2:[2,64]", 1), None);
+    }
+
+    #[test]
+    fn check_layouts_narrows_a_slice() {
+        let mut layouts = HashMap::new();
+        layouts.insert("A".to_string(), "T2:[1,384]".to_string());
+        let outs = check_layouts(
+            &["Q".to_string()],
+            "SLICE",
+            &[
+                "A".to_string(),
+                "1".to_string(),
+                "0".to_string(),
+                "64".to_string(),
+            ],
+            "test",
+            None,
+            &layouts,
+        )
+        .unwrap();
+        assert_eq!(outs[0].1, "T2:[1,64]");
     }
 
     #[test]

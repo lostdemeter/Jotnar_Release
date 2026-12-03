@@ -534,7 +534,12 @@ fn build_registry() -> Registry {
         "CONCAT",
         3,
         1,
-        sig(&["$A", "$A", "F:SCALAR"], &["$A"]),
+        // A concatenation's two operands do not share a layout: that is the
+        // whole point. Binding both to `$A` rejected every honest case (the
+        // extents differ on the concatenated axis) and only "passed" when the
+        // widths happened to match, which then reported the wrong width.
+        // Geometry is derived in `layout::check_layouts`.
+        sig(&["$A", "$B", "F:SCALAR"], &["*"]),
         Some(op_concat),
     );
     add(
