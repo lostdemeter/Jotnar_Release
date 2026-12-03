@@ -91,20 +91,6 @@ pub fn check_layouts(
     sig: Option<&LayoutSig>,
     layouts: &HashMap<String, String>,
 ) -> Result<Vec<(String, String)>> {
-    // CONCAT axis 0 is not a language capability yet: the T2 reference and the
-    // C/NonFpu emitter realize axis 1 only. Equal-row axis 0 used to pass the
-    // `$A,$A` signature and reach the axis-1 emitter, reading and writing out
-    // of bounds. Refuse the axis before geometry unification; the real axis-0
-    // implementation is a separate exact package.
-    if mn == "CONCAT" {
-        if let Some(axis) = args.get(2).and_then(|a| a.trim().parse::<usize>().ok()) {
-            if axis == 0 {
-                return Err(Error::asm(format!(
-                    "{line}: CONCAT axis 0 is not supported; use axis 1"
-                )));
-            }
-        }
-    }
     let fallback_in: Vec<String>;
     let fallback_out: Vec<String>;
     let (in_pats, out_pats): (&[String], &[String]) = match sig {
@@ -193,8 +179,15 @@ pub fn check_layouts(
                 args[3].trim().parse::<i64>(),
             ) {
                 if let Some(x) = layouts.get(&args[0]) {
-                    if let Some(inferred) = infer_slice_layout(x, ax, lo, hi) {
-                        out_lays[0] = inferred;
+                    if effective_layout(x).is_some() {
+                        match infer_slice_layout(x, ax, lo, hi) {
+                            Some(inferred) => out_lays[0] = inferred,
+                            None => {
+                                return Err(Error::asm(format!(
+                                    "{line}: SLICE geometry {x} axis {ax} [{lo},{hi}) is invalid"
+                                )));
+                            }
+                        }
                     }
                 }
             }
@@ -213,8 +206,23 @@ pub fn check_layouts(
             }
             if let Ok(ax) = args[2].trim().parse::<usize>() {
                 if let (Some(a), Some(b)) = (layouts.get(&args[0]), layouts.get(&args[1])) {
-                    if let Some(inferred) = infer_concat_layout(a, b, ax) {
-                        out_lays[0] = inferred;
+                    let concrete_2d = effective_layout(a)
+                        .map(|(_, s)| s.len() == 2)
+                        .unwrap_or(false)
+                        && effective_layout(b)
+                            .map(|(_, s)| s.len() == 2)
+                            .unwrap_or(false);
+                    match infer_concat_layout(a, b, ax) {
+                        Some(inferred) => out_lays[0] = inferred,
+                        None if concrete_2d => {
+                            return Err(Error::asm(format!(
+                                "{line}: CONCAT geometry {a} + {b} on axis {ax} is invalid"
+                            )));
+                        }
+                        // Symbolic or 3-D HWC geometry is not narrowed here; the
+                        // interpreter/emitter still realize the valid 3-D axis-2
+                        // form. Only a concrete 2-D literal mismatch is refused.
+                        None => {}
                     }
                 }
             }
@@ -358,10 +366,28 @@ mod tests {
     use std::collections::HashMap;
 
     #[test]
-    fn concat_axis_zero_is_refused_in_check_layouts() {
+    fn concat_axis_zero_narrows_in_check_layouts() {
         let layouts = HashMap::from([
             ("A".to_string(), "T:[2,3]".to_string()),
-            ("B".to_string(), "T:[2,3]".to_string()),
+            ("B".to_string(), "T:[1,3]".to_string()),
+        ]);
+        let out = check_layouts(
+            &["C".to_string()],
+            "CONCAT",
+            &["A".to_string(), "B".to_string(), "0".to_string()],
+            "test",
+            None,
+            &layouts,
+        )
+        .unwrap();
+        assert_eq!(out[0].1, "T:[3,3]");
+    }
+
+    #[test]
+    fn concat_axis_zero_width_mismatch_is_refused() {
+        let layouts = HashMap::from([
+            ("A".to_string(), "T:[2,3]".to_string()),
+            ("B".to_string(), "T:[1,4]".to_string()),
         ]);
         let err = check_layouts(
             &["C".to_string()],
@@ -372,7 +398,27 @@ mod tests {
             &layouts,
         )
         .unwrap_err();
-        assert!(err.to_string().contains("axis 0"), "{err}");
+        assert!(err.to_string().contains("CONCAT geometry"), "{err}");
+    }
+
+    #[test]
+    fn slice_out_of_range_is_refused() {
+        let layouts = HashMap::from([("A".to_string(), "T:[2,3]".to_string())]);
+        let err = check_layouts(
+            &["C".to_string()],
+            "SLICE",
+            &[
+                "A".to_string(),
+                "1".to_string(),
+                "0".to_string(),
+                "4".to_string(),
+            ],
+            "test",
+            None,
+            &layouts,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("SLICE geometry"), "{err}");
     }
 
     #[test]

@@ -483,13 +483,38 @@ fn output_cannot_collide_with_an_alias() {
 }
 
 #[test]
-fn concat_axis_zero_is_refused_even_with_equal_rows() {
-    // Equal-row axis 0 used to pass the `$A,$A` signature and reach the
-    // C/NonFpu axis-1 emitter. It is refused before geometry unification now.
+fn concat_axis_zero_equal_rows_narrows() {
     let text = "CONFIG t2 24\nIN A AS T:[2,3]\nIN B AS T:[2,3]\nC = CONCAT(A, B, 0)\n";
     let report = asm::verify(text, &opts()).unwrap();
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    assert_eq!(report.layouts.get("C").map(String::as_str), Some("T:[4,3]"));
+}
+
+#[test]
+fn concat_axis_zero_unequal_rows_narrows() {
+    let text = "CONFIG t2 24\nIN A AS T:[2,3]\nIN B AS T:[1,3]\nC = CONCAT(A, B, 0)\n";
+    let report = asm::verify(text, &opts()).unwrap();
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+    assert_eq!(report.layouts.get("C").map(String::as_str), Some("T:[3,3]"));
+}
+
+#[test]
+fn concat_axis_zero_width_mismatch_is_refused() {
+    let text = "CONFIG t2 24\nIN A AS T:[2,3]\nIN B AS T:[1,4]\nC = CONCAT(A, B, 0)\n";
+    let report = asm::verify(text, &opts()).unwrap();
     assert!(
-        report.errors.iter().any(|e| e.contains("axis 0")),
+        report.errors.iter().any(|e| e.contains("CONCAT geometry")),
+        "{:?}",
+        report.errors
+    );
+}
+
+#[test]
+fn slice_out_of_range_is_refused() {
+    let text = "CONFIG t2 24\nIN A AS T:[2,3]\nC = SLICE(A, 1, 0, 4)\n";
+    let report = asm::verify(text, &opts()).unwrap();
+    assert!(
+        report.errors.iter().any(|e| e.contains("SLICE geometry")),
         "{:?}",
         report.errors
     );
