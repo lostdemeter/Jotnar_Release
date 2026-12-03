@@ -1948,6 +1948,13 @@ broadcast is not read as a same-shape requirement.</p>
 <tr><td><code>TOPK</code></td><td><code>$A, F:SCALAR -&gt; $A, I:*</code></td><td>Top-k values and indices.</td></tr>
 </tbody></table>
 <p><code>SOFTMAX</code> requires BIAS-scale counts. If you feed it a stream at a different scale, it refuses. <code>TSHIFT</code> is the numerical-stability step: subtract the row maximum before exponentiating. The exp itself uses a frozen LUT, not <code>exp()</code> from libm.</p>
+<p>An additive mask needs headroom. In the T2 path the exponential table is
+integer, and a masked score contributes a nonzero weight until it is more
+than 16 exponent units below the row maximum; from there the weight is
+canonical zero. On tiny.en the logits are byte-stable from a mask of <code>-16</code>,
+and <code>-30</code> is the tested choice. A small mask chosen by float intuition
+(<code>-5</code>, say) is not necessarily zero. A Bool mask op would remove the rule
+by construction; until then, keep the mask far below the row maximum.</p>
 <p><code>ATTN</code> takes query, key, value, a mask, and four integers: number of heads, number of KV heads, head dimension, and sequence length. The mask is <code>(per, S)</code>, where <code>per = nh / nkv</code>. It applies the mask by writing a large negative value into the scores, not by branching.</p>
 <aside class="note span-all"><div class="aside-title">ROPE VS. ROTARY</div><p><code>ROPE</code> is the float path: input <code>(rows, heads*head_dim)</code>, positions, head count, head dimension. <code>ROTARY</code> is the triple path: input triples and a position stream. They implement the same rotation idea at different stages of the pipeline. Use the one that matches your kind.</p>
 </aside><h2>Anatomy of a block</h2>

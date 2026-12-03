@@ -93,6 +93,14 @@ broadcast is not read as a same-shape requirement.
 
 `SOFTMAX` requires BIAS-scale counts. If you feed it a stream at a different scale, it refuses. `TSHIFT` is the numerical-stability step: subtract the row maximum before exponentiating. The exp itself uses a frozen LUT, not `exp()` from libm.
 
+An additive mask needs headroom. In the T2 path the exponential table is
+integer, and a masked score contributes a nonzero weight until it is more
+than 16 exponent units below the row maximum; from there the weight is
+canonical zero. On tiny.en the logits are byte-stable from a mask of `-16`,
+and `-30` is the tested choice. A small mask chosen by float intuition
+(`-5`, say) is not necessarily zero. A Bool mask op would remove the rule
+by construction; until then, keep the mask far below the row maximum.
+
 `ATTN` takes query, key, value, a mask, and four integers: number of heads, number of KV heads, head dimension, and sequence length. The mask is `(per, S)`, where `per = nh / nkv`. It applies the mask by writing a large negative value into the scores, not by branching.
 
 ::: note [ROPE VS. ROTARY]
