@@ -63,9 +63,10 @@ pub const T2_NOT_YET: &[&str] = &[
 
 /// The numeric model card returned by `numeric_model`.
 ///
-/// `bridge_f` is called out as inert for T2: the fraction lives in `m`, and
-/// changing `bridge_f` alone produces a byte-identical T2 result in this
-/// build. That distinction matters because it reads like a precision knob.
+/// `bridge_f` is clamped to `max(bridge_f, M, 24)` for T2. At or below the
+/// clamp the knob is inert; above it, widening changes the fixed bridge and
+/// can change T2 results. That distinction matters because it reads like a
+/// precision knob.
 pub fn numeric_model_card() -> Json {
     json!({
         "ladder": {
@@ -110,7 +111,7 @@ pub fn numeric_model_card() -> Json {
         "rules": [
             "T2 is exact on its four integer planes; float is an agreement class",
             "do not treat T2 as IEEE float",
-            "bridge_f is inert for T2 in this build; widening it changes no T2 result",
+            "bridge_f is inert for T2 at or below max(bridge_f, M, 24); above it widening changes the fixed bridge and can change T2 results",
             "do not widen bridge_f and call it a fix",
             "if an op refuses, treat it as unsupported and report it"
         ]
@@ -981,6 +982,17 @@ mod tests {
         let text = card["bridge_f"].as_str().expect("bridge_f string");
         assert!(text.contains("max(bridge_f, M, 24)"), "{text}");
         assert!(text.contains("clamp"), "{text}");
+        let rules = card["rules"].as_array().expect("rules");
+        let joined = rules
+            .iter()
+            .filter_map(|r| r.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(joined.contains("max(bridge_f, M, 24)"), "{joined}");
+        assert!(
+            !joined.contains("widening it changes no T2 result"),
+            "{joined}"
+        );
         assert_eq!(card["t2_not_yet"], json!(T2_NOT_YET));
     }
 
