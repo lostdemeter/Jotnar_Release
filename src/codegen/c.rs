@@ -128,12 +128,31 @@ pub(crate) fn pattern_c(mn: &str, outs: &[String], args: &[String], ctx: &mut Ct
             let w = ctx.width(t, &format!("GATHER {o}"))?;
             let rows = if w == 0 { 0 } else { ctx.elems(t)? / w };
             let guard = format!("if ({ids}[g_i] < 0 || {ids}[g_i] >= {rows}) return 3;\n  ");
+            let threads = ctx.config.get_i64_or("threads", 1);
+            let omp = if threads > 1 {
+                format!("#pragma omp parallel for schedule(static) num_threads({threads}) if ({ids}_N >= 2 * {threads})\n")
+            } else {
+                String::new()
+            };
+            // A `return` is not allowed inside an OpenMP structured block, so
+            // the parallel arm validates every index before the copy. The
+            // serial arm keeps the in-loop guard unchanged.
+            let precheck = if omp.is_empty() {
+                String::new()
+            } else {
+                format!("for (int64_t g_i = 0; g_i < {ids}_N; ++g_i) {{\n  if ({ids}[g_i] < 0 || {ids}[g_i] >= {rows}) return 3;\n}}\n")
+            };
+            let guard_loop = if omp.is_empty() {
+                guard.clone()
+            } else {
+                String::new()
+            };
             match tk {
                 CKind::T => {
                     if ctx.t2_m.is_some() {
                         let body = r#"/* {o} = GATHER({t}, {ids}) T2 materialized rows */
-for (int64_t g_i = 0; g_i < {ids}_N; ++g_i) {
-  {guard}memcpy(&{o}_s[g_i * {w}], &{t}_s[{ids}[g_i] * {w}], {w} * sizeof({o}_s[0]));
+{precheck}{omp}for (int64_t g_i = 0; g_i < {ids}_N; ++g_i) {
+  {guard_loop}memcpy(&{o}_s[g_i * {w}], &{t}_s[{ids}[g_i] * {w}], {w} * sizeof({o}_s[0]));
   memcpy(&{o}_e[g_i * {w}], &{t}_e[{ids}[g_i] * {w}], {w} * sizeof({o}_e[0]));
   memcpy(&{o}_m[g_i * {w}], &{t}_m[{ids}[g_i] * {w}], {w} * sizeof({o}_m[0]));
   memcpy(&{o}_z[g_i * {w}], &{t}_z[{ids}[g_i] * {w}], {w} * sizeof({o}_z[0]));
@@ -146,7 +165,9 @@ for (int64_t g_i = 0; g_i < {ids}_N; ++g_i) {
                                     ("t", t.into()),
                                     ("ids", ids.into()),
                                     ("w", w.to_string()),
-                                    ("guard", guard.clone()),
+                                    ("guard_loop", guard_loop),
+                                    ("precheck", precheck),
+                                    ("omp", omp.clone()),
                                 ],
                             ),
                             None,
@@ -1637,6 +1658,12 @@ for (int64_t m_b = 0; m_b < {bb}; ++m_b)
                 .ok_or_else(|| Error::unimplemented("C backend: SLICE with dynamic stride"))?;
             let kind = ctx.s(x)?.kind;
             let co = ctx.elems(o)?;
+            let threads = ctx.config.get_i64_or("threads", 1);
+            let omp = if threads > 1 {
+                format!("#pragma omp parallel for schedule(static) num_threads({threads}) if ({o}_N >= 2 * {threads})\n")
+            } else {
+                String::new()
+            };
             match kind {
                 CKind::T => {
                     let comps: &[&str] = if ctx.t2_m.is_some() {
@@ -1649,8 +1676,8 @@ for (int64_t m_b = 0; m_b < {bb}; ++m_b)
                             format!("/* {o} = SLICE({x},1,{lo},{hi}) triples, exact */\n");
                         for comp in comps {
                             body.push_str(&format!(
-                                "for (int64_t s_i = 0; s_i < {o}_N; ++s_i)\n  memcpy(&{o}_{comp}[s_i * {}], &{x}_{comp}[s_i * {in_d} + {lo}], {} * sizeof({o}_{comp}[0]));\n",
-                                hi - lo, hi - lo
+                                "{}for (int64_t s_i = 0; s_i < {o}_N; ++s_i)\n  memcpy(&{o}_{comp}[s_i * {}], &{x}_{comp}[s_i * {in_d} + {lo}], {} * sizeof({o}_{comp}[0]));\n",
+                                omp, hi - lo, hi - lo
                             ));
                         }
                         Ok((body, None))
@@ -1662,7 +1689,8 @@ for (int64_t m_b = 0; m_b < {bb}; ++m_b)
                             format!("/* {o} = SLICE({x},0,{lo},{hi}) triples, exact */\n");
                         for comp in comps {
                             body.push_str(&format!(
-                                "for (int64_t s_i = 0; s_i < {o}_N; ++s_i)\n  memcpy(&{o}_{comp}[s_i * {w1}], &{x}_{comp}[(s_i + {lo}) * {w1}], {w1} * sizeof({o}_{comp}[0]));\n"
+                                "{}for (int64_t s_i = 0; s_i < {o}_N; ++s_i)\n  memcpy(&{o}_{comp}[s_i * {w1}], &{x}_{comp}[(s_i + {lo}) * {w1}], {w1} * sizeof({o}_{comp}[0]));\n",
+                                omp
                             ));
                         }
                         Ok((body, None))
@@ -2068,6 +2096,12 @@ for (int64_t w_i = 0; w_i < {o}_N; ++w_i) {
                 .ok_or_else(|| Error::unimplemented("C backend CONCAT needs baked widths"))?;
             let db = ctx.s(b)?.shape[1]
                 .ok_or_else(|| Error::unimplemented("C backend CONCAT needs baked widths"))?;
+            let threads = ctx.config.get_i64_or("threads", 1);
+            let omp = if threads > 1 {
+                format!("#pragma omp parallel for schedule(static) num_threads({threads}) if ({o}_N >= 2 * {threads})\n")
+            } else {
+                String::new()
+            };
             match ctx.s(a)?.kind {
                 CKind::T => {
                     let mut body = format!("/* {o} = CONCAT({a},{b},1) triples, exact */\n");
@@ -2078,8 +2112,8 @@ for (int64_t w_i = 0; w_i < {o}_N; ++w_i) {
                     };
                     for comp in comps {
                         body.push_str(&format!(
-                            "for (int64_t n_i = 0; n_i < {o}_N; ++n_i) {{\n  memcpy(&{o}_{comp}[n_i * {}], &{a}_{comp}[n_i * {da}], {da} * sizeof({o}_{comp}[0]));\n  memcpy(&{o}_{comp}[n_i * {} + {da}], &{b}_{comp}[n_i * {db}], {db} * sizeof({o}_{comp}[0]));\n}}\n",
-                            da + db, da + db
+                            "{}for (int64_t n_i = 0; n_i < {o}_N; ++n_i) {{\n  memcpy(&{o}_{comp}[n_i * {}], &{a}_{comp}[n_i * {da}], {da} * sizeof({o}_{comp}[0]));\n  memcpy(&{o}_{comp}[n_i * {} + {da}], &{b}_{comp}[n_i * {db}], {db} * sizeof({o}_{comp}[0]));\n}}\n",
+                            omp, da + db, da + db
                         ));
                     }
                     Ok((body, None))

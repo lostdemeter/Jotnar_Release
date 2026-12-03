@@ -563,6 +563,98 @@ fn threads_preserve_t2_results() {
 }
 
 #[test]
+fn threads_preserve_t2_data_movement() {
+    // GATHER, SLICE (both axes) and CONCAT all route through c.rs for the
+    // nonfpu target. With threads > 1 each loop gets an omp pragma; the result
+    // must still match the interpreter on all four planes, byte for byte.
+    let listing = "\
+CONFIG t2 24
+CONFIG threads 4
+IN T AS T:[16,4]
+IN IDS AS I:[16]
+G = GATHER(T, IDS)
+S0 = SLICE(T, 0, 4, 12)
+S1 = SLICE(T, 1, 1, 3)
+C = CONCAT(S1, S1, 1)
+";
+    let mut f = Feeds::new();
+    let vals: Vec<f64> = (0..64).map(|i| (i as f64 - 32.0) / 8.0).collect();
+    f.insert("T".into(), Value::Triple(arr(&[16, 4], &vals)));
+    f.insert(
+        "IDS".into(),
+        Value::I64(
+            ArrayD::from_shape_vec(IxDyn(&[16]), (0..16).map(|i| (15 - i) as i64).collect())
+                .unwrap(),
+        ),
+    );
+    let expected = jotnar::run_text(listing, &AsmOptions::new("."), &f).expect("interpreter");
+    let outputs = ["G", "S0", "S1", "C"];
+    let opts = CompileOptions {
+        target: Target::NonFpu,
+        outputs: outputs.iter().map(|s| s.to_string()).collect(),
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let art = compile_program(listing, &opts, f.clone()).expect("compile threaded data movement");
+    assert!(
+        art.source.matches("#pragma omp parallel for").count() >= 4,
+        "expected omp on GATHER/SLICE/CONCAT:\n{}",
+        art.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let exe = build(&art.source, dir.path(), "nft2move", Target::NonFpu).expect("build");
+
+    let mut argv: Vec<String> = Vec::new();
+    let t = match f.get("T").unwrap() {
+        Value::Triple(t) => t,
+        _ => unreachable!(),
+    };
+    argv.extend(write_planes(dir.path(), "T", t));
+    let ids_path = dir.path().join("IDS.bin");
+    let mut bytes = Vec::new();
+    for v in (0..16).rev() {
+        bytes.extend_from_slice(&(v as i64).to_le_bytes());
+    }
+    fs::write(&ids_path, bytes).unwrap();
+    argv.push(ids_path.to_string_lossy().into_owned());
+    for name in outputs {
+        for comp in ["s", "e", "m", "z"] {
+            argv.push(
+                dir.path()
+                    .join(format!("{name}_{comp}.bin"))
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        }
+    }
+    let status = Command::new(&exe).args(&argv).status().expect("run");
+    assert!(status.success());
+
+    for (name, shape) in [
+        ("G", &[16usize, 4][..]),
+        ("S0", &[8, 4][..]),
+        ("S1", &[16, 2][..]),
+        ("C", &[16, 4][..]),
+    ] {
+        let got = read_planes(dir.path(), name, shape);
+        let want = match expected.get(name).unwrap() {
+            Value::Triple(t) => t,
+            _ => unreachable!(),
+        };
+        assert_eq!(&got.s, &want.s, "{name} sign");
+        assert_eq!(&got.e, &want.e, "{name} exponent");
+        assert_eq!(
+            got.m.as_ref().expect("T2 output must keep the mantissa"),
+            want.m
+                .as_ref()
+                .expect("T2 reference must keep the mantissa"),
+            "{name} mantissa"
+        );
+        assert_eq!(&got.z, &want.z, "{name} zero");
+    }
+}
+
+#[test]
 fn invalid_threads_is_a_typed_error() {
     let listing = "CONFIG t2 24\nCONFIG threads 0\nIN A AS T:HW\nOUT = MUL(A, A)\n";
     let opts = CompileOptions {
