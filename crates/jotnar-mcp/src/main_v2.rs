@@ -783,6 +783,13 @@ fn t_check(args: &Json) -> Result<Json, String> {
         Ok(r) => r,
         Err(e) => return Ok(json!({ "ok": false, "stage": "verify", "error": e.to_string() })),
     };
+    if !report.errors.is_empty() {
+        return Ok(json!({
+            "ok": false,
+            "stage": "verify",
+            "errors": report.errors,
+        }));
+    }
     let t2 = capabilities::has_t2_config(&text);
     let cap_errors = capabilities::preflight(&bound, &report.layouts, &target, t2, false);
     if !cap_errors.is_empty() {
@@ -2255,5 +2262,26 @@ fn main() {
             Ok(msg) => handle(msg),
             Err(e) => eprintln!("bad JSON-RPC message: {e}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod check_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn check_surfaces_verify_errors() {
+        let listing = "CONFIG t2 24\nIN A AS T:[2,3]\nIN B AS T:[1,4]\nC = CONCAT(A, B, 0)\n";
+        let out = t_check(&json!({"listing": listing})).expect("check");
+        assert_eq!(out["ok"], json!(false));
+        assert_eq!(out["stage"], json!("verify"));
+        let errors = out["errors"].as_array().expect("errors array");
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.as_str().unwrap_or("").contains("CONCAT geometry")),
+            "{errors:?}"
+        );
     }
 }
