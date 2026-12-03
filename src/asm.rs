@@ -528,7 +528,7 @@ fn expand_into(
                     }
                     if matches!(
                         btok.as_str(),
-                        "CONFIG" | "STATE" | "IN" | "IMPORT" | "RANGE"
+                        "CONFIG" | "STATE" | "IN" | "IMPORT" | "RANGE" | "SCALE"
                     ) {
                         return Err(Error::asm(format!(
                             "{borg}: {btok} not allowed inside DEF (program-global only)"
@@ -977,6 +977,7 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
     let mut inputs: Vec<InDecl> = Vec::new();
     let mut instrs: Vec<Instr> = Vec::new();
     let mut state: Vec<String> = Vec::new();
+    let mut scales: std::collections::BTreeMap<String, u64> = std::collections::BTreeMap::new();
     // Textual sugar: constants and aliases expand at parse time. They do not
     // add a stream kind, so the listing hash still covers the source and the
     // numeric semantics are unchanged.
@@ -1039,6 +1040,29 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
                     return Err(Error::asm(format!("line {ln}: CONFIG needs key+value")));
                 }
                 config.insert(kv[0], kv[1]);
+            }
+            "SCALE" => {
+                let parts: Vec<&str> = rest.unwrap_or("").split_whitespace().collect();
+                if parts.len() != 2 {
+                    return Err(Error::asm(format!(
+                        "line {ln}: SCALE needs a stream name and a positive integer"
+                    )));
+                }
+                let s: u64 = parts[1].parse().map_err(|_| {
+                    Error::asm(format!(
+                        "line {ln}: SCALE must be a positive integer, got '{}'",
+                        parts[1]
+                    ))
+                })?;
+                if s == 0 {
+                    return Err(Error::asm(format!("line {ln}: SCALE must be positive")));
+                }
+                if scales.insert(parts[0].to_string(), s).is_some() {
+                    return Err(Error::asm(format!(
+                        "line {ln}: duplicate SCALE for '{}'",
+                        parts[0]
+                    )));
+                }
             }
             "RANGE" => {
                 let parts: Vec<&str> = line.split_whitespace().collect();
@@ -1387,11 +1411,22 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
         ));
     }
 
+    let scale_enabled = matches!(
+        config.get("scale_tag").map(|v| v.trim()),
+        Some("1") | Some("true") | Some("TRUE")
+    );
+    if !scales.is_empty() && !scale_enabled {
+        return Err(Error::asm(
+            "SCALE requires CONFIG scale_tag 1; the tag checker is opt-in",
+        ));
+    }
+
     Ok(Program {
         config,
         inputs,
         instrs,
         state,
+        scales,
     })
 }
 
@@ -1530,6 +1565,7 @@ pub fn assemble(text: &str, opts: &AsmOptions) -> Result<BoundProgram> {
         inputs: program.inputs,
         instrs: bound,
         state: program.state,
+        scales: program.scales,
     })
 }
 
@@ -1556,6 +1592,7 @@ pub fn verify(text: &str, opts: &AsmOptions) -> Result<VerifyReport> {
     // Value-level lane/width checks that need no target. Target realizability
     // is checked by the caller that knows the target (MCP preflight / codegen).
     crate::lane::validate_config(&bound.config)?;
+    crate::scale::check(&bound)?;
     let mut layouts: HashMap<String, String> = bound
         .inputs
         .iter()
