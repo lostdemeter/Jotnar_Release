@@ -194,13 +194,13 @@ fn mnemonic_count_is_documented() {
         .find(|l| l.starts_with("Pages:"))
         .and_then(|l| l.split_whitespace().last())
         .unwrap_or("");
-    assert_eq!(pages, "104", "PDF page count must match the documented 104");
+    assert_eq!(pages, "105", "PDF page count must match the documented 105");
     assert!(
-        readme.contains("104 pages"),
+        readme.contains("105 pages"),
         "README page count must match the generated PDF"
     );
     assert!(
-        manual_readme.contains("104 pages"),
+        manual_readme.contains("105 pages"),
         "manual README page count must match the generated PDF"
     );
 }
