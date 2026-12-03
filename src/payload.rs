@@ -182,6 +182,11 @@ pub fn feeds_from_json(v: &Json) -> Result<Feeds> {
 /// `kind`, `shape`, `off`, and `bytes`; the raw values follow as little-endian
 /// bytes in the supplied body. This is the frame path for streaming workloads:
 /// it avoids expanding a 640x360 image into JSON on every frame.
+///
+/// T streams use the canonical flat wire form: T2 is plane-major
+/// `s:i8[n] | e:i32[n] | z:u8[n] | m:i32[n]` (10 bytes/element); a T without a
+/// mantissa is the frozen element-interleaved `s/e/z` i64 form (24 bytes/element).
+/// The same order is produced by `flat::encode(..., Convention::Wire)`.
 pub fn feeds_from_binary(meta: &Json, bytes: &[u8]) -> Result<Feeds> {
     let obj = meta
         .get("streams")
@@ -199,6 +204,16 @@ pub fn feeds_from_binary(meta: &Json, bytes: &[u8]) -> Result<Feeds> {
             "F32" => 4,
             "F64" | "I64" => 8,
             "U8" | "Bool" => 1,
+            // Canonical flat wire: T2 is plane-major s:e:z:m (10 B/elem);
+            // a T without a mantissa is the frozen interleaved s/e/z i64
+            // form (24 B/elem).
+            "T" | "T2" => {
+                if kind == "T2" || sv.get("m").is_some() {
+                    10
+                } else {
+                    24
+                }
+            }
             other => {
                 return Err(Error::runtime(format!(
                     "stream '{name}': binary kind '{other}' is not supported"
@@ -273,6 +288,35 @@ pub fn feeds_from_binary(meta: &Json, bytes: &[u8]) -> Result<Feeds> {
                 &shape,
                 slice.iter().map(|b| *b != 0).collect(),
             )?),
+            "T" | "T2" => {
+                let has_m = kind == "T2" || sv.get("m").is_some();
+                let n = values;
+                if has_m {
+                    // Plane-major s:i8 | e:i32 | z:u8 | m:i32.
+                    let s: Vec<i8> = slice[..n].iter().map(|b| *b as i8).collect();
+                    let e: Vec<i32> = slice[n..n * 5]
+                        .chunks_exact(4)
+                        .map(|c| i32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                        .collect();
+                    let z: Vec<u8> = slice[n * 5..n * 6].to_vec();
+                    let m: Vec<i32> = slice[n * 6..n * 10]
+                        .chunks_exact(4)
+                        .map(|c| i32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                        .collect();
+                    Value::Triple(Triple::from_vecs_opt(&shape, s, e, z, Some(m))?)
+                } else {
+                    // Frozen T: element-interleaved s/e/z as i64.
+                    let mut s = Vec::with_capacity(n);
+                    let mut e = Vec::with_capacity(n);
+                    let mut z = Vec::with_capacity(n);
+                    for w in slice.chunks_exact(24) {
+                        s.push(i64::from_le_bytes(w[0..8].try_into().unwrap()) as i8);
+                        e.push(i64::from_le_bytes(w[8..16].try_into().unwrap()) as i32);
+                        z.push(i64::from_le_bytes(w[16..24].try_into().unwrap()) as u8);
+                    }
+                    Value::Triple(Triple::from_vecs(&shape, s, e, z)?)
+                }
+            }
             other => {
                 return Err(Error::runtime(format!(
                     "stream '{name}': binary kind '{other}' is not supported"
@@ -304,10 +348,20 @@ pub fn feeds_from_json_shapes(v: &Json) -> Result<Feeds> {
             "I64" | "I" => Value::I64(ArrayD::zeros(ndarray::IxDyn(&shape))),
             "U8" => Value::U8(ArrayD::zeros(ndarray::IxDyn(&shape))),
             "Bool" => Value::Bool(ArrayD::from_elem(ndarray::IxDyn(&shape), false)),
-            "T" => {
-                return Err(Error::runtime(format!(
-                    "stream '{name}': shape-only T payload is not supported"
-                )))
+            // Shape-only T/T2 needs no fabricated data: the canonical zero is
+            // s=1, e=BIAS, z=1, and m=0 when the stream is T2. The caller may
+            // use kind "T2" or kind "T" with an "m" marker.
+            "T" | "T2" => {
+                let bias = crate::lattice::BIAS as i32;
+                let s = ArrayD::from_elem(ndarray::IxDyn(&shape), 1i8);
+                let e = ArrayD::from_elem(ndarray::IxDyn(&shape), bias);
+                let z = ArrayD::from_elem(ndarray::IxDyn(&shape), 1u8);
+                let m = if kind == "T2" || sv.get("m").is_some() {
+                    Some(ArrayD::zeros(ndarray::IxDyn(&shape)))
+                } else {
+                    None
+                };
+                Value::Triple(Triple::new_opt(s, e, z, m)?)
             }
             other => {
                 return Err(Error::runtime(format!(
@@ -481,6 +535,100 @@ mod binary_payload_tests {
         match feeds.get("X").unwrap() {
             Value::U8(a) => assert_eq!(a.iter().copied().collect::<Vec<_>>(), vec![1, 2, 255]),
             other => panic!("expected U8, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn shape_only_t_is_canonical_zero() {
+        let feeds = feeds_from_json_shapes(&json!({
+            "streams": {"X": {"kind": "T", "shape": [2, 3]}}
+        }))
+        .expect("shape-only T");
+        match feeds.get("X").unwrap() {
+            Value::Triple(t) => {
+                assert!(t.m.is_none());
+                assert!(t.s.iter().all(|v| *v == 1));
+                assert!(t.e.iter().all(|v| *v == 32768));
+                assert!(t.z.iter().all(|v| *v == 1));
+                assert_eq!(t.s.shape(), &[2, 3][..]);
+            }
+            other => panic!("expected Triple, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn shape_only_t2_carries_the_zero_mantissa() {
+        let feeds = feeds_from_json_shapes(&json!({
+            "streams": {"X": {"kind": "T2", "shape": [4]}}
+        }))
+        .expect("shape-only T2");
+        match feeds.get("X").unwrap() {
+            Value::Triple(t) => {
+                let m = t.m.as_ref().expect("T2 m plane");
+                assert_eq!(m.shape(), &[4][..]);
+                assert!(m.iter().all(|v| *v == 0));
+                assert!(t.s.iter().all(|v| *v == 1));
+                assert!(t.z.iter().all(|v| *v == 1));
+            }
+            other => panic!("expected Triple, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn binary_t2_matches_the_canonical_flat_wire() {
+        let s = vec![-1i8, 2];
+        let e = vec![3i32, -4];
+        let z = vec![5u8, 6];
+        let m = vec![7i32, -8];
+        let t = Triple::from_vecs_opt(&[2], s.clone(), e.clone(), z.clone(), Some(m.clone()))
+            .expect("triple");
+        let p = crate::flat::encode(&Value::Triple(t), crate::flat::Convention::Wire)
+            .expect("flat encode");
+        assert_eq!(p.bytes.len(), 20);
+        let meta = json!({"streams": {
+            "X": {"kind": "T2", "shape": [2], "off": 0, "bytes": 20}
+        }});
+        let feeds = feeds_from_binary(&meta, &p.bytes).expect("binary T2");
+        match feeds.get("X").unwrap() {
+            Value::Triple(got) => {
+                assert_eq!(got.s.iter().copied().collect::<Vec<_>>(), s);
+                assert_eq!(got.e.iter().copied().collect::<Vec<_>>(), e);
+                assert_eq!(got.z.iter().copied().collect::<Vec<_>>(), z);
+                assert_eq!(
+                    got.m
+                        .as_ref()
+                        .expect("T2 m")
+                        .iter()
+                        .copied()
+                        .collect::<Vec<_>>(),
+                    m
+                );
+            }
+            other => panic!("expected Triple, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn binary_t_matches_the_frozen_flat_wire() {
+        let s = vec![-1i8, 2];
+        let e = vec![3i32, -4];
+        let z = vec![5u8, 6];
+        let t = Triple::from_vecs(&[2], s.clone(), e.clone(), z.clone()).expect("triple");
+        let p = crate::flat::encode(&Value::Triple(t), crate::flat::Convention::Wire)
+            .expect("flat encode");
+        assert_eq!(p.bytes.len(), 48);
+        let meta = json!({"streams": {
+            "X": {"kind": "T", "shape": [2], "off": 0, "bytes": 48}
+        }});
+        let feeds = feeds_from_binary(&meta, &p.bytes).expect("binary T");
+        match feeds.get("X").unwrap() {
+            Value::Triple(got) => {
+                assert_eq!(got.s.iter().copied().collect::<Vec<_>>(), s);
+                assert_eq!(got.e.iter().copied().collect::<Vec<_>>(), e);
+                assert_eq!(got.z.iter().copied().collect::<Vec<_>>(), z);
+                assert!(got.m.is_none());
+            }
+            other => panic!("expected Triple, got {other:?}"),
         }
     }
 }

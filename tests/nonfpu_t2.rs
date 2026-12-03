@@ -10,10 +10,11 @@ use std::process::Command;
 
 use jotnar::asm::AsmOptions;
 use jotnar::codegen::{build, compile_program, CompileOptions, Target};
-use jotnar::payload::Feeds;
+use jotnar::payload::{feeds_from_json_shapes, Feeds};
 use jotnar::t2;
 use jotnar::value::{Triple, Value};
 use ndarray::{ArrayD, IxDyn};
+use serde_json::json;
 
 const LISTING: &str = "\
 CONFIG t2 24
@@ -1255,4 +1256,24 @@ SM = SOFTMAX(A)
         );
         assert_eq!(&got.z, &want.z, "{name} zero");
     }
+}
+
+#[test]
+fn shape_only_t2_payload_compiles() {
+    // Emitting a T2 model used to require the full plane data even though
+    // compile_program only reads shapes. Canonical-zero T2 streams are enough;
+    // no data is fabricated from the payload.
+    let listing = "CONFIG t2 24\nIN A AS T:[2,2]\nOUT = ADD(A, A)\n";
+    let payload = feeds_from_json_shapes(&json!({
+        "streams": {"A": {"kind": "T2", "shape": [2, 2]}}
+    }))
+    .expect("shape-only T2");
+    let opts = CompileOptions {
+        target: Target::NonFpu,
+        outputs: vec!["OUT".into()],
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let art = compile_program(listing, &opts, payload).expect("compile from shapes");
+    assert!(art.source.contains("nf_t2_add"), "T2 emitter did not run");
 }
