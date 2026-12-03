@@ -1069,3 +1069,161 @@ int main(void) {
         String::from_utf8_lossy(&out.stdout)
     );
 }
+
+#[test]
+fn threads_small_m_and_many_rows_preserve_t2_matmul() {
+    // m=1 must partition flattened output elements; m >= threads keeps the
+    // row partition. Both paths must match the interpreter on all four planes.
+    let listing = "\
+CONFIG t2 24
+CONFIG threads 4
+IN A AS T:[1,8]
+IN B AS T:[8,16]
+IN C AS T:[8,8]
+IN D AS T:[8,16]
+R1 = MATMUL(A, B)
+R2 = MATMUL(C, D)
+";
+    let mut f = Feeds::new();
+    let a: Vec<f64> = (0..8).map(|i| (i as f64 - 4.0) / 4.0).collect();
+    let b: Vec<f64> = (0..128).map(|i| ((i % 7) as f64 - 3.0) / 4.0).collect();
+    let c: Vec<f64> = (0..64).map(|i| ((i % 5) as f64 - 2.0) / 3.0).collect();
+    let d: Vec<f64> = (0..128).map(|i| ((i % 9) as f64 - 4.0) / 8.0).collect();
+    f.insert("A".into(), Value::Triple(arr(&[1, 8], &a)));
+    f.insert("B".into(), Value::Triple(arr(&[8, 16], &b)));
+    f.insert("C".into(), Value::Triple(arr(&[8, 8], &c)));
+    f.insert("D".into(), Value::Triple(arr(&[8, 16], &d)));
+    let expected = jotnar::run_text(listing, &AsmOptions::new("."), &f).expect("interpreter");
+    let outputs = ["R1", "R2"];
+    let opts = CompileOptions {
+        target: Target::NonFpu,
+        outputs: outputs.iter().map(|s| s.to_string()).collect(),
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let art = compile_program(listing, &opts, f.clone()).expect("compile threaded matmul");
+    assert!(
+        art.source.contains("for (int64_t w_o = 0; w_o <"),
+        "small-m arm missing:\n{}",
+        art.source
+    );
+    assert!(
+        art.source.contains("for (int64_t w_i = 0; w_i < 8; ++w_i)"),
+        "many-row arm missing:\n{}",
+        art.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let exe = build(&art.source, dir.path(), "nft2mm", Target::NonFpu).expect("build");
+    let mut argv: Vec<String> = Vec::new();
+    for name in ["A", "B", "C", "D"] {
+        let t = match f.get(name).unwrap() {
+            Value::Triple(t) => t,
+            _ => unreachable!(),
+        };
+        argv.extend(write_planes(dir.path(), name, t));
+    }
+    for name in outputs {
+        for comp in ["s", "e", "m", "z"] {
+            argv.push(
+                dir.path()
+                    .join(format!("{name}_{comp}.bin"))
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        }
+    }
+    assert!(Command::new(&exe).args(&argv).status().unwrap().success());
+    for (name, shape) in [("R1", &[1usize, 16][..]), ("R2", &[8, 16][..])] {
+        let got = read_planes(dir.path(), name, shape);
+        let want = match expected.get(name).unwrap() {
+            Value::Triple(t) => t,
+            _ => unreachable!(),
+        };
+        assert_eq!(&got.s, &want.s, "{name} sign");
+        assert_eq!(&got.e, &want.e, "{name} exponent");
+        assert_eq!(
+            got.m.as_ref().expect("T2 output must keep the mantissa"),
+            want.m
+                .as_ref()
+                .expect("T2 reference must keep the mantissa"),
+            "{name} mantissa"
+        );
+        assert_eq!(&got.z, &want.z, "{name} zero");
+    }
+}
+
+#[test]
+fn threads_preserve_t2_elementwise_and_softmax() {
+    // The elementwise loops and the two independent softmax passes get an omp
+    // prefix at 256 elements. Every element is independent, so the planes must
+    // still be byte-identical to the interpreter.
+    let listing = "\
+CONFIG t2 24
+CONFIG threads 4
+IN A AS T:[1,256]
+IN B AS T:[1,256]
+M = MUL(A, B)
+S = ADD(A, B)
+D = DIV(A, B)
+G = GELU(A)
+U = SILU(A)
+SM = SOFTMAX(A)
+";
+    let mut f = Feeds::new();
+    let a: Vec<f64> = (0..256).map(|i| ((i % 17) as f64 - 8.0) / 8.0).collect();
+    let b: Vec<f64> = (0..256).map(|i| ((i % 13) as f64 + 1.0) / 8.0).collect();
+    f.insert("A".into(), Value::Triple(arr(&[1, 256], &a)));
+    f.insert("B".into(), Value::Triple(arr(&[1, 256], &b)));
+    let expected = jotnar::run_text(listing, &AsmOptions::new("."), &f).expect("interpreter");
+    let outputs = ["M", "S", "D", "G", "U", "SM"];
+    let opts = CompileOptions {
+        target: Target::NonFpu,
+        outputs: outputs.iter().map(|s| s.to_string()).collect(),
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let art = compile_program(listing, &opts, f.clone()).expect("compile threaded elementwise");
+    assert!(
+        art.source.matches("#pragma omp parallel for").count() >= 6,
+        "expected omp on elementwise and softmax:\n{}",
+        art.source
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let exe = build(&art.source, dir.path(), "nft2ew", Target::NonFpu).expect("build");
+    let mut argv: Vec<String> = Vec::new();
+    for name in ["A", "B"] {
+        let t = match f.get(name).unwrap() {
+            Value::Triple(t) => t,
+            _ => unreachable!(),
+        };
+        argv.extend(write_planes(dir.path(), name, t));
+    }
+    for name in outputs {
+        for comp in ["s", "e", "m", "z"] {
+            argv.push(
+                dir.path()
+                    .join(format!("{name}_{comp}.bin"))
+                    .to_string_lossy()
+                    .into_owned(),
+            );
+        }
+    }
+    assert!(Command::new(&exe).args(&argv).status().unwrap().success());
+    for name in outputs {
+        let got = read_planes(dir.path(), name, &[1, 256]);
+        let want = match expected.get(name).unwrap() {
+            Value::Triple(t) => t,
+            _ => unreachable!(),
+        };
+        assert_eq!(&got.s, &want.s, "{name} sign");
+        assert_eq!(&got.e, &want.e, "{name} exponent");
+        assert_eq!(
+            got.m.as_ref().expect("T2 output must keep the mantissa"),
+            want.m
+                .as_ref()
+                .expect("T2 reference must keep the mantissa"),
+            "{name} mantissa"
+        );
+        assert_eq!(&got.z, &want.z, "{name} zero");
+    }
+}

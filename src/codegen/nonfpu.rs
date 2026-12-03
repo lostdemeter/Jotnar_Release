@@ -122,6 +122,18 @@ pub fn allowed(mn: &str) -> bool {
     INTEGER_MN.contains(&mn)
 }
 
+/// OpenMP prefix for element-independent T2 loops. Every element is computed by
+/// its own `nf_t2_*` call, so the partition cannot change the arithmetic.
+fn omp_prefix(ctx: &Ctx, elems: usize) -> String {
+    let threads = ctx.config.get_i64_or("threads", 1);
+    let min = ctx.config.get_i64_or("par_min", 256);
+    if threads > 1 && elems as i64 >= min {
+        format!("#pragma omp parallel for schedule(static) num_threads({threads})\n")
+    } else {
+        String::new()
+    }
+}
+
 fn is_fx(mn: &str) -> bool {
     FX_MN.contains(&mn)
 }
@@ -631,9 +643,15 @@ static void nf_t2_softmax_row(const int8_t *xs, const int32_t *xe, const int32_t
                               int8_t *os, int32_t *oe, int32_t *om, uint8_t *oz) {
   int64_t sh14 = (int64_t)(1LL << (NF_FIXED_F - 14));
   int64_t vmax = 0;
-  for (int64_t j = 0; j < n; ++j) {
+  /* The ladder -> fixed conversion and the final normalisation are the two
+     expensive passes and are element-independent; the max and the sum stay
+     serial so the reduction order (and therefore the arithmetic) is identical. */
+#pragma omp parallel for schedule(static) num_threads(NF_THREADS) if (n >= 256)
+  for (int64_t j = 0; j < n; ++j)
     q[j] = nf_t2_to_fixed(xs[j], xe[j], xm[j], xz[j], 32768);
-    if (j == 0 || nf_t2_tdiv(q[j], sh14) > vmax) vmax = nf_t2_tdiv(q[j], sh14);
+  for (int64_t j = 0; j < n; ++j) {
+    int64_t s14 = nf_t2_tdiv(q[j], sh14);
+    if (j == 0 || s14 > vmax) vmax = s14;
   }
   __int128 den = 0;
   for (int64_t j = 0; j < n; ++j) {
@@ -644,6 +662,7 @@ static void nf_t2_softmax_row(const int8_t *xs, const int32_t *xe, const int32_t
   }
   if (den == 0) den = 1;
   int64_t S = (int64_t)(1LL << NF_FIXED_F);
+#pragma omp parallel for schedule(static) num_threads(NF_THREADS) if (n >= 256)
   for (int64_t j = 0; j < n; ++j) {
     int64_t c = (int64_t)(((__int128)num[j] * S) / den);
     nf_t2_from_fixed(c, 32768, &os[j], &oe[j], &om[j], &oz[j]);
@@ -886,6 +905,7 @@ pub fn prologue(ctx: &Ctx) -> Result<String> {
         l.push('\n');
         l.push_str(&format!("static const int NF_M = {m_cov};\n"));
         l.push_str(&format!("static const int NF_MACC = {m_acc};\n"));
+        l.push_str(&format!("static const int NF_THREADS = {threads};\n"));
         l.push_str(&format!("static const int NF_FIXED_F = {bridge_f};\n"));
         l.push_str(&format!(
             "static const int NF_FRAC_CAP = {};\n",
@@ -1077,7 +1097,7 @@ fn t2_pattern(mn: &str, outs: &[String], args: &[String], ctx: &mut Ctx) -> Resu
             Ok((
                 fill(
                     r#"/* {o} = MUL({a},{b}) T2 mantissa product */
-for (int64_t f_i = 0; f_i < {co}; ++f_i)
+{omp}for (int64_t f_i = 0; f_i < {co}; ++f_i)
   nf_t2_mul({as}, {ae}, {am}, {az}, {bs}, {be}, {bm}, {bz},
             &{o}_s[f_i], &{o}_e[f_i], &{o}_m[f_i], &{o}_z[f_i]);"#,
                     &[
@@ -1093,6 +1113,7 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
                         ("bm", tplane(ctx, b, "m", "f_i")),
                         ("bz", tplane(ctx, b, "z", "f_i")),
                         ("co", co.to_string()),
+                        ("omp", omp_prefix(ctx, co)),
                     ],
                 ),
                 None,
@@ -1103,7 +1124,7 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
             Ok((
                 fill(
                     r#"/* {o} = SQUARE({a}) T2 mantissa product */
-for (int64_t f_i = 0; f_i < {co}; ++f_i)
+{omp}for (int64_t f_i = 0; f_i < {co}; ++f_i)
   nf_t2_mul({as}, {ae}, {am}, {az}, {as}, {ae}, {am}, {az},
             &{o}_s[f_i], &{o}_e[f_i], &{o}_m[f_i], &{o}_z[f_i]);"#,
                     &[
@@ -1114,6 +1135,7 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
                         ("am", tplane(ctx, a, "m", "f_i")),
                         ("az", tplane(ctx, a, "z", "f_i")),
                         ("co", co.to_string()),
+                        ("omp", omp_prefix(ctx, co)),
                     ],
                 ),
                 None,
@@ -1129,7 +1151,7 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
             Ok((
                 fill(
                     r#"/* {o} = {mn}({a},{b}) T2 aligned add */
-for (int64_t f_i = 0; f_i < {co}; ++f_i)
+{omp}for (int64_t f_i = 0; f_i < {co}; ++f_i)
   {fn_name}({as}, {ae}, {am}, {az}, {bs}, {be}, {bm}, {bz}, {sub}{extra},
             &{o}_s[f_i], &{o}_e[f_i], &{o}_m[f_i], &{o}_z[f_i]);"#,
                     &[
@@ -1149,6 +1171,7 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
                         ("bz", tplane(ctx, b, "z", "f_i")),
                         ("sub", sub.to_string()),
                         ("co", co.to_string()),
+                        ("omp", omp_prefix(ctx, co)),
                     ],
                 ),
                 None,
@@ -1159,7 +1182,7 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
             Ok((
                 fill(
                     r#"/* {o} = DIV({a},{b}) T2 reciprocal, zero divisor -> zero */
-for (int64_t f_i = 0; f_i < {co}; ++f_i)
+{omp}for (int64_t f_i = 0; f_i < {co}; ++f_i)
   nf_t2_div({as}, {ae}, {am}, {az}, {bs}, {be}, {bm}, {bz},
             &{o}_s[f_i], &{o}_e[f_i], &{o}_m[f_i], &{o}_z[f_i]);"#,
                     &[
@@ -1175,6 +1198,7 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
                         ("bm", tplane(ctx, b, "m", "f_i")),
                         ("bz", tplane(ctx, b, "z", "f_i")),
                         ("co", co.to_string()),
+                        ("omp", omp_prefix(ctx, co)),
                     ],
                 ),
                 None,
@@ -1191,16 +1215,27 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
             }
             let (m, k, n) = (ash[0].unwrap(), ash[1].unwrap(), bsh[1].unwrap());
             let threads = ctx.config.get_i64_or("threads", 1);
-            let pragma = if threads > 1 {
-                format!("#pragma omp parallel for schedule(static) num_threads({threads})\n    ")
+            // Parallelise over output rows when there are enough of them,
+            // otherwise over flattened output elements. Every output element is
+            // independent, so the partition does not change the arithmetic.
+            let head = if threads > 1 && m < threads as usize {
+                format!(
+                    "#pragma omp parallel for schedule(static) num_threads({threads})\n    for (int64_t w_o = 0; w_o < {}; ++w_o) {{\n    int64_t w_i = w_o / {n}, w_j = w_o % {n};",
+                    m * n
+                )
+            } else if threads > 1 {
+                format!(
+                    "#pragma omp parallel for schedule(static) num_threads({threads})\n    for (int64_t w_i = 0; w_i < {m}; ++w_i)\n  for (int64_t w_j = 0; w_j < {n}; ++w_j) {{"
+                )
             } else {
-                String::new()
+                format!(
+                    "for (int64_t w_i = 0; w_i < {m}; ++w_i)\n  for (int64_t w_j = 0; w_j < {n}; ++w_j) {{"
+                )
             };
             Ok((
                 fill(
                     r#"/* {o} = MATMUL({a},{b}) T2 block-floating dot */
-{pragma}for (int64_t w_i = 0; w_i < {m}; ++w_i)
-  for (int64_t w_j = 0; w_j < {n}; ++w_j) {
+{head}
     int64_t emax = 0; int any = 0;
     for (int64_t w_k = 0; w_k < {k}; ++w_k) {
       int64_t ai = w_i * {k} + w_k, bi = w_k * {n} + w_j;
@@ -1237,7 +1272,7 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
                         ("m", m.to_string()),
                         ("k", k.to_string()),
                         ("n", n.to_string()),
-                        ("pragma", pragma),
+                        ("head", head),
                     ],
                 ),
                 None,
@@ -1278,7 +1313,7 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
             Ok((
                 fill(
                     r#"/* {o} = GELU({a}) T2 mantissa-aware exact-erf LUT */
-for (int64_t f_i = 0; f_i < {co}; ++f_i)
+{omp}for (int64_t f_i = 0; f_i < {co}; ++f_i)
   nf_t2_gelu({as}, {ae}, {am}, {az}, &{o}_s[f_i], &{o}_e[f_i], &{o}_m[f_i], &{o}_z[f_i]);"#,
                     &[
                         ("o", o.into()),
@@ -1288,6 +1323,7 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
                         ("am", tplane(ctx, a, "m", "f_i")),
                         ("az", tplane(ctx, a, "z", "f_i")),
                         ("co", co.to_string()),
+                        ("omp", omp_prefix(ctx, co)),
                     ],
                 ),
                 None,
@@ -1298,7 +1334,7 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
             Ok((
                 fill(
                     r#"/* {o} = SILU({a}) T2 sigmoid-LUT + tmul */
-for (int64_t f_i = 0; f_i < {co}; ++f_i)
+{omp}for (int64_t f_i = 0; f_i < {co}; ++f_i)
   nf_t2_silu({as}, {ae}, {am}, {az}, &{o}_s[f_i], &{o}_e[f_i], &{o}_m[f_i], &{o}_z[f_i]);"#,
                     &[
                         ("o", o.into()),
@@ -1308,6 +1344,7 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i)
                         ("am", tplane(ctx, a, "m", "f_i")),
                         ("az", tplane(ctx, a, "z", "f_i")),
                         ("co", co.to_string()),
+                        ("omp", omp_prefix(ctx, co)),
                     ],
                 ),
                 None,
