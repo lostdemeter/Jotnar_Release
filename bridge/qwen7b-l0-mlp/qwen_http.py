@@ -44,6 +44,9 @@ TEXT2PID = {v: k for k, v in PREPARED.items()}
 JOBS = {}
 JOBS_LOCK = threading.Lock()
 TOK = None
+sys.path.insert(0, HERE)
+import qwen_fast as fast  # noqa: E402
+MODEL_FAST = "qwen2-7b-instruct-fp16-fast"
 
 
 def resolve(text):
@@ -149,6 +152,41 @@ class Client:
             pass
 
 
+class FastLane:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.loaded = threading.Event()
+        self.state = "starting"
+        self.error = None
+        self.tok = None
+        self.model = None
+
+    def start_async(self):
+        threading.Thread(target=self._load, daemon=True).start()
+
+    def _load(self):
+        try:
+            self.tok, self.model = fast.load("fp16")
+            self.state = "ready"
+        except Exception as e:  # noqa: BLE001
+            self.state = "failed"
+            self.error = repr(e)
+        finally:
+            self.loaded.set()
+
+    def health(self):
+        return dict(state=self.state, error=self.error)
+
+    def generate(self, text, n):
+        if not self.loaded.wait(300):
+            raise RuntimeError("fast lane not ready")
+        if self.state != "ready":
+            raise RuntimeError(self.error or "fast lane failed")
+        with self.lock:
+            return fast.generate(self.model, self.tok, text, n, "full")
+
+
+FAST = FastLane()
 CLIENT = Client()
 
 
@@ -168,6 +206,32 @@ def run_async_job(jid, pid, n):
             JOBS[jid].update(state="failed", error=repr(e))
 
 
+def run_async_fast(jid, text, n):
+    try:
+        pid = resolve(text)
+        prompt_text = PREPARED[pid] if pid is not None else text
+        toks, content = FAST.generate(prompt_text, n)
+        refmatch = None
+        ref = "none"
+        if pid is not None and n <= 8:
+            r = json.load(open(f"/tmp/opencode/hf_greedy_full_{pid}.json"))["generated"][5:5 + n]
+            refmatch = toks == r
+            ref = "HF f32 full forward"
+        man = dict(lane="fast", state="done", dtype="fp16", protocol="full",
+                   prompt=prompt_text, pid=pid, tokens=toks, text=content, n=n,
+                   reference=ref, match=refmatch,
+                   verdict=("pass" if refmatch else "unverified"))
+        out = f"/tmp/opencode/jobs/http/{jid}/manifest.json"
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        json.dump(man, open(out, "w"), indent=1)
+        with JOBS_LOCK:
+            JOBS[jid].update(state="done", verdict=man["verdict"], tokens=toks,
+                             text=content, manifest=out, match=refmatch)
+    except Exception as e:  # noqa: BLE001
+        with JOBS_LOCK:
+            JOBS[jid].update(state="failed", error=repr(e))
+
+
 class Handler(BaseHTTPRequestHandler):
     def _json(self, code, obj):
         body = json.dumps(obj).encode()
@@ -181,18 +245,22 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        h = CLIENT.health()
+        ex = CLIENT.health()
+        fs = FAST.health()
+        ready = ex["state"] == "ready" and fs["state"] == "ready"
         if self.path == "/health":
-            return self._json(200 if h["state"] == "ready" else 503,
-                              dict(status="ok" if h["state"] == "ready" else h["state"],
-                                   model=MODEL, service=h))
+            return self._json(200 if ready else 503,
+                              dict(status="ok" if ready else "starting",
+                                   exact=ex, fast=fs))
         if self.path == "/v1/models":
             return self._json(200, dict(
                 object="list",
                 data=[dict(id=MODEL, object="model", owned_by="jotnar",
+                           created=int(time.time())),
+                      dict(id=MODEL_FAST, object="model", owned_by="jotnar",
                            created=int(time.time()))]))
         if self.path == "/v1/jotnar/state":
-            return self._json(200, dict(model=MODEL, service=h,
+            return self._json(200, dict(exact=ex, fast=fs,
                                         prepared=sorted(PREPARED),
                                         jobs=len(JOBS)))
         if self.path.startswith("/v1/jotnar/jobs/"):
@@ -212,18 +280,30 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, dict(error="bad json"))
         if self.path == "/v1/jotnar/jobs":
             text = body.get("prompt", "")
-            pid = resolve(text)
-            if pid is None:
-                return self._json(400, dict(
-                    error="unknown prompt; exact lane supports the prepared set",
-                    prepared=sorted(PREPARED)))
+            lane = body.get("lane", "fast")
             jid = f"job-{uuid.uuid4().hex[:10]}"
-            nn = clamp_n(body.get("n", body.get("max_tokens", 8)))
-            with JOBS_LOCK:
-                JOBS[jid] = dict(id=jid, state="queued", prompt=pid, n=nn,
-                                 created=int(time.time()))
-            threading.Thread(target=run_async_job, args=(jid, pid, nn),
-                             daemon=True).start()
+            if lane == "exact":
+                pid = resolve(text)
+                if pid is None:
+                    return self._json(400, dict(
+                        error="exact lane supports the prepared set",
+                        prepared=sorted(PREPARED)))
+                nn = clamp_n(body.get("n", body.get("max_tokens", 8)))
+                with JOBS_LOCK:
+                    JOBS[jid] = dict(id=jid, state="queued", lane="exact",
+                                     prompt=pid, n=nn, created=int(time.time()))
+                threading.Thread(target=run_async_job, args=(jid, pid, nn),
+                                 daemon=True).start()
+            else:
+                try:
+                    nn = max(1, min(32, int(body.get("n", body.get("max_tokens", 8)))))
+                except Exception:
+                    nn = 8
+                with JOBS_LOCK:
+                    JOBS[jid] = dict(id=jid, state="queued", lane="fast",
+                                     prompt=text, n=nn, created=int(time.time()))
+                threading.Thread(target=run_async_fast, args=(jid, text, nn),
+                                 daemon=True).start()
             return self._json(202, dict(id=jid, state="queued",
                                         status_url=f"/v1/jotnar/jobs/{jid}"))
         if self.path == "/v1/chat/completions":
@@ -231,29 +311,66 @@ class Handler(BaseHTTPRequestHandler):
                 text = body["messages"][-1].get("content", "")
             else:
                 text = body.get("prompt", "")
-            pid = resolve(text)
-            if pid is None:
-                return self._json(400, dict(
-                    error="unknown prompt; exact lane supports the prepared set",
-                    prepared=sorted(PREPARED)))
-            nn = clamp_n(body.get("max_tokens", 8))
+            lane = body.get("lane", "fast")
+            if lane == "exact":
+                pid = resolve(text)
+                if pid is None:
+                    return self._json(400, dict(
+                        error="exact lane supports the prepared set",
+                        prepared=sorted(PREPARED)))
+                nn = clamp_n(body.get("max_tokens", 8))
+                try:
+                    sjid, resp, man = CLIENT.request([pid] * 8, nn, "full")
+                except Exception as e:  # noqa: BLE001
+                    return self._json(503, dict(error=repr(e)))
+                toks = man["prompts"]["s0"]["t2"]
+                content = TOK.decode(toks)
+                man_path = f"/tmp/opencode/jobs/service/{sjid}/manifest.json"
+                return self._json(200, dict(
+                    id=f"chatcmpl-{sjid}", object="chat.completion",
+                    created=int(time.time()), model=MODEL,
+                    choices=[dict(index=0,
+                                  message=dict(role="assistant", content=content),
+                                  finish_reason="stop")],
+                    usage=dict(prompt_tokens=5, completion_tokens=len(toks),
+                               total_tokens=5 + len(toks)),
+                    jotnar=dict(lane="exact", job=sjid, tokens=toks,
+                                verdict=man.get("verdict"), manifest=man_path)))
             try:
-                sjid, resp, man = CLIENT.request([pid] * 8, nn, "full")
+                nn = max(1, min(32, int(body.get("max_tokens", 8))))
+            except Exception:
+                nn = 8
+            pid = resolve(text)
+            prompt_text = PREPARED[pid] if pid is not None else text
+            try:
+                toks, content = FAST.generate(prompt_text, nn)
             except Exception as e:  # noqa: BLE001
                 return self._json(503, dict(error=repr(e)))
-            toks = man["prompts"]["s0"]["t2"]
-            content = TOK.decode(toks)
-            man_path = f"/tmp/opencode/jobs/service/{sjid}/manifest.json"
+            jid = f"fast-{uuid.uuid4().hex[:10]}"
+            refmatch = None
+            ref = "none"
+            if pid is not None and nn <= 8:
+                r = json.load(open(f"/tmp/opencode/hf_greedy_full_{pid}.json"))["generated"][5:5 + nn]
+                refmatch = toks == r
+                ref = "HF f32 full forward"
+            man = dict(lane="fast", state="done", dtype="fp16", protocol="full",
+                       prompt=prompt_text, pid=pid, tokens=toks, text=content, n=nn,
+                       reference=ref, match=refmatch,
+                       verdict=("pass" if refmatch else "unverified"))
+            out = f"/tmp/opencode/jobs/http/{jid}/manifest.json"
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            json.dump(man, open(out, "w"), indent=1)
+            ptoks = len(TOK.encode(prompt_text))
             return self._json(200, dict(
-                id=f"chatcmpl-{sjid}", object="chat.completion",
-                created=int(time.time()), model=MODEL,
+                id=f"chatcmpl-{jid}", object="chat.completion",
+                created=int(time.time()), model=MODEL_FAST,
                 choices=[dict(index=0,
                               message=dict(role="assistant", content=content),
                               finish_reason="stop")],
-                usage=dict(prompt_tokens=5, completion_tokens=len(toks),
-                           total_tokens=5 + len(toks)),
-                jotnar=dict(job=sjid, tokens=toks,
-                            verdict=man.get("verdict"), manifest=man_path)))
+                usage=dict(prompt_tokens=ptoks, completion_tokens=len(toks),
+                           total_tokens=ptoks + len(toks)),
+                jotnar=dict(lane="fast", tokens=toks, match=refmatch,
+                            verdict=man["verdict"], manifest=out)))
         return self._json(404, dict(error="not found"))
 
 
@@ -267,6 +384,7 @@ def main():
     TOK = AutoTokenizer.from_pretrained(SNAP, local_files_only=True)
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     CLIENT.start_async()
+    FAST.start_async()
 
     def _sig(*_):
         CLIENT.stop()

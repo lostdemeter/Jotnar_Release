@@ -460,7 +460,7 @@ def run_batch(prompt_ids, n=8, ref="full", out_path=None, trace=False,
         if not quiet:
             print(f"{slot}({pid}): match={ok} first_div={res[slot]['first_div']} "
                   f"t2={got} hf={hf_n}", flush=True)
-    man = dict(job="batched-attn-mlp", state="done",
+    man = dict(job="batched-attn-mlp", lane="exact", state="done",
                verdict="pass" if all_ok else "fail",
                reference=("HF f32 full forward (use_cache=False)" if ref == "full"
                           else "HF f32 generate (KV cache)"),
