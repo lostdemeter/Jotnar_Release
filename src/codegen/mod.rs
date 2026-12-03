@@ -408,6 +408,31 @@ pub fn compile_program(text: &str, opts: &CompileOptions, sample: Feeds) -> Resu
         }
     }
     let in_names: Vec<String> = bound.inputs.iter().map(|d| d.name.clone()).collect();
+
+    // A declared input may not be rebound by an instruction. v2 refuses this
+    // as `io-shadow`; the emit path used to accept it and reuse the input
+    // storage, so a listing could build locally and fail upstream. Match v2.
+    {
+        let inputs: std::collections::BTreeSet<&str> =
+            in_names.iter().map(|s| s.as_str()).collect();
+        let shadow: Vec<&str> = bound
+            .instrs
+            .iter()
+            .flat_map(|i| i.outs.iter())
+            .map(|o| o.as_str())
+            .filter(|o| inputs.contains(o))
+            .collect();
+        if !shadow.is_empty() {
+            let mut names = shadow;
+            names.sort_unstable();
+            names.dedup();
+            return Err(Error::asm(format!(
+                "stream(s) {} are both IN and OUT; rename the output (stage: io-shadow)",
+                names.join(", ")
+            )));
+        }
+    }
+
     let mns: Vec<String> = bound.instrs.iter().map(|i| i.mn.clone()).collect();
     let frepr = if nonfpu { "uint64_t" } else { "double" };
 
