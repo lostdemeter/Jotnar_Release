@@ -481,3 +481,37 @@ fn output_cannot_collide_with_an_alias() {
         "{err}"
     );
 }
+
+#[test]
+fn concat_axis_zero_is_refused_even_with_equal_rows() {
+    // Equal-row axis 0 used to pass the `$A,$A` signature and reach the
+    // C/NonFpu axis-1 emitter. It is refused before geometry unification now.
+    let text = "CONFIG t2 24\nIN A AS T:[2,3]\nIN B AS T:[2,3]\nC = CONCAT(A, B, 0)\n";
+    let report = asm::verify(text, &opts()).unwrap();
+    assert!(
+        report.errors.iter().any(|e| e.contains("axis 0")),
+        "{:?}",
+        report.errors
+    );
+}
+
+#[test]
+fn concat_axis_one_still_verifies() {
+    let text = "CONFIG t2 24\nIN A AS T:[2,3]\nIN B AS T:[2,3]\nC = CONCAT(A, B, 1)\n";
+    let report = asm::verify(text, &opts()).unwrap();
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+}
+
+#[test]
+fn concat_kind_mismatch_is_refused() {
+    let text = "CONFIG t2 24\nIN A AS T:[2,3]\nIN B AS I:[2,3]\nC = CONCAT(A, B, 1)\n";
+    let report = asm::verify(text, &opts()).unwrap();
+    assert!(!report.errors.is_empty());
+}
+
+#[test]
+fn concat_axis_one_chains() {
+    let text = "CONFIG t2 24\nIN A AS T:[2,3]\nIN B AS T:[2,3]\nC = CONCAT(A, B, 1)\nD = CONCAT(C, A, 1)\n";
+    let report = asm::verify(text, &opts()).unwrap();
+    assert!(report.errors.is_empty(), "{:?}", report.errors);
+}

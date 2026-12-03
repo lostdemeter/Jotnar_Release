@@ -91,6 +91,20 @@ pub fn check_layouts(
     sig: Option<&LayoutSig>,
     layouts: &HashMap<String, String>,
 ) -> Result<Vec<(String, String)>> {
+    // CONCAT axis 0 is not a language capability yet: the T2 reference and the
+    // C/NonFpu emitter realize axis 1 only. Equal-row axis 0 used to pass the
+    // `$A,$A` signature and reach the axis-1 emitter, reading and writing out
+    // of bounds. Refuse the axis before geometry unification; the real axis-0
+    // implementation is a separate exact package.
+    if mn == "CONCAT" {
+        if let Some(axis) = args.get(2).and_then(|a| a.trim().parse::<usize>().ok()) {
+            if axis == 0 {
+                return Err(Error::asm(format!(
+                    "{line}: CONCAT axis 0 is not supported; use axis 1"
+                )));
+            }
+        }
+    }
     let fallback_in: Vec<String>;
     let fallback_out: Vec<String>;
     let (in_pats, out_pats): (&[String], &[String]) = match sig {
@@ -270,6 +284,42 @@ pub fn is_literal(a: &str) -> bool {
 mod tests {
     use super::*;
     use std::collections::HashMap;
+
+    #[test]
+    fn concat_axis_zero_is_refused_in_check_layouts() {
+        let layouts = HashMap::from([
+            ("A".to_string(), "T:[2,3]".to_string()),
+            ("B".to_string(), "T:[2,3]".to_string()),
+        ]);
+        let err = check_layouts(
+            &["C".to_string()],
+            "CONCAT",
+            &["A".to_string(), "B".to_string(), "0".to_string()],
+            "test",
+            None,
+            &layouts,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("axis 0"), "{err}");
+    }
+
+    #[test]
+    fn concat_axis_one_is_allowed_in_check_layouts() {
+        let layouts = HashMap::from([
+            ("A".to_string(), "T:[2,3]".to_string()),
+            ("B".to_string(), "T:[2,3]".to_string()),
+        ]);
+        let out = check_layouts(
+            &["C".to_string()],
+            "CONCAT",
+            &["A".to_string(), "B".to_string(), "1".to_string()],
+            "test",
+            None,
+            &layouts,
+        )
+        .unwrap();
+        assert_eq!(out.len(), 1);
+    }
 
     #[test]
     fn matmul_infers_a_plain_literal_product() {
