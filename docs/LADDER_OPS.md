@@ -91,7 +91,7 @@ the scale. This is a model/contract parameter, not a hidden constant.
 | `BMMV` | 13 args -> `*` | fused batched matrix-vector kernel | C |
 | `TRANSPOSE` | `$A -> $A^T` | swap last two dims | both |
 | `SLICE` | `$A, F, F, F -> $A` | slice along an axis | both |
-| `CONCAT` | `$A, $A, F -> $A` | concatenate along an axis | both |
+| `CONCAT` | `$A, $B, F -> *` | concatenate along an axis; operands differ there | both |
 | `RESHAPE2` | `*, F, F -> *` | reshape to 2D | not lowered |
 | `RESHAPE3` | `*, F, F, F -> *` | reshape to 3D | not lowered |
 | `PERMUTE3` | `*, F, F, F -> *` | permute 3D | not lowered |

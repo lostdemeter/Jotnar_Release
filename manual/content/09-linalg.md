@@ -142,7 +142,7 @@ The linalg path depends on a small set of shape moves:
 | `RESHAPE2` | `*, F:SCALAR, F:SCALAR -> *` | Reshape to two dimensions. |
 | `RESHAPE3` | `*, F:SCALAR, F:SCALAR, F:SCALAR -> *` | Reshape to three dimensions. |
 | `PERMUTE3` | `*, F:SCALAR, F:SCALAR, F:SCALAR -> *` | Permute three dimensions. |
-| `CONCAT` | `$A, $A, F:SCALAR -> $A` | Concatenate along an axis. |
+| `CONCAT` | `$A, $B, F:SCALAR -> *` | Concatenate along an axis; the operands differ in extent there. |
 | `SLICE` | `$A, F:SCALAR, F:SCALAR, F:SCALAR -> $A` | Slice along an axis. |
 | `GATHER` | `*, I:* -> *` | Gather rows by index. |
 | `SCATTER` | `$A, $A, I:* -> $A` | Scatter values into a copy. |

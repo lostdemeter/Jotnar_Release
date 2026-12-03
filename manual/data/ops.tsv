@@ -65,7 +65,7 @@ RESHAPE2	3	1	*, F:SCALAR, F:SCALAR -> *	move	Reshape to two dimensions.
 RESHAPE3	4	1	*, F:SCALAR, F:SCALAR, F:SCALAR -> *	move	Reshape to three dimensions.
 PERMUTE3	4	1	*, F:SCALAR, F:SCALAR, F:SCALAR -> *	move	Permute three dimensions.
 SELECT	3	1	I:*, $A, $A -> $A	move	Elementwise select: mask != 0 ? a : b.
-CONCAT	3	1	$A, $A, F:SCALAR -> $A	move	Concatenate two streams along an axis.
+CONCAT	3	1	$A, $B, F:SCALAR -> *	move	Concatenate two streams along an axis; the extents differ on that axis.
 ARGMAX	2	1	$A, F:SCALAR -> I:*	move	Index of the maximum along an axis.
 TOPK	2	2	$A, F:SCALAR -> $A, I:*	move	Top-k values and indices along the last axis.
 GT	2	1	$A, $A -> I:*	move	Elementwise greater-than, returning an integer mask.

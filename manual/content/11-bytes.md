@@ -70,7 +70,7 @@ The container operations are shape moves, not byte moves:
 | `GATHER3` | `*, I:*, I:* -> *` | Gather from a 3D table by `i` and `j`. |
 | `SCATTER` | `$A, $A, I:* -> $A` | Scatter values into a copy. |
 | `SLICE` | `$A, F:SCALAR, F:SCALAR, F:SCALAR -> $A` | Slice along an axis. |
-| `CONCAT` | `$A, $A, F:SCALAR -> $A` | Concatenate along an axis. |
+| `CONCAT` | `$A, $B, F:SCALAR -> *` | Concatenate along an axis; the operands differ in extent there. |
 | `SELECT` | `I:*, $A, $A -> $A` | Masked select. |
 | `GT` | `$A, $A -> I:*` | Greater-than mask. |
 
