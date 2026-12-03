@@ -2092,6 +2092,15 @@ for (int64_t w_i = 0; w_i < {o}_N; ++w_i) {
         }
         "CONCAT" => {
             let (a, b, o) = (args[0].as_str(), args[1].as_str(), outs[0].as_str());
+            // This pattern is a row-append (axis 1). Axis 0 has no C/NonFpu
+            // realization yet; refuse it here as well as in check_layouts so
+            // compile_program cannot bypass the verifier and emit axis 1.
+            let axis = int_lit(&args[2], "CONCAT axis")?;
+            if axis != 1 {
+                return Err(Error::unimplemented(
+                    "C CONCAT axis 0 is not supported; use axis 1",
+                ));
+            }
             let da = ctx.s(a)?.shape[1]
                 .ok_or_else(|| Error::unimplemented("C backend CONCAT needs baked widths"))?;
             let db = ctx.s(b)?.shape[1]

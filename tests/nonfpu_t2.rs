@@ -1312,3 +1312,21 @@ fn bridge_f_clamp_is_explicit_in_t2() {
         "bridge_f 40 must change the T2 result"
     );
 }
+
+#[test]
+fn concat_axis_zero_is_refused_by_emission() {
+    // The verifier refusal must also stop the C/NonFpu emitter; axis 0 must
+    // never reach the axis-1 row-append path.
+    let listing = "CONFIG t2 24\nIN A AS T:[2,3]\nIN B AS T:[2,3]\nC = CONCAT(A, B, 0)\n";
+    let mut f = Feeds::new();
+    f.insert("A".into(), Value::Triple(arr(&[2, 3], &[0.5; 6])));
+    f.insert("B".into(), Value::Triple(arr(&[2, 3], &[0.25; 6])));
+    let opts = CompileOptions {
+        target: Target::NonFpu,
+        outputs: vec!["C".into()],
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let err = compile_program(listing, &opts, f).expect_err("axis 0 must refuse at emission");
+    assert!(err.to_string().contains("axis 0"), "{err}");
+}
