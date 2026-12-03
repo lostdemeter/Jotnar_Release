@@ -25,12 +25,16 @@ PF = "/tmp/opencode/build_kv_prefill"
 H5 = "/tmp/opencode/build_qwen_head"
 H1 = "/tmp/opencode/build_head_s1"
 MLP = "/tmp/opencode/build_mlp_b4"
+HB = "/tmp/opencode/build_head_b4"
+PCACHE = "/tmp/opencode/batch_prefill"
 KV = "/tmp/opencode/kv"
 PF_P = os.path.join(KV, "pf")
 ATT_P = os.path.join(KV, "att")
 MLP_P = os.path.join(KV, "mlp")
 H1_P = os.path.join(KV, "head1")
-for d in (PF_P, ATT_P, MLP_P, H1_P):
+HB_P = os.path.join(KV, "headb")
+BMM_P = os.path.join(KV, "bmm")
+for d in (PF_P, ATT_P, MLP_P, H1_P, HB_P, BMM_P):
     os.makedirs(d, exist_ok=True)
 
 PHI = (1 + 5 ** 0.5) / 2
@@ -39,6 +43,8 @@ S, H, V, DH = 5, 3584, 152064, 128
 KVH = ["0", "7", "14", "21"]
 WEIGHTS = {"WQ", "BQ", "WK", "BK", "WV", "BV", "WO", "WGATE", "WUP", "WDOWN",
            "LN1", "LN2"}
+BIASES = {"BQ", "BK", "BV"}
+BIAS_CACHE = "/tmp/opencode/qwen_cache_b4bias"
 PROMPTS = {
     "p1": "The capital of France is",
     "p2": "The capital of Japan is",
@@ -49,6 +55,7 @@ PFM = json.load(open(os.path.join(PF, "kv_prefill.manifest.json")))
 H5M = json.load(open(os.path.join(H5, "qwen_head_t2.manifest.json")))
 H1M = json.load(open(os.path.join(H1, "head_s1.manifest.json")))
 MLPM = json.load(open(os.path.join(MLP, "mlp_b4.manifest.json")))
+HBM = json.load(open(os.path.join(HB, "head_b4.manifest.json")))
 WMAP = json.load(open("/tmp/opencode/qwen_full/weight_map.json"))
 with safe_open(os.path.join(SNAP, WMAP["model.embed_tokens.weight"]), framework="pt") as _f:
     EMB = _f.get_tensor("model.embed_tokens.weight").float().numpy()
@@ -76,7 +83,7 @@ def dec(d, name, shape):
     return np.where(z != 0, 0.0, v).reshape(shape)
 
 
-def run(exe, man, dirs, out):
+def argv_for(exe, man, dirs, out):
     argv = [exe]
     for name in man["inputs"]:
         d = dirs[name]
@@ -88,7 +95,11 @@ def run(exe, man, dirs, out):
     for name in man["outputs"]:
         for p in ("s", "e", "m", "z"):
             argv.append(os.path.join(out, f"out_{name}.{p}.bin"))
-    r = subprocess.run(argv, capture_output=True)
+    return argv
+
+
+def run(exe, man, dirs, out):
+    r = subprocess.run(argv_for(exe, man, dirs, out), capture_output=True)
     if r.returncode != 0:
         raise RuntimeError(f"{exe} rc={r.returncode}: {r.stderr[:300]}")
 
@@ -111,6 +122,23 @@ def prefill(pid):
     return X, Kc, Vc
 
 
+def save_prefill(pid, Xfull, Kc, Vc, tok0):
+    os.makedirs(PCACHE, exist_ok=True)
+    d = {"Xfull": Xfull, "tok0": np.int64(tok0)}
+    for (i, g), v in Kc.items():
+        d[f"K_{i}_{g}"] = v
+    for (i, g), v in Vc.items():
+        d[f"V_{i}_{g}"] = v
+    np.savez(os.path.join(PCACHE, f"{pid}.npz"), **d)
+
+
+def load_prefill(pid):
+    z = np.load(os.path.join(PCACHE, f"{pid}.npz"))
+    Kc = {(i, g): z[f"K_{i}_{g}"] for i in range(28) for g in range(4)}
+    Vc = {(i, g): z[f"V_{i}_{g}"] for i in range(28) for g in range(4)}
+    return z["Xfull"], Kc, Vc, int(z["tok0"])
+
+
 def attention(i, T, x, kc, vc):
     d = ATT_P
     enc("X", x, d)
@@ -131,6 +159,76 @@ def attention(i, T, x, kc, vc):
         kc[(i, g)] = dec(d, f"KC{g}N", (DH, T + 1))
         vc[(i, g)] = dec(d, f"VC{g}N", (DH, T + 1))
     return raw["RES"], raw["N2"]
+
+
+def attention_parallel(i, T, pids, states):
+    """Run the per-sequence attention binaries concurrently, 8 threads each."""
+    base = f"/tmp/opencode/build_attn_t{T}_p"
+    exe = os.path.join(base, f"attn_t{T}_p")
+    man = json.load(open(os.path.join(base, f"attn_t{T}_p.manifest.json")))
+    dtypes = {"s": np.int8, "e": np.int32, "m": np.int32, "z": np.uint8}
+    procs, dirs_list = [], []
+    for b, pid in enumerate(pids):
+        d = os.path.join(ATT_P, f"p{b}")
+        os.makedirs(d, exist_ok=True)
+        st = states[pid]
+        enc("X", st["x"], d)
+        for g in range(4):
+            enc(f"KC{g}", st["Kc"][(i, g)], d)
+            enc(f"VC{g}", st["Vc"][(i, g)], d)
+        np.array([T], dtype=np.int64).tofile(os.path.join(d, "POS.bin"))
+        dirs = {n: (os.path.join(CACHE, f"layer{i}") if n in WEIGHTS else d)
+                for n in man["inputs"]}
+        procs.append(subprocess.Popen(argv_for(exe, man, dirs, d),
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE))
+        dirs_list.append(d)
+    for pr in procs:
+        _o, err = pr.communicate()
+        if pr.returncode != 0:
+            raise RuntimeError(f"attn rc={pr.returncode}: {err[:300]}")
+    res_list, n2_list = [], []
+    for b, pid in enumerate(pids):
+        d = dirs_list[b]
+        res_list.append({p: np.fromfile(os.path.join(d, f"out_RES.{p}.bin"), dtypes[p])
+                         for p in ("s", "e", "m", "z")})
+        n2_list.append({p: np.fromfile(os.path.join(d, f"out_N2.{p}.bin"), dtypes[p])
+                        for p in ("s", "e", "m", "z")})
+        for g in range(4):
+            states[pid]["Kc"][(i, g)] = dec(d, f"KC{g}N", (DH, T + 1))
+            states[pid]["Vc"][(i, g)] = dec(d, f"VC{g}N", (DH, T + 1))
+    return res_list, n2_list
+
+
+def attention_bmm(i, T, pids, states):
+    """One BATCH_MATMUL attention for the whole batch."""
+    d = BMM_P
+    base = f"/tmp/opencode/build_attn_bmm_t{T}_b4"
+    exe = os.path.join(base, f"attn_bmm_t{T}_b4")
+    man = json.load(open(os.path.join(base, f"attn_bmm_t{T}_b4.manifest.json")))
+    B = len(pids)
+    enc("X", np.concatenate([states[p]["x"] for p in pids], 0), d)
+    for g in range(4):
+        enc(f"KC{g}", np.concatenate([states[p]["Kc"][(i, g)] for p in pids], 0), d)
+        enc(f"VC{g}", np.concatenate([states[p]["Vc"][(i, g)] for p in pids], 0), d)
+    np.full(B, T, dtype=np.int64).tofile(os.path.join(d, "POS.bin"))
+    dirs = {n: (os.path.join(BIAS_CACHE, f"layer{i}") if n in BIASES
+                else (os.path.join(CACHE, f"layer{i}") if n in WEIGHTS else d))
+            for n in man["inputs"]}
+    run(exe, man, dirs, d)
+    dtypes = {"s": np.int8, "e": np.int32, "m": np.int32, "z": np.uint8}
+    res = {p: np.fromfile(os.path.join(d, f"out_RES.{p}.bin"), dtypes[p])
+           for p in ("s", "e", "m", "z")}
+    n2 = {p: np.fromfile(os.path.join(d, f"out_N2.{p}.bin"), dtypes[p])
+          for p in ("s", "e", "m", "z")}
+    for g in range(4):
+        kk = dec(d, f"KC{g}N", (B * DH, T + 1)).reshape(B, DH, T + 1)
+        vv = dec(d, f"VC{g}N", (B * DH, T + 1)).reshape(B, DH, T + 1)
+        for b, pid in enumerate(pids):
+            states[pid]["Kc"][(i, g)] = kk[b].copy()
+            states[pid]["Vc"][(i, g)] = vv[b].copy()
+    res_list = [{p: res[p][b * H:(b + 1) * H] for p in res} for b in range(B)]
+    n2_list = [{p: n2[p][b * H:(b + 1) * H] for p in n2} for b in range(B)]
+    return res_list, n2_list
 
 
 def mlp_batch(i, res_list, n2_list):
@@ -164,6 +262,13 @@ def main():
     ap.add_argument("--n", type=int, default=8)
     ap.add_argument("--prompts", default="p1,p2,p3,p4")
     ap.add_argument("--out", default="/tmp/opencode/kv_batch.json")
+    ap.add_argument("--load-prefill", action="store_true",
+                    help="reuse saved prefill states (decode-only changes)")
+    ap.add_argument("--parallel-attn", action="store_true",
+                    help="run the four attention binaries concurrently")
+    ap.add_argument("--bmm-attn", action="store_true",
+                    help="use the single BATCH_MATMUL attention for the batch")
+    ap.add_argument("--trace", action="store_true", help="per-layer timing")
     a = ap.parse_args()
     pids = [p for p in a.prompts.split(",") if p]
     assert len(pids) == 4, "mlp_b4 expects exactly 4 prompts"
@@ -171,8 +276,13 @@ def main():
     t_all = time.time()
     states = {}
     for pid in pids:
-        Xfull, Kc, Vc = prefill(pid)
-        tok0 = head_first(Xfull)
+        cache = os.path.join(PCACHE, f"{pid}.npz")
+        if a.load_prefill and os.path.exists(cache):
+            Xfull, Kc, Vc, tok0 = load_prefill(pid)
+        else:
+            Xfull, Kc, Vc = prefill(pid)
+            tok0 = head_first(Xfull)
+            save_prefill(pid, Xfull, Kc, Vc, tok0)
         states[pid] = dict(Xfull=Xfull, x=EMB[tok0].reshape(1, H), Kc=Kc, Vc=Vc,
                            tokens=[tok0])
     print(f"prefill all: {time.time()-t_all:.1f}s; first tokens "
@@ -182,19 +292,38 @@ def main():
         T = S + step
         tstep = time.time()
         for i in range(28):
-            res_list, n2_list = [], []
-            for b, pid in enumerate(pids):
-                st = states[pid]
-                res, n2 = attention(i, T, st["x"], st["Kc"], st["Vc"])
-                res_list.append(res); n2_list.append(n2)
+            ta = time.time()
+            if a.bmm_attn:
+                res_list, n2_list = attention_bmm(i, T, pids, states)
+            elif a.parallel_attn:
+                res_list, n2_list = attention_parallel(i, T, pids, states)
+            else:
+                res_list, n2_list = [], []
+                for b, pid in enumerate(pids):
+                    st = states[pid]
+                    res, n2 = attention(i, T, st["x"], st["Kc"], st["Vc"])
+                    res_list.append(res); n2_list.append(n2)
+            ta = time.time() - ta
+            tm = time.time()
             outs = mlp_batch(i, res_list, n2_list)
+            tm = time.time() - tm
+            if a.trace:
+                print(f"    L{i:02d} attn={ta:.2f}s mlp={tm:.2f}s", flush=True)
             for b, pid in enumerate(pids):
                 states[pid]["x"] = outs[b:b + 1]
-        for pid in pids:
-            states[pid]["tokens"].append(head_one(states[pid]["x"]))
+        th = time.time()
+        xb = np.concatenate([states[pid]["x"] for pid in pids], 0)
+        enc("X", xb, HB_P)
+        run(os.path.join(HB, "head_b4"), HBM,
+            {n: (HB_P if n == "X" else HEADP) for n in HBM["inputs"]}, HB_P)
+        logits = dec(HB_P, "LOGITS", (4, V))
+        th = time.time() - th
+        for b, pid in enumerate(pids):
+            tok = int(logits[b].argmax())
+            states[pid]["tokens"].append(tok)
             # next decode input is the embedding of the token just generated
-            states[pid]["x"] = EMB[states[pid]["tokens"][-1]].reshape(1, H)
-        print(f"step {step+1}: {time.time()-tstep:.1f}s  "
+            states[pid]["x"] = EMB[tok].reshape(1, H)
+        print(f"step {step+1}: {time.time()-tstep:.1f}s head={th:.1f}s "
               f"{ {p: states[p]['tokens'][-1] for p in pids} }", flush=True)
 
     res = {}
