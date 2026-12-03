@@ -129,6 +129,48 @@ def write_attn_bmm(t, b):
     print(f"wrote {out} + {shp} ({len(lines)} lines)")
 
 
+def write_prefill_attn(s=5):
+    """Prefill attention-only listing (S tokens, per sequence)."""
+    lines = ["CONFIG t2 30", "CONFIG bridge_f 30", "CONFIG threads 32",
+             "CONFIG plane_e 16", "CONFIG eps_ln 1e-6", "CONFIG rope_base 1000000"]
+    base_in = [("X", [s, H]), ("WQ", [H, H]), ("BQ", [s, H]),
+               ("WK", [H, KVD]), ("BK", [s, KVD]), ("WV", [H, KVD]), ("BV", [s, KVD]),
+               ("WO", [H, H]), ("LN1", [H]), ("LN2", [H]), ("MASK", [s, s])]
+    streams = {}
+    for n, sh in base_in:
+        lines.append(f"IN {n} AS T2:[{','.join(map(str, sh))}]")
+        streams[n] = {"kind": "T", "shape": sh}
+    lines.append(f"IN POS AS I:[{s}]")
+    streams["POS"] = {"kind": "I", "shape": [s], "data": list(range(s))}
+    lines.append("N1 = RMSNORM(X, LN1)")
+    lines.append("Q = ADD(MATMUL(N1, WQ), BQ)")
+    lines.append("K = ADD(MATMUL(N1, WK), BK)")
+    lines.append("V = ADD(MATMUL(N1, WV), BV)")
+    for h in range(NH):
+        g = h // (NH // NKV)
+        a, b = h * DH, (h + 1) * DH
+        ga, gb = g * DH, (g + 1) * DH
+        lines.append(f"Q{h} = ROTARY(SLICE(Q, 1, {a}, {b}), POS)")
+        lines.append(f"K{h} = ROTARY(SLICE(K, 1, {ga}, {gb}), POS)")
+        lines.append(f"V{h} = SLICE(V, 1, {ga}, {gb})")
+        lines.append(f"KT{h} = TRANSPOSE(K{h})")
+        lines.append(f"SC{h} = ADD(MATMUL(Q{h}, KT{h}), MASK)")
+        lines.append(f"P{h} = SOFTMAX(SC{h})")
+        lines.append(f"A{h} = MATMUL(P{h}, V{h})")
+    prev = "A0"
+    for h in range(1, NH):
+        lines.append(f"CC{h} = CONCAT({prev}, A{h}, 1)")
+        prev = f"CC{h}"
+    lines += [f"O = MATMUL({prev}, WO)", "RES = ADD(X, O)",
+              "N2 = RMSNORM(RES, LN2)"]
+    out = DEMOS / f"prefill-attn-t{s}.asm"
+    out.write_text("\n".join(lines) + "\n")
+    shp = Path(f"/tmp/opencode/qwen_layer0/prefill_attn_shapes_t{s}.json")
+    shp.parent.mkdir(parents=True, exist_ok=True)
+    shp.write_text(json.dumps({"streams": streams}, indent=1))
+    print(f"wrote {out} + {shp} ({len(lines)} lines)")
+
+
 def write_mlp(b):
     lines = ["CONFIG t2 30", "CONFIG bridge_f 30", "CONFIG threads 32",
              "CONFIG plane_e 16", "CONFIG eps_ln 1e-6"]
@@ -174,5 +216,6 @@ if __name__ == "__main__":
     a = ap.parse_args()
     write_attn(a.t, a.attn_threads, a.attn_suffix)
     write_attn_bmm(a.t, a.b)
+    write_prefill_attn()
     write_mlp(a.b)
     write_head(a.b)

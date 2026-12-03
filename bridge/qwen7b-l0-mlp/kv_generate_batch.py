@@ -30,6 +30,8 @@ HB = "/tmp/opencode/build_head_b4"
 PCACHE = "/tmp/opencode/batch_prefill"
 KV = "/tmp/opencode/kv"
 PF_P = os.path.join(KV, "pf")
+PF_ATT_P = os.path.join(KV, "pf_att")
+PF_MLP_P = os.path.join(KV, "pf_mlp")
 ATT_P = os.path.join(KV, "att")
 MLP_P = os.path.join(KV, "mlp")
 H1_P = os.path.join(KV, "head1")
@@ -43,7 +45,7 @@ HEAD_TMPFS = "/dev/shm/qwen_head"
 ATTN_NAMES = ("WQ", "BQ", "WK", "BK", "WV", "BV", "WO", "LN1", "LN2")
 TMPFS_ATTN = False
 BATCH = 4
-for d in (PF_P, ATT_P, MLP_P, H1_P, HB_P, BMM_P):
+for d in (PF_P, PF_ATT_P, PF_MLP_P, ATT_P, MLP_P, H1_P, HB_P, BMM_P):
     os.makedirs(d, exist_ok=True)
 
 PHI = (1 + 5 ** 0.5) / 2
@@ -128,6 +130,50 @@ def prefill(pid):
             Kc[(i, g)] = np.ascontiguousarray(dec(PF_P, f"K{h}", (S, DH)).T)
             Vc[(i, g)] = np.ascontiguousarray(dec(PF_P, f"V{h}", (S, DH)).T)
     print(f"  prefill {pid}: {time.time()-t0:.1f}s", flush=True)
+    return X, Kc, Vc
+
+
+def prefill_batch(slots, prompt_ids):
+    """Prefill all prompts together: attention per sequence + MLP over B*S rows."""
+    B = len(slots)
+    rows = B * S
+    man_att = json.load(open("/tmp/opencode/build_prefill_attn/prefill_attn.manifest.json"))
+    exe_att = "/tmp/opencode/build_prefill_attn/prefill_attn"
+    mlp_dir = f"/tmp/opencode/build_mlp_b{rows}"
+    man_mlp = json.load(open(os.path.join(mlp_dir, f"mlp_b{rows}.manifest.json")))
+    exe_mlp = os.path.join(mlp_dir, f"mlp_b{rows}")
+    X = [np.load(f"/tmp/opencode/prompts/{pid}/X.npy") for pid in prompt_ids]
+    Kc = {slot: {} for slot in slots}
+    Vc = {slot: {} for slot in slots}
+    dtypes = {"s": np.int8, "e": np.int32, "m": np.int32, "z": np.uint8}
+    t0 = time.time()
+    for i in range(28):
+        res_list, n2_list = [], []
+        for b in range(B):
+            enc("X", X[b], PF_ATT_P)
+            dirs = {n: (os.path.join(CACHE, f"layer{i}") if n in WEIGHTS
+                        else (STATIC if n in ("MASK", "POS") else PF_ATT_P))
+                    for n in man_att["inputs"]}
+            run(exe_att, man_att, dirs, PF_ATT_P)
+            res_list.append({p: np.fromfile(os.path.join(PF_ATT_P, f"out_RES.{p}.bin"),
+                                            dtypes[p]) for p in ("s", "e", "m", "z")})
+            n2_list.append({p: np.fromfile(os.path.join(PF_ATT_P, f"out_N2.{p}.bin"),
+                                           dtypes[p]) for p in ("s", "e", "m", "z")})
+            for g, h in enumerate(KVH):
+                Kc[slots[b]][(i, g)] = dec(PF_ATT_P, f"K{h}", (S, DH)).T
+                Vc[slots[b]][(i, g)] = dec(PF_ATT_P, f"V{h}", (S, DH)).T
+        for name, lst in (("N2", n2_list), ("RES", res_list)):
+            for p in ("s", "e", "m", "z"):
+                np.concatenate([x[p] for x in lst], 0).tofile(
+                    os.path.join(PF_MLP_P, f"{name}.{p}.bin"))
+        dirs = {n: (os.path.join(CACHE, f"layer{i}") if n in WEIGHTS else PF_MLP_P)
+                for n in man_mlp["inputs"]}
+        run(exe_mlp, man_mlp, dirs, PF_MLP_P)
+        out = dec(PF_MLP_P, "OUT", (rows, H))
+        X = [out[b * S:(b + 1) * S] for b in range(B)]
+        if i % 4 == 3:
+            print(f"  prefill-split {i+1}/28 ({time.time()-t0:.1f}s)", flush=True)
+    print(f"prefill-split all in {time.time()-t0:.1f}s", flush=True)
     return X, Kc, Vc
 
 
@@ -337,6 +383,10 @@ def main():
     ap.add_argument("--tmpfs-attn", action="store_true",
                     help="preload attention/head weights to tmpfs")
     ap.add_argument("--batch", type=int, default=4)
+    ap.add_argument("--split-prefill", action="store_true",
+                    help="attention per sequence + MLP over B*S rows")
+    ap.add_argument("--ref", choices=["cached", "full"], default="cached",
+                    help="reference lane: HF generate (cache) or full forward")
     a = ap.parse_args()
 
     global BATCH, MLP, HB, MLPM, HBM, BIAS_CACHE
@@ -353,16 +403,24 @@ def main():
 
     t_all = time.time()
     states = {}
-    for slot, pid in zip(slots, prompt_ids):
-        cache = os.path.join(PCACHE, f"{pid}.npz")
-        if a.load_prefill and os.path.exists(cache):
-            Xfull, Kc, Vc, tok0 = load_prefill(pid)
-        else:
-            Xfull, Kc, Vc = prefill(pid)
-            tok0 = head_first(Xfull)
-            save_prefill(pid, Xfull, Kc, Vc, tok0)
-        states[slot] = dict(Xfull=Xfull, x=EMB[tok0].reshape(1, H), Kc=Kc, Vc=Vc,
-                            tokens=[tok0], pid=pid)
+    if a.split_prefill:
+        Xs, Kc_all, Vc_all = prefill_batch(slots, prompt_ids)
+        for b, (slot, pid) in enumerate(zip(slots, prompt_ids)):
+            tok0 = head_first(Xs[b])
+            states[slot] = dict(Xfull=Xs[b], x=EMB[tok0].reshape(1, H),
+                                Kc=Kc_all[slot], Vc=Vc_all[slot],
+                                tokens=[tok0], pid=pid)
+    else:
+        for slot, pid in zip(slots, prompt_ids):
+            cache = os.path.join(PCACHE, f"{pid}.npz")
+            if a.load_prefill and os.path.exists(cache):
+                Xfull, Kc, Vc, tok0 = load_prefill(pid)
+            else:
+                Xfull, Kc, Vc = prefill(pid)
+                tok0 = head_first(Xfull)
+                save_prefill(pid, Xfull, Kc, Vc, tok0)
+            states[slot] = dict(Xfull=Xfull, x=EMB[tok0].reshape(1, H), Kc=Kc, Vc=Vc,
+                                tokens=[tok0], pid=pid)
     print(f"prefill all: {time.time()-t_all:.1f}s; first tokens "
           f"{ {s: states[s]['tokens'][0] for s in slots} }", flush=True)
 
@@ -413,7 +471,8 @@ def main():
     res = {}
     all_ok = True
     for slot, pid in zip(slots, prompt_ids):
-        hf = json.load(open(f"/tmp/opencode/hf_greedy_{pid}.json"))["generated"][S:]
+        ref_file = f"/tmp/opencode/hf_greedy{'_full' if a.ref == 'full' else ''}_{pid}.json"
+        hf = json.load(open(ref_file))["generated"][S:]
         got = states[slot]["tokens"]
         ok = got == hf
         all_ok = all_ok and ok
@@ -423,6 +482,8 @@ def main():
               f"t2={got} hf={hf}", flush=True)
     man = dict(job="batched-attn-mlp", state="done",
                verdict="pass" if all_ok else "fail",
+               reference=("HF f32 full forward (use_cache=False)" if a.ref == "full"
+                          else "HF f32 generate (KV cache)"),
                batch=prompt_ids, slots={s: states[s]["pid"] for s in slots},
                batch_size=BATCH, horizon=a.n, prompts=res,
                elapsed_s=round(time.time() - t_all, 1))

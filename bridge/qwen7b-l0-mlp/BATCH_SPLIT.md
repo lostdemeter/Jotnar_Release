@@ -162,15 +162,29 @@ The reference protocol matters:
   cached `generate` path. Use the full-forward reference (or report both) for
   the stability gate.
 
-Cost: p5–p8 prefill **603.2 s**, tmpfs 13.5 s + MLP RAM 68.7 s, decode
-**571.8 s** (56 tokens, 10.2 s/token), total **1257.1 s for 64 tokens ≈
-19.6 s/token including the prefill**. The prefill is now the largest single
-cost.
+## Split prefill
+
+`prefill-attn-t5.asm` (attention only; outputs RES/N2/K/V) plus `mlp-batch-b40`
+(40 rows = 8 prompts × 5 tokens). One-layer equivalence: full 4.50 s vs
+attention 0.58 s + MLP 1.64 s; OUT and all K/V `max_abs = 0.0`.
+
+Eight-prompt prefill: **262.8 s** (vs ~1.2 ks per-prompt); with the first-token
+heads, 309.1 s. Full B=8 unique gate: **8/8 pass** under the full-forward
+reference.
+
+| | |
+|---|---:|
+| prefill + heads | 309.1 s |
+| tmpfs + MLP load | 3.3 + 77.5 s |
+| decode (56 tokens) | 537.3 s = **9.59 s/token** |
+| total (64 tokens) | **927.1 s ≈ 14.5 s/token** |
+
+The prefill is no longer the largest cost; the decode/residency is.
 
 ## Next
 
-1. **Batch the prefill** (603 s for four new prompts); the decode is ~572 s.
-2. **Persistent service** to remove the ~82 s load and tmpfs copy.
-3. **W2 runtime** (queue, watchdog, 7B service).
+1. **Persistent service** (remove the ~78 s MLP reload and tmpfs copy).
+2. **W2 runtime** (queue, watchdog, 7B service).
+3. Longer horizons; the per-token cost is now dominated by the decode.
 
 Gate for every item: every sequence matches the HF f32 full-forward reference.
