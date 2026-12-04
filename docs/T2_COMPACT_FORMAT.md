@@ -522,6 +522,42 @@ This produces a drop-in runtime cache (`layer0..27`, `head`, `embed`) from the
 5.445 GB GGUF repack. The GGUF remains a lossy source; the T2 cache is the
 dequantized materialization, not a second lossless archive.
 
+### G.2 Token parity (GGUF→T2 vs llama.cpp)
+
+Reference: a small C harness linked against `libllama` (`llama.h`), CPU-only,
+greedy, no flash attention, **f32 KV cache**, run on the same Q5_K_M GGUF. The
+T2 chain uses the GGUF cache and the GGUF `token_embd` for prompt/generated
+embeddings.
+
+Protocol: four 5-token prompts, 8 greedy tokens, exact token-ID comparison.
+
+| prompt | text | T2 tokens | llama.cpp f32-KV | match |
+|---|---|---|---|---|
+| p1 | "The capital of France is" | `12095 13 1084 374 279 1429 94451 3283` | same | **8/8** |
+| p2 | "The capital of Japan is" | `32671 624 32 13 26194 198 33 13` | same | **8/8** |
+| p3 | "The capital of Italy is" | `21718 13 1084 374 279 7772 3283 304` | same | **8/8** |
+| p4 | "The opposite of hot is" | `9255 13 220 50404 57218 54623 43268 99659` | same | **8/8** |
+
+**4/4 prompts, 32/32 tokens exact** against llama.cpp with f32 KV.
+
+The default llama.cpp reference uses an **f16 KV cache**. Against that, p1 and
+p4 still match, but p2 and p3 flip at near-ties:
+
+```
+p2 step 1:  T2 624:20.389 vs 563:20.371   (Δ0.017)
+            f16 563:20.453 vs 624:20.279  (Δ0.174)
+            f32 624 (T2)
+p3 step 4:  T2 279:17.806 vs 1083:17.787  (Δ0.019)
+            f16 1083:17.810 vs 279:17.757 (Δ0.053)
+            f32 279 (T2)
+```
+
+Both sides rank the same two candidates; the flip is a KV-precision boundary,
+not a dequant or layout error. With f32 KV the reference agrees with T2 exactly.
+
+Performance: prefill 114–131 s; decode 101–134 s/token. Speed is not the target
+here.
+
 ### F32 safetensors
 
 The lossless floor is 32 bits/param. T2 `M=30` may drop low mantissa bits; if
@@ -651,9 +687,9 @@ T at 10.627 bits/param (9.39 GB) and S at 10.620 bits/param (10.11 GB).
 **P3 — source adapter + graph package.** safetensors → T2 → `.t2z`; chain
 manifest; `inspect` output.
 
-**P4 — GGUF adapter.** Storage repack verified at 5.445 GB; Q5_K/Q6_K → T2
-dequant implemented and validated across all 28 layers + head + embed (45 GB
-cache, max error 2.135e-7). Full token parity against llama.cpp remains.
+**P4 — GGUF adapter.** Complete: storage repack 5.445 GB; Q5_K/Q6_K → T2
+dequant across all 28 layers + head + embed (45 GB cache, max error 2.135e-7);
+token parity 4/4 prompts, 32/32 tokens against llama.cpp with f32 KV.
 
 **P5 — certificate.** Source hash → source recovery hash → plane hash → token
 parity; signed manifest.
@@ -705,6 +741,7 @@ S L1   qwen2-7b.source.t2z     7,615,616,512 params   12,372,272,100 bytes   12.
 S L2   qwen2-7b.source.l2.t2z  7,615,616,512 params   10,109,621,057 bytes   10.620 bits/param
 GGUF   qwen2-7b.q5km.t2z       7,615,616,512 params    5,445,014,294 bytes    5.720 bits/param
 GGUF->T2 qwen_cache_gguf      339 streams, 45 GB cache, max T2 error 2.135e-7
+GGUF parity f32-KV            4/4 prompts, 32/32 tokens exact vs llama.cpp
 derive layer0..27 + head       ALL EXACT (338/338 streams)
 ```
 
@@ -714,9 +751,9 @@ derive layer0..27 + head       ALL EXACT (338/338 streams)
 - Reads safetensors (S codec) and the existing T2 cache (T codec); GGUF is not
   wired yet.
 - L2 rANS is implemented and verified.
-- GGUF storage repack and Q5_K/Q6_K → T2 dequant are implemented; the full
-  45 GB cache is generated. The token parity gate against llama.cpp has not
-  been run.
+- GGUF storage repack, Q5_K/Q6_K → T2 dequant, and token parity are complete.
+  Parity is exact against llama.cpp with f32 KV; the default f16-KV reference
+  flips two near-ties (documented above).
 - `inspect` reports headers, tensor tables, entropies, φ-rung histograms,
   residuals, and GGUF quant/stream maps.
 - The S container stores raw source bits and derives T2 via the profile; the
