@@ -4,6 +4,9 @@ Status: 2026-12-04, after `qwen7b-agent-v11.2`. Supersedes the v10-era
 `agent/DEPENDENCY_AUDIT.md`. Covers the frozen Rust agent, the offline
 bundles, and the audio port.
 
+> **Current inventory:** see `DEPENDENCY_AUDIT_V11_5.md` for the post-cleanup
+> numbers. This document is kept for the v11.1–v11.4 history.
+
 > **v11.2 update:** STT and TTS are now Rust (`whisper-rs` + `piper-rs`).
 > Python is no longer required at runtime. The v11.1 numbers in §1–§10 are
 > kept as the baseline; §12 is the current inventory.

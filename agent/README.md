@@ -11,7 +11,7 @@ runtime or the deploy path.
 | `install_offline.sh` | the no-network installer shipped inside a bundle |
 | `make_bundle.sh` | build a self-contained tarball (binary, GGUF, audio assets, `jotnar` runner, checksums) |
 | `deploy_ssh.sh` | Rust-only SSH deploy: build on target, push a prebuilt binary, or `--bundle` |
-| `DEPENDENCY_AUDIT_V11.md` | current dependency/language audit |
+| `DEPENDENCY_AUDIT_V11_5.md` | current dependency/language audit |
 
 The agent crate is `crates/jotnar-agent-rs`. The frozen Python v9 bridge in
 `bridge/qwen7b-l0-mlp/` remains only as the regression oracle; the v10 Python
