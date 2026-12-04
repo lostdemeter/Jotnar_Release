@@ -15,6 +15,7 @@ Examples:
       --mode agent --rounds 5 --n 96
 """
 import argparse
+import json
 import os
 import re
 import sys
@@ -26,9 +27,23 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from precision_probe import SNAP, install, pos_ids, restore  # noqa
 from sample_text import PROMPTS  # noqa
+from agent_protocol import (actor_prompt, call_tool, parse_decision,  # noqa
+                            parse_plan, plan_prompt, planner_prompt,
+                            tool_specs)
 
 
-def generate_stream(model, W, bias, tok, text, n, stream=True):
+STOPS = ["\nassistant", "\nHuman:", "\nUser:", "\nSystem:", "\n###"]
+
+
+def clean_text(tok, toks, stops=STOPS):
+    text = tok.decode(toks, skip_special_tokens=True)
+    for s in stops:
+        if s in text:
+            text = text.split(s)[0]
+    return text
+
+
+def generate_stream(model, W, bias, tok, text, n, stream=True, stops=STOPS):
     enc = tok(text, return_tensors="pt", truncation=True, max_length=2048)
     ids = enc["input_ids"].cuda()
     mask = torch.ones_like(ids)
@@ -44,8 +59,14 @@ def generate_stream(model, W, bias, tok, text, n, stream=True):
                 lg = lg + bias
             nxt = int(lg.argmax(dim=-1)[0])
             toks.append(nxt)
+            now = tok.decode(toks, skip_special_tokens=True)
+            hit = next((s for s in stops if s in now), None)
+            if hit:
+                if stream:
+                    cut = now.find(hit)
+                    print(now[len(prev):cut], end="", flush=True)
+                break
             if stream:
-                now = tok.decode(toks, skip_special_tokens=True)
                 print(now[len(prev):], end="", flush=True)
                 prev = now
             if k == n - 1:
@@ -76,35 +97,6 @@ def derive_next(text, chain_mode, chain_chars):
     return "Continue the following text:\n\n" + tail
 
 
-PLANNER = """You are the planner in a bounded self-directed loop.
-GOAL: {goal}
-
-TRANSCRIPT SO FAR:
-{history}
-
-Write the single next instruction that best advances the goal.
-Reply with exactly one line beginning with "NEXT:".
-If the goal is fully complete, reply with exactly "DONE".
-"""
-
-ACTOR = """You are the executor in a bounded self-directed loop.
-GOAL: {goal}
-INSTRUCTION: {instruction}
-
-Do the instruction concisely and concretely.
-"""
-
-
-def parse_planner(text, stop_markers):
-    line = text.strip().splitlines()[0].strip() if text.strip() else ""
-    low = line.lower()
-    if any(m.lower() in low for m in stop_markers):
-        return None, line
-    if low.startswith("next:"):
-        line = line[5:].strip()
-    return (line or None), line
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--keys", default="",
@@ -122,13 +114,14 @@ def main():
     ap.add_argument("--goal", default="", help="agent goal (default: first queue item)")
     ap.add_argument("--rounds", type=int, default=5,
                     help="agent: hard cap on actor rounds")
-    ap.add_argument("--planner-tokens", type=int, default=48)
+    ap.add_argument("--planner-tokens", type=int, default=96)
+    ap.add_argument("--tools", default="calc,now,echo")
+    ap.add_argument("--max-tool-calls", type=int, default=5)
     ap.add_argument("--max-total-tokens", type=int, default=2000,
                     help="agent: hard cap on all generated tokens")
     ap.add_argument("--max-seconds", type=float, default=300.0,
                     help="agent: wall-clock cap")
     ap.add_argument("--history-chars", type=int, default=2000)
-    ap.add_argument("--stop-markers", default="DONE,GOAL COMPLETE")
     ap.add_argument("--delay", type=float, default=0.0)
     ap.add_argument("--no-stream", action="store_true")
     a = ap.parse_args()
@@ -185,7 +178,7 @@ def main():
                                        stream=stream)
                 dt = time.time() - t0
                 total_tokens += len(toks)
-                text = tok.decode(toks, skip_special_tokens=True)
+                text = clean_text(tok, toks)
                 prompt = derive_next(text, a.chain_mode, a.chain_chars)
                 print(f"({len(toks)} tokens, {dt:.2f}s, "
                       f"{len(toks)/dt:.0f} tok/s)")
@@ -193,54 +186,102 @@ def main():
                       + ("..." if len(prompt) > 200 else ""))
                 if a.delay:
                     time.sleep(a.delay)
-        else:  # agent
+        else:  # agent: plan once, then one action per subgoal
             goal = a.goal or queue[0]
-            history = ""
-            instruction = goal
             rounds = max(1, a.rounds)
-            stop_markers = [m.strip() for m in a.stop_markers.split(",")
-                            if m.strip()]
+            tool_names = [t.strip() for t in a.tools.split(",") if t.strip()]
+            specs = tool_specs(tool_names)
+            history = ""
+            tool_calls = 0
+
+            # phase 1: decompose the goal
+            ptoks = generate_stream(model, W, bias, tok,
+                                    plan_prompt(goal, specs),
+                                    a.planner_tokens, stream=False)
+            total_tokens += len(ptoks)
+            ptext = clean_text(tok, ptoks)
+            try:
+                todo = parse_plan(ptext)
+                print(f"[plan] {json.dumps(todo, ensure_ascii=False)}")
+            except Exception as e:
+                todo = [goal]
+                print(f"[plan fallback] {e}; using the goal as one step")
+
+            # phase 2: one action per subgoal; the loop owns the pop
             reason = f"round cap ({rounds})"
             for r in range(1, rounds + 1):
+                if not todo:
+                    reason = "todo empty (done)"
+                    break
                 if total_tokens >= a.max_total_tokens:
                     reason = f"token cap ({a.max_total_tokens})"
                     break
                 if time.time() - t_start >= a.max_seconds:
                     reason = f"time cap ({a.max_seconds:.0f}s)"
                     break
+                current = todo[0]
+                ptoks = generate_stream(
+                    model, W, bias, tok,
+                    planner_prompt(goal, todo, current, history, specs),
+                    a.planner_tokens, stream=False)
+                total_tokens += len(ptoks)
+                ptext = clean_text(tok, ptoks)
+                dec, err = parse_decision(ptext, tool_names)
+                if err:
+                    print(f"\n[planner raw] {ptext[:400]!r}")
+                    reason = f"protocol error: {err}"
+                    break
                 print("\n" + "=" * 70)
-                print(f"[agent {r}/{rounds}] goal: {goal}")
-                print(f"instruction: {instruction}")
+                print(f"[agent {r}/{rounds}] current: {current}")
+                shown = {k: v for k, v in dec.items() if k != "reason"}
+                print(f"planner: {json.dumps(shown, ensure_ascii=False)[:600]}")
                 print("-" * 70)
+                if dec["action"] == "done":
+                    todo.pop(0)
+                    print("(skipped)")
+                    continue
+                if dec["action"] == "tool":
+                    tool_calls += 1
+                    if tool_calls > a.max_tool_calls:
+                        reason = f"tool cap ({a.max_tool_calls})"
+                        break
+                    name = dec["tool"]["name"]
+                    args = dec["tool"]["arguments"]
+                    try:
+                        result = call_tool(name, args)
+                    except Exception as e:
+                        result = {"error": str(e)}
+                    print(f"tool {name}({json.dumps(args, ensure_ascii=False)})"
+                          f" -> {json.dumps(result, ensure_ascii=False)}")
+                    history = (history
+                               + f"\n[round {r}] subgoal: {current}\n"
+                               + f"tool {name} "
+                               + json.dumps(args, ensure_ascii=False)
+                               + " -> "
+                               + json.dumps(result, ensure_ascii=False)
+                               + "\n")[-a.history_chars:]
+                    todo.pop(0)
+                    continue
+                instruction = dec["instruction"]
+                print(f"instruction: {instruction}")
                 t0 = time.time()
                 toks = generate_stream(
                     model, W, bias, tok,
-                    ACTOR.format(goal=goal, instruction=instruction),
+                    actor_prompt(goal, instruction, history),
                     a.n, stream=stream)
                 dt = time.time() - t0
                 total_tokens += len(toks)
-                out_text = tok.decode(toks, skip_special_tokens=True)
+                out_text = clean_text(tok, toks)
                 history = (history
-                           + f"\n[round {r}]\ninstruction: {instruction}\n"
+                           + f"\n[round {r}] subgoal: {current}\n"
+                           + f"instruction: {instruction}\n"
                            + f"output: {out_text}\n")[-a.history_chars:]
                 print(f"({len(toks)} tokens, {dt:.2f}s, "
                       f"{len(toks)/dt:.0f} tok/s)")
-                if r == rounds:
-                    reason = f"round cap ({rounds})"
-                    break
-                ptoks = generate_stream(
-                    model, W, bias, tok,
-                    PLANNER.format(goal=goal, history=history),
-                    a.planner_tokens, stream=False)
-                total_tokens += len(ptoks)
-                ptext = tok.decode(ptoks, skip_special_tokens=True)
-                nxt, line = parse_planner(ptext, stop_markers)
-                print(f"planner: {line[:300]}")
-                if nxt is None:
-                    reason = f"planner stop ({line[:60]})"
-                    break
-                instruction = nxt
+                todo.pop(0)
             print(f"\n[agent stopped: {reason}]")
+            print(f"todo: {todo}")
+            print(f"tool calls: {tool_calls}")
     except KeyboardInterrupt:
         print("\n[stopped]")
     finally:
