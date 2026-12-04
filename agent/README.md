@@ -7,21 +7,27 @@ Deployable packaging of the frozen `qwen7b-agent-v9` stack. v10 adds:
 - a terminal REPL (next slice)
 - `install.sh` and `deploy_ssh.sh` (next slices)
 
-## Slice 2 (this tree)
+## v10 (this tree)
 
-- `jotnar-agent` package + `doctor` + backend detection (slice 1).
-- `install.sh` — local one-and-done install.
-- `deploy_ssh.sh` — remote one-and-done install.
-- Validated on `mintsession2`: fresh venv, ROCm torch 2.5.1+rocm6.2,
-  RX 7900 XTX, model 15.24 GB, TTS + STT ready.
-- Next slice: extract the agent loop/tools and add the terminal REPL.
+- `jotnar-agent` package + `doctor` + backend detection.
+- `install.sh` and `deploy_ssh.sh` (one-and-done, local or SSH).
+- extracted plan → execute → verify → reflect loop.
+- `jotnar-agent run` and the streaming `jotnar-agent repl`.
+- packaged tools: workspace/verify/plot/image/data/memory + `say`,
+  `transcribe`, `audio_devices`.
+- Validated on Balrog (CUDA, source tree) and mintsession2 (ROCm, installed).
 
-Nothing here changes the frozen v9 bridge.
+Nothing here changes the frozen v9 bridge; v10 packages it.
 
 ```sh
-PYTHONPATH=agent/src python3 -m jotnar_agent doctor
-PYTHONPATH=agent/src python3 -m jotnar_agent doctor --json
+jotnar-agent doctor
+jotnar-agent run --goal "Use calc to compute 2+2." --tools calc
+jotnar-agent repl
 ```
+
+The REPL supports `/help`, `/doctor`, `/tools`, `/say [--play] TEXT`,
+`/transcribe PATH`, `/audio [HOST]`, `/workspace`, `/memory`, `/reset`, and
+`/quit`. Tests are silent by default.
 
 ## Install (local)
 

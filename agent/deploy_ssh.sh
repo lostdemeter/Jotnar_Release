@@ -82,6 +82,7 @@ ARGS="--backend $BACKEND"
 if [ "$NO_MODEL" = 1 ]; then
   ARGS="$ARGS --no-model"
 else
+  REMOTE_MODEL="$REMOTE_HOME/.local/share/jotnar-agent/model"
   SRC_MODEL=""
   if [ -n "$MODEL_PATH" ]; then
     SRC_MODEL=$MODEL_PATH
@@ -89,7 +90,11 @@ else
     CACHE="$HOME/.cache/huggingface/hub/models--Qwen--Qwen2-7B-Instruct/snapshots"
     SRC_MODEL=$(ls -1d "$CACHE"/*/ 2>/dev/null | head -1 | sed 's:/*$::')
   fi
-  if [ "$DOWNLOAD_MODEL" = 1 ] || [ -z "$SRC_MODEL" ]; then
+  if [ -z "$MODEL_PATH" ] && [ "$DOWNLOAD_MODEL" = 0 ] \
+     && "${SSH[@]}" "test -s '$REMOTE_MODEL/model-00004-of-00004.safetensors'"; then
+    echo "== model: reusing remote $REMOTE_MODEL =="
+    ARGS="$ARGS --model-path $(printf %q "$REMOTE_MODEL")"
+  elif [ "$DOWNLOAD_MODEL" = 1 ] || [ -z "$SRC_MODEL" ]; then
     echo "== model: remote download =="
     ARGS="$ARGS --download-model"
   else

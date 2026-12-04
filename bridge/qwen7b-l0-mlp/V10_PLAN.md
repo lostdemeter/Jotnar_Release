@@ -234,3 +234,18 @@ but the install command chooses the index and constraints.
 - Backend detect + VRAM/model fit + TTS/STT/sandbox/audio report.
 - Verified on Balrog (CUDA, 3090 Ti) and mintsession2 (ROCm, 7900 XTX).
 - `pip install --no-deps ./agent` installs the console script.
+
+## Slice 3 status (done)
+
+- Extracted the plan → execute → verify → reflect loop into
+  `jotnar_agent/loop.py`.
+- Added `jotnar-agent run` and the streaming `jotnar-agent repl`.
+- Packaged `protocol.py` (tools, memory, prompts), `model_lane.py`
+  (fp32 residual lane), `generate.py`, `stt_transcribe.py`.
+- Pinned `transformers==5.18.0` and `accelerate==1.10.1`; transformers 5.26
+  requires torch >= 2.6 and breaks the ROCm 2.5.1 wheel.
+- Installer writes Python include paths to `config.env` (Triton/Python.h).
+- Validated on Balrog (CUDA source tree): `run` and a model-loaded REPL turn.
+- Validated on mintsession2 (ROCm, installed): doctor, `run`, REPL turn, and
+  silent `/say` → `/transcribe` (`"Machines are alive."`).
+- v10 is frozen as `qwen7b-agent-v10`.
