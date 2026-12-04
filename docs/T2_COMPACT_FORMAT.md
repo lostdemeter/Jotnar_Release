@@ -474,7 +474,7 @@ Measured on `qwen2-7b-instruct-q5_k_m.gguf`:
 
 ```
 input        5,444,828,960 bytes
-container    5,445,008,442 bytes   (+179,482)
+container    5,445,014,294 bytes   (+185,334)
 bits/param   5.720
 tensors      339 (169 Q5_K, 29 Q6_K, 141 F32)
 params       7,615,616,512
@@ -703,7 +703,7 @@ T L1   qwen2-7b.l1.t2z         7,071,135,232 params   11,493,924,015 bytes   13.
 T L2   qwen2-7b.l2.t2z         7,071,135,232 params    9,392,980,449 bytes   10.627 bits/param
 S L1   qwen2-7b.source.t2z     7,615,616,512 params   12,372,272,100 bytes   12.997 bits/param
 S L2   qwen2-7b.source.l2.t2z  7,615,616,512 params   10,109,621,057 bytes   10.620 bits/param
-GGUF   qwen2-7b.q5km.t2z       7,615,616,512 params    5,445,008,442 bytes    5.720 bits/param
+GGUF   qwen2-7b.q5km.t2z       7,615,616,512 params    5,445,014,294 bytes    5.720 bits/param
 GGUF->T2 qwen_cache_gguf      339 streams, 45 GB cache, max T2 error 2.135e-7
 derive layer0..27 + head       ALL EXACT (338/338 streams)
 ```
