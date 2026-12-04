@@ -60,7 +60,13 @@ Rules:
   Python. For multi-line tool arguments, pass `lines` arrays.
 - A computation subgoal should name the tool; a reporting subgoal should say
   to explain or present the result.
+- To plot a function, use ONE plot subgoal with expr and x_min/x_max/steps
+  (or x/y arrays). Do not plan separate x-array, calc, or numpy steps.
 - The last subgoal should present or explain the final answer.
+
+Example (plot):
+GOAL: Plot y = x**2 for x from 0 to 10 with 11 points, then explain it.
+{{\"todo\": [\"Use plot with expr 'x**2', x_min 0, x_max 10, steps 11\", \"Explain the plot in one sentence\"]}}
 
 Example:
 GOAL: Explain how a rainbow forms, then summarize it.
@@ -132,7 +138,17 @@ TOOL TIPS:
 - If a tool result has ok=false, fix the error; do not repeat the same call.
 - Use verify check=text for content, check=image for dimensions, and
   check=file for existence.
+- For a plot, call plot with expr/x_min/x_max/steps directly; never build the
+  x array with calc or numpy.
+- For an image op, omit input_path (it uses the last plot) or pass \"last\".
+- workspace_run runs Jotnar listings (.asm), not Python; write the listing with
+  workspace_write first, then pass its file and a JSON payload.
 - For CSV data, prefer csv_stats or template_run over ad-hoc code.
+
+VERIFY EXAMPLE:
+If CURRENT SUBGOAL is \"verify summary.txt contains 'mean: 6'\":
+{{\"action\": \"verify\", \"checks\": [{{\"check\": \"text\",
+  \"path\": \"summary.txt\", \"contains\": \"mean: 6\"}}]}}
 
 Respond now with the JSON object.
 ",
@@ -255,6 +271,28 @@ pub fn extract_json(text: &str) -> Result<Value, String> {
         }
     }
     Err("no valid JSON object found".into())
+}
+
+/// Derive a concrete verify subgoal from the goal text, so a planner that
+/// drops the final "then verify" clause still gets checked.
+pub fn goal_verify_hint(goal: &str) -> Option<String> {
+    if let Ok(re) = Regex::new(
+        r#"(?i)verify\s+(.+?)\s+contains\s+['"](.+?)['"]"#)
+    {
+        if let Some(c) = re.captures(goal) {
+            return Some(format!("Verify {} contains '{}'", &c[1], &c[2]));
+        }
+    }
+    if let Ok(re) = Regex::new(
+        r"(?i)(?:verify|check)\s+(?:that\s+)?(.+?)\s+is\s+(\d+)\s*pixels?\s+wide\s+and\s+(\d+)\s*pixels?\s+high")
+    {
+        if let Some(c) = re.captures(goal) {
+            return Some(format!(
+                "Verify {} is {} pixels wide and {} pixels high",
+                &c[1], &c[2], &c[3]));
+        }
+    }
+    None
 }
 
 pub fn parse_plan(text: &str) -> Result<Vec<String>, String> {

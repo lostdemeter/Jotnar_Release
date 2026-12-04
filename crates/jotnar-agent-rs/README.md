@@ -35,6 +35,7 @@ cargo build --release -p jotnar-agent-rs
   --tools calc
 ./target/release/jotnar-agent-rs repl --tools calc
 ./target/release/jotnar-agent-rs parity
+./target/release/jotnar-agent-rs tasks --gguf model.gguf   # LLM-driven 16 tasks
 ./target/release/jotnar-agent-rs bench --gguf model.gguf \
   --tokens 128 --min-tok-s 40
 ```
@@ -162,8 +163,11 @@ Verified in this slice:
 - Rust audio: `say` → WAV → `transcribe` returns "Machines are alive." on
   CUDA (1.17 s) and ROCm; llama and whisper run in the same process
   (calc → 4, then STT).
-- Offline bundles with audio: CUDA 6.3 GB (145.0 tok/s), ROCm 5.6 GB
-  (107.8 tok/s), silent audio self-test pass.
+- Offline bundles with audio: CUDA 6.4 GB (144.x tok/s), ROCm 5.6 GB
+  (107.x tok/s), silent audio self-test pass.
+- **LLM-driven 16-task suite** (`tasks`) through the Rust loop + llama:
+  **16/16 CUDA**, **16/16 ROCm**. The two Python code tasks are covered by a
+  Jotnar `IADD` task and native `csv_mean`.
 - The frozen v9 task suite: **16/16** after every v11 refactor (loop, CUDA
   llama, ROCm llama, installer, bench, audio).
 
@@ -252,10 +256,10 @@ Bundles include `ggml-small.bin` and the Piper voice; Python is not required.
 
 ## Next
 
-- Compare the GGUF backend against v10 on LLM-driven free-form tasks
-  (`parity` is tool-level; the v9 suite is still the planning oracle).
 - Retire the v10 Python package from the deploy path; keep the v9 bridge as
   the regression oracle.
+- Optional: fold the LLM task suite timing/token report into `results.json`
+  for cross-host comparison.
 - Longer term: express the model/inference/tool core as Jotnar listings while
   keeping the llama.cpp path as the practical backend.
 - Longer term: express the model/inference/tool core as Jotnar listings while

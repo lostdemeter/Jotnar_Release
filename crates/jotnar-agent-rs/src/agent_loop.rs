@@ -169,7 +169,7 @@ pub fn run_agent(backend: &mut dyn Backend, cfg: &AgentConfig,
 
         let plan_p = prompts::plan_prompt(&goal, &specs, &brief, cyc,
                                           cfg.cycles, last_artifact.as_deref());
-        let ptext = backend.generate(&plan_p, 96);
+        let ptext = backend.generate(&plan_p, 256);
         total += est_tokens(&plan_p) + est_tokens(&ptext);
         let mut todo = match prompts::parse_plan(&ptext) {
             Ok(t) => { log(&format!("[plan] {}", json!(t))); t }
@@ -185,6 +185,23 @@ pub fn run_agent(backend: &mut dyn Backend, cfg: &AgentConfig,
             }
             log(&format!("[plan split] added {} 'then' clause(s)",
                          parts.len() - 1));
+        }
+        if let Some(hint) = prompts::goal_verify_hint(&goal) {
+            let mut replaced = false;
+            for item in todo.iter_mut() {
+                let l = item.to_lowercase();
+                if l.contains("verify") || l.contains("check that") {
+                    if !replaced {
+                        log(&format!("[plan verify] concrete: {hint}"));
+                        *item = hint.clone();
+                        replaced = true;
+                    }
+                }
+            }
+            if !replaced {
+                log(&format!("[plan verify] appended: {hint}"));
+                todo.push(hint);
+            }
         }
 
         let mut cycle_reason = format!("round cap ({})", cfg.rounds);
@@ -225,7 +242,7 @@ pub fn run_agent(backend: &mut dyn Backend, cfg: &AgentConfig,
             let planner_p = prompts::planner_prompt(
                 &goal, &todo, &current, &history, &specs, &brief,
                 last_artifact.as_deref());
-            let ptext = backend.generate(&planner_p, 96);
+            let ptext = backend.generate(&planner_p, 512);
             total += est_tokens(&planner_p) + est_tokens(&ptext);
             let dec = match prompts::parse_decision(&ptext, &cfg.tools) {
                 Ok(d) => d,
@@ -318,7 +335,7 @@ pub fn run_agent(backend: &mut dyn Backend, cfg: &AgentConfig,
         }
         let cycle_p = prompts::cycle_prompt(&goal, &history, &brief, cyc,
                                             cfg.cycles);
-        let stext = backend.generate(&cycle_p, 192);
+        let stext = backend.generate(&cycle_p, 512);
         total += est_tokens(&cycle_p) + est_tokens(&stext);
         let summ = match prompts::parse_cycle_summary(&stext) {
             Ok(s) => s,
@@ -356,7 +373,7 @@ pub fn run_agent(backend: &mut dyn Backend, cfg: &AgentConfig,
                 break;
             }
             let cp = prompts::compact_prompt(&batch);
-            let ctext = backend.generate(&cp, 192);
+            let ctext = backend.generate(&cp, 320);
             total += est_tokens(&cp) + est_tokens(&ctext);
             let cs = prompts::parse_compact_summary(&ctext)
                 .unwrap_or_else(|e| {

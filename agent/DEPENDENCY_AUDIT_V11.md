@@ -353,9 +353,13 @@ The `jotnar` runner is a separate 6.8 MB Rust binary, installed as
 `$JOTNAR_HOME/bin/jotnar` and referenced by `JOTNAR_JOTNAR_BIN`; offline
 bundles carry it.
 
-What remains for full parity:
+v11.4 adds **LLM-driven parity**: `jotnar-agent-rs tasks` runs the same 16
+goals through the Rust loop + llama backend and passes 16/16 on CUDA and
+ROCm. The two Python code tasks are covered by a Jotnar listing and a native
+template.
 
-- LLM-driven parity on free-form goals (the `parity` command is tool-level;
-  the v9 Python suite remains the planning oracle).
-- Retire `agent/install.sh` and the v10 Python package from the deploy path.
+What remains:
+
+- Retire `agent/install.sh` and the v10 Python package from the deploy path;
+  keep the v9 bridge as the regression oracle.
 - Optional: pure-Rust TTS (Kokoro/Candle) instead of ONNX Runtime + espeak.

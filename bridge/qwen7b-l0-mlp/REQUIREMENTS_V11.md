@@ -130,6 +130,7 @@ Python is required.
 | Throughput | `jotnar-agent-rs bench ... --min-tok-s 40` | pass on CUDA and ROCm |
 | Audio | Rust silent `say`/`transcribe` | WAV + text |
 | Tool parity | `jotnar-agent-rs parity` | **16/16** deterministic tasks |
+| LLM parity | `jotnar-agent-rs tasks --gguf ...` | **16/16** through the Rust loop on CUDA and ROCm |
 | Deploy | `deploy_ssh.sh --rust` | doctor + selftest + throughput |
 | Offline deploy | bundle install, no network commands | pass on CUDA and ROCm |
 | Rust audio | silent `say` → `transcribe` | "Machines are alive." on CUDA and ROCm |
@@ -178,6 +179,7 @@ jotnar-agent-v0.11.0-linux-x86_64-{cuda,rocm}/
 - **v11.3**: full Rust tool parity — `workspace_run` is a Jotnar listing
   runner, plot/image/CSV/templates are native, and `parity` passes 16/16.
   Frozen as `qwen7b-agent-v11.3`.
-- Remaining: LLM-driven parity against v10 on free-form tasks, and retiring
-  the v10 Python package from the deploy path (the v9 bridge stays as the
-  regression oracle).
+- **v11.4**: LLM-driven parity — the Rust loop + llama backend passes the
+  16-task suite 16/16 on CUDA and ROCm. Frozen as `qwen7b-agent-v11.4`.
+- Remaining: retire the v10 Python package from the deploy path (the v9
+  bridge stays as the regression oracle).

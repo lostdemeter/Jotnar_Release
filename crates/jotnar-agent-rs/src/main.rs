@@ -14,6 +14,7 @@ mod memory;
 mod prompts;
 mod repl;
 mod runner;
+mod tasks;
 mod tools;
 
 use std::env;
@@ -32,6 +33,7 @@ fn usage() {
     println!("  repl [--tools LIST]             tool + agent REPL");
     println!("  bench --gguf PATH [--tokens N]  measure decode tok/s (llama)");
     println!("  parity                          deterministic 16-task tool check");
+    println!("  tasks --gguf PATH [--only NAME] LLM-driven 16-task suite (llama)");
     println!("  version                         print version");
     println!();
     println!("Backends: echo (no model) or llama (GGUF). For llama:");
@@ -267,6 +269,26 @@ fn cmd_bench(_args: &[String]) -> i32 {
     2
 }
 
+fn cmd_tasks(args: &[String]) -> i32 {
+    let backend_name = flag(args, "--backend").unwrap_or_else(|| "llama".into());
+    let gguf = flag(args, "--gguf").or_else(|| env::var("JOTNAR_GGUF").ok());
+    let n_ctx: u32 = flag(args, "--ctx").and_then(|v| v.parse().ok())
+        .unwrap_or(4096);
+    let tools_all: Vec<String> = tools::TOOL_NAMES.iter()
+        .map(|s| s.to_string()).collect();
+    let mut backend = match make_backend(&backend_name, gguf.as_deref(),
+                                         &tools_all, n_ctx) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("{e}");
+            return 2;
+        }
+    };
+    let only = flag(args, "--only");
+    let out = flag(args, "--out");
+    tasks::run(&mut *backend, only.as_deref(), out.as_deref())
+}
+
 fn cmd_repl(args: &[String]) -> i32 {
     let backend_name = flag(args, "--backend").unwrap_or_else(|| "echo".into());
     let tools = tool_list(args);
@@ -307,6 +329,7 @@ fn main() {
         Some("tool") => cmd_tool(&args[1..]),
         Some("bench") => cmd_bench(&args[1..]),
         Some("parity") => parity::run(),
+        Some("tasks") => cmd_tasks(&args[1..]),
         Some("run") => cmd_run(&args[1..]),
         Some("repl") => cmd_repl(&args[1..]),
         Some(other) => {

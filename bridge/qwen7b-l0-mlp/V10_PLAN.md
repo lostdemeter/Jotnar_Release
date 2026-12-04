@@ -334,3 +334,16 @@ but the install command chooses the index and constraints.
 - Dependencies: 59 runtime crates with `cuda,stt,tts` (108 incl. build);
   binaries 63 MB CUDA / 109 MB ROCm + 6.8 MB runner; bundles 6.4/5.6 GB.
 - Freeze: `FREEZE_AGENT_V11_3.md`.
+
+## v11.4 LLM-driven parity (frozen 2026-12-04, tag `qwen7b-agent-v11.4`)
+
+- `jotnar-agent-rs tasks --gguf PATH` runs the 16 v9 goals through the Rust
+  loop + llama backend, with Jotnar/native replacements for the two Python
+  code tasks.
+- **16/16 CUDA**, **16/16 ROCm**, and **16/16 from both offline bundles**.
+- Loop fixes: plot `expr` planning rule/example, planner tokens 512,
+  summary tokens 512, and concrete verify-subgoal replacement derived from
+  the goal.
+- Verified: deterministic parity 16/16, Rust tests 15/15, v9 planning suite
+  16/16, CUDA 144.6 tok/s, ROCm 108.0 tok/s, audio pass.
+- Freeze: `FREEZE_AGENT_V11_4.md`.
