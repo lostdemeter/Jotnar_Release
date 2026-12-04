@@ -1263,6 +1263,8 @@ Rules:
 - Use 1 subgoal for a single action; use more only for distinct parts or a
   "then" clause. Do not duplicate the same action.
 - Use `lines` arrays for multi-line tool arguments.
+- For code with with/for/if/def/class, plan a `code_lines` call (one
+  statement per line), not a single-line `code` string.
 - A computation subgoal should name the tool; a reporting subgoal should say
   to explain or present the result.
 - The last subgoal should present or explain the final answer.
@@ -1343,6 +1345,8 @@ TOOL TIPS:
 - If a tool result has ok=false, fix the error; do not repeat the same call.
 - Use verify check=text for content, check=image for dimensions, and
   check=file for existence.
+- Use `code_lines` for code with with/for/if/def/class; `code` is for a
+  single simple statement. Never put with/for/if/def/class after ';'.
 - For CSV data, prefer csv_stats or template_run (csv_mean, csv_group_mean,
   csv_plot) over writing Python.
 
