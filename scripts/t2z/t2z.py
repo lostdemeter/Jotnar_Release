@@ -51,6 +51,7 @@ import hashlib
 import json
 import math
 import mmap
+import os
 import re
 import shutil
 import struct
@@ -93,6 +94,31 @@ def rans_decode_file(enc: Path, out: Path) -> None:
 
 def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
+
+
+def sha256_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def hash_range(h, mv, start: int, end: int, chunk: int = 1 << 20) -> None:
+    for off in range(start, end, chunk):
+        h.update(mv[off : min(off + chunk, end)])
+
+
+def gguf_module():
+    try:
+        import gguf
+        return gguf
+    except ImportError:
+        path = os.environ.get("GGUF_PY") or "/home/balrog/Documents/OpenCode/llama.cpp-dory/gguf-py"
+        if path not in sys.path:
+            sys.path.insert(0, path)
+        import gguf
+        return gguf
 
 
 def plane_hashes(s: np.ndarray, e: np.ndarray, m: np.ndarray, z: np.ndarray) -> dict:
@@ -797,6 +823,222 @@ def cmd_derive(args: argparse.Namespace) -> int:
         f.close()
 
 
+GGUF_STREAM_MAP = {
+    "token_embd.weight": "embed",
+    "output_norm.weight": "R",
+    "output.weight": "HEAD",
+    "blk.{i}.attn_norm.weight": "LN1",
+    "blk.{i}.ffn_norm.weight": "LN2",
+    "blk.{i}.attn_q.weight": "WQ",
+    "blk.{i}.attn_q.bias": "BQ",
+    "blk.{i}.attn_k.weight": "WK",
+    "blk.{i}.attn_k.bias": "BK",
+    "blk.{i}.attn_v.weight": "WV",
+    "blk.{i}.attn_v.bias": "BV",
+    "blk.{i}.attn_output.weight": "WO",
+    "blk.{i}.ffn_gate.weight": "WGATE",
+    "blk.{i}.ffn_up.weight": "WUP",
+    "blk.{i}.ffn_down.weight": "WDOWN",
+}
+
+
+def gguf_profile(reader, total_n: int) -> dict:
+    counts: dict[str, int] = {}
+    for t in reader.tensors:
+        name = t.tensor_type.name
+        counts[name] = counts.get(name, 0) + 1
+    try:
+        version = int(reader.fields["GGUF.version"].data[0])
+    except Exception:
+        version = None
+    return {
+        "format": "gguf",
+        "version": version,
+        "tensor_count": len(reader.tensors),
+        "params": total_n,
+        "quantization": counts,
+        "stream_map": GGUF_STREAM_MAP,
+        "dequant_note": (
+            "GGUF blocks are preserved losslessly. T2 materialization requires a "
+            "runtime dequantizer for Q5_K/Q6_K (and pass-through for F32)."
+        ),
+    }
+
+
+def gguf_manifest(reader, input_path: Path, source_sha: str) -> dict:
+    devices = []
+    for t in sorted(reader.tensors, key=lambda x: int(x.data_offset)):
+        devices.append(
+            {
+                "name": t.name,
+                "tensor_type": t.tensor_type.name,
+                "shape": [int(x) for x in t.shape],
+                "n_elements": int(t.n_elements),
+                "n_bytes": int(t.n_bytes),
+                "data_offset": int(t.data_offset),
+            }
+        )
+    try:
+        version = int(reader.fields["GGUF.version"].data[0])
+    except Exception:
+        version = None
+    return {
+        "format": "gguf",
+        "source": str(input_path),
+        "source_sha256": source_sha,
+        "file_size": input_path.stat().st_size,
+        "version": version,
+        "data_offset": int(reader.data_offset),
+        "tensor_count": len(devices),
+        "metadata_keys": sorted(reader.fields.keys()),
+        "tensors": devices,
+    }
+
+
+def cmd_pack_gguf(args: argparse.Namespace) -> int:
+    gguf = gguf_module()
+    inp = Path(args.input)
+    out = Path(args.out)
+    if not inp.exists():
+        raise SystemExit(f"missing input {inp}")
+    source_sha = sha256_file(inp)
+    reader = gguf.GGUFReader(str(inp))
+    tensors = sorted(reader.tensors, key=lambda t: int(t.data_offset))
+    total_n = sum(int(t.n_elements) for t in tensors)
+
+    profile = gguf_profile(reader, total_n)
+    manifest = gguf_manifest(reader, inp, source_sha)
+    model_text = (
+        "MODEL qwen2-7b-instruct (GGUF)\n"
+        "FORMAT t2z/1\n"
+        "CODEC gguf-raw\n"
+        f"TENSORS {len(tensors)}\n"
+        f"PARAMS {total_n}\n"
+        "NOTE GGUF payload preserved losslessly; dequant profile maps tensors to Jotnar streams\n"
+    ).encode()
+    graphs = [
+        ("model.jotnar", model_text),
+        ("qwen2_gguf_profile.json", json.dumps(profile, indent=2).encode()),
+        ("gguf_manifest.json", json.dumps(manifest, indent=2).encode()),
+    ]
+    for lp in (args.layer_listing, args.head_listing):
+        if lp and Path(lp).exists():
+            graphs.append((Path(lp).name, Path(lp).read_bytes()))
+
+    data_tmp = out.with_suffix(out.suffix + ".data.tmp")
+    metas: list[dict] = []
+    graph_meta = []
+    rel = 0
+    gmeta = {
+        "file_size": inp.stat().st_size,
+        "source_sha256": source_sha,
+        "data_offset": int(reader.data_offset),
+        "tensor_count": len(tensors),
+    }
+    t0 = time.time()
+    print(f"packing GGUF {inp} ({inp.stat().st_size:,} bytes, {len(tensors)} tensors) ...", flush=True)
+    try:
+        with open(data_tmp, "wb") as df, open(inp, "rb") as rawf:
+            mm = mmap.mmap(rawf.fileno(), 0, access=mmap.ACCESS_READ)
+            try:
+                for name, blob in graphs:
+                    graph_meta.append(
+                        {"name": name, "rel": rel, "len": len(blob), "sha256": sha256_bytes(blob)}
+                    )
+                    df.write(blob)
+                    rel += len(blob)
+
+                prefix = mm[: int(reader.data_offset)]
+                gmeta.update(
+                    {
+                        "prefix_rel": rel,
+                        "prefix_len": len(prefix),
+                        "prefix_sha256": sha256_bytes(prefix),
+                    }
+                )
+                df.write(prefix)
+                rel += len(prefix)
+
+                prev = int(reader.data_offset)
+                for i, t in enumerate(tensors, 1):
+                    off = int(t.data_offset)
+                    nb = int(t.n_bytes)
+                    if off < prev:
+                        raise SystemExit(f"GGUF tensor overlap at {t.name}")
+                    blob = mm[prev : off + nb]
+                    sha = sha256_bytes(blob)
+                    meta = {
+                        "dir": "gguf",
+                        "name": t.name,
+                        "key": t.name,
+                        "codec": "gguf",
+                        "shape": [int(x) for x in t.shape],
+                        "n": int(t.n_elements),
+                        "tensor_type": t.tensor_type.name,
+                        "gguf_offset": off,
+                        "data_rel": rel,
+                        "data_len": len(blob),
+                        "data_sha256": sha,
+                    }
+                    df.write(blob)
+                    rel += len(blob)
+                    metas.append(meta)
+                    prev = off + nb
+                    if i % 40 == 0 or i == len(tensors):
+                        print(
+                            f"  {i}/{len(tensors)} {t.name} {t.tensor_type.name} "
+                            f"n={int(t.n_elements):,} ({time.time()-t0:.0f}s)",
+                            flush=True,
+                        )
+                tail = mm[prev:]
+                gmeta.update(
+                    {
+                        "tail_rel": rel,
+                        "tail_len": len(tail),
+                        "tail_sha256": sha256_bytes(tail),
+                    }
+                )
+                df.write(tail)
+                rel += len(tail)
+            finally:
+                mm.close()
+
+        header = {
+            "format": FORMAT,
+            "k": K_LATTICE,
+            "bias": BIAS,
+            "m_bits": M_BITS,
+            "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "source": str(inp),
+            "codec": "gguf-raw",
+            "n_params": total_n,
+            "graphs": graph_meta,
+            "gguf": gmeta,
+            "tensors": metas,
+            "data_len": rel,
+        }
+        hjson = json.dumps(header, separators=(",", ":")).encode()
+        h = hashlib.sha256()
+        with open(out, "wb") as f:
+            head = MAGIC + struct.pack("<I", len(hjson)) + hjson
+            f.write(head)
+            h.update(head)
+            with open(data_tmp, "rb") as df:
+                for chunk in iter(lambda: df.read(1 << 20), b""):
+                    f.write(chunk)
+                    h.update(chunk)
+            f.write(h.digest())
+    finally:
+        if data_tmp.exists():
+            data_tmp.unlink()
+
+    print(f"wrote {out} ({out.stat().st_size:,} bytes)")
+    print(f"  tensors={len(metas)} params={total_n:,} gguf_bytes={inp.stat().st_size:,}")
+    print(f"  data={rel} header={len(hjson)} graphs={len(graph_meta)}")
+    print(f"  bits/param={rel * 8 / total_n:.3f}")
+    return 0
+
+
 def cmd_pack(args: argparse.Namespace) -> int:
     out = Path(args.out)
     specs: list[dict] = []
@@ -1016,10 +1258,28 @@ def cmd_verify(args: argparse.Namespace) -> int:
             return 1
         mv = memoryview(mm)[data_start : data_start + header["data_len"]]
         for g in header.get("graphs", []):
-            blob = bytes(mv[g["rel"] : g["rel"] + g["len"]])
-            got = sha256_bytes(blob)
+            h = hashlib.sha256()
+            hash_range(h, mv, g["rel"], g["rel"] + g["len"])
+            got = h.hexdigest()
             if got != g["sha256"]:
                 print(f"FAIL graph {g['name']}: sha256 {got} != {g['sha256']}")
+                return 1
+
+        if args.gguf:
+            src = Path(args.gguf)
+            src_sha = sha256_file(src)
+            gm = header.get("gguf", {})
+            if src_sha != gm.get("source_sha256"):
+                print(f"FAIL source sha256 {src_sha} != {gm.get('source_sha256')}")
+                return 1
+            h = hashlib.sha256()
+            hash_range(h, mv, gm["prefix_rel"], gm["prefix_rel"] + gm["prefix_len"])
+            for meta in header["tensors"]:
+                if meta.get("codec") == "gguf":
+                    hash_range(h, mv, meta["data_rel"], meta["data_rel"] + meta["data_len"])
+            hash_range(h, mv, gm["tail_rel"], gm["tail_rel"] + gm["tail_len"])
+            if h.hexdigest() != src_sha:
+                print("FAIL reconstructed GGUF sha256 mismatch")
                 return 1
 
         root = Path(args.model) if args.model else None
@@ -1030,7 +1290,15 @@ def cmd_verify(args: argparse.Namespace) -> int:
         total_n = 0
         tmpdir = Path(tempfile.mkdtemp(prefix="t2z-verify-"))
         for meta in header["tensors"]:
-            name, n, k = meta["name"], meta["n"], meta["k"]
+            name, n, k = meta["name"], meta["n"], meta.get("k", 0)
+            if meta.get("codec") == "gguf":
+                h = hashlib.sha256()
+                hash_range(h, mv, meta["data_rel"], meta["data_rel"] + meta["data_len"])
+                if h.hexdigest() != meta["data_sha256"]:
+                    print(f"FAIL {name}: GGUF block hash mismatch")
+                    ok = False
+                total_n += n
+                continue
             if meta.get("codec") == "s16":
                 dblob = bytes(mv[meta["dict_rel"] : meta["dict_rel"] + meta["dict_len"]])
                 uniq = np.frombuffer(dblob, dtype="<u2", count=k)
@@ -1128,12 +1396,19 @@ def cmd_info(args: argparse.Namespace) -> int:
     mv = None
     try:
         mv = memoryview(mm)[data_start : data_start + header["data_len"]]
-        total_n = sum(m["n"] for m in header["tensors"])
-        total_k = sum(m["k"] for m in header["tensors"])
+        total_n = sum(m["n"] for m in header["tensors"]) or header.get("n_params", 0)
+        total_k = sum(m.get("k", 0) for m in header["tensors"])
         print(f"{p}")
         if not footer_ok:
             print("  WARNING: footer sha256 mismatch")
-        print(f"  format={header['format']} codec={header.get('codec')} bits/param={header['data_len'] * 8 / total_n:.3f}")
+        bpp = header["data_len"] * 8 / total_n if total_n else 0.0
+        print(f"  format={header['format']} codec={header.get('codec')} bits/param={bpp:.3f}")
+        if header.get("gguf"):
+            g = header["gguf"]
+            print(
+                f"  gguf file_size={g.get('file_size', 0):,} tensors={g.get('tensor_count', 0)} "
+                f"prefix={g.get('prefix_len', 0):,} tail={g.get('tail_len', 0):,}"
+            )
         codecs = {}
         for m in header["tensors"]:
             codecs[m.get("codec", "t2")] = codecs.get(m.get("codec", "t2"), 0) + 1
@@ -1208,6 +1483,13 @@ def main(argv: list[str] | None = None) -> int:
     h.add_argument("--bits", choices=["auto", "16", "rans"], default="auto")
     h.set_defaults(func=cmd_pack_hf)
 
+    g = sub.add_parser("pack-gguf")
+    g.add_argument("--input", required=True, help="GGUF file")
+    g.add_argument("--out", required=True)
+    g.add_argument("--layer-listing", help="Jotnar layer listing to embed")
+    g.add_argument("--head-listing", help="Jotnar head listing to embed")
+    g.set_defaults(func=cmd_pack_gguf)
+
     d = sub.add_parser("derive")
     d.add_argument("--packed", required=True)
     d.add_argument("--cache", required=True)
@@ -1219,6 +1501,7 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--cache", help="single layer dir to compare against")
     v.add_argument("--model", help="model root to compare against")
     v.add_argument("--hf", help="HF snapshot to compare source bits against")
+    v.add_argument("--gguf", help="original GGUF file to verify exact reconstruction")
     v.set_defaults(func=cmd_verify)
 
     i = sub.add_parser("info")

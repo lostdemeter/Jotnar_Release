@@ -457,15 +457,35 @@ The full 339-tensor S pack is being run against the complete HF snapshot.
 
 ### G — GGUF (Q4_K/Q5_K/Q6_K/Q8)
 
-GGUF is already a lossy quantization of the source. Two honest modes:
+GGUF is already a lossy quantization of the source. The implemented codec is
+the **repack** mode:
 
-- **Repack:** preserve the quantized block payload and metadata; dequantize to
-  T2 at load. Size ≈ input (~5.4 GB for Q5_K_M). Gate against llama.cpp’s
-  dequantized model.
-- **Transcode:** dequantize → T2 → compress. Size ~10–15 GB; parity is against
-  the GGUF-dequantized model, not HF.
+- The GGUF header/metadata prefix, every tensor block, and the tail are stored
+  as structured blobs.
+- Per-tensor entries carry `name`, `tensor_type`, `shape`, `n_elements`,
+  `n_bytes`, `gguf_offset`, and a block hash.
+- `gguf_manifest.json` records the tensor table and metadata keys.
+- `qwen2_gguf_profile.json` maps GGUF names to Jotnar streams
+  (`token_embd.weight → embed`, `blk.{i}.attn_q.weight → WQ`, etc.) and lists
+  the quantization types.
+- `verify --gguf <original>` reconstructs the byte stream and compares sha256.
 
-Both can share the container with `codec: "gguf-block"`.
+Measured on `qwen2-7b-instruct-q5_k_m.gguf`:
+
+```
+input        5,444,828,960 bytes
+container    5,445,008,442 bytes   (+179,482)
+bits/param   5.720
+tensors      339 (169 Q5_K, 29 Q6_K, 141 F32)
+params       7,615,616,512
+verify       exact reconstruction, sha256 match
+```
+
+This is lossless with respect to the GGUF, not HF: the GGUF is already a lossy
+quantization. A **transcode** mode (dequantize → T2 → rANS) would be ~9–10 GB
+and is only justified if the target must be a pure T2 stream. The next runtime
+step is a Q5_K/Q6_K dequantizer that expands blocks to T2 at load; F32 tensors
+pass through.
 
 ### F32 safetensors
 
@@ -538,6 +558,16 @@ python3 scripts/t2z/t2z.py verify \
 python3 scripts/t2z/t2z.py derive \
   --packed /tmp/opencode/t2z/qwen2-7b.source.t2z \
   --cache /tmp/opencode/qwen_cache --layer all
+
+# GGUF: lossless structured repack + dequant profile
+python3 scripts/t2z/t2z.py pack-gguf \
+  --input ~/models/qwen2-7b-instruct-q5_k_m.gguf \
+  --layer-listing demos/qwen2-7b/layer0-t2.asm \
+  --head-listing demos/qwen2-7b/head-t2.asm \
+  --out /tmp/opencode/t2z/qwen2-7b.q5km.t2z
+python3 scripts/t2z/t2z.py verify \
+  --packed /tmp/opencode/t2z/qwen2-7b.q5km.t2z \
+  --gguf ~/models/qwen2-7b-instruct-q5_k_m.gguf
 ```
 
 ---
@@ -572,7 +602,8 @@ T at 10.627 bits/param (9.39 GB) and S at 10.620 bits/param (10.11 GB).
 **P3 — source adapter + graph package.** safetensors → T2 → `.t2z`; chain
 manifest; `inspect` output.
 
-**P4 — GGUF adapter.** Block repack + T2 dequant; llama.cpp parity gate.
+**P4 — GGUF adapter.** Storage repack implemented and verified at 5.445 GB;
+Q5_K/Q6_K → T2 dequant and llama.cpp parity gate remain.
 
 **P5 — certificate.** Source hash → source recovery hash → plane hash → token
 parity; signed manifest.
@@ -622,6 +653,7 @@ T L1   qwen2-7b.l1.t2z         7,071,135,232 params   11,493,924,015 bytes   13.
 T L2   qwen2-7b.l2.t2z         7,071,135,232 params    9,392,980,449 bytes   10.627 bits/param
 S L1   qwen2-7b.source.t2z     7,615,616,512 params   12,372,272,100 bytes   12.997 bits/param
 S L2   qwen2-7b.source.l2.t2z  7,615,616,512 params   10,109,621,057 bytes   10.620 bits/param
+GGUF   qwen2-7b.q5km.t2z       7,615,616,512 params    5,445,008,442 bytes    5.720 bits/param
 derive layer0..27 + head       ALL EXACT (338/338 streams)
 ```
 
@@ -630,7 +662,9 @@ derive layer0..27 + head       ALL EXACT (338/338 streams)
 - Packs full model caches and full HF safetensors snapshots.
 - Reads safetensors (S codec) and the existing T2 cache (T codec); GGUF is not
   wired yet.
-- L2 rANS is implemented and verified; GGUF is not wired yet.
+- L2 rANS is implemented and verified.
+- GGUF storage repack is implemented and verified; the Q5_K/Q6_K → T2 dequant
+  path is not wired yet.
 - The S container stores raw source bits and derives T2 via the profile; the
   derivation is verified for layer 0 and head, and the full-chain check is in
   progress.
