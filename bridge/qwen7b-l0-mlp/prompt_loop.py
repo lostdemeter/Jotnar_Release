@@ -29,9 +29,10 @@ from precision_probe import SNAP, install, pos_ids, restore  # noqa
 from sample_text import PROMPTS  # noqa
 from agent_protocol import (MemoryStore, actor_prompt, call_tool,  # noqa
                             compact_prompt, cycle_prompt, format_summary,
-                            parse_compact_summary, parse_cycle_summary,
-                            parse_decision, parse_plan, plan_prompt,
-                            planner_prompt, set_memory, tool_specs)
+                            get_last_artifact, parse_compact_summary,
+                            parse_cycle_summary, parse_decision, parse_plan,
+                            plan_prompt, planner_prompt, set_last_artifact,
+                            set_memory, tool_specs)
 
 
 STOPS = ["\nassistant", "\nHuman:", "\nUser:", "\nSystem:", "\n###"]
@@ -117,7 +118,8 @@ def main():
     ap.add_argument("--rounds", type=int, default=5,
                     help="agent: hard cap on actor rounds")
     ap.add_argument("--planner-tokens", type=int, default=96)
-    ap.add_argument("--tools", default="calc,now,remember,recall,plot")
+    ap.add_argument("--tools",
+                    default="calc,now,remember,recall,plot,image")
     ap.add_argument("--max-tool-calls", type=int, default=5)
     ap.add_argument("--agent-cycles", type=int, default=1,
                     help="agent: number of plan/execute/reflect cycles")
@@ -227,6 +229,7 @@ def main():
             store = MemoryStore(mem_path, goal=base_goal,
                                 archive_path=archive_path)
             set_memory(store)
+            set_last_artifact(None)
             print(f"[memory] {store.path} (run {store.run_id})")
             tool_calls = 0
             reason = f"cycle cap ({cycles})"
@@ -246,7 +249,8 @@ def main():
                     print(f"[memory brief]\n{memory_brief[:800]}")
 
                 # plan this cycle
-                plan_p = plan_prompt(goal, specs, memory_brief, cyc, cycles)
+                plan_p = plan_prompt(goal, specs, memory_brief, cyc, cycles,
+                                     last_artifact=get_last_artifact())
                 plan_prompt_chars = len(plan_p)
                 ptoks = generate_stream(
                     model, W, bias, tok, plan_p,
@@ -259,12 +263,13 @@ def main():
                 except Exception as e:
                     todo = [goal]
                     print(f"[plan fallback] {e}; using the goal as one step")
-                if len(todo) == 1:
-                    parts = re.split(r"\bthen\b", goal, maxsplit=1,
-                                     flags=re.IGNORECASE)
-                    if len(parts) == 2 and parts[1].strip():
-                        todo.append(parts[1].strip())
-                        print("[plan split] added the 'then' clause")
+                parts = re.split(r"\bthen\b", goal, flags=re.IGNORECASE)
+                if len(parts) > 1 and len(todo) < len(parts):
+                    for extra in parts[len(todo):]:
+                        if extra.strip():
+                            todo.append(extra.strip())
+                    print(f"[plan split] added "
+                          f"{len(parts) - 1} 'then' clause(s)")
 
                 # execute one action per subgoal; the loop owns the pop
                 cycle_tool_calls = 0
@@ -282,7 +287,8 @@ def main():
                         break
                     current = todo[0]
                     planner_p = planner_prompt(goal, todo, current, history,
-                                               specs, memory_brief)
+                                               specs, memory_brief,
+                                               last_artifact=get_last_artifact())
                     planner_prompt_chars = len(planner_p)
                     ptoks = generate_stream(
                         model, W, bias, tok, planner_p,
@@ -317,6 +323,8 @@ def main():
                             result = call_tool(name, args)
                         except Exception as e:
                             result = {"error": str(e)}
+                        if isinstance(result, dict) and result.get("path"):
+                            set_last_artifact(result["path"])
                         print(f"tool {name}("
                               f"{json.dumps(args, ensure_ascii=False)})"
                               f" -> {json.dumps(result, ensure_ascii=False)}")

@@ -120,9 +120,14 @@ forever. If the reflection's `next` is empty, the chain stops early too.
 | `remember` | `{"text": "...", "tags": [...]}` | appends a durable note |
 | `recall` | `{"query": "...", "limit": n}` | matching / recent memories |
 | `plot` | `{"expr": "x**2", "x_min": 0, "x_max": 10, "steps": 11}` or `x`/`y` arrays | PNG path |
+| `image` | `{"op": "edges", "input_path": "last"}` | PNG path + width/height/mean |
 | `echo` | `{"text": "..."}` | optional; not in the default set |
 
-Default tools: `calc,now,remember,recall,plot`. `agent_protocol.py` prints the MCP
+Default tools: `calc,now,remember,recall,plot,image`.
+
+`plot` and `image` maintain a **LAST ARTIFACT** pointer; the planner prompt
+includes it, and `image` falls back to it when `input_path` is omitted or
+`"last"`. That is what makes plot → edges → explain a real chain. `agent_protocol.py` prints the MCP
 manifest (`name`, `description`, `input_schema`).
 
 ## Demos
@@ -176,6 +181,17 @@ plan: ["remember the fact 'The sky is blue'", "recall it and state it"]
 tool remember({"text": "The sky is blue", "tags": ["sky", "color"]})
 tool recall({"query": "The sky is blue"})
    -> [{"kind": "note", "text": "The sky is blue"}]
+```
+
+## Task suite
+
+`agent_tasks.py` runs five end-to-end tasks with fresh memory and plot dirs:
+plot/explain, plot/edges/explain, plot/grayscale/info, calc/explain, and
+remember/recall. **5/5 pass**, no protocol errors, 412–756 tokens and 15–24 s
+per task. See `TASK_SUITE.md`.
+
+```bash
+python3 bridge/qwen7b-l0-mlp/agent_tasks.py
 ```
 
 ## Context-window reading

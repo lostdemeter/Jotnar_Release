@@ -28,6 +28,17 @@ _BIN = {
 }
 _UN = {ast.UAdd: operator.pos, ast.USub: operator.neg}
 
+_LAST_ARTIFACT = None
+
+
+def set_last_artifact(path):
+    global _LAST_ARTIFACT
+    _LAST_ARTIFACT = path
+
+
+def get_last_artifact():
+    return _LAST_ARTIFACT
+
 
 def _eval(node):
     if isinstance(node, ast.Expression):
@@ -140,6 +151,7 @@ def _plot(args):
     fig.tight_layout()
     fig.savefig(path, dpi=120)
     plt.close(fig)
+    set_last_artifact(path)
     return {"ok": True, "path": path, "kind": kind, "points": len(xs),
             "x_range": [min(xs), max(xs)],
             "y_range": [min(ys), max(ys)]}
@@ -376,6 +388,68 @@ class MemoryStore:
         return None
 
 
+def _image(args):
+    from PIL import Image, ImageFilter, ImageStat
+
+    op = str(args.get("op", "info")).lower()
+    root = os.environ.get("QWEN_PLOT_DIR",
+                          "/tmp/opencode/jobs/agent_plots")
+    os.makedirs(root, exist_ok=True)
+    inp = args.get("input_path") or get_last_artifact()
+    if inp in (None, "", "last"):
+        inp = get_last_artifact()
+    if not inp:
+        raise ValueError("no input image; create a plot first or pass input_path")
+    if not os.path.isabs(inp):
+        inp = os.path.join(root, inp)
+    inp = os.path.abspath(inp)
+    root_abs = os.path.abspath(root)
+    if not inp.startswith(root_abs + os.sep):
+        raise ValueError("image path must be under the plot directory")
+    if not os.path.exists(inp):
+        raise ValueError(f"image not found: {inp}")
+    with Image.open(inp) as im0:
+        im = im0.copy()
+        if op == "info":
+            out_path = inp
+        else:
+            if op == "grayscale":
+                im = im.convert("L")
+            elif op == "edges":
+                im = im.convert("L").filter(ImageFilter.FIND_EDGES)
+            elif op == "blur":
+                im = im.filter(ImageFilter.GaussianBlur(
+                    float(args.get("radius", 2))))
+            elif op == "resize":
+                w = int(args.get("width", max(1, im.width // 2)))
+                h = int(args.get("height", max(1, im.height // 2)))
+                if not (1 <= w <= 4096 and 1 <= h <= 4096):
+                    raise ValueError("resize bounds 1..4096")
+                im = im.resize((w, h), Image.LANCZOS)
+            elif op == "crop":
+                box = args.get("box")
+                if not (isinstance(box, list) and len(box) == 4):
+                    raise ValueError("crop needs box [left, top, right, bottom]")
+                im = im.crop(tuple(int(v) for v in box))
+            elif op == "rotate":
+                im = im.rotate(float(args.get("degrees", 90)), expand=True)
+            elif op == "threshold":
+                t = int(args.get("threshold", 128))
+                im = im.convert("L").point(lambda p: 255 if p >= t else 0)
+            else:
+                raise ValueError(f"unknown image op {op!r}")
+            name = "".join(c for c in str(args.get("name", "image"))
+                           if c.isalnum() or c in "_-")[:60] or "image"
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+            out_path = os.path.join(root, f"{stamp}_{name}_{op}.png")
+            im.save(out_path)
+    stats = ImageStat.Stat(im.convert("L"))
+    set_last_artifact(out_path)
+    return {"ok": True, "op": op, "path": out_path,
+            "width": im.width, "height": im.height, "mode": im.mode,
+            "mean": round(float(stats.mean[0]), 2)}
+
+
 _MEMORY = None
 
 
@@ -453,6 +527,28 @@ TOOLS = {
             },
         },
         "fn": _plot,
+    },
+    "image": {
+        "description": "Inspect or transform the last plot image: info, "
+                       "grayscale, edges, blur, resize, crop, rotate, threshold.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "op": {"type": "string",
+                       "enum": ["info", "grayscale", "edges", "blur",
+                                "resize", "crop", "rotate", "threshold"]},
+                "input_path": {"type": "string"},
+                "name": {"type": "string"},
+                "width": {"type": "integer"},
+                "height": {"type": "integer"},
+                "radius": {"type": "number"},
+                "degrees": {"type": "number"},
+                "threshold": {"type": "integer"},
+                "box": {"type": "array", "items": {"type": "integer"}},
+            },
+            "required": ["op"],
+        },
+        "fn": _image,
     },
     "remember": {
         "description": "Append a durable note to cycle memory.",
@@ -532,15 +628,15 @@ def _memory_block(memory_brief):
     return memory_brief
 
 
-def plan_prompt(goal, specs, memory_brief="", cycle=1, cycles=1):
+def plan_prompt(goal, specs, memory_brief="", cycle=1, cycles=1,
+                last_artifact=""):
     return f"""You are the planner in a bounded agent cycle.
 GOAL: {goal}
 
-This is cycle {cycle} of {cycles}.
-
-MEMORY FROM EARLIER CYCLES (compact):
-{_memory_block(memory_brief)}. Do only this cycle's portion of the goal;
+This is cycle {cycle} of {cycles}. Do only this cycle's portion of the goal;
 leave later parts for later cycles.
+
+LAST ARTIFACT (use as input_path, or "last"): {last_artifact or "(none)"}
 
 MEMORY FROM EARLIER CYCLES (compact):
 {_memory_block(memory_brief)}
@@ -581,9 +677,12 @@ def parse_plan(text):
     return todo
 
 
-def planner_prompt(goal, todo, current, history, specs, memory_brief=""):
+def planner_prompt(goal, todo, current, history, specs, memory_brief="",
+                   last_artifact=""):
     return f"""You are the planner in a bounded agent cycle.
 GOAL: {goal}
+
+LAST ARTIFACT (use as input_path, or "last"): {last_artifact or "(none)"}
 
 MEMORY FROM EARLIER CYCLES (compact):
 {_memory_block(memory_brief)}
