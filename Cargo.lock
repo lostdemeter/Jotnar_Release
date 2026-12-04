@@ -369,7 +369,7 @@ dependencies = [
 
 [[package]]
 name = "jotnar-agent-rs"
-version = "0.1.0"
+version = "0.11.0"
 dependencies = [
  "llama-cpp-2",
  "regex",

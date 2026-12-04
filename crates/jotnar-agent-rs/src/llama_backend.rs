@@ -1,6 +1,7 @@
 //! llama.cpp GGUF inference backend (`--features llama`).
 
 use std::num::NonZeroU32;
+use std::time::Instant;
 
 use llama_cpp_2::context::params::LlamaContextParams;
 use llama_cpp_2::llama_backend::LlamaBackend as LlamaCpp;
@@ -16,6 +17,32 @@ pub struct LlamaBackend {
     backend: LlamaCpp,
     model: LlamaModel,
     n_ctx: u32,
+}
+
+/// Steady-state throughput for one prompt.
+pub struct Bench {
+    pub prompt_tokens: usize,
+    pub prompt_s: f64,
+    pub generated: usize,
+    pub decode_s: f64,
+}
+
+impl Bench {
+    pub fn prompt_tok_s(&self) -> f64 {
+        if self.prompt_s > 0.0 {
+            self.prompt_tokens as f64 / self.prompt_s
+        } else {
+            0.0
+        }
+    }
+
+    pub fn decode_tok_s(&self) -> f64 {
+        if self.decode_s > 0.0 {
+            self.generated as f64 / self.decode_s
+        } else {
+            0.0
+        }
+    }
 }
 
 impl LlamaBackend {
@@ -70,6 +97,52 @@ impl LlamaBackend {
             n_cur += 1;
         }
         Ok(String::from_utf8_lossy(&out).to_string())
+    }
+
+    /// Measure prompt eval and decode throughput.
+    ///
+    /// Decode keeps sampling for exactly `n` steps (EOG is not treated as a
+    /// stop) so the number reflects steady-state token generation. Sampling
+    /// cost is included, which is the realistic per-token cost.
+    pub fn bench(&mut self, prompt: &str, n: usize) -> Result<Bench, String> {
+        let n = n.max(1);
+        let mut ctx = self.model
+            .new_context(&self.backend, LlamaContextParams::default()
+                .with_n_ctx(NonZeroU32::new(self.n_ctx))
+                .with_n_batch(self.n_ctx))
+            .map_err(|e| format!("context: {e}"))?;
+
+        let mut tokens = self.model.vocab()
+            .tokenize(prompt.as_bytes(), true, true);
+        let budget = self.n_ctx as usize;
+        if tokens.len() + n + 8 > budget {
+            let keep = budget.saturating_sub(n + 8).max(1);
+            tokens.truncate(keep);
+        }
+        let prompt_tokens = tokens.len();
+
+        let mut batch = LlamaBatch::new(budget, 1);
+        batch.add_sequence(&tokens, 0, false)
+            .map_err(|e| format!("batch: {e}"))?;
+        let t0 = Instant::now();
+        ctx.decode(&mut batch).map_err(|e| format!("decode: {e}"))?;
+        let prompt_s = t0.elapsed().as_secs_f64();
+
+        let mut sampler = LlamaSampler::greedy();
+        let mut token = sampler.sample(&ctx, -1);
+        let mut n_cur = prompt_tokens as i32;
+        let t1 = Instant::now();
+        for _ in 0..n {
+            batch.clear();
+            batch.add(token, n_cur, &[0], true)
+                .map_err(|e| format!("batch add: {e}"))?;
+            ctx.decode(&mut batch).map_err(|e| format!("decode: {e}"))?;
+            token = sampler.sample(&ctx, -1);
+            n_cur += 1;
+        }
+        let decode_s = t1.elapsed().as_secs_f64();
+
+        Ok(Bench { prompt_tokens, prompt_s, generated: n, decode_s })
     }
 }
 

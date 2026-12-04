@@ -25,6 +25,7 @@ fn usage() {
     println!("  tool NAME [JSON]                call a tool");
     println!("  run --goal TEXT [options]       agent loop");
     println!("  repl [--tools LIST]             tool + agent REPL");
+    println!("  bench --gguf PATH [--tokens N]  measure decode tok/s (llama)");
     println!("  version                         print version");
     println!();
     println!("Backends: echo (no model) or llama (GGUF). For llama:");
@@ -192,6 +193,74 @@ fn cmd_run(args: &[String]) -> i32 {
     }
 }
 
+#[cfg(feature = "llama")]
+fn cmd_bench(args: &[String]) -> i32 {
+    use std::time::Instant;
+
+    let name = flag(args, "--backend").unwrap_or_else(|| "llama".into());
+    if name != "llama" {
+        eprintln!("bench only supports --backend llama (got {name})");
+        return 2;
+    }
+    let gguf = match flag(args, "--gguf").or_else(|| env::var("JOTNAR_GGUF").ok()) {
+        Some(p) => p,
+        None => {
+            eprintln!("bench needs --gguf PATH or JOTNAR_GGUF");
+            return 2;
+        }
+    };
+    let n_ctx: u32 = flag(args, "--ctx").and_then(|v| v.parse().ok())
+        .unwrap_or(4096);
+    let tokens: usize = flag(args, "--tokens").and_then(|v| v.parse().ok())
+        .unwrap_or(128);
+    let prompt = flag(args, "--prompt").unwrap_or_else(||
+        "The capital of France is".to_string());
+    let min_tok_s: f64 = flag(args, "--min-tok-s").and_then(|v| v.parse().ok())
+        .unwrap_or(0.0);
+
+    let gpu = if cfg!(any(feature = "cuda", feature = "rocm")) { 999 } else { 0 };
+    let t0 = Instant::now();
+    let mut backend = match crate::llama_backend::LlamaBackend::new(
+        &gguf, n_ctx, gpu)
+    {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("{e}");
+            return 2;
+        }
+    };
+    let load_s = t0.elapsed().as_secs_f64();
+    println!("model     {gguf}");
+    println!("load      {load_s:.2} s  (ctx {n_ctx}, gpu layers {gpu})");
+
+    let b = match backend.bench(&prompt, tokens) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("bench failed: {e}");
+            return 1;
+        }
+    };
+    println!("prompt    {} tokens in {:.2} s  ({:.1} tok/s)",
+             b.prompt_tokens, b.prompt_s, b.prompt_tok_s());
+    println!("decode    {} tokens in {:.2} s  ({:.1} tok/s)",
+             b.generated, b.decode_s, b.decode_tok_s());
+    if min_tok_s > 0.0 {
+        if b.decode_tok_s() < min_tok_s {
+            eprintln!("FAIL: {:.1} tok/s < {:.1} tok/s", b.decode_tok_s(), min_tok_s);
+            return 1;
+        }
+        println!("PASS      {:.1} tok/s >= {:.1} tok/s",
+                 b.decode_tok_s(), min_tok_s);
+    }
+    0
+}
+
+#[cfg(not(feature = "llama"))]
+fn cmd_bench(_args: &[String]) -> i32 {
+    eprintln!("bench needs the llama feature (build with --features cuda or rocm)");
+    2
+}
+
 fn cmd_repl(args: &[String]) -> i32 {
     let backend_name = flag(args, "--backend").unwrap_or_else(|| "echo".into());
     let tools = tool_list(args);
@@ -230,6 +299,7 @@ fn main() {
             0
         }
         Some("tool") => cmd_tool(&args[1..]),
+        Some("bench") => cmd_bench(&args[1..]),
         Some("run") => cmd_run(&args[1..]),
         Some("repl") => cmd_repl(&args[1..]),
         Some(other) => {

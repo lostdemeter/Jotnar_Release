@@ -29,10 +29,23 @@ cargo build --release -p jotnar-agent-rs
 ./target/release/jotnar-agent-rs run --goal "Use calc to compute 2+2." \
   --tools calc
 ./target/release/jotnar-agent-rs repl --tools calc
+./target/release/jotnar-agent-rs bench --gguf model.gguf \
+  --tokens 128 --min-tok-s 40
 ```
 
 The REPL is a tool shell: `/doctor`, `/tools`, `/tool NAME JSON`, `/calc`,
-`/now`, `/echo`, `/workspace`, `/quit`.
+`/now`, `/echo`, `/workspace`, `/memory`, `/reset`, `/quit`. Plain text runs
+one agent cycle.
+
+`bench` reports model load, prompt eval, and steady-state decode tok/s, and
+exits non-zero when `--min-tok-s` is not met.
+
+Measured v11 decode throughput:
+
+| host | GPU | tok/s |
+|---|---|---:|
+| Balrog | RTX 3090 Ti (CUDA) | 146.3 |
+| mintsession2 | RX 7900 XTX (ROCm) | 107.9 |
 
 ## llama backend
 
@@ -108,7 +121,8 @@ Verified in this slice:
 - The echo loop: single goal, a `then` two-step goal (calc once, then actor),
   and forced compaction/prune/metrics (`L0 -> L1`, 2 metrics rows).
 - The Rust REPL runs a plain goal through the loop.
-- The frozen v9 task suite: **16/16** after the v11 loop, CUDA llama, and ROCm llama refactors.
+- The frozen v9 task suite: **16/16** after every v11 refactor (loop, CUDA
+  llama, ROCm llama, installer, bench).
 
 ## Install
 

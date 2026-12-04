@@ -1,0 +1,153 @@
+# Jotnar agent — v11 requirements
+
+Status: 2026-12-04. This document is the acceptance contract for the v11
+agent. It describes what the frozen version must do, how each item is
+measured, and the known gaps. It is intentionally stricter than the current
+implementation; gaps are called out rather than hidden.
+
+## 1. Artifacts
+
+| artifact | what it is |
+|---|---|
+| `jotnar-agent-rs` | the Rust agent: inference, harness, tools, REPL |
+| `jotnar-agent` (v10) | the Python agent: currently the TTS/STT sidecar and the v9 oracle |
+| `qwen2-7b-instruct-q5_k_m.gguf` | the model (5.1 GB) |
+| `agent/install_rust.sh` | one-and-done Rust installer |
+| `agent/deploy_ssh.sh` | one-and-done SSH deploy (`--rust`) |
+
+## 2. Language and dependency policy
+
+| id | requirement |
+|---|---|
+| D1 | The agent core — model inference, harness, tool dispatch, REPL — is Rust or Jotnar. |
+| D2 | No Python is required to run the Rust core. |
+| D3 | A dependency that is not Rust or Jotnar is allowed only when it is a native runtime we cannot reasonably replace: GPU driver/runtime (CUDA/ROCm), llama.cpp kernels, the OS (`bwrap`, audio server). |
+| D4 | MCP tools are exempt from the Jotnar requirement; they may wrap external systems. |
+| D5 | Every removed or replaced dependency is recorded in `agent/DEPENDENCY_AUDIT.md`. |
+| D6 | Python remains only where a capability has not been ported yet; each such exception is listed in §8. |
+
+## 3. Inference
+
+| id | requirement |
+|---|---|
+| I1 | Qwen2-7B-Instruct, decoded by llama.cpp through `llama-cpp-2`. |
+| I2 | GGUF Q5_K_M is the default model; the path is configurable. |
+| I3 | CUDA and ROCm/HIP are both supported; CPU is a fallback. |
+| I4 | Prompt/eval uses the model's own tokenizer and chat/turn protocol. |
+| I5 | Model load, prompt eval, and decode are timed and reportable (`bench`). |
+
+## 4. Performance
+
+| id | requirement |
+|---|---|
+| P1 | Decode throughput is **at least 40 tokens/s** on each supported GPU host. |
+| P2 | The measurement is steady-state decode with greedy sampling, 128 tokens, `bench --tokens 128 --min-tok-s 40`. |
+| P3 | Model load and prompt eval are reported separately and are not allowed to hide a slow decode. |
+| P4 | The installer runs the throughput gate during install (64 tokens, `--min-tok-s 40`) on CUDA/ROCm. |
+
+Measured (v11):
+
+| host | GPU | decode | gate |
+|---|---|---:|---|
+| Balrog | RTX 3090 Ti | **146.3 tok/s** | pass |
+| mintsession2 | RX 7900 XTX | **107.9 tok/s** | pass |
+
+## 5. Agent harness
+
+| id | requirement |
+|---|---|
+| H1 | Plan → execute → verify → reflect, bounded by rounds, cycles, tokens, seconds, and tool calls. |
+| H2 | Tool failures and failed verifications queue a repair step instead of aborting. |
+| H3 | Memory is durable JSONL with hierarchical compaction, prune/archive, metrics, and `continue_if_empty`. |
+| H4 | Prompts are deterministic given a backend; `echo` and `scripted` backends exist for tests. |
+| H5 | A plain-language goal can run end-to-end in both `run` and the REPL. |
+
+## 6. Tools
+
+Required now (implemented in Rust):
+
+| tool | behavior |
+|---|---|
+| `calc` | safe arithmetic |
+| `now` | UTC time |
+| `echo` | string round-trip |
+| `workspace_list` | list workspace files (optionally recursive) |
+| `workspace_read` | read a workspace text file |
+| `workspace_write` | write/append a workspace file |
+| `verify` | `file`, `text`, `json`, `value`, `all` checks |
+| `remember` / `recall` | durable notes |
+
+Required later (not yet Rust): `workspace_run` (code execution sandbox),
+`image`, `plot`, CSV/template tools, audio tools.
+
+## 7. TTS and STT
+
+| id | requirement |
+|---|---|
+| A1 | Text-to-speech produces an audio artifact; tests are silent unless playback is requested. |
+| A2 | Speech-to-text transcribes a WAV to text. |
+| A3 | Both work on the supported GPU hosts. |
+| A4 | The Rust core must eventually own these (whisper.cpp/whisper-rs, Piper/ONNX); until then the v10 Python sidecar is the accepted implementation. |
+
+Status: **A1–A3 pass via the frozen v10 sidecar** (`say` → WAV, `transcribe`
+WAV → text, silent by default). **A4 is open**: the Rust binary reports
+`stt: not ported to Rust yet`.
+
+## 8. Deployment
+
+| id | requirement |
+|---|---|
+| X1 | One command installs the Rust agent, model, launcher, and runs doctor + llama selftest + throughput gate. |
+| X2 | A prebuilt binary install is supported; `--build` is supported for hosts without a matching binary. |
+| X3 | `deploy_ssh.sh --rust [--rust-build]` installs on a remote host over SSH. |
+| X4 | Deployment is **self-contained**: the deploy bundle carries the binary, GGUF, required native libraries, assets, and installer; it performs **no downloads** and needs **no internet**. |
+| X5 | Build time may use the internet to fetch crates, packages, and models. |
+| X6 | The installer verifies checksums before installing. |
+| X7 | A fresh, network-isolated host can go from bundle to passing acceptance without manual steps. |
+
+X1–X3 are implemented and tested on Balrog and mintsession2. **X4–X7 are the
+next milestone**; see §10.
+
+## 9. Acceptance gates
+
+| gate | command | required |
+|---|---|---|
+| Rust unit tests | `cargo test -p jotnar-agent-rs` | all pass |
+| Frozen task suite | `python3 bridge/qwen7b-l0-mlp/agent_tasks.py` | **16/16** |
+| Doctor | `jotnar-agent-rs doctor` | model `format=gguf`, fit ok |
+| Llama selftest | installer | `calc 2+2 -> 4` |
+| Throughput | `jotnar-agent-rs bench ... --min-tok-s 40` | pass on CUDA and ROCm |
+| Audio | v10 silent `say`/`transcribe` | WAV + text |
+| Deploy | `deploy_ssh.sh --rust` | doctor + selftest + throughput |
+| Offline deploy | bundle install, network disabled | **not yet met** |
+
+## 10. Self-contained deployment (next)
+
+Goal: a tarball per backend that can be handed to a host with no network.
+
+```
+jotnar-agent-v11-linux-x86_64-{cuda,rocm}/
+  bin/jotnar-agent-rs
+  lib/                     # CUDA: libllama/libggml*; ROCm: required libs
+  models/qwen2-7b-instruct-q5_k_m.gguf
+  assets/                  # Piper voice, whisper model (sidecar)
+  install.sh               # offline; no curl/pip/apt
+  SHA256SUMS
+```
+
+- `agent/make_bundle.sh` (build-time, internet allowed) assembles the tree,
+  copies the shared libs from the build output, and writes `SHA256SUMS`.
+- The offline installer verifies hashes, installs the binary/libs/model,
+  writes the launcher and `LD_LIBRARY_PATH`, then runs doctor + selftest +
+  throughput.
+- `deploy_ssh.sh --bundle PATH` streams the tarball and runs the installer;
+  the remote host never downloads anything.
+- The GPU driver/runtime that must match the host kernel is the only
+  host-provided dependency. Everything else is in the bundle.
+- Acceptance: install on a network-isolated host; doctor, selftest, bench,
+  and the audio sidecar all pass.
+
+## 11. Definition of done for v11
+
+v11 is done when §9 passes except the offline row, which is v11.1. The frozen
+v11 tag records exactly the measured numbers above and the gaps in §6–§8.

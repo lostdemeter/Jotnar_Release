@@ -274,6 +274,14 @@ if [ -n "$GGUF_OUT" ]; then
   echo "$OUT" | grep -q '"result":4' || {
     echo "llama selftest failed" >&2; exit 1; }
   log "selftest passed"
+
+  log "throughput"
+  BENCH_ARGS=(--gguf "$GGUF_OUT" --tokens 64)
+  case "$BACKEND" in
+    cuda|rocm) BENCH_ARGS+=(--min-tok-s 40) ;;
+  esac
+  "$LAUNCHER" bench "${BENCH_ARGS[@]}" || {
+    echo "throughput gate failed" >&2; exit 1; }
 else
   log "no GGUF; llama selftest skipped"
 fi
