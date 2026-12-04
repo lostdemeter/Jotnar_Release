@@ -483,9 +483,44 @@ verify       exact reconstruction, sha256 match
 
 This is lossless with respect to the GGUF, not HF: the GGUF is already a lossy
 quantization. A **transcode** mode (dequantize → T2 → rANS) would be ~9–10 GB
-and is only justified if the target must be a pure T2 stream. The next runtime
-step is a Q5_K/Q6_K dequantizer that expands blocks to T2 at load; F32 tensors
-pass through.
+and is only justified if the target must be a pure T2 stream.
+
+### G.1 Dequant path (GGUF → T2)
+
+`dequant-gguf` reads the repack, dequantizes each block with the llama.cpp
+`gguf.quants.dequantize` reference, applies the Qwen2 profile in HF orientation,
+encodes T2 (`M=30`), and writes a runtime cache:
+
+```
+layerN/{WQ,BQ,WK,BK,WV,BV,WO,WGATE,WUP,WDOWN,LN1,LN2}.{s,e,m,z}.bin
+head/{HEAD,R}.{s,e,m,z}.bin
+embed/embed_tokens.{s,e,m,z}.bin
+```
+
+Layer-0 validation:
+
+```
+T2 round-trip         max abs 1.42e-7; most streams round-trip to the same f32
+GGUF vs HF (Q5_K)     rel L2 3.6%
+GGUF vs HF (Q6_K)     rel L2 2.0%
+GGUF vs HF (norms)    exact (F32)
+```
+
+The 2–4% difference is quantization noise, not a layout error.
+
+Full model:
+
+```
+streams        339 (28 layers + head + embed)
+output         45 GB T2 cache
+max T2 error   2.135e-7 absolute
+GGUF vs HF     layer0 3.6%, layer13 3.8%, layer27 4.1% (WQ)
+               down_proj 2.0–3.7%, head 1.9%, norms exact
+```
+
+This produces a drop-in runtime cache (`layer0..27`, `head`, `embed`) from the
+5.445 GB GGUF repack. The GGUF remains a lossy source; the T2 cache is the
+dequantized materialization, not a second lossless archive.
 
 ### F32 safetensors
 
@@ -568,6 +603,20 @@ python3 scripts/t2z/t2z.py pack-gguf \
 python3 scripts/t2z/t2z.py verify \
   --packed /tmp/opencode/t2z/qwen2-7b.q5km.t2z \
   --gguf ~/models/qwen2-7b-instruct-q5_k_m.gguf
+
+# GGUF -> T2 runtime cache
+python3 scripts/t2z/t2z.py dequant-gguf \
+  --packed /tmp/opencode/t2z/qwen2-7b.q5km.t2z \
+  --out /tmp/opencode/qwen_cache_gguf --layers all
+
+# inspection
+python3 scripts/t2z/t2z.py inspect \
+  --packed /tmp/opencode/t2z/qwen2-7b.l2.t2z --limit 20
+python3 scripts/t2z/t2z.py inspect \
+  --packed /tmp/opencode/t2z/qwen2-7b.source.l2.t2z \
+  --tensor model.layers.0.self_attn.q_proj.weight --json report.json
+python3 scripts/t2z/t2z.py inspect \
+  --packed /tmp/opencode/t2z/qwen2-7b.q5km.t2z --tensor blk.0.attn_q.weight
 ```
 
 ---
@@ -602,8 +651,9 @@ T at 10.627 bits/param (9.39 GB) and S at 10.620 bits/param (10.11 GB).
 **P3 — source adapter + graph package.** safetensors → T2 → `.t2z`; chain
 manifest; `inspect` output.
 
-**P4 — GGUF adapter.** Storage repack implemented and verified at 5.445 GB;
-Q5_K/Q6_K → T2 dequant and llama.cpp parity gate remain.
+**P4 — GGUF adapter.** Storage repack verified at 5.445 GB; Q5_K/Q6_K → T2
+dequant implemented and validated across all 28 layers + head + embed (45 GB
+cache, max error 2.135e-7). Full token parity against llama.cpp remains.
 
 **P5 — certificate.** Source hash → source recovery hash → plane hash → token
 parity; signed manifest.
@@ -654,6 +704,7 @@ T L2   qwen2-7b.l2.t2z         7,071,135,232 params    9,392,980,449 bytes   10.
 S L1   qwen2-7b.source.t2z     7,615,616,512 params   12,372,272,100 bytes   12.997 bits/param
 S L2   qwen2-7b.source.l2.t2z  7,615,616,512 params   10,109,621,057 bytes   10.620 bits/param
 GGUF   qwen2-7b.q5km.t2z       7,615,616,512 params    5,445,008,442 bytes    5.720 bits/param
+GGUF->T2 qwen_cache_gguf      339 streams, 45 GB cache, max T2 error 2.135e-7
 derive layer0..27 + head       ALL EXACT (338/338 streams)
 ```
 
@@ -663,8 +714,11 @@ derive layer0..27 + head       ALL EXACT (338/338 streams)
 - Reads safetensors (S codec) and the existing T2 cache (T codec); GGUF is not
   wired yet.
 - L2 rANS is implemented and verified.
-- GGUF storage repack is implemented and verified; the Q5_K/Q6_K → T2 dequant
-  path is not wired yet.
+- GGUF storage repack and Q5_K/Q6_K → T2 dequant are implemented; the full
+  45 GB cache is generated. The token parity gate against llama.cpp has not
+  been run.
+- `inspect` reports headers, tensor tables, entropies, φ-rung histograms,
+  residuals, and GGUF quant/stream maps.
 - The S container stores raw source bits and derives T2 via the profile; the
   derivation is verified for layer 0 and head, and the full-chain check is in
   progress.

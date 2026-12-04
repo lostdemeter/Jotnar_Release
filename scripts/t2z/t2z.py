@@ -978,6 +978,7 @@ def cmd_pack_gguf(args: argparse.Namespace) -> int:
                         "gguf_offset": off,
                         "data_rel": rel,
                         "data_len": len(blob),
+                        "n_bytes": nb,
                         "data_sha256": sha,
                     }
                     df.write(blob)
@@ -1037,6 +1038,176 @@ def cmd_pack_gguf(args: argparse.Namespace) -> int:
     print(f"  data={rel} header={len(hjson)} graphs={len(graph_meta)}")
     print(f"  bits/param={rel * 8 / total_n:.3f}")
     return 0
+
+
+def t2_decode_array(s, e, m, z) -> np.ndarray:
+    s = np.asarray(s)
+    e = np.asarray(e).astype(np.int64)
+    m = np.asarray(m).astype(np.float64)
+    z = np.asarray(z)
+    v = s.astype(np.float64) * PHI ** ((e - BIAS) / K_LATTICE) * (1.0 + m / (1 << M_BITS))
+    return np.where(z != 0, 0.0, v).astype(np.float32)
+
+
+def encode_stream_stats(val) -> tuple[tuple, float, float]:
+    t2 = encode_cache(val)
+    s, e, m, z = t2
+    v2 = t2_decode_array(s, e, m, z)
+    diff = np.abs(v2.astype(np.float64) - np.asarray(val, dtype=np.float64))
+    scale = max(float(np.abs(val).max()), 1e-30)
+    return t2, float(diff.max()), float(diff.max() / scale)
+
+
+def gguf_layer_t2(i: int, get) -> dict[str, tuple]:
+    p = f"blk.{i}."
+    qw, qb = get(p + "attn_q.weight"), get(p + "attn_q.bias")
+    kw, kb = get(p + "attn_k.weight"), get(p + "attn_k.bias")
+    vw, vb = get(p + "attn_v.weight"), get(p + "attn_v.bias")
+    ow = get(p + "attn_output.weight")
+    gw, uw, dw = get(p + "ffn_gate.weight"), get(p + "ffn_up.weight"), get(p + "ffn_down.weight")
+    ln1, ln2 = get(p + "attn_norm.weight"), get(p + "ffn_norm.weight")
+
+    scale = 1.0 / np.sqrt(DH)
+    pq, pk = perm(NH_QWEN), perm(NKV_QWEN)
+    tiles = lambda b: np.tile(b, (S_PROMPT, 1))
+    streams = {
+        "WQ": np.ascontiguousarray(qw.T)[:, pq] * scale,
+        "BQ": tiles(qb)[:, pq] * scale,
+        "WK": np.ascontiguousarray(kw.T)[:, pk],
+        "BK": tiles(kb)[:, pk],
+        "WV": np.ascontiguousarray(vw.T),
+        "BV": tiles(vb),
+        "WO": np.ascontiguousarray(ow.T),
+        "WGATE": np.ascontiguousarray(gw.T),
+        "WUP": np.ascontiguousarray(uw.T),
+        "WDOWN": np.ascontiguousarray(dw.T),
+        "LN1": ln1,
+        "LN2": ln2,
+    }
+    return {name: encode_stream_stats(val) for name, val in streams.items()}
+
+
+def gguf_head_t2(get) -> dict[str, tuple]:
+    return {
+        "HEAD": encode_stream_stats(get("output.weight").T),
+        "R": encode_stream_stats(get("output_norm.weight")),
+    }
+
+
+def write_planes(d: Path, name: str, t2: tuple) -> None:
+    s, e, m, z = t2
+    d.mkdir(parents=True, exist_ok=True)
+    np.packbits((np.asarray(s).reshape(-1) > 0).astype(np.uint8), bitorder="little").tofile(
+        d / f"{name}.s.bin"
+    )
+    np.asarray(e).reshape(-1).astype("<u2").tofile(d / f"{name}.e.bin")
+    np.asarray(m).reshape(-1).astype("<i4").tofile(d / f"{name}.m.bin")
+    np.packbits((np.asarray(z).reshape(-1) != 0).astype(np.uint8), bitorder="little").tofile(
+        d / f"{name}.z.bin"
+    )
+
+
+def cmd_dequant_gguf(args: argparse.Namespace) -> int:
+    gguf = gguf_module()
+    from gguf.quants import dequantize
+    out = Path(args.out)
+    if not (args.input or args.packed):
+        raise SystemExit("dequant-gguf needs --input or --packed")
+
+    mm = mv = None
+    try:
+        if args.packed:
+            f, mm, header, data_start, ok = open_container(Path(args.packed))
+            if not ok:
+                raise SystemExit("packed container footer mismatch")
+            mv = memoryview(mm)[data_start : data_start + header["data_len"]]
+            metas = {m["name"]: m for m in header["tensors"] if m.get("codec") == "gguf"}
+            source = args.packed
+
+            def get(name: str) -> np.ndarray:
+                meta = metas[name]
+                gap = meta["data_len"] - meta["n_bytes"]
+                raw = np.frombuffer(
+                    mv[meta["data_rel"] + gap : meta["data_rel"] + meta["data_len"]],
+                    dtype=np.uint8,
+                )
+                qtype = gguf.GGMLQuantizationType[meta["tensor_type"]]
+                arr = np.asarray(dequantize(raw, qtype), dtype=np.float32)
+                shape = meta["shape"]
+                return arr.reshape(shape[::-1] if len(shape) == 2 else shape)
+
+        else:
+            reader = gguf.GGUFReader(args.input)
+            by = {t.name: t for t in reader.tensors}
+            source = args.input
+
+            def get(name: str) -> np.ndarray:
+                t = by[name]
+                return np.asarray(dequantize(t.data, t.tensor_type), dtype=np.float32)
+
+        layers = (
+            list(range(28))
+            if args.layers == "all"
+            else [int(x) for x in args.layers.split(",") if x]
+        )
+        manifest = {
+            "format": "gguf-t2",
+            "source": source,
+            "k": K_LATTICE,
+            "bias": BIAS,
+            "m_bits": M_BITS,
+            "layers": layers,
+            "streams": [],
+        }
+        max_err = 0.0
+        for i in layers:
+            streams = gguf_layer_t2(i, get)
+            d = out / f"layer{i}"
+            for name, (t2, ma, rel) in streams.items():
+                write_planes(d, name, t2)
+                manifest["streams"].append(
+                    {"layer": i, "name": name, "n": int(np.asarray(t2[0]).size),
+                     "max_abs": ma, "max_rel": rel}
+                )
+                max_err = max(max_err, ma)
+            print(f"layer{i}: {len(streams)} streams, max_abs={max_err:.3e}", flush=True)
+
+        if not args.no_head:
+            streams = gguf_head_t2(get)
+            for name, (t2, ma, rel) in streams.items():
+                write_planes(out / "head", name, t2)
+                manifest["streams"].append(
+                    {"layer": "head", "name": name, "n": int(np.asarray(t2[0]).size),
+                     "max_abs": ma, "max_rel": rel}
+                )
+                max_err = max(max_err, ma)
+            print(f"head: {len(streams)} streams, max_abs={max_err:.3e}", flush=True)
+
+        if not args.no_embed:
+            emb = get("token_embd.weight")
+            t2, ma, rel = encode_stream_stats(emb)
+            write_planes(out / "embed", "embed_tokens", t2)
+            manifest["streams"].append(
+                {"layer": "embed", "name": "embed_tokens", "n": int(np.asarray(t2[0]).size),
+                 "max_abs": ma, "max_rel": rel}
+            )
+            max_err = max(max_err, ma)
+            print(f"embed: max_abs={ma:.3e}", flush=True)
+
+        manifest["max_abs_error"] = max_err
+        (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
+        print(f"wrote {out} ({len(manifest['streams'])} streams), max_abs={max_err:.3e}")
+        return 0
+    finally:
+        if mv is not None:
+            mv.release()
+        if mm is not None:
+            mm.close()
+        if args.packed:
+            try:
+                f.close()
+            except Exception:
+                pass
 
 
 def cmd_pack(args: argparse.Namespace) -> int:
@@ -1428,6 +1599,219 @@ def cmd_info(args: argparse.Namespace) -> int:
         f.close()
 
 
+def tensor_stats(mv, meta: dict, tmpdir: Path) -> dict:
+    codec = meta.get("codec", "t2")
+    n = int(meta["n"])
+    k = int(meta.get("k", 0))
+    out = {
+        "key": meta.get("key", meta["name"]),
+        "name": meta["name"],
+        "codec": codec,
+        "shape": meta.get("shape"),
+        "n": n,
+        "k": k,
+        "bits": meta.get("bits", 0),
+        "entropy": meta.get("entropy", "fixed"),
+        "dict_len": meta.get("dict_len", 0),
+        "stream_len": meta.get("stream_len", 0),
+    }
+    if codec == "gguf":
+        out.update(
+            {
+                "tensor_type": meta.get("tensor_type"),
+                "n_bytes": meta.get("n_bytes"),
+                "gguf_offset": meta.get("gguf_offset"),
+                "data_len": meta.get("data_len"),
+            }
+        )
+        return out
+    if codec not in ("t2", "s16") or n == 0:
+        return out
+    dblob = bytes(mv[meta["dict_rel"] : meta["dict_rel"] + meta["dict_len"]])
+    counts = np.zeros(k, dtype=np.int64)
+
+    if codec == "t2":
+        ds = np.frombuffer(dblob[:k], dtype=np.int8)
+        de = np.frombuffer(dblob[k : 3 * k], dtype="<u2")
+        dm = np.frombuffer(dblob[3 * k : 7 * k], dtype="<i4")
+        dz = np.frombuffer(dblob[7 * k : 8 * k], dtype=np.uint8)
+        ehist = np.zeros(65536, dtype=np.int64)
+        m_min = m_max = None
+        m_sum = m_sq = 0.0
+        sneg = zc = 0
+        vmin, vmax = float("inf"), -float("inf")
+        vsum = v_sq = 0.0
+        for st, idx in iter_meta_indices(mv, meta, tmpdir):
+            counts += np.bincount(idx, minlength=k)
+            e = de[idx]
+            ehist += np.bincount(e, minlength=65536)
+            m = dm[idx].astype(np.float64)
+            if m.size:
+                mn, mx = float(m.min()), float(m.max())
+                m_min = mn if m_min is None else min(m_min, mn)
+                m_max = mx if m_max is None else max(m_max, mx)
+                m_sum += float(m.sum())
+                m_sq += float((m * m).sum())
+            s = ds[idx]
+            z = dz[idx]
+            sneg += int((s < 0).sum())
+            zc += int((z != 0).sum())
+            v = t2_decode_array(s, e, dm[idx], z).astype(np.float64)
+            if v.size:
+                vmin = min(vmin, float(v.min()))
+                vmax = max(vmax, float(v.max()))
+                vsum += float(v.sum())
+                v_sq += float((v * v).sum())
+        p = counts[counts > 0] / max(n, 1)
+        H = float(-(p * np.log2(p)).sum())
+        top_e = np.argsort(ehist)[-8:][::-1]
+        denom = max(n, 1)
+        nz = np.nonzero(ehist)[0]
+        out.update(
+            {
+                "entropy_bits": H,
+                "phi_rung_min": int(nz[0]) if nz.size else None,
+                "phi_rung_max": int(nz[-1]) if nz.size else None,
+                "phi_rung_top": [
+                    {"e": int(x), "count": int(ehist[x])} for x in top_e if ehist[x] > 0
+                ],
+                "residual_min": m_min,
+                "residual_max": m_max,
+                "residual_mean": m_sum / denom,
+                "residual_std": float(np.sqrt(max(m_sq / denom - (m_sum / denom) ** 2, 0.0))),
+                "sign_negative": sneg,
+                "zero": zc,
+                "value_min": vmin if vmin != float("inf") else None,
+                "value_max": vmax if vmax != -float("inf") else None,
+                "value_mean": vsum / denom,
+                "value_std": float(np.sqrt(max(v_sq / denom - (vsum / denom) ** 2, 0.0))),
+            }
+        )
+    else:
+        uniq = np.frombuffer(dblob, dtype="<u2", count=k)
+        for st, idx in iter_meta_indices(mv, meta, tmpdir):
+            counts += np.bincount(idx, minlength=k)
+        p = counts[counts > 0] / max(n, 1)
+        H = float(-(p * np.log2(p)).sum())
+        top = np.argsort(counts)[-8:][::-1]
+        out.update(
+            {
+                "entropy_bits": H,
+                "top_patterns": [
+                    {"bits": hex(int(uniq[i])), "count": int(counts[i])}
+                    for i in top
+                    if counts[i] > 0
+                ],
+            }
+        )
+    return out
+
+
+def cmd_inspect(args: argparse.Namespace) -> int:
+    p = Path(args.packed)
+    f, mm, header, data_start, footer_ok = open_container(p)
+    mv = None
+    tmpdir = None
+    try:
+        mv = memoryview(mm)[data_start : data_start + header["data_len"]]
+        tensors = header["tensors"]
+        total_n = sum(m["n"] for m in tensors) or header.get("n_params", 0)
+        codecs: dict[str, int] = {}
+        for m in tensors:
+            c = m.get("codec", "t2")
+            codecs[c] = codecs.get(c, 0) + 1
+        bpp = header["data_len"] * 8 / total_n if total_n else 0.0
+        report = {
+            "path": str(p),
+            "format": header["format"],
+            "codec": header.get("codec"),
+            "data_len": header["data_len"],
+            "params": total_n,
+            "bits_per_param": bpp,
+            "tensors": len(tensors),
+            "codecs": codecs,
+            "graphs": header.get("graphs", []),
+        }
+        print(f"{p}")
+        if not footer_ok:
+            print("  WARNING: footer sha256 mismatch")
+        print(
+            f"  format={header['format']} codec={header.get('codec')} "
+            f"data={header['data_len']:,} params={total_n:,} bits/param={bpp:.3f}"
+        )
+        print(f"  tensors={len(tensors)} codecs={codecs}")
+        if header.get("gguf"):
+            g = header["gguf"]
+            print(
+                f"  gguf file_size={g.get('file_size', 0):,} "
+                f"tensors={g.get('tensor_count', 0)} prefix={g.get('prefix_len', 0):,}"
+            )
+            qt: dict[str, int] = {}
+            for m in tensors:
+                t = m.get("tensor_type", "?")
+                qt[t] = qt.get(t, 0) + 1
+            print(f"  quant_types={qt}")
+        for g in header.get("graphs", []):
+            print(f"  graph {g['name']:<24} len={g['len']:>10}")
+            if g["name"].endswith("profile.json"):
+                try:
+                    prof = json.loads(bytes(mv[g["rel"] : g["rel"] + g["len"]]))
+                    if "stream_map" in prof:
+                        print(f"    stream_map={prof['stream_map']}")
+                except Exception:
+                    pass
+
+        if args.tensor:
+            meta = next(
+                (m for m in tensors if args.tensor in (m.get("key"), m.get("name"))), None
+            )
+            if meta is None:
+                print(f"  tensor not found: {args.tensor}")
+                return 1
+            tmpdir = Path(tempfile.mkdtemp(prefix="t2z-inspect-"))
+            st = tensor_stats(mv, meta, tmpdir)
+            report["tensor"] = st
+            print(json.dumps(st, indent=2))
+        else:
+            print("  tensor table (first %d):" % args.limit)
+            rows = []
+            for m in tensors[: args.limit]:
+                row = {
+                    "key": m.get("key", m["name"]),
+                    "codec": m.get("codec", "t2"),
+                    "n": m["n"],
+                    "k": m.get("k", 0),
+                    "bits": m.get("bits", 0),
+                    "entropy": m.get("entropy", "fixed"),
+                    "dict_len": m.get("dict_len", 0),
+                    "stream_len": m.get("stream_len", 0),
+                }
+                rows.append(row)
+                if row["codec"] == "gguf":
+                    print(
+                        f"    {row['key']:<42} gguf  type={m.get('tensor_type'):<5} "
+                        f"n={row['n']:>12,} bytes={m.get('n_bytes', 0):>12,}"
+                    )
+                else:
+                    print(
+                        f"    {row['key']:<42} {row['codec']:<5} n={row['n']:>12,} "
+                        f"k={row['k']:>6} bits={row['bits']:>2} stream={row['stream_len']:>12,}"
+                    )
+            report["tensor_table"] = rows
+
+        if args.json:
+            Path(args.json).write_text(json.dumps(report, indent=2))
+            print(f"  wrote {args.json}")
+        return 0
+    finally:
+        if tmpdir is not None:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+        if mv is not None:
+            mv.release()
+        mm.close()
+        f.close()
+
+
 def cmd_census(args: argparse.Namespace) -> int:
     d = Path(args.cache)
     tensors = dir_tensors(d, None)
@@ -1490,6 +1874,15 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--head-listing", help="Jotnar head listing to embed")
     g.set_defaults(func=cmd_pack_gguf)
 
+    dq = sub.add_parser("dequant-gguf")
+    dq.add_argument("--input", help="GGUF file")
+    dq.add_argument("--packed", help="GGUF repack .t2z")
+    dq.add_argument("--out", required=True, help="output T2 cache directory")
+    dq.add_argument("--layers", default="all", help="all or comma list, e.g. 0,1")
+    dq.add_argument("--no-head", action="store_true")
+    dq.add_argument("--no-embed", action="store_true")
+    dq.set_defaults(func=cmd_dequant_gguf)
+
     d = sub.add_parser("derive")
     d.add_argument("--packed", required=True)
     d.add_argument("--cache", required=True)
@@ -1507,6 +1900,13 @@ def main(argv: list[str] | None = None) -> int:
     i = sub.add_parser("info")
     i.add_argument("--packed", required=True)
     i.set_defaults(func=cmd_info)
+
+    ins = sub.add_parser("inspect")
+    ins.add_argument("--packed", required=True)
+    ins.add_argument("--tensor", help="tensor key or name for detailed stats")
+    ins.add_argument("--limit", type=int, default=40)
+    ins.add_argument("--json", help="write a JSON report")
+    ins.set_defaults(func=cmd_inspect)
 
     c = sub.add_parser("census")
     c.add_argument("--cache", required=True)
