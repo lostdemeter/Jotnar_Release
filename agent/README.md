@@ -81,5 +81,14 @@ jotnar-agent-rs tasks --gguf model.gguf   # LLM-driven 16 tasks
 jotnar-agent-rs bench --gguf model.gguf --tokens 128 --min-tok-s 40
 ```
 
+Fresh-OS VM test:
+
+```sh
+sudo apt-get install -y qemu-system-x86   # one-time
+./qemu_mint_test.sh prepare               # ISO + disks (already prepared)
+./qemu_mint_test.sh install               # boot Mint 22.3 over VNC
+./qemu_mint_test.sh boot                  # after install
+```
+
 See `crates/jotnar-agent-rs/README.md` and
 `bridge/qwen7b-l0-mlp/FREEZE_AGENT_V11_4.md`.

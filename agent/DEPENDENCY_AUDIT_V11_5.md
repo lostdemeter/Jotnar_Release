@@ -173,9 +173,11 @@ Checked on Balrog:
 
 - `/dev/kvm` exists; `kvm`/`kvm_amd` modules loaded. Hardware virtualization
   is available.
-- `qemu-system-x86_64` and `qemu-img` are **not installed**; they need
-  `qemu-system-x86` + `qemu-utils` (apt, sudo).
-- 1.2 TB free disk; enough for the ISO (~3 GB) and a 64 GB qcow2.
+- `qemu-system-x86_64` is **not installed**; it needs `qemu-system-x86`
+  (apt, sudo). `qemu-img` is not required: the harness uses raw disks.
+- 1.2 TB free disk. The harness has already prepared the Mint 22.3 ISO
+  (2.9 GB), a 64 GB raw guest disk, and a 10 GB ext4 image containing the
+  CPU bundle.
 
 Important constraint: a QEMU VM on Balrog has **no NVIDIA/AMD passthrough**,
 so the CUDA/ROCm bundles cannot run GPU inference there. The fresh-install
@@ -186,18 +188,16 @@ tools, Jotnar runner, and CPU selftest/parity without a GPU.
 
 Proposed first pass:
 
-1. Install QEMU/KVM on Balrog (`sudo apt-get install qemu-system-x86
-   qemu-utils`).
-2. Download the current Linux Mint Cinnamon ISO.
-3. `qemu-img create -f qcow2 mint-test.qcow2 64G`; boot with 8 GB RAM, 4–8
-   vCPU, VNC display, user networking.
-4. Install Mint once through the GUI (VNC), snapshot the clean install.
-5. Build a CPU offline bundle; copy it into the guest over the host share
-   (9p/virtio) or a temporary network copy.
-6. Disable the guest network, extract the bundle, run `install.sh`, then
-   `doctor`, `parity`, one CPU `tasks --only calc_explain`, and the silent
-   audio test.
-7. Only after that consider automating the OS install (preseed/Ubiquity) for
+1. Install QEMU/KVM: `sudo apt-get install -y qemu-system-x86`.
+2. `agent/qemu_mint_test.sh install` boots the Mint 22.3 ISO with VNC
+   (`127.0.0.1:5901`), 8 GB RAM, 8 vCPU, no network.
+3. Install Mint through the GUI; the second virtio disk (`/dev/vdb`) is the
+   ext4 image containing the CPU bundle.
+4. Boot the installed disk (`agent/qemu_mint_test.sh boot`), mount `/dev/vdb`,
+   and run the bundle's `install.sh` with the network off.
+5. Run `doctor` (expect `backend=cpu`), `parity` (16/16), one CPU
+   `tasks --only calc_explain`, and the silent audio test.
+6. Only after that consider automating the OS install (preseed/Ubiquity) for
    a fully unattended first-boot test.
 
 The VM test is the last guarantee that a fresh, known OS needs nothing beyond
