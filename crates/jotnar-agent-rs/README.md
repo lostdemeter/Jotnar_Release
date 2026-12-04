@@ -99,13 +99,64 @@ Verified in this slice:
 
 - `calc`, `echo`, `verify value`, and workspace write/read match the Python
   tools exactly.
-- The copied release binary runs on `mintsession2`; `doctor --model
-  /home/mintsession2/.local/share/jotnar-agent/model` reports
-  `backend=rocm`, `Radeon RX 7900 XTX`, `25.75 GB`, model 15.24 GB, TTS ready.
+- The copied release binary runs on `mintsession2`; `doctor` reports
+  `backend=rocm`, `Radeon RX 7900 XTX`, `25.75 GB`, TTS ready.
+- `install_rust.sh` prebuilt install on Balrog (CUDA): doctor shows the GGUF
+  (`format=gguf`, 5.44 GB, fit ok) and the llama selftest returns `calc -> 4`.
+- `deploy_ssh.sh --rust --rust-build` on `mintsession2`: remote ROCm build,
+  launcher, doctor, and llama selftest all pass.
 - The echo loop: single goal, a `then` two-step goal (calc once, then actor),
   and forced compaction/prune/metrics (`L0 -> L1`, 2 metrics rows).
 - The Rust REPL runs a plain goal through the loop.
 - The frozen v9 task suite: **16/16** after the v11 loop, CUDA llama, and ROCm llama refactors.
+
+## Install
+
+`agent/install_rust.sh` installs a prebuilt binary (fast) or builds from source
+with the validated CUDA/ROCm recipes. It copies the GGUF, writes a launcher
+that sets `LD_LIBRARY_PATH`, runs `doctor`, and runs a llama self-test
+(`calc 2+2 -> 4`).
+
+```sh
+# prebuilt binary (CUDA example)
+agent/install_rust.sh \
+  --backend cuda \
+  --binary target/release/jotnar-agent-rs \
+  --lib-dir <llama-out>/lib \
+  --cuda-root /path/to/cuda \
+  --gguf /path/to/qwen2-7b-instruct-q5_k_m.gguf
+
+# build from source (ROCm example)
+ROCM_PATH=/opt/rocm-7.2.4 agent/install_rust.sh \
+  --backend rocm --build --gguf /path/to/qwen2-7b-instruct-q5_k_m.gguf
+```
+
+Defaults: home `~/.local/share/jotnar-agent`, launcher
+`~/.local/bin/jotnar-agent-rs`, GGUF
+`~/.local/share/jotnar-agent/models/qwen2-7b-instruct-q5_k_m.gguf` (downloaded
+if absent). `--no-gguf` installs without a model.
+
+`doctor` prefers `JOTNAR_GGUF` (set by the installer) and reports
+`format=gguf`.
+
+## Deploy over SSH
+
+`agent/deploy_ssh.sh --rust` syncs the crate/binary, copies the GGUF, and runs
+the remote installer. `--rust-build` builds on the target (use this when the
+local binary does not match the remote GPU, e.g. Balrog CUDA -> ROCm host);
+otherwise pass `--rust-binary PATH`.
+
+```sh
+# build and install on the ROCm host
+agent/deploy_ssh.sh --host mintsession2 --backend rocm --rust --rust-build
+
+# push a prebuilt CUDA binary + llama libs
+agent/deploy_ssh.sh --host balrog --backend cuda --rust \
+  --rust-binary target/release/jotnar-agent-rs
+```
+
+`--gguf PATH` copies a specific model; `--gguf-download` lets the remote
+installer download it; `--no-model` skips the model.
 
 ## Design notes
 
@@ -120,8 +171,8 @@ Verified in this slice:
 
 ## Next
 
-- Build/test the ROCm (`--features rocm`) variant on mintsession2.
-- Bundle the shared llama libs + `LD_LIBRARY_PATH` in the installer.
 - Compare the GGUF backend against v10 outputs on the free-form tasks.
+- Port `workspace_run` (needs a `python3` tool runtime) or the remaining
+  image/audio/plot tools.
 - Longer term: express the model/inference/tool core as Jotnar listings while
   keeping the llama.cpp path as the practical backend.

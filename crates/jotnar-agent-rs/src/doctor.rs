@@ -122,7 +122,7 @@ fn model_path(override_: Option<&str>) -> PathBuf {
     if let Some(p) = override_ {
         return PathBuf::from(p);
     }
-    for key in ["JOTNAR_MODEL", "QWEN_MODEL"] {
+    for key in ["JOTNAR_GGUF", "JOTNAR_MODEL", "QWEN_MODEL"] {
         if let Ok(p) = env::var(key) {
             if !p.is_empty() {
                 return PathBuf::from(p);
@@ -248,6 +248,8 @@ pub fn report(model: Option<&str>) -> Value {
         None
     };
     let model_gb = size_gb.unwrap_or(15.2);
+    let format = if mp.extension().map(|e| e.eq_ignore_ascii_case("gguf"))
+        .unwrap_or(false) { "gguf" } else { "hf" };
     json!({
         "ok": true,
         "version": format!("rust {}", env!("CARGO_PKG_VERSION")),
@@ -264,8 +266,9 @@ pub fn report(model: Option<&str>) -> Value {
             "vram_gb": vram_gb,
         },
         "device": device,
-        "model": {"path": mp.to_string_lossy(), "exists": exists,
-                  "size_gb": size_gb, "fit": fit(vram_gb, model_gb)},
+        "model": {"path": mp.to_string_lossy(), "format": format,
+                  "exists": exists, "size_gb": size_gb,
+                  "fit": fit(vram_gb, model_gb)},
         "tts": tts_info(),
         "stt": stt_info(),
         "sandbox": sandbox_info(),
@@ -292,8 +295,8 @@ pub fn render(rep: &Value) {
                          r["backend"].as_str().unwrap_or("?")),
     }
     println!("model     {}", m["path"].as_str().unwrap_or("?"));
-    println!("          exists={}  size={} GB  fit={}",
-             m["exists"], m["size_gb"],
+    println!("          format={}  exists={}  size={} GB  fit={}",
+             m["format"].as_str().unwrap_or("?"), m["exists"], m["size_gb"],
              m["fit"]["status"].as_str().unwrap_or("?"));
     if m["fit"]["status"].as_str() != Some("ok") {
         println!("          {}", m["fit"]["message"].as_str().unwrap_or(""));

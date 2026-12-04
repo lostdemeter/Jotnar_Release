@@ -264,3 +264,24 @@ but the install command chooses the index and constraints.
 - Triton may still print a non-fatal Python.h probe warning on Balrog; the run
   succeeds.
 - Tag `qwen7b-agent-v10.1`.
+
+## v11 Rust agent (in progress)
+
+- `crates/jotnar-agent-rs`: Rust CLI shell with `doctor`, the pure tools,
+  a tool REPL, the plan/execute/verify/reflect loop, JSONL memory with
+  hierarchical compaction/prune/metrics, and `echo`/`scripted` backends.
+- `llama-cpp-2` GGUF backend (`llama`/`cuda`/`rocm` features), Qwen2-7B
+  Q5_K_M. CUDA: 3090 Ti, ~2.6 s for a calc turn. ROCm: RX 7900 XTX, ~5.5 s.
+- CUDA uses a shared llama build (`LLAMA_BUILD_SHARED_LIBS=1`) because static
+  cudart needs `culibos`; the binary needs the build libs on
+  `LD_LIBRARY_PATH`. ROCm uses a static build; `build.rs` adds `-no-pie`
+  because the static HIP libs are non-PIC; runtime needs `/opt/rocm-7.2.4/lib`.
+- `agent/install_rust.sh`: prebuilt or `--build` install, backend detection,
+  GGUF copy/download, launcher with `LD_LIBRARY_PATH`, doctor + llama selftest.
+- `agent/deploy_ssh.sh --rust [--rust-build]`: sync crate/binary, copy/reuse
+  the GGUF, run the remote installer, print doctor.
+- Verified: prebuilt CUDA install on Balrog; remote ROCm build/install on
+  mintsession2; both doctor + selftest `calc -> 4`; Rust tests 13/13; frozen
+  v9 suite 16/16 after each refactor.
+- Still missing: `workspace_run` (needs a `python3` tool runtime), image/audio/
+  plot tools, and parity comparison against v10 on free-form tasks.
