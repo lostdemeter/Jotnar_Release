@@ -611,6 +611,14 @@ def _workspace_run(args):
         if not os.path.isfile(script):
             raise ValueError(f"script not found: {script}")
         py = "/usr/bin/python3" if use_bwrap else sys.executable
+        try:
+            ast.parse(open(script, errors="replace").read())
+        except SyntaxError as e:
+            return {"ok": False, "sandbox": "bwrap" if use_bwrap else "off",
+                    "syntax_error": True,
+                    "error": f"SyntaxError: {e.msg} (line {e.lineno})",
+                    "hint": "Use a script with one statement per line; do not "
+                            "put with/for/if after ';'."}
         if use_bwrap:
             rel = os.path.relpath(script, root)
             argv = [py, "-s", "/workspace/" + rel]
@@ -624,6 +632,14 @@ def _workspace_run(args):
             raise ValueError("missing code, code_lines, or file")
         if len(str(code)) > 20000:
             raise ValueError("code too long")
+        try:
+            ast.parse(str(code))
+        except SyntaxError as e:
+            return {"ok": False, "sandbox": "bwrap" if use_bwrap else "off",
+                    "syntax_error": True,
+                    "error": f"SyntaxError: {e.msg} (line {e.lineno})",
+                    "hint": "Use code_lines with one statement per line; do "
+                            "not put with/for/if after ';'."}
         py = "/usr/bin/python3" if use_bwrap else sys.executable
         argv = [py, "-s" if use_bwrap else "-I", "-c", str(code)]
 

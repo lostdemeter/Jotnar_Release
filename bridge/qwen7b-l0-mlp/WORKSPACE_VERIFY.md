@@ -74,11 +74,22 @@ Templates are fixed scripts, not generated code. They read
 `.template_args.json` and write only inside the workspace. `csv_plot` produces
 a 840×540 PNG at the default figure size.
 
-## Suite — 11/11
+## Code path
+
+- `workspace_run` preflights `ast.parse` before executing. A syntax error
+  returns `ok:false` with a hint and does not start a subprocess.
+- A **failed tool call does not pop the subgoal**. The loop queues
+  `Fix the tool error: …` and retries within the round cap.
+- The reliable route is a script file: `workspace_write` with `lines`, then
+  `workspace_run` with `file`.
+- `workspace_script` exercises exactly that: write `data.csv` + `script.py`,
+  run the file, verify `mean: 6`.
+
+## Suite — 12/12
 
 See `TASK_SUITE.md`. The three data tasks — `csv_stats`,
-`template_csv_mean`, `template_csv_plot` — pass alongside the plot, workspace,
-verify, calc, and memory tasks.
+`template_csv_mean`, `template_csv_plot` — and the script task pass alongside
+the plot, workspace, verify, calc, and memory tasks.
 
 ## The hard task we tried
 
@@ -91,8 +102,9 @@ repeated the same bad code. The files `data.csv` and `script.py` were created,
 but `summary.txt` was not.
 
 This is a **planner/code-generation limit**, not a workspace-tool failure. The
-data layer now covers the common cases without codegen; for free-form code, the
-mitigations are:
+data layer now covers the common cases without codegen; the reliable script
+route is `lines` + `workspace_run file`. For free-form code, the mitigations
+are:
 - `lines` / `code_lines` / `file` for multi-line inputs (already added),
 - explicit goals with the exact script lines,
 - verification examples in the planner prompt,

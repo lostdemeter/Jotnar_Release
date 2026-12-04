@@ -69,6 +69,19 @@ TASKS = [
               "Then state the output in one sentence.",
          tools="workspace_write,workspace_run", rounds=3, png=0,
          files=["hello.py"], keywords=["4"]),
+    dict(name="workspace_script",
+         goal="""Use workspace_write with path data.csv and lines
+              ["x,y","0,0","1,1","2,4","3,9","4,16"]. Then use
+              workspace_write with path script.py and lines
+              ["import csv","rows=list(csv.DictReader(open('data.csv')))",
+              "mean=sum(float(r['y']) for r in rows)/len(rows)",
+              "open('summary.txt','w').write(f'mean: {mean}')",
+              "print(f'mean: {mean}')"]. Then use workspace_run with file
+              script.py. Then verify summary.txt contains 'mean: 6'.""",
+         tools="workspace_write,workspace_run,verify", rounds=5, png=0,
+         files=["data.csv", "script.py", "summary.txt"], verify_kind="text",
+         planner_tokens=768, max_tokens=6000,
+         keywords=["mean: 6", "ok"]),
     dict(name="csv_stats",
          goal="Use workspace_write with path data.csv and lines "
               "['x,y','0,0','1,1','2,4','3,9','4,16']. Then use csv_stats "

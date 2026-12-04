@@ -204,13 +204,15 @@ tool recall({"query": "The sky is blue"})
   bwrap|auto|off`): no network, read-only system, rw workspace, resource
   limits. See `SANDBOX.md`. It is per-task isolation, not a multi-tenant
   security boundary.
+- `workspace_run` preflights syntax; a failed tool call queues a repair instead
+  of advancing the subgoal.
 
 ## Task suite
 
-`agent_tasks.py` runs eleven end-to-end tasks with fresh memory/workspace/plot
-dirs: plot/explain, plot/edges, plot/grayscale, plot/verify, calc, memory, two
-workspace tasks, and three data tasks. **11/11 pass**, no protocol errors,
-356–746 tokens and 14–25 s per task. See `TASK_SUITE.md`.
+`agent_tasks.py` runs twelve end-to-end tasks with fresh memory/workspace/plot
+dirs: plot/explain, plot/edges, plot/grayscale, plot/verify, calc, memory,
+three workspace tasks, and three data tasks. **12/12 pass**, no protocol
+errors, 356–1194 tokens and 14–34 s per task. See `TASK_SUITE.md`.
 
 ```bash
 python3 bridge/qwen7b-l0-mlp/agent_tasks.py

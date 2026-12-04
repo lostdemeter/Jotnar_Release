@@ -406,6 +406,19 @@ def main():
                                    + " -> "
                                    + json.dumps(result, ensure_ascii=False)
                                    + "\n")[-a.history_chars:]
+                        failed = (isinstance(result, dict)
+                                  and (result.get("ok") is False
+                                       or result.get("error")
+                                       or result.get("syntax_error")))
+                        if failed:
+                            detail = (result.get("hint")
+                                      or result.get("error")
+                                      or result.get("detail")
+                                      or "tool failed")
+                            todo[0] = ("Fix the tool error: "
+                                       + str(detail)[:400])
+                            print("(tool failed; repair queued)")
+                            continue
                         todo.pop(0)
                         continue
                     instruction = dec["instruction"]
