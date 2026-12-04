@@ -52,8 +52,11 @@ import json
 import math
 import mmap
 import re
+import shutil
 import struct
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -67,6 +70,25 @@ M_BITS = 30
 
 IN_RE = re.compile(r"^IN\s+(\w+)\s+AS\s+(?:T2|T|I):\[([0-9,]+)\]", re.M)
 LAYER_RE = re.compile(r"^layer(\d+)$")
+
+RANS_SRC = Path(__file__).with_name("rans.c")
+RANS_BIN = Path(__file__).with_name("rans")
+
+
+def ensure_rans() -> Path:
+    if not RANS_BIN.exists() or RANS_BIN.stat().st_mtime < RANS_SRC.stat().st_mtime:
+        subprocess.run(["cc", "-O2", "-o", str(RANS_BIN), str(RANS_SRC)], check=True)
+    return RANS_BIN
+
+
+def rans_encode_file(raw: Path, k: int, n: int, out: Path) -> None:
+    ensure_rans()
+    subprocess.run([str(RANS_BIN), "encode", str(raw), str(k), str(n), str(out)], check=True)
+
+
+def rans_decode_file(enc: Path, out: Path) -> None:
+    ensure_rans()
+    subprocess.run([str(RANS_BIN), "decode", str(enc), str(out)], check=True)
 
 
 def sha256_bytes(b: bytes) -> str:
@@ -281,19 +303,44 @@ def build_tensor(t: dict, bits_mode: str, chunk: int = 1_048_576) -> tuple[dict,
 
     keys = np.fromiter(sorted(table), dtype=np.int64, count=len(table))
     k = int(keys.size)
-    bits = 16 if bits_mode == "16" else bits_for(k)
+    use_rans = bits_mode == "rans"
+    bits = 0 if use_rans else (16 if bits_mode == "16" else bits_for(k))
 
     ds = np.fromiter((table[kk][0] for kk in keys.tolist()), dtype=np.int8, count=k)
     de = np.fromiter((table[kk][1] for kk in keys.tolist()), dtype="<u2", count=k)
     dm = np.fromiter((table[kk][2] for kk in keys.tolist()), dtype="<i4", count=k)
     dz = np.fromiter((table[kk][3] for kk in keys.tolist()), dtype=np.uint8, count=k)
 
-    stream = bytearray()
-    for st in range(0, n, chunk):
-        en = min(st + chunk, n)
-        key = make_key(s[st:en], e[st:en], m[st:en], z[st:en], m_lo)
-        idx = np.searchsorted(keys, key).astype(np.int64)
-        stream += pack_indices(idx, bits)
+    raw_path = enc_path = None
+    rf = None
+    if use_rans:
+        tf = tempfile.NamedTemporaryFile(delete=False, suffix=".u16")
+        raw_path = Path(tf.name)
+        tf.close()
+        enc_path = raw_path.with_suffix(".rans")
+        rf = open(raw_path, "wb")
+    try:
+        stream = bytearray()
+        for st in range(0, n, chunk):
+            en = min(st + chunk, n)
+            key = make_key(s[st:en], e[st:en], m[st:en], z[st:en], m_lo)
+            idx = np.searchsorted(keys, key).astype(np.int64)
+            if use_rans:
+                rf.write(np.asarray(idx, dtype="<u2").tobytes())
+            else:
+                stream += pack_indices(idx, bits)
+        if use_rans:
+            rf.close()
+            rf = None
+            rans_encode_file(raw_path, k, n, enc_path)
+            stream = bytearray(enc_path.read_bytes())
+    finally:
+        if rf is not None:
+            rf.close()
+        if raw_path is not None:
+            raw_path.unlink(missing_ok=True)
+        if enc_path is not None:
+            enc_path.unlink(missing_ok=True)
 
     dblob = b"".join(
         [
@@ -311,6 +358,7 @@ def build_tensor(t: dict, bits_mode: str, chunk: int = 1_048_576) -> tuple[dict,
         "n": n,
         "k": k,
         "bits": bits,
+        "entropy": "rans" if use_rans else "fixed",
         "dict_rel": None,
         "dict_len": len(dblob),
         "stream_rel": None,
@@ -373,12 +421,39 @@ def build_source_tensor(u16: np.ndarray, meta: dict, bits_mode: str, chunk: int 
     counts = np.bincount(u16, minlength=65536)
     uniq = np.nonzero(counts)[0].astype(np.uint16)
     k = int(uniq.size)
-    bits = 16 if bits_mode == "16" else bits_for(k)
-    stream = bytearray()
-    for st in range(0, n, chunk):
-        en = min(st + chunk, n)
-        idx = np.searchsorted(uniq, u16[st:en]).astype(np.int64)
-        stream += pack_indices(idx, bits)
+    use_rans = bits_mode == "rans"
+    bits = 0 if use_rans else (16 if bits_mode == "16" else bits_for(k))
+
+    raw_path = enc_path = None
+    rf = None
+    if use_rans:
+        tf = tempfile.NamedTemporaryFile(delete=False, suffix=".u16")
+        raw_path = Path(tf.name)
+        tf.close()
+        enc_path = raw_path.with_suffix(".rans")
+        rf = open(raw_path, "wb")
+    try:
+        stream = bytearray()
+        for st in range(0, n, chunk):
+            en = min(st + chunk, n)
+            idx = np.searchsorted(uniq, u16[st:en]).astype(np.int64)
+            if use_rans:
+                rf.write(np.asarray(idx, dtype="<u2").tobytes())
+            else:
+                stream += pack_indices(idx, bits)
+        if use_rans:
+            rf.close()
+            rf = None
+            rans_encode_file(raw_path, k, n, enc_path)
+            stream = bytearray(enc_path.read_bytes())
+    finally:
+        if rf is not None:
+            rf.close()
+        if raw_path is not None:
+            raw_path.unlink(missing_ok=True)
+        if enc_path is not None:
+            enc_path.unlink(missing_ok=True)
+
     dblob = uniq.astype("<u2").tobytes()
     meta = dict(meta)
     meta.update(
@@ -386,6 +461,7 @@ def build_source_tensor(u16: np.ndarray, meta: dict, bits_mode: str, chunk: int 
             "codec": "s16",
             "k": k,
             "bits": bits,
+            "entropy": "rans" if use_rans else "fixed",
             "dict_len": len(dblob),
             "stream_len": len(stream),
             "source_sha256": sha256_bytes(np.ascontiguousarray(u16, dtype="<u2").tobytes()),
@@ -550,14 +626,15 @@ PHI = (1 + 5 ** 0.5) / 2
 LNPHI = np.log(PHI)
 
 
-def read_source_bits(mv, meta: dict) -> np.ndarray:
+def read_source_bits(mv, meta: dict, tmpdir: Path | None = None) -> np.ndarray:
+    if tmpdir is None:
+        with tempfile.TemporaryDirectory(prefix="t2z-src-") as td:
+            return read_source_bits(mv, meta, Path(td))
     k, n = meta["k"], meta["n"]
     dblob = bytes(mv[meta["dict_rel"] : meta["dict_rel"] + meta["dict_len"]])
     uniq = np.frombuffer(dblob, dtype="<u2", count=k)
     out = np.empty(n, dtype=np.uint16)
-    for st, idx in iter_indices(
-        mv[meta["stream_rel"] : meta["stream_rel"] + meta["stream_len"]], n, meta["bits"]
-    ):
+    for st, idx in iter_meta_indices(mv, meta, tmpdir):
         out[st : st + idx.size] = uniq[idx]
     return out.reshape(meta["shape"])
 
@@ -791,7 +868,13 @@ def cmd_pack(args: argparse.Namespace) -> int:
             "m_bits": M_BITS,
             "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "source": str(Path(args.model) if args.model else Path(args.cache)),
-            "codec": "dict16" if args.bits == "16" else "dict-auto",
+            "codec": (
+                "dict16"
+                if args.bits == "16"
+                else "rans"
+                if args.bits == "rans"
+                else "dict-auto"
+            ),
             "graphs": graph_meta,
             "tensors": metas,
             "data_len": rel,
@@ -860,6 +943,34 @@ def iter_indices(mv, n: int, bits: int, chunk: int = CHUNK):
         yield st, (ba.astype(np.uint64) << shifts).sum(axis=1).astype(np.int64)
 
 
+def iter_file_indices(path: Path, n: int, chunk: int = CHUNK):
+    mm = np.memmap(path, dtype="<u2", mode="r", shape=(n,))
+    try:
+        for st in range(0, n, chunk):
+            yield st, mm[st : min(st + chunk, n)].astype(np.int64)
+    finally:
+        del mm
+
+
+def iter_meta_indices(mv, meta: dict, tmpdir: Path):
+    """Yield (start, indices) for a tensor, fixed-width or rANS."""
+    n = meta["n"]
+    stream = mv[meta["stream_rel"] : meta["stream_rel"] + meta["stream_len"]]
+    if meta.get("entropy") == "rans":
+        tag = meta.get("key", meta["name"]).replace("/", "_")
+        enc = tmpdir / f"{tag}.rans"
+        raw = tmpdir / f"{tag}.u16"
+        enc.write_bytes(bytes(stream))
+        rans_decode_file(enc, raw)
+        try:
+            yield from iter_file_indices(raw, n)
+        finally:
+            enc.unlink(missing_ok=True)
+            raw.unlink(missing_ok=True)
+    else:
+        yield from iter_indices(stream, n, meta["bits"])
+
+
 def plane_layout(d: Path, name: str) -> dict:
     mp = d / f"{name}.m.bin"
     n = mp.stat().st_size // 4
@@ -898,6 +1009,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
     p = Path(args.packed)
     f, mm, header, data_start, footer_ok = open_container(p)
     mv = None
+    tmpdir = None
     try:
         if not footer_ok:
             print(f"FAIL {p}: footer sha256 mismatch")
@@ -916,6 +1028,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
         wmap = load_wmap(hf_root) if hf_root is not None else None
         ok = True
         total_n = 0
+        tmpdir = Path(tempfile.mkdtemp(prefix="t2z-verify-"))
         for meta in header["tensors"]:
             name, n, k = meta["name"], meta["n"], meta["k"]
             if meta.get("codec") == "s16":
@@ -932,11 +1045,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
                         ok = False
                 hs = hashlib.sha256()
                 bad = False
-                for st, idx in iter_indices(
-                    mv[meta["stream_rel"] : meta["stream_rel"] + meta["stream_len"]],
-                    n,
-                    meta["bits"],
-                ):
+                for st, idx in iter_meta_indices(mv, meta, tmpdir):
                     if idx.size and (idx.min() < 0 or idx.max() >= k):
                         bad = True
                         break
@@ -972,11 +1081,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
             src = root / meta["dir"] if root is not None else cache
             lay = plane_layout(src, name) if src is not None else None
             bad_range = False
-            for st, idx in iter_indices(
-                mv[meta["stream_rel"] : meta["stream_rel"] + meta["stream_len"]],
-                n,
-                meta["bits"],
-            ):
+            for st, idx in iter_meta_indices(mv, meta, tmpdir):
                 if idx.size and (idx.min() < 0 or idx.max() >= k):
                     bad_range = True
                     break
@@ -1009,6 +1114,8 @@ def cmd_verify(args: argparse.Namespace) -> int:
         print(f"{'OK' if ok else 'FAIL'} {p}: {len(header['tensors'])} tensors, {total_n:,} params")
         return 0 if ok else 1
     finally:
+        if tmpdir is not None:
+            shutil.rmtree(tmpdir, ignore_errors=True)
         if mv is not None:
             mv.release()
         mm.close()
@@ -1089,7 +1196,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--graph", help="graph text to embed (single-layer mode)")
     p.add_argument("--only", help="comma list of dirs, e.g. layer0,head")
     p.add_argument("--out", required=True)
-    p.add_argument("--bits", choices=["auto", "16"], default="auto")
+    p.add_argument("--bits", choices=["auto", "16", "rans"], default="auto")
     p.set_defaults(func=cmd_pack)
 
     h = sub.add_parser("pack-hf")
@@ -1098,7 +1205,7 @@ def main(argv: list[str] | None = None) -> int:
     h.add_argument("--only", help="comma list of substrings, e.g. layers.0.,embed_tokens")
     h.add_argument("--layer-listing", help="Jotnar layer listing to embed")
     h.add_argument("--head-listing", help="Jotnar head listing to embed")
-    h.add_argument("--bits", choices=["auto", "16"], default="auto")
+    h.add_argument("--bits", choices=["auto", "16", "rans"], default="auto")
     h.set_defaults(func=cmd_pack_hf)
 
     d = sub.add_parser("derive")

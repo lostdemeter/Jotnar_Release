@@ -325,8 +325,10 @@ Both codecs for Qwen2-7B:
 
 | codec | file | params | bytes | bits/param | exactness |
 |---|---|---:|---:|---:|---|
-| **T** | `qwen2-7b.l1.t2z` | 7.07B | 11.49 GB | 13.004 | decoded T2 planes byte-identical |
-| **S** | `qwen2-7b.source.t2z` | 7.62B | 12.37 GB | 12.997 | HF bf16 bits exact |
+| **T L1** | `qwen2-7b.l1.t2z` | 7.07B | 11.49 GB | 13.004 | decoded T2 planes byte-identical |
+| **T L2** | `qwen2-7b.l2.t2z` | 7.07B | **9.39 GB** | **10.627** | decoded T2 planes byte-identical |
+| **S L1** | `qwen2-7b.source.t2z` | 7.62B | 12.37 GB | 12.997 | HF bf16 bits exact |
+| **S L2** | `qwen2-7b.source.l2.t2z` | 7.62B | **10.11 GB** | **10.620** | HF bf16 bits exact; derive ALL EXACT |
 
 The S file is the one that carries the full model including `embed_tokens`.
 The T file is the runtime-cache representation.
@@ -357,13 +359,36 @@ HF safetensors bf16
   -> the existing 4-prompt x 8-token gate is inherited unchanged
 ```
 
-### L2 — `rans` (planned)
+### L2 — `rans` (implemented)
 
-Entropy-code the index stream against the per-tensor symbol distribution, with
-block restarts for random access.
+A static rANS coder per tensor, implemented in `scripts/t2z/rans.c` and compiled
+on demand. The dictionary is unchanged; only the index stream is entropy-coded.
 
-Expected: ~10.9 bits/param, ~10.4 GB whole model. Integer-only; fits the
-non-FPU lane. This is a storage win, not a runtime change.
+Model:
+
+- Alphabet is the tensor's dictionary (`K` symbols).
+- Frequencies are normalized to `TOT = 65536`; every used symbol gets at least 1.
+- 32-bit state, byte renormalisation, reverse encode / forward decode.
+- The encoded stream carries `magic, K, N, freq[K]`; `start` and the decode
+  table are rebuilt deterministically.
+- Integer-only; fits the non-FPU lane.
+
+Measured on `layer0 + head` (778,077,184 params):
+
+```
+fixed L1     1,264,288,556 bytes   12.999 bits/param
+rANS L2      1,042,402,971 bytes   10.718 bits/param
+saving       17.6%
+verify       byte-identical
+```
+
+Full-model:
+
+```
+T  9,392,980,449 bytes    9.39 GB   10.627 bits/param   verify OK
+S 10,109,621,057 bytes   10.11 GB   10.620 bits/param   verify OK
+                                                       derive ALL EXACT
+```
 
 ---
 
@@ -486,6 +511,9 @@ python3 scripts/t2z/t2z.py pack \
 # L1: ceil(log2 K) indices
 python3 scripts/t2z/t2z.py pack ... --bits auto --out layer0.auto.t2z
 
+# L2: per-tensor rANS entropy-coded indices
+python3 scripts/t2z/t2z.py pack ... --bits rans --out layer0.rans.t2z
+
 # byte-identical round-trip against the cache
 python3 scripts/t2z/t2z.py verify \
   --packed /tmp/opencode/t2z/layer0.auto.t2z \
@@ -538,8 +566,8 @@ source round-trip, injectivity. Output: exact size model.
 **P1 — full L0/L1.** Pack the whole cache; verify plane hashes; add source-bf16
 dictionary entries and verify source hashes. Expected ~12.4 GB at L1.
 
-**P2 — L2 rANS.** Entropy-coded indices; verify byte-identical decode; target
-~10.4 GB; measure decode throughput.
+**P2 — L2 rANS.** Implemented and verified (`rans.c`, `--bits rans`); full-model
+T at 10.627 bits/param (9.39 GB) and S at 10.620 bits/param (10.11 GB).
 
 **P3 — source adapter + graph package.** safetensors → T2 → `.t2z`; chain
 manifest; `inspect` output.
@@ -590,9 +618,11 @@ python3 scripts/t2z/t2z.py derive \
 Measured:
 
 ```
-T codec   qwen2-7b.l1.t2z      7,071,135,232 params   11,493,924,015 bytes   13.004 bits/param
-S codec   qwen2-7b.source.t2z  7,615,616,512 params   12,372,272,100 bytes   12.997 bits/param
-derive    layer0..27 + head    ALL EXACT (338/338 streams)
+T L1   qwen2-7b.l1.t2z         7,071,135,232 params   11,493,924,015 bytes   13.004 bits/param
+T L2   qwen2-7b.l2.t2z         7,071,135,232 params    9,392,980,449 bytes   10.627 bits/param
+S L1   qwen2-7b.source.t2z     7,615,616,512 params   12,372,272,100 bytes   12.997 bits/param
+S L2   qwen2-7b.source.l2.t2z  7,615,616,512 params   10,109,621,057 bytes   10.620 bits/param
+derive layer0..27 + head       ALL EXACT (338/338 streams)
 ```
 
 ## 12. Prototype limitations
@@ -600,7 +630,7 @@ derive    layer0..27 + head    ALL EXACT (338/338 streams)
 - Packs full model caches and full HF safetensors snapshots.
 - Reads safetensors (S codec) and the existing T2 cache (T codec); GGUF is not
   wired yet.
-- No entropy coding yet (L2). `dict-auto` is the current best.
+- L2 rANS is implemented and verified; GGUF is not wired yet.
 - The S container stores raw source bits and derives T2 via the profile; the
   derivation is verified for layer 0 and head, and the full-chain check is in
   progress.
