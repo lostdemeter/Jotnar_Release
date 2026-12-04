@@ -919,6 +919,111 @@ if a.get('out'):
 print(json.dumps(res))
 ''',
     },
+    "csv_filter": {
+        "description": "Filter CSV rows by a column predicate and write a CSV.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string"},
+                "column": {"type": "string"},
+                "op": {"type": "string",
+                       "enum": [">", ">=", "<", "<=", "==", "!=", "contains"]},
+                "value": {},
+                "out": {"type": "string"},
+            },
+            "required": ["path", "column", "op", "value"],
+        },
+        "code": r'''import csv, json
+a = json.load(open('.template_args.json'))
+rows = list(csv.DictReader(open(a['path'])))
+col = a['column']; op = a['op']; val = a['value']
+def keep(r):
+    v = r.get(col)
+    if v is None:
+        return False
+    try:
+        fv = float(v)
+    except ValueError:
+        fv = None
+    if op == '>':
+        return fv is not None and fv > float(val)
+    if op == '>=':
+        return fv is not None and fv >= float(val)
+    if op == '<':
+        return fv is not None and fv < float(val)
+    if op == '<=':
+        return fv is not None and fv <= float(val)
+    if op == '==':
+        return str(v) == str(val)
+    if op == '!=':
+        return str(v) != str(val)
+    if op == 'contains':
+        return str(val) in str(v)
+    return False
+kept = [r for r in rows if keep(r)]
+out = a.get('out') or 'filtered.csv'
+with open(out, 'w', newline='') as f:
+    fields = list(rows[0].keys()) if rows else []
+    w = csv.DictWriter(f, fieldnames=fields)
+    w.writeheader()
+    w.writerows(kept)
+print(json.dumps({'count': len(kept), 'out': out}))
+''',
+    },
+    "json_summary": {
+        "description": "Summarize a JSON value: type, count/length, keys.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"},
+                           "out": {"type": "string"}},
+            "required": ["path"],
+        },
+        "code": r'''import json
+a = json.load(open('.template_args.json'))
+data = json.load(open(a['path']))
+res = {'type': type(data).__name__}
+if isinstance(data, (list, dict)):
+    res['count'] = len(data)
+if isinstance(data, dict):
+    res['keys'] = list(data.keys())
+if a.get('out'):
+    open(a['out'], 'w').write(f"count: {res.get('count', 0)}\n")
+print(json.dumps(res))
+''',
+    },
+    "text_upper": {
+        "description": "Uppercase a text file and write the result.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"},
+                           "out": {"type": "string"}},
+            "required": ["path"],
+        },
+        "code": r'''import json
+a = json.load(open('.template_args.json'))
+text = open(a['path'], errors='replace').read()
+out = a.get('out') or 'output.txt'
+open(out, 'w').write(text.upper())
+print(json.dumps({'out': out, 'chars': len(text)}))
+''',
+    },
+    "sum_numbers": {
+        "description": "Sum integers from a text file (whitespace separated).",
+        "input_schema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"},
+                           "out": {"type": "string"}},
+            "required": ["path"],
+        },
+        "code": r'''import json
+a = json.load(open('.template_args.json'))
+vals = [int(x) for x in open(a['path']).read().split() if x.strip()]
+total = sum(vals)
+out = a.get('out') or 'sum.txt'
+open(out, 'w').write(f"sum: {total}\n")
+print(json.dumps({'count': len(vals), 'sum': total, 'out': out}))
+''',
+    },
 }
 
 
@@ -1154,7 +1259,8 @@ TOOLS = {
     },
     "template_run": {
         "description": "Run a safe template (csv_mean, csv_group_mean, "
-                       "csv_plot, text_wordcount) with an args object.",
+                       "csv_filter, csv_plot, json_summary, text_upper, "
+                       "sum_numbers, text_wordcount) with an args object.",
         "input_schema": {
             "type": "object",
             "properties": {"name": {"type": "string"},

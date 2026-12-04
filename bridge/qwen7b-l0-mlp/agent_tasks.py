@@ -109,6 +109,39 @@ TASKS = [
          tools="workspace_write,template_run,verify", rounds=4, png=1,
          files=["data.csv", "plots/csv_plot.png"], verify_kind="image",
          keywords=["840", "540", "ok"]),
+    dict(name="template_csv_filter",
+         goal="""Use workspace_write with path data.csv and lines
+              ["x,y","0,0","1,1","2,4","3,9","4,16"]. Then use template_run
+              with name csv_filter and args
+              {"path":"data.csv","column":"y","op":">","value":4,
+              "out":"filtered.csv"}. Then verify filtered.csv contains '4,16'.""",
+         tools="workspace_write,template_run,verify", rounds=4, png=0,
+         files=["data.csv", "filtered.csv"], verify_kind="text",
+         keywords=["4,16", "ok"]),
+    dict(name="template_json_count",
+         goal="""Use workspace_write with path data.json and text
+              "[10, 20, 30]". Then use template_run with name json_summary and
+              args {"path":"data.json","out":"count.txt"}. Then verify
+              count.txt contains 'count: 3'.""",
+         tools="workspace_write,template_run,verify", rounds=4, png=0,
+         files=["data.json", "count.txt"], verify_kind="text",
+         keywords=["count: 3", "ok"]),
+    dict(name="template_text_upper",
+         goal="""Use workspace_write with path input.txt and text
+              "hello world". Then use template_run with name text_upper and
+              args {"path":"input.txt","out":"output.txt"}. Then verify
+              output.txt contains 'HELLO WORLD'.""",
+         tools="workspace_write,template_run,verify", rounds=4, png=0,
+         files=["input.txt", "output.txt"], verify_kind="text",
+         keywords=["HELLO WORLD", "ok"]),
+    dict(name="template_sum_numbers",
+         goal="""Use workspace_write with path numbers.txt and lines
+              ["1","2","3","4","5"]. Then use template_run with name
+              sum_numbers and args {"path":"numbers.txt","out":"sum.txt"}.
+              Then verify sum.txt contains 'sum: 15'.""",
+         tools="workspace_write,template_run,verify", rounds=4, png=0,
+         files=["numbers.txt", "sum.txt"], verify_kind="text",
+         keywords=["sum: 15", "ok"]),
 ]
 
 

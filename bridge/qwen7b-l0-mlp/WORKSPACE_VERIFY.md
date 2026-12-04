@@ -68,7 +68,7 @@ even when the 7B planner drifts.
 |---|---|
 | `csv_stats` | count/sum/mean/min/max/stdev for a numeric CSV column; grouped means; summary file |
 | `template_list` | list safe templates and schemas |
-| `template_run` | run `csv_mean`, `csv_group_mean`, `csv_plot`, `text_wordcount` in bwrap |
+| `template_run` | run `csv_mean`, `csv_group_mean`, `csv_filter`, `csv_plot`, `json_summary`, `text_upper`, `sum_numbers`, `text_wordcount` in bwrap |
 
 Templates are fixed scripts, not generated code. They read
 `.template_args.json` and write only inside the workspace. `csv_plot` produces
@@ -85,11 +85,11 @@ a 840×540 PNG at the default figure size.
 - `workspace_script` exercises exactly that: write `data.csv` + `script.py`,
   run the file, verify `mean: 6`.
 
-## Suite — 12/12
+## Suite — 16/16
 
-See `TASK_SUITE.md`. The three data tasks — `csv_stats`,
-`template_csv_mean`, `template_csv_plot` — and the script task pass alongside
-the plot, workspace, verify, calc, and memory tasks.
+See `TASK_SUITE.md`. The data tasks now cover stats, mean, group mean, filter,
+plot, JSON count, upper, and sum, alongside the plot, workspace, verify, calc,
+and memory tasks.
 
 ## The hard task we tried
 

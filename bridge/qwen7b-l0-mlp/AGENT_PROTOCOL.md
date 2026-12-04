@@ -129,6 +129,9 @@ forever. If the reflection's `next` is empty, the chain stops early too.
 | `csv_stats` | `{"path": "data.csv", "column": "y"}` | count/mean/min/max/stdev |
 | `template_list` | `{}` | safe template schemas |
 | `template_run` | `{"name": "csv_mean", "args": {...}}` | sandboxed stdout/stderr |
+
+Templates: `csv_mean`, `csv_group_mean`, `csv_filter`, `csv_plot`,
+`json_summary`, `text_upper`, `sum_numbers`, `text_wordcount`.
 | `echo` | `{"text": "..."}` | optional; not in the default set |
 
 Default tools: `calc, now, remember, recall, plot, image, verify,
@@ -209,10 +212,10 @@ tool recall({"query": "The sky is blue"})
 
 ## Task suite
 
-`agent_tasks.py` runs twelve end-to-end tasks with fresh memory/workspace/plot
+`agent_tasks.py` runs sixteen end-to-end tasks with fresh memory/workspace/plot
 dirs: plot/explain, plot/edges, plot/grayscale, plot/verify, calc, memory,
-three workspace tasks, and three data tasks. **12/12 pass**, no protocol
-errors, 356–1194 tokens and 14–34 s per task. See `TASK_SUITE.md`.
+three workspace tasks, and seven data/template tasks. **16/16 pass**, no
+protocol errors, 387–1249 tokens and 15–35 s per task. See `TASK_SUITE.md`.
 
 ```bash
 python3 bridge/qwen7b-l0-mlp/agent_tasks.py
