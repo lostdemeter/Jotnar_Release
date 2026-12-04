@@ -3,6 +3,21 @@
 Status: 2026-12-04. Host `192.168.1.195`, user `mintsession2`, reached by the
 `mintsession2` SSH alias (key `~/.ssh/jotnar_mintsession2`).
 
+## Deploy from Balrog
+
+Balrog is the source of truth; mintsession2 is disposable.
+
+```sh
+./bridge/qwen7b-l0-mlp/deploy_mintsession2.sh
+PLAY=1 ./bridge/qwen7b-l0-mlp/deploy_mintsession2.sh   # also play the test
+FORCE_VENV=1 ./bridge/qwen7b-l0-mlp/deploy_mintsession2.sh
+FORCE_MODEL=1 ./bridge/qwen7b-l0-mlp/deploy_mintsession2.sh
+```
+
+The script provisions `python3.12-venv`, the ROCm venv, the 15 GB model
+snapshot, the bridge, and the Piper voice, then runs the GPU/TTS/audio smoke.
+It repairs a CUDA torch if a later `pip install` swapped it in.
+
 ## Hardware
 
 | | |

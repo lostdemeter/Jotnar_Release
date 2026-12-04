@@ -140,6 +140,9 @@ See `MINTSESSION2.md`. In short: RX 7900 XTX (24 GB), ROCm torch 2.5.1 in
 `~/jotnar-venv`, the Qwen snapshot copied to the HF cache path, and the analog
 line-out as the default sink. The agent runs there and `say` plays locally.
 
+Deploy/refresh from Balrog with `deploy_mintsession2.sh`; `mintsession2` is
+treated as disposable and can be rebuilt from scratch.
+
 ## Design notes
 
 - **Host-side, not sandboxed.** `say` runs Piper and the player on the host, so
