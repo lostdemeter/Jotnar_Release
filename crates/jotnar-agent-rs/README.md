@@ -68,7 +68,26 @@ Result: Qwen2-7B-Instruct **Q5_K_M** on the 3090 Ti, `calc → 4`,
 **~2.6 s wall**. The CUDA build is shared because static cudart needs
 `culibos`, which the pip CUDA toolkit does not ship; the binary therefore
 needs the build libs on `LD_LIBRARY_PATH` (the installer will bundle them).
-The `rocm` feature is analogous (`--features rocm`, `ROCM_PATH=/opt/rocm-7.2.4`).
+### ROCm (tested on mintsession2, RX 7900 XTX)
+
+Prerequisites: cmake, a Rust toolchain (`rustup`), `libclang` (bindgen), GCC
+headers, ROCm 7.2.4. Build statically (do **not** set
+`LLAMA_BUILD_SHARED_LIBS`); the crate's `build.rs` adds `-no-pie` for `rocm`
+because the static HIP libs are not PIC.
+
+```sh
+export ROCM_PATH=/opt/rocm-7.2.4
+export HIP_PATH=/opt/rocm-7.2.4
+export CMAKE_ARGS="-DCMAKE_HIP_ARCHITECTURES=gfx1100 -DAMDGPU_TARGETS=gfx1100"
+cargo build --release --features rocm
+export LD_LIBRARY_PATH=/opt/rocm-7.2.4/lib:$LD_LIBRARY_PATH
+./target/release/jotnar-agent-rs run --backend llama \
+  --gguf ~/models/qwen2-7b-instruct-q5_k_m.gguf \
+  --goal "Use calc to compute 2+2." --tools calc
+```
+
+Result: Qwen2-7B Q5 on the **RX 7900 XTX**, `calc → 4`, **~5.5 s**;
+`cargo test --features rocm` **13/13**.
 
 ## Tests and gates
 
