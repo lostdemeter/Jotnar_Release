@@ -232,8 +232,10 @@ def main():
             rounds = max(1, a.rounds)
             cycles = max(1, a.agent_cycles)
             tool_names = [t.strip() for t in a.tools.split(",") if t.strip()]
-            if a.tts and "say" not in tool_names:
-                tool_names.append("say")
+            if a.tts:
+                for name in ("say", "audio_devices"):
+                    if name not in tool_names:
+                        tool_names.append(name)
             specs = tool_specs(tool_names)
             mem_path = a.memory or (
                 "/tmp/opencode/jobs/agent_memory/run_"

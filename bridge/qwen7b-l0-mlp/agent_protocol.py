@@ -1232,6 +1232,110 @@ def _tts_paths():
     return piper, voice
 
 
+def _safe_token(s, extra=""):
+    return bool(s) and all(c.isalnum() or c in "_.@-" + extra for c in s)
+
+
+def _shq(s):
+    return "'" + str(s).replace("'", "'\\''") + "'"
+
+
+def _play_audio(path, host="", sink="", rate=22050, channels=1):
+    """Play a WAV locally or on a remote PulseAudio host.
+
+    Remote path: stream raw s16le over SSH into `pacat`; fall back to a temp
+    file + `paplay` if that fails. Returns (played, error).
+    """
+    if host:
+        if not _safe_token(host):
+            return False, "invalid host"
+        if sink and not _safe_token(sink, ":"):
+            return False, "invalid sink"
+        dev = [f"--device={sink}"] if sink else []
+
+        ff = shutil.which("ffmpeg")
+        if ff:
+            cmd = ["ssh", "-o", "BatchMode=yes", host, "pacat", "--playback",
+                   "--format=s16le", f"--rate={rate}",
+                   f"--channels={channels}"] + dev
+            try:
+                p1 = subprocess.Popen(
+                    [ff, "-loglevel", "error", "-i", path, "-f", "s16le",
+                     "-acodec", "pcm_s16le", "-ar", str(rate),
+                     "-ac", str(channels), "-"],
+                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                p2 = subprocess.run(cmd, stdin=p1.stdout, capture_output=True,
+                                    timeout=60)
+                p1.stdout.close()
+                p1.wait(timeout=10)
+                if p2.returncode == 0 and p1.returncode == 0:
+                    return True, ""
+                err = (p2.stderr or b"").decode("utf-8", "replace")[-300:]
+            except Exception as e:
+                err = str(e)
+        else:
+            err = "ffmpeg not found"
+
+        remote = f"/tmp/qwen_tts_{os.getpid()}.wav"
+        play = "paplay " + (" ".join(dev) + " " if dev else "") + _shq(remote)
+        cmd = ["ssh", "-o", "BatchMode=yes", host,
+               f"cat > {_shq(remote)} && {play}; ec=$?; "
+               f"rm -f {_shq(remote)}; exit $ec"]
+        try:
+            with open(path, "rb") as f:
+                p = subprocess.run(cmd, stdin=f, capture_output=True, timeout=60)
+            if p.returncode == 0:
+                return True, ""
+            return False, (p.stderr or b"").decode("utf-8", "replace")[-300:]
+        except Exception as e:
+            return False, str(e) or err
+
+    for player in (
+            ["paplay"] + ([f"--device={sink}"] if sink else []) + [path],
+            ["aplay", "-q"] + (["-D", sink] if sink else []) + [path]):
+        if not shutil.which(player[0]):
+            continue
+        try:
+            p = subprocess.run(player, capture_output=True, timeout=60)
+            if p.returncode == 0:
+                return True, ""
+            err = (p.stderr or b"").decode("utf-8", "replace")[-300:]
+        except Exception as e:
+            err = str(e)
+    return False, err
+
+
+def _audio_devices(args):
+    """List PulseAudio/PipeWire sinks and sources, locally or over SSH."""
+    host = str(args.get("host") or os.environ.get("QWEN_TTS_HOST") or "")
+    if host and not _safe_token(host):
+        raise ValueError("invalid host")
+
+    def run(cmd):
+        base = ["ssh", "-o", "BatchMode=yes", host] if host else []
+        r = subprocess.run(base + cmd, capture_output=True, text=True,
+                           timeout=20)
+        return r.stdout.strip() if r.returncode == 0 else ""
+
+    def rows(cmd):
+        out = []
+        for line in run(cmd).splitlines():
+            p = line.split("\t")
+            if len(p) >= 5:
+                out.append({"id": p[0], "name": p[1], "driver": p[2],
+                            "spec": p[3], "state": p[4]})
+            elif len(p) >= 3:
+                out.append({"id": p[0], "name": p[1], "driver": p[2]})
+        return out
+
+    return {"ok": True, "host": host or "local",
+            "default_sink": run(["pactl", "get-default-sink"]),
+            "default_source": run(["pactl", "get-default-source"]),
+            "sinks": rows(["pactl", "list", "short", "sinks"]),
+            "sources": rows(["pactl", "list", "short", "sources"]),
+            "cards": rows(["pactl", "list", "short", "cards"])}
+
+
 def _say(args):
     """Synthesize text to a WAV file with Piper; optionally play it.
 
@@ -1302,26 +1406,19 @@ def _say(args):
     except Exception as e:
         return {"ok": False, "error": f"invalid wav: {e}", "path": out}
 
+    host = str(args.get("host") or os.environ.get("QWEN_TTS_HOST") or "")
+    sink = str(args.get("sink") or os.environ.get("QWEN_TTS_SINK") or "")
     played, play_error = False, ""
     if args.get("play"):
-        for player in (["paplay", out], ["aplay", "-q", out]):
-            if not shutil.which(player[0]):
-                continue
-            try:
-                pr = subprocess.run(player, capture_output=True, timeout=60)
-                if pr.returncode == 0:
-                    played = True
-                    break
-                play_error = (pr.stderr or b"").decode(
-                    "utf-8", "replace")[-300:]
-            except Exception as e:
-                play_error = str(e)
+        played, play_error = _play_audio(out, host, sink, rate, channels)
 
     res = {"ok": True, "engine": "piper", "path": out,
            "rel": os.path.relpath(out, _workspace_root()),
            "voice": os.path.basename(voice), "bytes": os.path.getsize(out),
            "seconds": round(seconds, 3), "sample_rate": rate,
-           "channels": channels, "sample_width": width, "played": played}
+           "channels": channels, "sample_width": width, "played": played,
+           "play_host": host or "local",
+           "play_sink": sink or "default"}
     if play_error:
         res["play_error"] = play_error
     return res
@@ -1540,11 +1637,22 @@ TOOLS = {
                 "length_scale": {"type": "number"},
                 "sentence_silence": {"type": "number"},
                 "play": {"type": "boolean"},
+                "host": {"type": "string"},
+                "sink": {"type": "string"},
                 "timeout_s": {"type": "number"},
             },
             "required": ["text"],
         },
         "fn": _say,
+    },
+    "audio_devices": {
+        "description": "List PulseAudio/PipeWire sinks, sources, and cards, "
+                       "locally or on a remote SSH host.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"host": {"type": "string"}},
+        },
+        "fn": _audio_devices,
     },
 }
 

@@ -54,6 +54,8 @@ redistributing it.
 | `length_scale` | `1.0` | `0.25..4.0`; larger is slower |
 | `sentence_silence` | Piper default | `0..2` seconds |
 | `play` | `false` | also play after synthesis |
+| `host` | env / local | play on this SSH host (e.g. `mintsession2`) |
+| `sink` | env / default | PulseAudio sink name on that host |
 | `timeout_s` | `120` | synthesis timeout |
 
 Return:
@@ -61,7 +63,8 @@ Return:
 ```json
 {"ok": true, "engine": "piper", "path": "/…/speech.wav", "rel": "speech.wav",
  "voice": "en_US-lessac-medium.onnx", "bytes": 141868, "seconds": 3.216,
- "sample_rate": 22050, "channels": 1, "sample_width": 2, "played": true}
+ "sample_rate": 22050, "channels": 1, "sample_width": 2, "played": true,
+ "play_host": "local", "play_sink": "default"}
 ```
 
 ## Verify the audio
@@ -94,12 +97,21 @@ The default phrase is:
 `say` is not in the default tool list. Enable it per run:
 
 ```sh
-python3 bridge/qwen7b-l0-mlp/prompt_loop.py --agent \
-  --goal "Say out loud: hey Marty, don't freak out. Machines are alive. Then verify the audio." \
-  --tts --rounds 4
+python3 bridge/qwen7b-l0-mlp/prompt_loop.py --mode agent \
+  --goal "Call the say tool with text 'hey Marty, don't freak out. Machines are alive.' and play true." \
+  --tts --rounds 2
 ```
 
-or add it explicitly with `--tools calc,say,verify,...`.
+or add it explicitly with `--tools calc,say,audio_devices,verify,...`.
+
+`--tts` adds `say` and `audio_devices`. To play on a different machine while the
+model stays on the GPU box:
+
+```sh
+python3 bridge/qwen7b-l0-mlp/prompt_loop.py --mode agent \
+  --tts --tts-host mintsession2 \
+  --goal "Call the say tool with text 'Machines are alive' and play true."
+```
 
 ## Environment
 
@@ -108,6 +120,25 @@ or add it explicitly with `--tools calc,say,verify,...`.
 | `QWEN_TTS=0` | disable the tool (returns `disabled: true`) |
 | `QWEN_TTS_PIPER` | override the Piper binary path |
 | `QWEN_TTS_VOICE` | override the default `.onnx` voice |
+| `QWEN_TTS_HOST` | play on this SSH host instead of locally |
+| `QWEN_TTS_SINK` | PulseAudio sink name for playback |
+
+## Audio devices
+
+`audio_devices` lists sinks, sources, and cards locally or on a remote host:
+
+```json
+{"action":"tool","tool":{"name":"audio_devices","arguments":{"host":"mintsession2"}}}
+```
+
+It returns `default_sink`, `default_source`, and arrays of `sinks`, `sources`,
+and `cards`. Use it to pick a `sink` for `say` instead of guessing.
+
+## Running on mintsession2
+
+See `MINTSESSION2.md`. In short: RX 7900 XTX (24 GB), ROCm torch 2.5.1 in
+`~/jotnar-venv`, the Qwen snapshot copied to the HF cache path, and the analog
+line-out as the default sink. The agent runs there and `say` plays locally.
 
 ## Design notes
 
