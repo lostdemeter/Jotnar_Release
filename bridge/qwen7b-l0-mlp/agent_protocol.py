@@ -15,6 +15,7 @@ Tools are MCP-shaped: name, description, input_schema.
 """
 import ast
 import json
+import math
 import operator
 import os
 from datetime import datetime, timezone
@@ -57,6 +58,91 @@ def _now(args):
 
 def _echo(args):
     return {"text": str(args.get("text", ""))}
+
+
+_MATH = {"sin": math.sin, "cos": math.cos, "tan": math.tan,
+         "exp": math.exp, "log": math.log, "sqrt": math.sqrt,
+         "abs": abs, "pi": math.pi, "e": math.e}
+
+
+def _eval_x(node, x):
+    if isinstance(node, ast.Expression):
+        return _eval_x(node.body, x)
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return node.value
+    if isinstance(node, ast.Name) and node.id == "x":
+        return x
+    if isinstance(node, ast.Name) and node.id in _MATH:
+        return _MATH[node.id]
+    if isinstance(node, ast.BinOp) and type(node.op) in _BIN:
+        left = _eval_x(node.left, x)
+        right = _eval_x(node.right, x)
+        if isinstance(node.op, ast.Pow) and (abs(right) > 64 or abs(left) > 1e6):
+            raise ValueError("exponent/operand too large")
+        return _BIN[type(node.op)](left, right)
+    if isinstance(node, ast.UnaryOp) and type(node.op) in _UN:
+        return _UN[type(node.op)](_eval_x(node.operand, x))
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id in _MATH and len(node.args) == 1):
+        return _MATH[node.func.id](_eval_x(node.args[0], x))
+    raise ValueError("unsupported plot expression")
+
+
+def _plot(args):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    kind = str(args.get("kind", "line")).lower()
+    if kind not in ("line", "bar", "scatter"):
+        raise ValueError("kind must be line, bar, or scatter")
+    if args.get("expr"):
+        expr = str(args["expr"])
+        xmin = float(args.get("x_min", 0.0))
+        xmax = float(args.get("x_max", 10.0))
+        steps = int(args.get("steps", 100))
+        if not 1 <= steps <= 10000:
+            raise ValueError("steps must be 1..10000")
+        if xmax <= xmin:
+            raise ValueError("x_max must exceed x_min")
+        xs = [xmin + (xmax - xmin) * i / (steps - 1)
+              for i in range(steps)] if steps > 1 else [xmin]
+        tree = ast.parse(expr, mode="eval")
+        ys = [_eval_x(tree, x) for x in xs]
+    else:
+        xs, ys = args.get("x"), args.get("y")
+        if (not isinstance(xs, list) or not isinstance(ys, list)
+                or len(xs) != len(ys) or not xs):
+            raise ValueError("provide expr or equal-length x and y arrays")
+        if len(xs) > 10000:
+            raise ValueError("too many points")
+        xs = [float(v) for v in xs]
+        ys = [float(v) for v in ys]
+
+    name = "".join(c for c in str(args.get("name", "plot"))
+                   if c.isalnum() or c in "_-")[:60] or "plot"
+    plot_dir = os.environ.get("QWEN_PLOT_DIR",
+                              "/tmp/opencode/jobs/agent_plots")
+    os.makedirs(plot_dir, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+    path = os.path.join(plot_dir, f"{stamp}_{name}.png")
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    if kind == "bar":
+        ax.bar(xs, ys)
+    elif kind == "scatter":
+        ax.scatter(xs, ys)
+    else:
+        ax.plot(xs, ys)
+    ax.set_title(str(args.get("title", name)))
+    ax.set_xlabel(str(args.get("xlabel", "x")))
+    ax.set_ylabel(str(args.get("ylabel", "y")))
+    ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(path, dpi=120)
+    plt.close(fig)
+    return {"ok": True, "path": path, "kind": kind, "points": len(xs),
+            "x_range": [min(xs), max(xs)],
+            "y_range": [min(ys), max(ys)]}
 
 
 class MemoryStore:
@@ -119,8 +205,38 @@ class MemoryStore:
     def load(self):
         return self._read(self.path)
 
-    def load_archive(self):
-        return self._read(self.archive_path)
+    def archive_files(self):
+        files = []
+        if os.path.exists(self.archive_path):
+            files.append(self.archive_path)
+        k = 1
+        while True:
+            p = f"{self.archive_path}.{k}"
+            if not os.path.exists(p):
+                break
+            files.append(p)
+            k += 1
+        return files
+
+    def load_archive(self, include_rotations=True):
+        out = []
+        files = self.archive_files() if include_rotations else (
+            [self.archive_path] if os.path.exists(self.archive_path) else [])
+        for p in files:
+            out += self._read(p)
+        return out
+
+    def rotate_archive(self, max_bytes=8 * 1024 * 1024):
+        if not os.path.exists(self.archive_path):
+            return None
+        if os.path.getsize(self.archive_path) < max_bytes:
+            return None
+        k = 1
+        while os.path.exists(f"{self.archive_path}.{k}"):
+            k += 1
+        dest = f"{self.archive_path}.{k}"
+        os.replace(self.archive_path, dest)
+        return dest
 
     def recent(self, n=10):
         return self.load()[-n:]
@@ -218,6 +334,7 @@ class MemoryStore:
         for r in records:
             levels[str(r.get("level", 0))] = levels.get(
                 str(r.get("level", 0)), 0) + 1
+        afiles = self.archive_files()
         return dict(
             records=len(records),
             levels=levels,
@@ -226,14 +343,18 @@ class MemoryStore:
             active_bytes=(os.path.getsize(self.path)
                           if os.path.exists(self.path) else 0),
             archive_records=len(self.load_archive()),
-            archive_bytes=(os.path.getsize(self.archive_path)
-                           if os.path.exists(self.archive_path) else 0),
+            archive_bytes=sum(os.path.getsize(p) for p in afiles),
+            archive_rotations=max(0, len(afiles) - 1),
         )
 
     def next_compaction(self, compact_every=6, compact_batch=4, max_level=3):
-        """Return (level, contiguous batch) to compact, or None."""
+        """Return (source_level, target_level, batch) or None.
+
+        At max_level, the target is the same level: root consolidation keeps
+        the top of the hierarchy bounded instead of letting it accumulate.
+        """
         records = self.load()
-        for level in range(0, max_level):
+        for level in range(0, max_level + 1):
             sources = [r for r in records if r.get("level", 0) == level]
             if len(sources) < compact_every:
                 continue
@@ -250,7 +371,8 @@ class MemoryStore:
                                 pass
             uncovered = [r for r in sources if r.get("id") not in covered]
             if len(uncovered) >= compact_every:
-                return level, uncovered[:compact_batch]
+                target = level + 1 if level < max_level else level
+                return level, target, uncovered[:compact_batch]
         return None
 
 
@@ -309,6 +431,28 @@ TOOLS = {
             "required": ["text"],
         },
         "fn": _echo,
+    },
+    "plot": {
+        "description": "Render a line/bar/scatter plot to PNG. Use expr with "
+                       "x_min/x_max/steps, or x/y arrays. Returns the path.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string",
+                         "enum": ["line", "bar", "scatter"]},
+                "expr": {"type": "string"},
+                "x_min": {"type": "number"},
+                "x_max": {"type": "number"},
+                "steps": {"type": "integer"},
+                "x": {"type": "array", "items": {"type": "number"}},
+                "y": {"type": "array", "items": {"type": "number"}},
+                "title": {"type": "string"},
+                "xlabel": {"type": "string"},
+                "ylabel": {"type": "string"},
+                "name": {"type": "string"},
+            },
+        },
+        "fn": _plot,
     },
     "remember": {
         "description": "Append a durable note to cycle memory.",

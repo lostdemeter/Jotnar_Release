@@ -82,11 +82,15 @@ Compaction runs automatically after each cycle:
 - If a level has at least `--compact-every` uncovered records, the oldest
   `--compact-batch` are summarized by the model into one level+1 record.
 - The loop repeats, so L0 folds into L1, L1 into L2, and so on.
+- At `--max-level` the target is the same level: **root consolidation** keeps
+  the uncovered top bounded instead of accumulating.
 - The brief prefers the highest-level summaries plus recent uncovered records;
   covered raw records are hidden.
 
-The file stays append-only; compaction writes new summary records, it does not
-delete old ones. The **brief** stays bounded, not the file.
+`--prune` archives covered records to `<memory>.archive` and rewrites the
+active file; `--archive-max-mb` rotates the archive to `.1`, `.2`, … when it
+grows. `recall` searches the active file and all archives. The **brief** stays
+bounded, and pruning keeps the active file bounded too.
 
 ## Bounds
 
@@ -102,6 +106,7 @@ delete old ones. The **brief** stays bounded, not the file.
 | `--compact-every` | 6 | records at a level before compaction |
 | `--compact-batch` | 4 | records folded into one summary |
 | `--max-level` | 3 | highest source level to compact |
+| `--archive-max-mb` | 8 | rotate the archive above this size |
 
 Agent mode clamps both `--agent-cycles` and `--rounds` to ≥1, so it cannot run
 forever. If the reflection's `next` is empty, the chain stops early too.
@@ -114,9 +119,10 @@ forever. If the reflection's `next` is empty, the chain stops early too.
 | `now` | `{}` | UTC timestamp |
 | `remember` | `{"text": "...", "tags": [...]}` | appends a durable note |
 | `recall` | `{"query": "...", "limit": n}` | matching / recent memories |
+| `plot` | `{"expr": "x**2", "x_min": 0, "x_max": 10, "steps": 11}` or `x`/`y` arrays | PNG path |
 | `echo` | `{"text": "..."}` | optional; not in the default set |
 
-Default tools: `calc,now,remember,recall`. `agent_protocol.py` prints the MCP
+Default tools: `calc,now,remember,recall,plot`. `agent_protocol.py` prints the MCP
 manifest (`name`, `description`, `input_schema`).
 
 ## Demos

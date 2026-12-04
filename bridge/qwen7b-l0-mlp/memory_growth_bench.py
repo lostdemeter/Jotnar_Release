@@ -47,12 +47,13 @@ def simulate(n, policy, compact_every, compact_batch, max_level, prune_every):
                                           max_level)
                 if item is None:
                     break
-                level, batch = item
+                source, target, batch = item
                 st.append("epoch_summary", EPOCH_TEXT,
-                          data={"source_level": level,
+                          data={"source_level": source,
+                                "target_level": target,
                                 "covers": [r["id"] for r in batch],
                                 "count": len(batch)},
-                          level=level + 1)
+                          level=target)
                 compactions += 1
             if policy == "compact+prune" and len(st.load()) >= prune_every:
                 st.prune(archive=True)

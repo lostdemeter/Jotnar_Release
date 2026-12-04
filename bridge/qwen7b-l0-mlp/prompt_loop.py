@@ -117,7 +117,7 @@ def main():
     ap.add_argument("--rounds", type=int, default=5,
                     help="agent: hard cap on actor rounds")
     ap.add_argument("--planner-tokens", type=int, default=96)
-    ap.add_argument("--tools", default="calc,now,remember,recall")
+    ap.add_argument("--tools", default="calc,now,remember,recall,plot")
     ap.add_argument("--max-tool-calls", type=int, default=5)
     ap.add_argument("--agent-cycles", type=int, default=1,
                     help="agent: number of plan/execute/reflect cycles")
@@ -141,6 +141,9 @@ def main():
                     help="agent: drop covered records instead of archiving")
     ap.add_argument("--metrics", default="",
                     help="agent: append per-cycle memory metrics here")
+    ap.add_argument("--archive-max-mb", type=float, default=8.0,
+                    help="agent: rotate the archive above this size "
+                         "(0 = off)")
     ap.add_argument("--max-total-tokens", type=int, default=2000,
                     help="agent: hard cap on all generated tokens")
     ap.add_argument("--max-seconds", type=float, default=300.0,
@@ -256,6 +259,12 @@ def main():
                 except Exception as e:
                     todo = [goal]
                     print(f"[plan fallback] {e}; using the goal as one step")
+                if len(todo) == 1:
+                    parts = re.split(r"\bthen\b", goal, maxsplit=1,
+                                     flags=re.IGNORECASE)
+                    if len(parts) == 2 and parts[1].strip():
+                        todo.append(parts[1].strip())
+                        print("[plan split] added the 'then' clause")
 
                 # execute one action per subgoal; the loop owns the pop
                 cycle_tool_calls = 0
@@ -374,7 +383,7 @@ def main():
                             or time.time() - t_start >= a.max_seconds):
                         print("[memory compact] skipped (cap)")
                         break
-                    level, batch = item
+                    source_level, target_level, batch = item
                     ctoks = generate_stream(model, W, bias, tok,
                                             compact_prompt(batch),
                                             a.summary_tokens, stream=False)
@@ -390,21 +399,28 @@ def main():
                             facts=[], open=[], next="")
                         print(f"[memory compact] parse fallback: {e}")
                     store.append("epoch_summary", cs["summary"],
-                                 data={"source_level": level,
+                                 data={"source_level": source_level,
+                                       "target_level": target_level,
                                        "covers": [r["id"] for r in batch],
                                        "facts": cs["facts"],
                                        "open": cs["open"],
                                        "next": cs["next"],
                                        "count": len(batch),
                                        "fallback": fallback},
-                                 level=level + 1)
-                    print(f"[memory compact] L{level} x{len(batch)} -> "
-                          f"L{level + 1}: {cs['summary'][:160]}")
+                                 level=target_level)
+                    tag = (" (root)" if source_level == target_level else "")
+                    print(f"[memory compact] L{source_level} x{len(batch)} -> "
+                          f"L{target_level}{tag}: {cs['summary'][:160]}")
                 if a.prune and len(store.load()) >= a.prune_every:
                     dropped, kept = store.prune(archive=not a.no_archive)
                     if dropped:
                         print(f"[memory prune] {dropped} covered records -> "
                               f"archive, {kept} active")
+                if a.prune and not a.no_archive and a.archive_max_mb > 0:
+                    rotated = store.rotate_archive(
+                        int(a.archive_max_mb * 1024 * 1024))
+                    if rotated:
+                        print(f"[memory rotate] archive -> {rotated}")
 
                 if a.metrics:
                     st = store.stats()

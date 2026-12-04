@@ -56,17 +56,39 @@ One scene per cycle, `--compact-every 3 --compact-batch 2 --prune-every 6`:
 | 100 | raw | 1499 | 16,100 | 100 | 29.8 | 0 | 0 | L0:100 |
 | 500 | raw | 1499 | 80,500 | 500 | 149.3 | 0 | 0 | L0:500 |
 | 1000 | raw | 1499 | 161,000 | 1000 | 298.7 | 0 | 0 | L0:1000 |
-| 100 | compact | 1500 | 1,913 | 129 | 39.5 | 0 | 0 | L1:24 L2:5 |
-| 500 | compact | 1500 | 2,477 | 661 | 203.8 | 0 | 0 | L1:124 L2:30 L3:7 |
-| 1000 | compact | 1500 | 4,028 | 1324 | 409.0 | 0 | 0 | L1:249 L2:61 L3:14 |
-| 100 | compact+prune | 1500 | 1,913 | **21** | **6.6** | 108 | 38.1 | L1:4 L2:5 |
-| 500 | compact+prune | 1500 | 2,477 | **17** | **5.6** | 644 | 229.0 | L1:4 L2:2 L3:7 |
-| 1000 | compact+prune | 1500 | 4,028 | **28** | **9.4** | 1296 | 461.8 | L1:5 L2:5 L3:14 |
+| 100 | compact | 1500 | 2,074 | 129 | 40.0 | 0 | 0 | L0:100 L1:24 L2:5 |
+| 500 | compact | 1500 | 2,920 | 662 | 207.1 | 0 | 0 | L0:500 L1:124 L2:30 L3:8 |
+| 1000 | compact | 1500 | 2,920 | 1327 | 416.1 | 0 | 0 | L0:1000 L1:249 L2:61 L3:17 |
+| 100 | compact+prune | 1500 | 2,074 | **21** | **6.8** | 108 | 38.4 | L0:12 L1:4 L2:5 |
+| 500 | compact+prune | 1500 | 2,920 | **22** | **7.2** | 640 | 230.6 | L0:12 L1:4 L2:2 L3:4 |
+| 1000 | compact+prune | 1500 | 2,920 | **23** | **7.8** | 1304 | 470.9 | L0:8 L1:5 L2:5 L3:5 |
 
-Faster compaction (`3/2`) at 1000 cycles: compact-only 1872 recs / 587 KB;
-compact+prune **128 recs / 42 KB**, archive 1744 recs / 629 KB, 872 compactions.
-More aggressive compaction buys a smaller raw tail but a larger summary/archive
-tail.
+Faster compaction (`3/2`) at 1000 cycles: compact-only 1994 recs / 646 KB;
+compact+prune **14 recs / 4.7 KB**, archive 1980 recs / 736 KB, 994 compactions,
+top level **L3:4**. More aggressive compaction buys a smaller raw tail but a
+larger summary/archive tail.
+
+## Root consolidation
+
+At `--max-level` the compaction target is the **same** level: the oldest
+top-level summaries are folded into a new top-level summary. This keeps the
+uncovered top of the hierarchy bounded instead of letting it accumulate.
+
+| setting | 1000-cycle active | top level |
+|---|---:|---:|
+| 6/4 before root consolidation | 28 recs / 9.4 KB | L3:14 |
+| **6/4 after** | **23 recs / 7.8 KB** | **L3:5** |
+| 3/2 before | 128 recs / 42 KB | L3:124 |
+| **3/2 after** | **14 recs / 4.7 KB** | **L3:4** |
+
+Without pruning, covered same-level summaries remain in the file
+(compact-only 3/2: 1994 recs / 646 KB), but the brief stays bounded.
+
+## Archive rotation
+
+`--archive-max-mb` (default 8) rotates the current archive to `<archive>.1`,
+`<archive>.2`, ... when it exceeds the cap. `load_archive` and `recall` search
+the rotations. The benches top out at 736 KB, so rotation was not triggered.
 
 ## Reading
 
@@ -84,10 +106,10 @@ tail.
   archive 1296 records / 462 KB.
 - **`recall` still finds archived records**, so pruning does not lose
   retrievability, only the active working set.
-- **Top-level accumulation:** with a fixed `--max-level`, the highest-level
-  summaries still accumulate slowly (L3:14 at 1000 for 6/4; 124 for 3/2).
-  Raising `--max-level` or adding same-level root consolidation would give a
-  strict bound. The brief cap already protects the context.
+- **Top-level accumulation:** root consolidation keeps the **uncovered** top
+  bounded (L3:5 at 1000 for 6/4; L3:4 for 3/2). Without pruning, covered
+  same-level summaries still sit in the file; the brief cap protects the
+  context, and `--prune` bounds the active file.
 
 ## Caveats
 
