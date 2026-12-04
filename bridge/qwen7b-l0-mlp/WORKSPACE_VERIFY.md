@@ -76,14 +76,36 @@ a 840×540 PNG at the default figure size.
 
 ## Code path
 
-- `workspace_run` preflights `ast.parse` before executing. A syntax error
-  returns `ok:false` with a hint and does not start a subprocess.
+- `workspace_run` preflights `ast.parse` and a **stdlib import allowlist**
+  before executing. Syntax and third-party imports return `ok:false` with a
+  hint and do not start a subprocess.
 - A **failed tool call does not pop the subgoal**. The loop queues
   `Fix the tool error: …` and retries within the round cap.
 - The reliable route is a script file: `workspace_write` with `lines`, then
   `workspace_run` with `file`.
 - `workspace_script` exercises exactly that: write `data.csv` + `script.py`,
   run the file, verify `mean: 6`.
+
+## Check details
+
+`verify` now returns structured detail, not just `ok`:
+
+| check | detail |
+|---|---|
+| `file` | `exists`, `bytes`, `min_bytes`, hint |
+| `image` | `expected` vs `actual` width/height/mode |
+| `json` | `keys`, `missing` |
+| `text` | `found`, `chars`, `sample` (first 200 chars) |
+| `value` | `delta` |
+| `python` | `returncode`, `stdout`, `stderr` |
+| `all` | per-check results |
+
+A failed auto-verify queues `Fix the failed verification: <detail>`.
+
+**A3 note:** richer task-check details were added to the repair prompt, but A3
+remained 7/8. The remaining `csv_group` failure was an f-string newline plus
+missing grouping; the `csv_group_mean` template closes it. Details help, but
+they do not replace a template for known patterns.
 
 ## Suite — 16/16
 

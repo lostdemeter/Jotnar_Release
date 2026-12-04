@@ -18,6 +18,7 @@ import json
 import math
 import operator
 import os
+import sys
 from datetime import datetime, timezone
 
 _BIN = {
@@ -589,7 +590,32 @@ def _rlimits(timeout):
     return apply
 
 
-def _workspace_run(args):
+def _bad_imports(tree, root):
+    allowed = getattr(sys, "stdlib_module_names", set())
+    bad = []
+    for node in ast.walk(tree):
+        names = []
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            if node.level and node.level > 0:
+                continue
+            if node.module:
+                names = [node.module]
+        for name in names:
+            top = name.split(".")[0]
+            if top in allowed or top == "__future__":
+                continue
+            if os.path.exists(os.path.join(root, top + ".py")):
+                continue
+            if os.path.isdir(os.path.join(root, top)):
+                continue
+            if top not in bad:
+                bad.append(top)
+    return bad
+
+
+def _workspace_run(args, trusted=False):
     import shutil
     import subprocess
     import sys
@@ -612,13 +638,23 @@ def _workspace_run(args):
             raise ValueError(f"script not found: {script}")
         py = "/usr/bin/python3" if use_bwrap else sys.executable
         try:
-            ast.parse(open(script, errors="replace").read())
+            tree = ast.parse(open(script, errors="replace").read())
         except SyntaxError as e:
             return {"ok": False, "sandbox": "bwrap" if use_bwrap else "off",
                     "syntax_error": True,
                     "error": f"SyntaxError: {e.msg} (line {e.lineno})",
                     "hint": "Use a script with one statement per line; do not "
                             "put with/for/if after ';'."}
+        if not trusted:
+            bad = _bad_imports(tree, root)
+            if bad:
+                return {"ok": False,
+                        "sandbox": "bwrap" if use_bwrap else "off",
+                        "import_error": True,
+                        "error": "non-stdlib import(s): " + ", ".join(bad),
+                        "hint": "Use only the Python standard library "
+                                "(csv, json, pathlib, ...). Third-party "
+                                "packages are not available to the agent."}
         if use_bwrap:
             rel = os.path.relpath(script, root)
             argv = [py, "-s", "/workspace/" + rel]
@@ -633,13 +669,23 @@ def _workspace_run(args):
         if len(str(code)) > 20000:
             raise ValueError("code too long")
         try:
-            ast.parse(str(code))
+            tree = ast.parse(str(code))
         except SyntaxError as e:
             return {"ok": False, "sandbox": "bwrap" if use_bwrap else "off",
                     "syntax_error": True,
                     "error": f"SyntaxError: {e.msg} (line {e.lineno})",
                     "hint": "Use code_lines with one statement per line; do "
                             "not put with/for/if after ';'."}
+        if not trusted:
+            bad = _bad_imports(tree, root)
+            if bad:
+                return {"ok": False,
+                        "sandbox": "bwrap" if use_bwrap else "off",
+                        "import_error": True,
+                        "error": "non-stdlib import(s): " + ", ".join(bad),
+                        "hint": "Use only the Python standard library "
+                                "(csv, json, pathlib, ...). Third-party "
+                                "packages are not available to the agent."}
         py = "/usr/bin/python3" if use_bwrap else sys.executable
         argv = [py, "-s" if use_bwrap else "-I", "-c", str(code)]
 
@@ -684,76 +730,120 @@ def _verify(args):
         if not isinstance(checks, list) or not checks:
             raise ValueError("all needs a non-empty checks list")
         results = [_verify(c) for c in checks]
-        return {"ok": all(r.get("ok") for r in results),
-                "check": "all", "results": results}
+        failed = [r for r in results if not r.get("ok")]
+        return {"ok": not failed, "check": "all", "results": results,
+                "detail": f"{len(failed)} of {len(results)} checks failed"}
     if kind == "file":
         p = _resolve_existing(args.get("path"))
         if not os.path.isfile(p):
-            return {"ok": False, "check": "file", "path": p,
-                    "detail": "missing"}
+            return {"ok": False, "check": "file", "path": p, "exists": False,
+                    "detail": "missing", "hint": "create the file"}
         size = os.path.getsize(p)
         minb = int(args.get("min_bytes", 0))
-        return {"ok": size >= minb, "check": "file", "path": p,
-                "bytes": size, "detail": f"{size} bytes"}
+        ok = size >= minb
+        return {"ok": ok, "check": "file", "path": p, "exists": True,
+                "bytes": size, "min_bytes": minb,
+                "detail": f"{size} bytes (min {minb})",
+                "hint": ("" if ok else
+                         f"file is {size} bytes, need at least {minb}")}
     if kind == "image":
         from PIL import Image
         p = _resolve_existing(args.get("path"))
-        with Image.open(p) as im:
-            w, h, mode = im.width, im.height, im.mode
+        try:
+            with Image.open(p) as im:
+                w, h, mode = im.width, im.height, im.mode
+        except Exception as e:
+            return {"ok": False, "check": "image", "path": p,
+                    "detail": f"cannot open image: {e}",
+                    "hint": "create a valid image file"}
+        expected = {"width": args.get("width"), "height": args.get("height"),
+                    "mode": args.get("mode")}
+        actual = {"width": w, "height": h, "mode": mode}
         ok, details = True, []
         for key, val in (("width", w), ("height", h), ("mode", mode)):
             if args.get(key) is not None and args[key] != val:
                 ok = False
                 details.append(f"{key}: expected {args[key]} got {val}")
         return {"ok": ok, "check": "image", "path": p,
+                "expected": expected, "actual": actual,
                 "width": w, "height": h, "mode": mode,
-                "detail": "; ".join(details) or "ok"}
+                "detail": "; ".join(details) or "ok",
+                "hint": ("" if ok else
+                         "image dimensions/mode do not match")}
     if kind == "json":
         p = _resolve_existing(args.get("path"))
         try:
             data = json.load(open(p))
         except Exception as e:
             return {"ok": False, "check": "json", "path": p,
-                    "detail": f"invalid JSON: {e}"}
+                    "detail": f"invalid JSON: {e}",
+                    "hint": "write valid JSON"}
         keys = args.get("keys") or []
         missing = [k for k in keys
                    if not (isinstance(data, dict) and k in data)]
         return {"ok": not missing, "check": "json", "path": p,
                 "keys": list(data.keys()) if isinstance(data, dict) else None,
-                "detail": f"missing {missing}" if missing else "ok"}
+                "missing": missing,
+                "detail": f"missing keys: {missing}" if missing else "ok",
+                "hint": ("" if not missing else
+                         f"add missing keys: {missing}")}
     if kind == "text":
         p = _resolve_existing(args.get("path"))
-        text = open(p, errors="replace").read()
+        try:
+            text = open(p, errors="replace").read()
+        except Exception as e:
+            return {"ok": False, "check": "text", "path": p,
+                    "detail": f"cannot read file: {e}",
+                    "hint": "create the file"}
         ok, details = True, []
+        found = None
         if args.get("contains") is not None:
-            if str(args["contains"]) not in text:
+            found = str(args["contains"]) in text
+            if not found:
                 ok = False
-                details.append("contains failed")
+                details.append(f"contains {args['contains']!r} not found")
+        regex_ok = None
         if args.get("regex") is not None:
             import re as _re
-            if not _re.search(str(args["regex"]), text):
+            regex_ok = bool(_re.search(str(args["regex"]), text))
+            if not regex_ok:
                 ok = False
-                details.append("regex failed")
+                details.append(f"regex {args['regex']!r} did not match")
+        sample = text[:200]
+        detail = "; ".join(details) or "ok"
+        if not ok:
+            detail += f"; file starts with: {sample!r}"
         return {"ok": ok, "check": "text", "path": p,
-                "detail": "; ".join(details) or "ok"}
+                "contains": args.get("contains"), "found": found,
+                "regex": args.get("regex"), "regex_ok": regex_ok,
+                "chars": len(text), "sample": sample,
+                "detail": detail,
+                "hint": ("" if ok else "check the file contents/format")}
     if kind == "value":
         val, exp = args.get("value"), args.get("expected")
         tol = float(args.get("tol", 0))
+        delta = None
         try:
-            ok = abs(float(val) - float(exp)) <= tol
+            delta = abs(float(val) - float(exp))
+            ok = delta <= tol
         except Exception:
             ok = val == exp
         return {"ok": ok, "check": "value", "value": val,
-                "expected": exp, "tol": tol}
+                "expected": exp, "tol": tol, "delta": delta,
+                "detail": (f"value {val} vs expected {exp} "
+                           f"(tol {tol}, delta {delta})")}
     if kind == "python":
         code = str(args.get("code", ""))
         if not code:
             raise ValueError("missing python code")
         r = _workspace_run({"code": code, "cwd": args.get("cwd", "."),
                             "timeout_s": args.get("timeout_s", 10)})
-        return {"ok": bool(r.get("ok")), "check": "python",
+        ok = bool(r.get("ok"))
+        return {"ok": ok, "check": "python",
                 "stdout": r.get("stdout", ""), "stderr": r.get("stderr", ""),
-                "detail": r.get("error", "")}
+                "returncode": r.get("returncode"),
+                "detail": (r.get("error")
+                           or f"exit {r.get('returncode')}")}
     raise ValueError(f"unknown check {kind!r}")
 
 
@@ -876,7 +966,7 @@ print(json.dumps(res))
                            "title": {"type": "string"}},
             "required": ["path", "x", "y"],
         },
-        "code": r'''import csv, json
+        "code": r'''import csv, json, os
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
@@ -895,6 +985,7 @@ else:
 ax.set_title(a.get('title', 'CSV plot'))
 ax.set_xlabel(a['x']); ax.set_ylabel(a['y']); ax.grid(True, alpha=0.3)
 out = a.get('out') or 'plot.png'
+os.makedirs(os.path.dirname(out) or '.', exist_ok=True)
 fig.tight_layout(); fig.savefig(out, dpi=120)
 print(json.dumps({'points': len(xs), 'out': out}))
 ''',
@@ -1057,7 +1148,8 @@ def _template_run(args):
     with open(os.path.join(root, ".template_args.json"), "w") as f:
         json.dump(safe, f)
     r = _workspace_run({"file": os.path.relpath(script, root), "cwd": ".",
-                        "timeout_s": args.get("timeout_s", 20)})
+                        "timeout_s": args.get("timeout_s", 20)},
+                       trusted=True)
     r["template"] = name
     return r
 

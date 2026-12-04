@@ -68,6 +68,17 @@ def _copy_check(ws):
     return t.strip() == "abc"
 
 
+def _detail(ws, name):
+    p = os.path.join(ws, name)
+    if not os.path.exists(p):
+        return f"{name}: missing"
+    try:
+        t = open(p, errors="replace").read()
+    except Exception:
+        return f"{name}: unreadable"
+    return f"{name}: {t[:200]!r}"
+
+
 TASKS = [
     dict(name="csv_mean",
          prompt="Read data.csv (header x,y) and compute the mean of column y. "
@@ -76,12 +87,12 @@ TASKS = [
          template=dict(name="csv_mean",
                        args={"path": "data.csv", "column": "y",
                              "out": "summary.txt"}),
-         check=_mean_check),
+         check=_mean_check, detail=lambda ws: _detail(ws, "summary.txt")),
     dict(name="csv_filter",
          prompt="Read data.csv (header x,y). Write filtered.csv with the same "
                 "header and only rows where y > 4.",
          files={"data.csv": "x,y\n0,0\n1,1\n2,4\n3,9\n4,16\n"},
-         check=_filter_check),
+         check=_filter_check, detail=lambda ws: _detail(ws, "filtered.csv")),
     dict(name="csv_group",
          prompt="Read data.csv (header category,value). Write group.txt with "
                 "one line per category, '<category>: <mean value>'.",
@@ -89,30 +100,30 @@ TASKS = [
          template=dict(name="csv_group_mean",
                        args={"path": "data.csv", "group_by": "category",
                              "column": "value", "out": "group.txt"}),
-         check=_group_check),
+         check=_group_check, detail=lambda ws: _detail(ws, "group.txt")),
     dict(name="json_count",
          prompt="Read data.json (a JSON list). Write count.txt containing "
                 "'count: <number of items>'.",
          files={"data.json": "[10, 20, 30]\n"},
-         check=_count_check),
+         check=_count_check, detail=lambda ws: _detail(ws, "count.txt")),
     dict(name="text_upper",
          prompt="Read input.txt and write output.txt with the text uppercased.",
          files={"input.txt": "hello world\n"},
-         check=_upper_check),
+         check=_upper_check, detail=lambda ws: _detail(ws, "output.txt")),
     dict(name="word_count",
          prompt="Read input.txt and write words.txt containing "
                 "'words: <word count>'.",
          files={"input.txt": "one two three\n"},
-         check=_words_check),
+         check=_words_check, detail=lambda ws: _detail(ws, "words.txt")),
     dict(name="sum_numbers",
          prompt="Read numbers.txt (one integer per line). Write sum.txt "
                 "containing 'sum: <total>'.",
          files={"numbers.txt": "1\n2\n3\n4\n5\n"},
-         check=_sum_check),
+         check=_sum_check, detail=lambda ws: _detail(ws, "sum.txt")),
     dict(name="copy_rename",
          prompt="Read a.txt and write b.txt with the same contents.",
          files={"a.txt": "abc\n"},
-         check=_copy_check),
+         check=_copy_check, detail=lambda ws: _detail(ws, "b.txt")),
 ]
 
 

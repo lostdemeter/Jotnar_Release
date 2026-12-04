@@ -207,8 +207,11 @@ tool recall({"query": "The sky is blue"})
   bwrap|auto|off`): no network, read-only system, rw workspace, resource
   limits. See `SANDBOX.md`. It is per-task isolation, not a multi-tenant
   security boundary.
-- `workspace_run` preflights syntax; a failed tool call queues a repair instead
-  of advancing the subgoal.
+- `workspace_run` preflights syntax and a **stdlib import allowlist**; a failed
+  tool call queues a repair instead of advancing the subgoal. Templates are
+  trusted and may use matplotlib.
+- `verify` returns structured details (`expected`/`actual`, `sample`,
+  `missing`, `delta`, `stdout`/`stderr`), which feed the repair prompt.
 
 ## Task suite
 

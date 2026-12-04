@@ -49,6 +49,8 @@ All templates are fixed scripts, run under bwrap, read
   with a hint, without executing.
 - A failed tool call does not pop the subgoal. The loop queues
   `Fix the tool error: …` and retries within the round cap.
+- Non-stdlib imports are rejected by the **AST allowlist** before execution,
+  with a repair hint. Templates are trusted and may use matplotlib.
 - For control flow, the planner is instructed to use `code_lines` (one
   statement per line), not a single-line `code` string.
 - A3 measured: first pass 4/8, final 7/8 with repair; the remaining semantic

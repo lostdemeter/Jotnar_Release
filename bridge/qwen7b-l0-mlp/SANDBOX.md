@@ -25,6 +25,20 @@ sandbox by default. This is the isolation layer the workspace needed.
 when available; `QWEN_SANDBOX=off` is the unsandboxed debug path and reports
 `"sandbox": "off"`.
 
+## Stdlib import allowlist
+
+`workspace_run` parses the program with `ast` and rejects imports outside the
+**Python standard library** before executing:
+
+- allowed: `sys.stdlib_module_names` plus workspace-local modules
+  (`util.py`, `pkg/__init__.py`);
+- rejected: `pandas`, `numpy`, and other third-party packages, with
+  `{"ok": false, "import_error": true, "hint": "Use only the standard library"}`;
+- `template_run` is trusted and bypasses the gate (fixed templates may use
+  matplotlib);
+- dynamic imports (`importlib`, `__import__`) are **not** caught by the AST
+  gate. This is a policy preflight, not a security boundary.
+
 ## Command shape
 
 ```bash

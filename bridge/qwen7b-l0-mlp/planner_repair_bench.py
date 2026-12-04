@@ -98,6 +98,13 @@ def main():
                 err = (r.get("hint") or r.get("error")
                        or (r.get("stderr") or "")[-500:]
                        or perr or "task check failed")
+                if not task_ok and runs_ok:
+                    try:
+                        d = task.get("detail", lambda ws: "")(ws)
+                    except Exception:
+                        d = ""
+                    if d:
+                        err = f"task check failed; {d}"
                 rec = dict(attempt=attempt, task=task["name"],
                            json_ok=obj is not None, json_error=perr,
                            syntax_ok=syntax_ok, runs_ok=runs_ok,
