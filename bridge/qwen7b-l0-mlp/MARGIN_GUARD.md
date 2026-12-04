@@ -106,9 +106,11 @@ Guard statistics with the fp32 head (same 1024 decisions):
 - **Fallback (optional, exact T2):** only when a flagged token must be resolved
   and the fp32 head is not enough. p7:32 is already resolved by the fp32 head,
   so the demonstration no longer needs the exact call.
-- **Next gate:** extend the fp32-head lane to a larger prompt set / longer
-  horizon, and separately measure the cache path with an fp32 head to see
-  whether its protocol flips are also margin-detectable.
+- **Next gate:** the fp32-head lane has since been stress-tested on 12 held-out
+  prompts × 128 tokens and 4 prompts × 256 tokens, at b=1 / full batch /
+  reversed order, with 0 wrong and 0 wrong-certified. See `STRESS_FP32.md`.
+  Remaining: measure the cache path with an fp32 head to see whether its
+  protocol flips are margin-detectable.
 
 ## Artifacts
 
