@@ -161,11 +161,16 @@ python3 bridge/qwen7b-l0-mlp/geo_gate_lofo.py
 
 ## Next
 
-- Build a **harder free-form suite** whose failures pass preflight: off-by-one,
-  wrong aggregation, wrong output filename, silent no-op, wrong filter
-  threshold. Then re-run hidden / struct / both. That is the real test of a
-  model-level gate, because the static preflight can no longer separate the
-  labels.
-- Wiring the gate into the loop now adds little on this suite: the existing
+The harder suite has now been built; see `GEO_GATE_HARD.md`.
+
+- With every candidate passing preflight, the hidden-state head reaches
+  **AUC 0.961 and 46/48 strict** on seen families (preflight-only 0.507).
+  That is real semantic signal beyond the static checks.
+- Leave-one-family-out is still **AUC 0.525**: the linear probe does not
+  transfer to an unseen family.
+- Next diagnostics: a text n-gram baseline (is the contrast learnable across
+  families at all?) and a nonlinear hidden head (`MATMUL → SILU → MATMUL`).
+- Wiring the gate into the loop now adds little on the easy suite: the existing
   preflight already rejects the malformed/pandas plans, which is what the
-  structural head learned. It would matter only on the harder suite.
+  structural head learned. It would matter on the harder suite, within seen
+  families.
