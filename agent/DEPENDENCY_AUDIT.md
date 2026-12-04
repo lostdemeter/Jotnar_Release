@@ -1,5 +1,9 @@
 # Dependency and language audit
 
+> **Superseded 2026-12-04** by `DEPENDENCY_AUDIT_V11.md`, which covers the
+> frozen Rust core (`qwen7b-agent-v11.1`), llama.cpp, the offline bundles,
+> and the remaining Python sidecar. This document is kept for the v10 history.
+
 Status: 2026-12-04. Covers the `jotnar-agent` v10.1 package, the frozen
 `qwen7b-agent-v9` bridge, and the Jotnar Rust workspace. Numbers are from the
 two hosts used in this work: Balrog (CUDA) and mintsession2 (ROCm).
