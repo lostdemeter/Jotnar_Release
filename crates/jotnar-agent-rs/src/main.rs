@@ -4,12 +4,16 @@ mod agent_loop;
 mod audio;
 mod backend;
 mod calc;
+mod data;
 mod doctor;
+mod media;
+mod parity;
 #[cfg(feature = "llama")]
 mod llama_backend;
 mod memory;
 mod prompts;
 mod repl;
+mod runner;
 mod tools;
 
 use std::env;
@@ -27,6 +31,7 @@ fn usage() {
     println!("  run --goal TEXT [options]       agent loop");
     println!("  repl [--tools LIST]             tool + agent REPL");
     println!("  bench --gguf PATH [--tokens N]  measure decode tok/s (llama)");
+    println!("  parity                          deterministic 16-task tool check");
     println!("  version                         print version");
     println!();
     println!("Backends: echo (no model) or llama (GGUF). For llama:");
@@ -301,6 +306,7 @@ fn main() {
         }
         Some("tool") => cmd_tool(&args[1..]),
         Some("bench") => cmd_bench(&args[1..]),
+        Some("parity") => parity::run(),
         Some("run") => cmd_run(&args[1..]),
         Some("repl") => cmd_repl(&args[1..]),
         Some(other) => {

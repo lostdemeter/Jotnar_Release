@@ -318,3 +318,19 @@ but the install command chooses the index and constraints.
 - Runtime dependencies: 42 crates with `cuda,stt,tts` (93 incl. build deps);
   binaries 62 MB CUDA / 108 MB ROCm. Python is no longer required at runtime.
 - Freeze: `FREEZE_AGENT_V11_2.md`.
+
+## v11.3 full Rust tool parity (frozen 2026-12-04, tag `qwen7b-agent-v11.3`)
+
+- Native `plot` (840x540 PNG) and `image` ops via the pure-Rust `image` crate.
+- Native `csv_stats` and all v10 templates (`csv_mean`, `csv_group_mean`,
+  `csv_plot`, `csv_filter`, `json_summary`, `text_upper`, `sum_numbers`,
+  `text_wordcount`) via `csv` + `serde_json`.
+- `workspace_run` is a **Jotnar listing runner** (Rust `jotnar` binary,
+  `$JOTNAR_HOME/bin/jotnar`, `JOTNAR_JOTNAR_BIN`). Python is rejected.
+- `jotnar-agent-rs parity`: deterministic 16-task tool check; 16/16 on CUDA,
+  ROCm, and both offline bundles.
+- Verified: CUDA 144.4 tok/s, ROCm 107.9 tok/s, audio pass, Rust tests 15/15,
+  v9 planning suite 16/16.
+- Dependencies: 59 runtime crates with `cuda,stt,tts` (108 incl. build);
+  binaries 63 MB CUDA / 109 MB ROCm + 6.8 MB runner; bundles 6.4/5.6 GB.
+- Freeze: `FREEZE_AGENT_V11_3.md`.

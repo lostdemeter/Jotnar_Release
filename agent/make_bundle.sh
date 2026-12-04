@@ -26,6 +26,7 @@ NO_AUDIO=0
 WHISPER_MODEL=""
 TTS_VOICE=""
 TTS_CONFIG=""
+JOTNAR_BIN=${JOTNAR_JOTNAR_BIN:-}
 
 usage() {
   cat <<'EOF'
@@ -39,6 +40,7 @@ Options:
   --whisper-model PATH           GGML whisper model to include
   --tts-voice PATH               Piper .onnx voice to include
   --tts-config PATH              Piper .onnx.json config to include
+  --jotnar-binary PATH           jotnar listing runner to include
   --no-audio                     build a bundle without audio assets
   --out DIR                      output dir (default: ./dist)
   --name NAME                    bundle dir name (default includes version/backend)
@@ -58,6 +60,7 @@ while [ $# -gt 0 ]; do
     --whisper-model) WHISPER_MODEL=$2; shift 2 ;;
     --tts-voice) TTS_VOICE=$2; shift 2 ;;
     --tts-config) TTS_CONFIG=$2; shift 2 ;;
+    --jotnar-binary) JOTNAR_BIN=$2; shift 2 ;;
     --no-audio) NO_AUDIO=1; shift ;;
     --out) OUT=$2; shift 2 ;;
     --name) NAME=$2; shift 2 ;;
@@ -141,6 +144,17 @@ mkdir -p "$STAGE/bin" "$STAGE/lib" "$STAGE/models"
 cp -f "$BINARY" "$STAGE/bin/jotnar-agent-rs"
 chmod +x "$STAGE/bin/jotnar-agent-rs"
 
+JOTNAR_REL=""
+[ -n "$JOTNAR_BIN" ] || JOTNAR_BIN="$ROOT/target/release/jotnar"
+if [ -x "$JOTNAR_BIN" ]; then
+  cp -f "$JOTNAR_BIN" "$STAGE/bin/jotnar"
+  chmod +x "$STAGE/bin/jotnar"
+  JOTNAR_REL="bin/jotnar"
+  log "jotnar:   $JOTNAR_BIN"
+else
+  log "jotnar runner not found; workspace_run will be unavailable"
+fi
+
 if [ -n "$LIB_DIR" ] && [ -d "$LIB_DIR" ]; then
   cp -Lf "$LIB_DIR"/lib*.so* "$STAGE/lib/" 2>/dev/null || true
 fi
@@ -196,6 +210,7 @@ MODEL=$MODEL_REL
 WHISPER_MODEL=$WHISPER_REL
 TTS_VOICE=$TTS_VOICE_REL
 TTS_CONFIG=$TTS_CONFIG_REL
+JOTNAR_RUNNER=$JOTNAR_REL
 ROCM_LIB=$ROCM_LIB
 EOF
 

@@ -18,6 +18,7 @@ GGUF=""
 NO_GGUF=0
 BINARY=""
 LIB_DIR=""
+JOTNAR_BIN_PATH=""
 if [ -f "$HERE/crates/jotnar-agent-rs/Cargo.toml" ]; then
   RUST_SRC="$HERE/crates/jotnar-agent-rs"
 else
@@ -41,6 +42,7 @@ Options:
   --home DIR                     install root
   --bin-dir DIR                  launcher dir
   --binary PATH                  install this prebuilt jotnar-agent-rs
+  --jotnar-binary PATH           jotnar listing runner (for workspace_run)
   --lib-dir DIR                  shared llama libs for the prebuilt (CUDA)
   --build                        build from source instead of --binary
   --rust-src DIR                 crate source for --build
@@ -64,6 +66,7 @@ while [ $# -gt 0 ]; do
     --home) HOME_DIR=$2; shift 2 ;;
     --bin-dir) BIN_DIR=$2; shift 2 ;;
     --binary) BINARY=$2; shift 2 ;;
+    --jotnar-binary) JOTNAR_BIN_PATH=$2; shift 2 ;;
     --lib-dir) LIB_DIR=$2; shift 2 ;;
     --build) BINARY=""; shift ;;
     --rust-src) RUST_SRC=$2; shift 2 ;;
@@ -236,6 +239,29 @@ if [ -n "$LIB_DIR" ] && [ -d "$LIB_DIR" ]; then
   cp -Lf "$LIB_DIR"/lib*.so* "$HOME_DIR/lib/rust-llama/" 2>/dev/null || true
 fi
 
+JOTNAR_RUNNER_OUT=""
+if [ -z "$JOTNAR_BIN_PATH" ]; then
+  for c in "${CARGO_TARGET_DIR:-$ROOT/target}/release/jotnar" \
+           "$ROOT/target/release/jotnar" "$ROOT/target/debug/jotnar"; do
+    if [ -x "$c" ]; then JOTNAR_BIN_PATH=$c; break; fi
+  done
+fi
+if [ -z "$JOTNAR_BIN_PATH" ] && [ -f "$ROOT/Cargo.toml" ]; then
+  log "building jotnar listing runner"
+  run cargo build --release --bin jotnar \
+    --manifest-path "$ROOT/Cargo.toml" || true
+  c="${CARGO_TARGET_DIR:-$ROOT/target}/release/jotnar"
+  [ -x "$c" ] && JOTNAR_BIN_PATH=$c
+fi
+if [ -n "$JOTNAR_BIN_PATH" ] && [ -x "$JOTNAR_BIN_PATH" ]; then
+  cp -f "$JOTNAR_BIN_PATH" "$HOME_DIR/bin/jotnar"
+  chmod +x "$HOME_DIR/bin/jotnar"
+  JOTNAR_RUNNER_OUT="$HOME_DIR/bin/jotnar"
+  log "jotnar:   $JOTNAR_RUNNER_OUT"
+else
+  log "jotnar runner not found; workspace_run will be unavailable"
+fi
+
 GGUF_OUT=""
 if [ "$NO_GGUF" = 0 ]; then
   GGUF_OUT="$HOME_DIR/models/qwen2-7b-instruct-q5_k_m.gguf"
@@ -332,6 +358,7 @@ RUST_CONFIG="$HOME_DIR/rust.env"
   [ -n "$WHISPER_OUT" ] && echo "export JOTNAR_WHISPER_MODEL='$WHISPER_OUT'"
   [ -n "$TTS_VOICE_OUT" ] && echo "export JOTNAR_TTS_VOICE='$TTS_VOICE_OUT'"
   [ -n "$TTS_CONFIG_OUT" ] && echo "export JOTNAR_TTS_CONFIG='$TTS_CONFIG_OUT'"
+  [ -n "$JOTNAR_RUNNER_OUT" ] && echo "export JOTNAR_JOTNAR_BIN='$JOTNAR_RUNNER_OUT'"
 } > "$RUST_CONFIG"
 
 LAUNCHER="$BIN_DIR/jotnar-agent-rs"

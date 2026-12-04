@@ -6,8 +6,11 @@ This slice deliberately ports the **easy** pieces:
 
 - `doctor`: backend detection (ROCm/CUDA/MPS/CPU), GPU/VRAM, model existence
   and size, model-fit advice, TTS paths, STT status, `bwrap`, audio sinks.
-- tools: `calc`, `now`, `echo`, `workspace_list`, `workspace_read`,
-  `workspace_write`, `verify` (file/text/json/value), `remember`, `recall`.
+- tools: `calc`, `now`, `echo`, `plot`, `image`, `workspace_list`,
+  `workspace_read`, `workspace_write`, `workspace_run` (Jotnar listings),
+  `verify` (file/text/json/value/image), `csv_stats`, `template_list`,
+  `template_run`, `remember`, `recall`, `say`, `transcribe`,
+  `audio_devices`.
 - a tool REPL;
 - the plan → execute → verify → reflect **agent loop** with memory,
   compaction/prune/metrics, and an `echo` backend;
@@ -15,8 +18,10 @@ This slice deliberately ports the **easy** pieces:
 - a **llama.cpp GGUF backend** (`llama` / `cuda` / `rocm` features) behind the
   same `Backend` trait.
 
-Not yet: image/audio/TTS/STT tools, plot/templates, and the Python execution
-sandbox. The v10 Python `jotnar-agent` remains the oracle for parity.
+There is **no Python execution path**: `workspace_run` executes Jotnar
+listings with a JSON payload, and CSV/text tasks use native templates. A
+deterministic 16-task parity check is built in (`parity`). The v9 Python suite
+remains the planning oracle.
 
 ## Build and run
 
@@ -29,6 +34,7 @@ cargo build --release -p jotnar-agent-rs
 ./target/release/jotnar-agent-rs run --goal "Use calc to compute 2+2." \
   --tools calc
 ./target/release/jotnar-agent-rs repl --tools calc
+./target/release/jotnar-agent-rs parity
 ./target/release/jotnar-agent-rs bench --gguf model.gguf \
   --tokens 128 --min-tok-s 40
 ```
@@ -100,7 +106,7 @@ export LD_LIBRARY_PATH=/opt/rocm-7.2.4/lib:$LD_LIBRARY_PATH
 ```
 
 Result: Qwen2-7B Q5 on the **RX 7900 XTX**, `calc → 4`, **~5.5 s**;
-`cargo test --features rocm` **13/13**.
+`cargo test --features rocm` **15/15**.
 
 ## Audio (Rust)
 
@@ -136,7 +142,8 @@ Verified round-trip on both GPUs: **"Machines are alive."**
 ## Tests and gates
 
 ```sh
-cargo test -p jotnar-agent-rs          # 13 unit tests
+cargo test -p jotnar-agent-rs          # 15 unit tests
+cargo run -p jotnar-agent-rs -- parity  # 16/16 deterministic tool tasks
 ```
 
 Verified in this slice:
@@ -245,10 +252,11 @@ Bundles include `ggml-small.bin` and the Piper voice; Python is not required.
 
 ## Next
 
-- Replace `workspace_run` with a Jotnar/Rust runner (no Python execution).
-- Port image/plot/CSV tools (`image`, `plotters`, `csv`).
+- Compare the GGUF backend against v10 on LLM-driven free-form tasks
+  (`parity` is tool-level; the v9 suite is still the planning oracle).
 - Retire the v10 Python package from the deploy path; keep the v9 bridge as
   the regression oracle.
-- Compare the GGUF backend against v10 outputs on the free-form tasks.
+- Longer term: express the model/inference/tool core as Jotnar listings while
+  keeping the llama.cpp path as the practical backend.
 - Longer term: express the model/inference/tool core as Jotnar listings while
   keeping the llama.cpp path as the practical backend.

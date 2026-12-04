@@ -74,14 +74,20 @@ Required now (implemented in Rust):
 | `workspace_list` | list workspace files (optionally recursive) |
 | `workspace_read` | read a workspace text file |
 | `workspace_write` | write/append a workspace file |
-| `verify` | `file`, `text`, `json`, `value`, `all` checks |
+| `workspace_run` | run a Jotnar listing (.asm) with a JSON payload; **no Python** |
+| `plot` | 840x540 PNG line/bar/scatter from expr or x/y |
+| `image` | info/gray/edges/blur/resize/crop/rotate/threshold |
+| `verify` | `file`, `text`, `json`, `value`, `image`, `all` checks |
+| `csv_stats` | count/sum/mean/min/max/stdev, optional groups/out |
+| `template_list` / `template_run` | native CSV/text/JSON templates |
 | `remember` / `recall` | durable notes |
 | `say` | Piper text-to-speech to WAV (optional playback) |
 | `transcribe` | whisper.cpp WAV-to-text |
 | `audio_devices` | sinks/sources via `pactl` |
 
-Required later (not yet Rust): `workspace_run` (code execution sandbox),
-`image`, `plot`, CSV/template tools, audio tools.
+All required tools are Rust. `workspace_run` intentionally executes Jotnar
+listings rather than Python; arbitrary Python execution is not a supported
+capability.
 
 ## 7. TTS and STT
 
@@ -122,7 +128,8 @@ Python is required.
 | Doctor | `jotnar-agent-rs doctor` | model `format=gguf`, fit ok |
 | Llama selftest | installer | `calc 2+2 -> 4` |
 | Throughput | `jotnar-agent-rs bench ... --min-tok-s 40` | pass on CUDA and ROCm |
-| Audio | v10 silent `say`/`transcribe` | WAV + text |
+| Audio | Rust silent `say`/`transcribe` | WAV + text |
+| Tool parity | `jotnar-agent-rs parity` | **16/16** deterministic tasks |
 | Deploy | `deploy_ssh.sh --rust` | doctor + selftest + throughput |
 | Offline deploy | bundle install, no network commands | pass on CUDA and ROCm |
 | Rust audio | silent `say` → `transcribe` | "Machines are alive." on CUDA and ROCm |
@@ -168,5 +175,9 @@ jotnar-agent-v0.11.0-linux-x86_64-{cuda,rocm}/
 - **v11.2**: audio is Rust (`whisper-rs` + `piper-rs`), offline bundles carry
   the whisper model and Piper voice, and Python is not required at runtime.
   Frozen as `qwen7b-agent-v11.2`.
-- Remaining: replace `workspace_run` with a Jotnar/Rust runner, port
-  image/plot/CSV, and retire the v10 Python package from the deploy path.
+- **v11.3**: full Rust tool parity — `workspace_run` is a Jotnar listing
+  runner, plot/image/CSV/templates are native, and `parity` passes 16/16.
+  Frozen as `qwen7b-agent-v11.3`.
+- Remaining: LLM-driven parity against v10 on free-form tasks, and retiring
+  the v10 Python package from the deploy path (the v9 bridge stays as the
+  regression oracle).

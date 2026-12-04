@@ -1,12 +1,12 @@
 //! Rust implementations of the easy agent tools.
 //!
-//! This slice covers calc, now, echo, workspace list/read/write, verify
-//! (file/text/json/value), and remember/recall. Image, audio, TTS/STT,
-//! plotting, templates, and the Python execution sandbox stay on the Python
-//! side until their Rust ports land.
+//! Covers calc, now, echo, plot, image, workspace list/read/write, verify
+//! (file/text/json/value/image), CSV statistics, native templates,
+//! remember/recall, and audio tools. There is no Python execution sandbox.
 
 use std::env;
 use std::fs::{self, OpenOptions};
+use std::sync::Mutex;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -17,10 +17,32 @@ use serde_json::{json, Value};
 use crate::calc;
 
 pub const TOOL_NAMES: &[&str] = &[
-    "calc", "now", "echo", "workspace_list", "workspace_read",
-    "workspace_write", "verify", "remember", "recall", "transcribe", "say",
-    "audio_devices",
+    "calc", "now", "echo", "plot", "image", "workspace_list",
+    "workspace_read", "workspace_write", "workspace_run", "verify", "csv_stats",
+    "template_list", "template_run", "remember", "recall", "transcribe",
+    "say", "audio_devices",
 ];
+
+static LAST_ARTIFACT: Mutex<Option<String>> = Mutex::new(None);
+
+pub fn set_last_artifact(path: &str) {
+    if let Ok(mut g) = LAST_ARTIFACT.lock() {
+        *g = Some(path.to_string());
+    }
+}
+
+pub fn last_artifact() -> Option<String> {
+    LAST_ARTIFACT.lock().ok().and_then(|g| g.clone())
+}
+
+pub fn plot_root() -> PathBuf {
+    let p = env::var_os("JOTNAR_PLOT_DIR")
+        .or_else(|| env::var_os("QWEN_PLOT_DIR"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| workspace_root().join("plots"));
+    fs::create_dir_all(&p).ok();
+    fs::canonicalize(&p).unwrap_or(p)
+}
 
 fn home() -> PathBuf {
     env::var_os("HOME")
@@ -43,6 +65,26 @@ pub fn workspace_root() -> PathBuf {
     fs::canonicalize(&p).unwrap_or(p)
 }
 
+pub fn resolve_read(path: &str, roots: &[PathBuf])
+    -> Result<PathBuf, String> {
+    if path.is_empty() {
+        return Err("missing path".into());
+    }
+    let bases: Vec<PathBuf> = if Path::new(path).is_absolute() {
+        vec![PathBuf::from(path)]
+    } else {
+        roots.iter().map(|r| r.join(path)).collect()
+    };
+    for base in bases {
+        if let Ok(c) = fs::canonicalize(&base) {
+            if roots.iter().any(|r| c == *r || c.starts_with(r)) {
+                return Ok(c);
+            }
+        }
+    }
+    Err(format!("{}: not found under the allowed roots", path))
+}
+
 fn resolve_existing(path: &str) -> Result<PathBuf, String> {
     if path.is_empty() {
         return Err("missing path".into());
@@ -62,7 +104,7 @@ fn resolve_existing(path: &str) -> Result<PathBuf, String> {
     }
 }
 
-fn resolve_write(path: &str) -> Result<PathBuf, String> {
+pub fn resolve_write(path: &str) -> Result<PathBuf, String> {
     if path.is_empty() {
         return Err("missing path".into());
     }
@@ -97,10 +139,16 @@ pub fn specs() -> Value {
         {"name":"calc","description":"Evaluate a safe arithmetic expression (numbers, + - * / // % **, parentheses).","input_schema":{"type":"object","properties":{"expression":{"type":"string"}},"required":["expression"]}},
         {"name":"now","description":"Return the current UTC time.","input_schema":{"type":"object","properties":{}}},
         {"name":"echo","description":"Echo back a string.","input_schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}},
+        {"name":"plot","description":"Create a PNG plot (line/bar/scatter) from an expression or x/y arrays.","input_schema":{"type":"object","properties":{"kind":{"type":"string"},"expr":{"type":"string"},"x":{"type":"array"},"y":{"type":"array"},"x_min":{"type":"number"},"x_max":{"type":"number"},"steps":{"type":"integer"},"name":{"type":"string"},"title":{"type":"string"}}}},
+        {"name":"image","description":"Inspect or transform a plot image (info, grayscale, edges, blur, resize, crop, rotate, threshold).","input_schema":{"type":"object","properties":{"op":{"type":"string"},"input_path":{"type":"string"},"name":{"type":"string"},"radius":{"type":"number"},"width":{"type":"integer"},"height":{"type":"integer"},"box":{"type":"array"},"degrees":{"type":"number"},"threshold":{"type":"integer"}}}},
         {"name":"workspace_list","description":"List files in the workspace.","input_schema":{"type":"object","properties":{"path":{"type":"string"},"recursive":{"type":"boolean"},"limit":{"type":"integer"}}}},
         {"name":"workspace_read","description":"Read a workspace text file.","input_schema":{"type":"object","properties":{"path":{"type":"string"},"max_chars":{"type":"integer"}},"required":["path"]}},
+        {"name":"workspace_run","description":"Run a Jotnar listing (.asm) with a JSON payload. Python is not supported.","input_schema":{"type":"object","properties":{"file":{"type":"string"},"listing":{"type":"string"},"payload":{"type":"object"},"outputs":{"type":"array","items":{"type":"string"}},"timeout_s":{"type":"integer"}}}},
         {"name":"workspace_write","description":"Write or append a workspace file.","input_schema":{"type":"object","properties":{"path":{"type":"string"},"text":{"type":"string"},"lines":{"type":"array","items":{"type":"string"}},"append":{"type":"boolean"},"trailing_newline":{"type":"boolean"}},"required":["path"]}},
-        {"name":"verify","description":"Verify a file/text/json/value artifact.","input_schema":{"type":"object","properties":{"check":{"type":"string"},"path":{"type":"string"},"contains":{"type":"string"},"regex":{"type":"string"},"keys":{"type":"array","items":{"type":"string"}},"value":{},"expected":{},"tol":{"type":"number"},"min_bytes":{"type":"integer"},"checks":{"type":"array"}}}},
+        {"name":"csv_stats","description":"Statistics for a numeric CSV column.","input_schema":{"type":"object","properties":{"path":{"type":"string"},"column":{"type":"string"},"group_by":{"type":"string"},"out":{"type":"string"}},"required":["path","column"]}},
+        {"name":"template_list","description":"List native templates.","input_schema":{"type":"object","properties":{}}},
+        {"name":"template_run","description":"Run a native template (CSV/text/JSON).","input_schema":{"type":"object","properties":{"name":{"type":"string"},"args":{"type":"object"}},"required":["name"]}},
+        {"name":"verify","description":"Verify a file/text/json/value/image artifact.","input_schema":{"type":"object","properties":{"check":{"type":"string"},"path":{"type":"string"},"contains":{"type":"string"},"regex":{"type":"string"},"keys":{"type":"array","items":{"type":"string"}},"value":{},"expected":{},"tol":{"type":"number"},"min_bytes":{"type":"integer"},"checks":{"type":"array"}}}},
         {"name":"remember","description":"Append a durable note to the Rust shell memory.","input_schema":{"type":"object","properties":{"text":{"type":"string"},"tags":{"type":"array","items":{"type":"string"}}},"required":["text"]}},
         {"name":"recall","description":"Search the Rust shell memory.","input_schema":{"type":"object","properties":{"query":{"type":"string"},"limit":{"type":"integer"}}}},
         {"name":"transcribe","description":"Transcribe a WAV file to text with whisper.cpp.","input_schema":{"type":"object","properties":{"path":{"type":"string"},"model":{"type":"string"},"language":{"type":"string"}},"required":["path"]}},
@@ -125,10 +173,16 @@ pub fn call(name: &str, args: &Value) -> Value {
         "now" => json!({"utc": now_utc()}),
         "echo" => json!({"text": args.get("text").and_then(Value::as_str)
             .unwrap_or("")}),
+        "plot" => crate::media::plot(args),
+        "image" => crate::media::image(args),
         "workspace_list" => workspace_list(args),
         "workspace_read" => workspace_read(args),
         "workspace_write" => workspace_write(args),
+        "workspace_run" => crate::runner::workspace_run(args),
         "verify" => verify(args),
+        "csv_stats" => crate::data::csv_stats(args),
+        "template_list" => crate::data::template_list(args),
+        "template_run" => crate::data::template_run(args),
         "remember" => remember(args),
         "recall" => recall(args),
         "transcribe" => crate::audio::transcribe(args),
@@ -400,6 +454,30 @@ fn verify(args: &Value) -> Value {
         return json!({"ok": ok, "check": "value", "value": val,
                       "expected": exp, "tol": tol, "delta": delta,
                       "detail": format!("value {val} vs expected {exp}")});
+    }
+    if kind == "image" {
+        let p = match resolve_read(
+            args.get("path").and_then(Value::as_str).unwrap_or(""),
+            &[workspace_root(), plot_root()]) {
+            Ok(p) => p,
+            Err(e) => return json!({"ok": false, "check": "image",
+                                    "detail": e}),
+        };
+        let (w, h) = match image::image_dimensions(&p) {
+            Ok(d) => d,
+            Err(e) => return json!({"ok": false, "check": "image",
+                "path": p.to_string_lossy(),
+                "detail": format!("cannot read image: {e}")}),
+        };
+        let ew = args.get("width").and_then(Value::as_u64).unwrap_or(0);
+        let eh = args.get("height").and_then(Value::as_u64).unwrap_or(0);
+        let ok = (ew == 0 || w == ew as u32) && (eh == 0 || h == eh as u32);
+        return json!({"ok": ok, "check": "image",
+                      "path": p.to_string_lossy(), "width": w, "height": h,
+                      "expected_width": ew, "expected_height": eh,
+                      "detail": format!("{w}x{h}"),
+                      "hint": if ok { "".to_string() } else {
+                          format!("image is {w}x{h}") }});
     }
     json!({"ok": false, "check": kind,
            "error": format!("verify check {kind:?} is not implemented in Rust yet")})

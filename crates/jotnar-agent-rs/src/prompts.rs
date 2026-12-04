@@ -56,8 +56,8 @@ Rules:
 - Use 1 subgoal for a single action; use more only for distinct parts or a
   \"then\" clause. Do not duplicate the same action.
 - Use `lines` arrays for multi-line tool arguments.
-- For code with with/for/if/def/class, plan a `code_lines` call (one
-  statement per line), not a single-line `code` string.
+- `workspace_run` executes Jotnar listings (.asm) with a JSON payload, not
+  Python. For multi-line tool arguments, pass `lines` arrays.
 - A computation subgoal should name the tool; a reporting subgoal should say
   to explain or present the result.
 - The last subgoal should present or explain the final answer.
@@ -116,7 +116,7 @@ Choose ONE action for the CURRENT SUBGOAL. Reply with EXACTLY ONE JSON object:
 Rules:
 - action=next: the executor performs the instruction.
 - action=tool: run one tool; arguments must match input_schema.
-- action=verify: run verification checks (file/image/audio/json/text/value/python).
+- action=verify: run verification checks (file/image/json/text/value).
 - action=done: the current subgoal is already satisfied; skip it.
 - Do not repeat an instruction that is already in the transcript.
 - If the CURRENT SUBGOAL asks to explain, describe, present, or write, use
@@ -124,15 +124,15 @@ Rules:
 - If the needed tool result is already in the TRANSCRIPT, do not call the tool
   again; use action=next and refer to the result.
 - Use remember when a fact or decision must survive into the next cycle.
-- Use workspace_run for real computations and verify for checkable artifacts.
+- Use workspace_run for Jotnar listings; use template_run/csv_stats/plot/image for data and media; verify checkable artifacts.
 - One JSON object only. No prose, no markdown fences.
 
 TOOL TIPS:
-- For multi-line files or code, pass `lines` / `code_lines` arrays.
+- For multi-line file contents, pass a `lines` array.
 - If a tool result has ok=false, fix the error; do not repeat the same call.
 - Use verify check=text for content, check=image for dimensions, and
   check=file for existence.
-- For CSV data, prefer csv_stats or template_run over writing Python.
+- For CSV data, prefer csv_stats or template_run over ad-hoc code.
 
 Respond now with the JSON object.
 ",

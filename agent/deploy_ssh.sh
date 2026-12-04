@@ -28,6 +28,7 @@ RUST_SRC=""
 GGUF_PATH=""
 GGUF_DOWNLOAD=0
 BUNDLE_PATH=""
+JOTNAR_BIN_PATH=""
 
 usage() {
   cat <<'EOF'
@@ -49,6 +50,7 @@ Rust agent (jotnar-agent-rs):
   --gguf PATH                local GGUF to copy (default: ~/models Q5_K_M)
   --gguf-download            let the remote install download the GGUF
   --bundle PATH              deploy a self-contained offline bundle instead
+  --jotnar-binary PATH       jotnar listing runner for workspace_run
 EOF
 }
 
@@ -71,6 +73,7 @@ while [ $# -gt 0 ]; do
     --gguf) GGUF_PATH=$2; shift 2 ;;
     --gguf-download) GGUF_DOWNLOAD=1; shift ;;
     --bundle) RUST=1; BUNDLE_PATH=$2; shift 2 ;;
+    --jotnar-binary) JOTNAR_BIN_PATH=$2; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown option: $1" >&2; usage; exit 2 ;;
   esac
@@ -135,6 +138,19 @@ REMOTE
     exit 0
   fi
 
+  JOTNAR_SRC=${JOTNAR_BIN_PATH:-$HERE/../target/release/jotnar}
+  if [ -x "$JOTNAR_SRC" ]; then
+    if [ "$DRY" = 1 ]; then
+      echo "   [dry] rsync $JOTNAR_SRC -> $HOST:$RUST_STAGE/bin/jotnar"
+    else
+      "${SSH[@]}" "mkdir -p '$RUST_STAGE/bin'"
+      rsync -a "$JOTNAR_SRC" "$HOST:$RUST_STAGE/bin/jotnar"
+    fi
+    RARGS="$RARGS --jotnar-binary $(printf %q "$RUST_STAGE/bin/jotnar")"
+  else
+    echo "== note: jotnar runner not found; workspace_run will be unavailable =="
+  fi
+
   copy_gguf() {
     local src=$1
     echo "== gguf: copy $src =="
@@ -175,7 +191,7 @@ REMOTE
       echo "   [dry] ssh $HOST 'cd $RUST_STAGE && ./install_rust.sh $RARGS --build'"
       exit 0
     fi
-    "${SSH[@]}" "mkdir -p '$RUST_STAGE/crates/jotnar-agent-rs'"
+    "${SSH[@]}" "mkdir -p '$RUST_STAGE/bin' '$RUST_STAGE/crates/jotnar-agent-rs'"
     rsync -a "$HERE/install_rust.sh" "$HOST:$RUST_STAGE/"
     rsync -a --exclude target --exclude __pycache__ \
       "$RUST_SRC/" "$HOST:$RUST_STAGE/crates/jotnar-agent-rs/"

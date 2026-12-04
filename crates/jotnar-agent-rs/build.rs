@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 fn first_existing(dirs: &[Option<PathBuf>]) -> Option<PathBuf> {

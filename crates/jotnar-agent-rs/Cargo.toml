@@ -12,6 +12,8 @@ path = "src/main.rs"
 [dependencies]
 serde_json = "1"
 regex = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+csv = "1"
 llama-cpp-2 = { version = "0.1.161", optional = true }
 whisper-rs = { version = "0.16", optional = true }
 hound = { version = "3.5", optional = true }

@@ -330,3 +330,32 @@ Artifacts:
   keep the v9 bridge only as the regression oracle.
 - Optional: pure-Rust TTS (Kokoro/Candle) if ONNX Runtime/espeak are judged
   too heavy; current choice favors voice reuse and quality.
+
+## 13. v11.3 — full Rust tool parity
+
+The remaining tools are Rust now:
+
+| capability | implementation |
+|---|---|
+| plotting | `image` crate, 840x540 PNG renderer |
+| image ops | `image` crate (gray/edges/blur/resize/crop/rotate/threshold) |
+| CSV stats/templates | `csv` crate; all v10 templates native |
+| code tool | `workspace_run` executes Jotnar listings via the Rust `jotnar` binary |
+| correctness | `jotnar-agent-rs parity` (deterministic 16/16) |
+
+`workspace_run` is not a Python executor. It accepts a Jotnar listing plus a
+JSON payload, invokes the Rust `jotnar run` binary, and returns parsed output
+streams. Python execution is rejected with a hint to use a listing or a
+template.
+
+Dependency additions: `image` (pure Rust, PNG-only) and `csv` (pure Rust).
+The `jotnar` runner is a separate 6.8 MB Rust binary, installed as
+`$JOTNAR_HOME/bin/jotnar` and referenced by `JOTNAR_JOTNAR_BIN`; offline
+bundles carry it.
+
+What remains for full parity:
+
+- LLM-driven parity on free-form goals (the `parity` command is tool-level;
+  the v9 Python suite remains the planning oracle).
+- Retire `agent/install.sh` and the v10 Python package from the deploy path.
+- Optional: pure-Rust TTS (Kokoro/Candle) instead of ONNX Runtime + espeak.

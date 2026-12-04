@@ -22,6 +22,7 @@ MODEL=${MODEL:-}
 WHISPER_MODEL=${WHISPER_MODEL:-}
 TTS_VOICE=${TTS_VOICE:-}
 TTS_CONFIG=${TTS_CONFIG:-}
+JOTNAR_RUNNER=${JOTNAR_RUNNER:-}
 
 HOME_DIR=${JOTNAR_HOME:-$HOME/.local/share/jotnar-agent}
 BIN_DIR=${JOTNAR_BIN:-$HOME/.local/bin}
@@ -39,6 +40,13 @@ mkdir -p "$HOME_DIR/bin" "$HOME_DIR/lib/rust-llama" \
          "$HOME_DIR/models" "$BIN_DIR"
 cp -f bin/jotnar-agent-rs "$HOME_DIR/bin/jotnar-agent-rs"
 chmod +x "$HOME_DIR/bin/jotnar-agent-rs"
+
+JOTNAR_OUT=""
+if [ -n "$JOTNAR_RUNNER" ] && [ -x "$JOTNAR_RUNNER" ]; then
+  cp -f "$JOTNAR_RUNNER" "$HOME_DIR/bin/jotnar"
+  chmod +x "$HOME_DIR/bin/jotnar"
+  JOTNAR_OUT="$HOME_DIR/bin/jotnar"
+fi
 
 if [ -d lib ]; then
   # preserve symlinks so the large CUDA libs are stored once
@@ -91,6 +99,7 @@ esac
   [ -n "$WHISPER_OUT" ] && echo "export JOTNAR_WHISPER_MODEL='$WHISPER_OUT'"
   [ -n "$TTS_VOICE_OUT" ] && echo "export JOTNAR_TTS_VOICE='$TTS_VOICE_OUT'"
   [ -n "$TTS_CONFIG_OUT" ] && echo "export JOTNAR_TTS_CONFIG='$TTS_CONFIG_OUT'"
+  [ -n "$JOTNAR_OUT" ] && echo "export JOTNAR_JOTNAR_BIN='$JOTNAR_OUT'"
 } > "$HOME_DIR/rust.env"
 
 LAUNCHER="$BIN_DIR/jotnar-agent-rs"
