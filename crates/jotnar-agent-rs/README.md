@@ -37,7 +37,7 @@ The REPL is a tool shell: `/doctor`, `/tools`, `/tool NAME JSON`, `/calc`,
 ## Tests and gates
 
 ```sh
-cargo test -p jotnar-agent-rs          # 11 unit tests
+cargo test -p jotnar-agent-rs          # 13 unit tests
 ```
 
 Verified in this slice:

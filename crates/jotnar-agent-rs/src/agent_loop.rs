@@ -450,3 +450,70 @@ pub fn run_agent(backend: &mut dyn Backend, cfg: &AgentConfig,
         workspace: ws.to_string_lossy().to_string(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::backend::ScriptedBackend;
+    use std::fs;
+    use std::path::PathBuf;
+
+    fn tmp_dir(tag: &str) -> PathBuf {
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH)
+            .unwrap().as_nanos();
+        let p = std::env::temp_dir().join(format!(
+            "jotnar-loop-{tag}-{}-{nanos}", std::process::id()));
+        fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    #[test]
+    fn repairs_tool_error_then_succeeds() {
+        let dir = tmp_dir("repair");
+        let cfg = AgentConfig {
+            goal: "compute".into(),
+            tools: vec!["calc".into()],
+            workspace: Some(dir.join("ws").to_string_lossy().to_string()),
+            memory: Some(dir.join("mem.jsonl").to_string_lossy().to_string()),
+            rounds: 3,
+            ..Default::default()
+        };
+        let mut b = ScriptedBackend::new(
+            vec!["compute"],
+            vec![
+                json!({"action":"tool","tool":{"name":"calc",
+                    "arguments":{"expression":""}}}),
+                json!({"action":"tool","tool":{"name":"calc",
+                    "arguments":{"expression":"2+2"}}}),
+            ]);
+        let mut logs = Vec::new();
+        let res = run_agent(&mut b, &cfg, &mut |s| logs.push(s.to_string()))
+            .unwrap();
+        assert_eq!(res.tool_calls, 2);
+        assert_eq!(res.reason, "no next goal");
+        assert!(logs.iter().any(|l| l.contains("repair queued")));
+    }
+
+    #[test]
+    fn runs_verify_decision() {
+        let dir = tmp_dir("verify");
+        let ws = dir.join("ws");
+        fs::create_dir_all(&ws).unwrap();
+        fs::write(ws.join("notes.txt"), "mean: 6\n").unwrap();
+        let cfg = AgentConfig {
+            goal: "check".into(),
+            tools: vec!["verify".into()],
+            workspace: Some(ws.to_string_lossy().to_string()),
+            memory: Some(dir.join("mem.jsonl").to_string_lossy().to_string()),
+            rounds: 2,
+            ..Default::default()
+        };
+        let mut b = ScriptedBackend::new(
+            vec!["check notes"],
+            vec![json!({"action":"verify","checks":[
+                {"check":"text","path":"notes.txt","contains":"mean: 6"}]})]);
+        let res = run_agent(&mut b, &cfg, &mut |_| {}).unwrap();
+        assert_eq!(res.reason, "no next goal");
+        assert_eq!(res.summary, "scripted summary");
+    }
+}
