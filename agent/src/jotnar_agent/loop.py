@@ -7,7 +7,8 @@ from dataclasses import dataclass, field
 
 from .generate import clean_text, generate_stream
 from .protocol import (MemoryStore, actor_prompt, auto_verify_check, call_tool,
-                       cycle_prompt, format_summary, get_last_artifact,
+                       compact_prompt, cycle_prompt, format_summary,
+                       get_last_artifact, parse_compact_summary,
                        parse_cycle_summary, parse_decision, parse_plan,
                        plan_prompt, planner_prompt, set_last_artifact,
                        set_memory, tool_specs)
@@ -39,7 +40,17 @@ class AgentConfig:
     workspace: str = ""
     sandbox: str = "bwrap"
     memory: str = ""
+    archive: str = ""
     stream: bool = True
+    compact_every: int = 6
+    compact_batch: int = 4
+    max_level: int = 3
+    prune: bool = False
+    prune_every: int = 24
+    no_archive: bool = False
+    archive_max_mb: float = 8.0
+    metrics: str = ""
+    continue_if_empty: bool = False
 
 
 def run_agent(model, tok, W, bias, cfg, log=print):
@@ -54,7 +65,7 @@ def run_agent(model, tok, W, bias, cfg, log=print):
     mem_path = cfg.memory or os.path.join(
         _home(), "memory", f"run_{ts}.jsonl")
     store = MemoryStore(mem_path, goal=cfg.goal,
-                        archive_path=mem_path + ".archive")
+                        archive_path=cfg.archive or (mem_path + ".archive"))
     set_memory(store)
     set_last_artifact(None)
 
@@ -268,11 +279,85 @@ def run_agent(model, tok, W, bias, cfg, log=print):
         log("\n" + format_summary(summ))
         log(f"[memory] wrote cycle {cyc} summary")
 
+        # hierarchical compaction: fold old records into epoch summaries
+        while True:
+            batch_size = min(cfg.compact_batch, cfg.compact_every)
+            item = store.next_compaction(cfg.compact_every, batch_size,
+                                         cfg.max_level)
+            if item is None:
+                break
+            if (total >= cfg.max_total_tokens
+                    or time.time() - t0 >= cfg.max_seconds):
+                log("[memory compact] skipped (cap)")
+                break
+            source_level, target_level, batch = item
+            ctoks = generate_stream(model, W, bias, tok,
+                                    compact_prompt(batch),
+                                    cfg.summary_tokens, stream=False)
+            total += len(ctoks)
+            ctext = clean_text(tok, ctoks)
+            fallback = False
+            try:
+                cs = parse_compact_summary(ctext)
+            except Exception as e:
+                fallback = True
+                cs = dict(summary=" | ".join(
+                    str(r.get("text", "")) for r in batch)[:600],
+                    facts=[], open=[], next="")
+                log(f"[memory compact] parse fallback: {e}")
+            store.append("epoch_summary", cs["summary"],
+                         data={"source_level": source_level,
+                               "target_level": target_level,
+                               "covers": [r["id"] for r in batch],
+                               "facts": cs["facts"],
+                               "open": cs["open"],
+                               "next": cs["next"],
+                               "count": len(batch),
+                               "fallback": fallback},
+                         level=target_level)
+            tag = " (root)" if source_level == target_level else ""
+            log(f"[memory compact] L{source_level} x{len(batch)} -> "
+                f"L{target_level}{tag}: {cs['summary'][:160]}")
+
+        if cfg.prune and len(store.load()) >= cfg.prune_every:
+            dropped, kept = store.prune(archive=not cfg.no_archive)
+            if dropped:
+                log(f"[memory prune] {dropped} covered records -> "
+                    f"archive, {kept} active")
+        if cfg.prune and not cfg.no_archive and cfg.archive_max_mb > 0:
+            rotated = store.rotate_archive(
+                int(cfg.archive_max_mb * 1024 * 1024))
+            if rotated:
+                log(f"[memory rotate] archive -> {rotated}")
+
+        if cfg.metrics:
+            st = store.stats()
+            row = dict(cycle=cyc, goal=goal,
+                       brief_chars=len(brief),
+                       history_chars=len(history),
+                       total_tokens=total,
+                       elapsed_s=round(time.time() - t0, 2), **st)
+            if os.path.dirname(cfg.metrics):
+                os.makedirs(os.path.dirname(cfg.metrics), exist_ok=True)
+            with open(cfg.metrics, "a") as f:
+                f.write(json.dumps(row) + "\n")
+            log(f"[metrics] brief={row['brief_chars']}c "
+                f"history={row['history_chars']}c "
+                f"active={row['records']}recs/{row['active_bytes']}B "
+                f"archive={row['archive_records']}recs/"
+                f"{row['archive_bytes']}B")
+
         if cycle_reason.startswith(("token cap", "time cap", "tool cap",
                                     "protocol error")):
             reason = cycle_reason
             break
         if not summ["next"]:
+            if cfg.continue_if_empty and cyc < cfg.cycles:
+                goal = ("Continue the original goal: "
+                        f"{cfg.goal}. Take the next concrete step.")
+                log("[continue] summary had no next; continuing from the "
+                    "original goal")
+                continue
             reason = "no next goal"
             break
         goal = summ["next"]

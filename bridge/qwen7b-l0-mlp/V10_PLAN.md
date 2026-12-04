@@ -249,3 +249,18 @@ but the install command chooses the index and constraints.
 - Validated on mintsession2 (ROCm, installed): doctor, `run`, REPL turn, and
   silent `/say` → `/transcribe` (`"Machines are alive."`).
 - v10 is frozen as `qwen7b-agent-v10`.
+
+## Post-v10 patch (v10.1)
+
+- Restored hierarchical compaction/prune/rotate/metrics in `jotnar_agent/loop.py`
+  with CLI flags: `--compact-every`, `--compact-batch`, `--max-level`,
+  `--prune`, `--prune-every`, `--no-archive`, `--archive-max-mb`, `--metrics`,
+  `--continue-if-empty`.
+- Verified on Balrog: `L0 x1 -> L1` compaction, 1 covered record pruned to the
+  archive, 2 metrics rows; memory file has `cycle_summary` L0 + `epoch_summary`
+  L1.
+- Fresh CUDA install validated in an isolated home: driver 595.99,
+  torch 2.15.0+cu132, RTX 3090 Ti, TTS/STT ready, `run` calc -> 4.
+- Triton may still print a non-fatal Python.h probe warning on Balrog; the run
+  succeeds.
+- Tag `qwen7b-agent-v10.1`.

@@ -40,6 +40,16 @@ def _add_agent_args(p):
     p.add_argument("--sandbox", choices=("bwrap", "auto", "off"),
                    default="bwrap")
     p.add_argument("--memory", default="")
+    p.add_argument("--archive", default="")
+    p.add_argument("--compact-every", type=int, default=6)
+    p.add_argument("--compact-batch", type=int, default=4)
+    p.add_argument("--max-level", type=int, default=3)
+    p.add_argument("--prune", action="store_true")
+    p.add_argument("--prune-every", type=int, default=24)
+    p.add_argument("--no-archive", action="store_true")
+    p.add_argument("--archive-max-mb", type=float, default=8.0)
+    p.add_argument("--metrics", default="")
+    p.add_argument("--continue-if-empty", action="store_true")
     p.add_argument("--rounds", type=int, default=5)
     p.add_argument("--cycles", type=int, default=1)
     p.add_argument("--max-total-tokens", type=int, default=2000)
@@ -52,8 +62,13 @@ def _config(a, goal=""):
     return AgentConfig(
         goal=goal, tools=_tools(a), rounds=a.rounds, cycles=a.cycles,
         workspace=a.workspace, sandbox=a.sandbox, memory=a.memory,
-        max_total_tokens=a.max_total_tokens, max_seconds=a.max_seconds,
-        stream=not a.no_stream)
+        archive=a.archive, compact_every=a.compact_every,
+        compact_batch=a.compact_batch, max_level=a.max_level,
+        prune=a.prune, prune_every=a.prune_every,
+        no_archive=a.no_archive, archive_max_mb=a.archive_max_mb,
+        metrics=a.metrics, continue_if_empty=a.continue_if_empty,
+        max_total_tokens=a.max_total_tokens,
+        max_seconds=a.max_seconds, stream=not a.no_stream)
 
 
 def _cmd_run(a):
