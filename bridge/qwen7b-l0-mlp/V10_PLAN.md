@@ -265,7 +265,7 @@ but the install command chooses the index and constraints.
   succeeds.
 - Tag `qwen7b-agent-v10.1`.
 
-## v11 Rust agent (in progress)
+## v11 Rust agent (frozen 2026-12-04, tag `qwen7b-agent-v11`)
 
 - `crates/jotnar-agent-rs`: Rust CLI shell with `doctor`, the pure tools,
   a tool REPL, the plan/execute/verify/reflect loop, JSONL memory with
@@ -280,8 +280,11 @@ but the install command chooses the index and constraints.
   GGUF copy/download, launcher with `LD_LIBRARY_PATH`, doctor + llama selftest.
 - `agent/deploy_ssh.sh --rust [--rust-build]`: sync crate/binary, copy/reuse
   the GGUF, run the remote installer, print doctor.
+- `bench`: decode throughput gate. CUDA 146.3 tok/s, ROCm 107.9 tok/s
+  (128 tokens, greedy; required >= 40). The installer runs a 64-token gate.
 - Verified: prebuilt CUDA install on Balrog; remote ROCm build/install on
   mintsession2; both doctor + selftest `calc -> 4`; Rust tests 13/13; frozen
-  v9 suite 16/16 after each refactor.
+  v9 suite 16/16 after each refactor; silent TTS -> STT "Machines are alive."
+- Requirements: `REQUIREMENTS_V11.md`; record: `FREEZE_AGENT_V11.md`.
 - Still missing: `workspace_run` (needs a `python3` tool runtime), image/audio/
   plot tools, and parity comparison against v10 on free-form tasks.
