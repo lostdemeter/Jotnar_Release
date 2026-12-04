@@ -1,0 +1,100 @@
+//! Tool REPL for the Rust shell (no inference backend yet).
+
+use std::io::{self, Write};
+
+use serde_json::{json, Value};
+
+use crate::{doctor, tools};
+
+const HELP: &str = "commands:
+  /help                 this help
+  /quit                 exit
+  /doctor               backend/model/audio report
+  /tools                tool schemas
+  /tool NAME JSON       call a tool
+  /calc EXPR            arithmetic
+  /now                  UTC time
+  /echo TEXT            echo
+  /workspace            workspace root
+plain text              inference backend is the next slice
+";
+
+pub fn run() -> i32 {
+    println!("jotnar-agent-rs repl (tools only; inference backend is next)");
+    println!("/help for commands");
+    loop {
+        print!("agent-rs> ");
+        io::stdout().flush().ok();
+        let mut line = String::new();
+        if io::stdin().read_line(&mut line).unwrap_or(0) == 0 {
+            break;
+        }
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if !line.starts_with('/') {
+            println!("[no inference backend in the Rust shell yet; use /tool ...]");
+            continue;
+        }
+        let body = &line[1..];
+        let (cmd, rest) = match body.split_once(' ') {
+            Some((c, r)) => (c, r.trim()),
+            None => (body, ""),
+        };
+        match cmd.to_lowercase().as_str() {
+            "quit" | "exit" => break,
+            "help" => println!("{HELP}"),
+            "doctor" => {
+                let rep = doctor::report(None);
+                doctor::render(&rep);
+            }
+            "tools" => {
+                println!("{}", serde_json::to_string_pretty(&tools::specs())
+                    .unwrap_or_default());
+            }
+            "tool" => {
+                let (name, arg_text) = match rest.split_once(' ') {
+                    Some((n, a)) => (n.trim(), a.trim()),
+                    None => (rest, ""),
+                };
+                if name.is_empty() {
+                    println!("usage: /tool NAME JSON");
+                    continue;
+                }
+                let args: Value = if arg_text.is_empty() {
+                    json!({})
+                } else {
+                    match serde_json::from_str(arg_text) {
+                        Ok(v) => v,
+                        Err(e) => {
+                            println!("bad JSON: {e}");
+                            continue;
+                        }
+                    }
+                };
+                println!("{}", serde_json::to_string_pretty(
+                    &tools::call(name, &args)).unwrap_or_default());
+            }
+            "calc" => {
+                let args = json!({"expression": rest});
+                println!("{}", serde_json::to_string_pretty(
+                    &tools::call("calc", &args)).unwrap_or_default());
+            }
+            "now" => {
+                println!("{}", serde_json::to_string_pretty(
+                    &tools::call("now", &json!({}))).unwrap_or_default());
+            }
+            "echo" => {
+                println!("{}", serde_json::to_string_pretty(
+                    &tools::call("echo", &json!({"text": rest})))
+                    .unwrap_or_default());
+            }
+            "workspace" => {
+                println!("{}", tools::workspace_root().to_string_lossy());
+            }
+            other => println!("unknown command: {other}; /help"),
+        }
+    }
+    0
+}
