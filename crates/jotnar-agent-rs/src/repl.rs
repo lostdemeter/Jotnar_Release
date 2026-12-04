@@ -1,26 +1,41 @@
-//! Tool REPL for the Rust shell (no inference backend yet).
+//! Tool + agent REPL for the Rust shell.
 
 use std::io::{self, Write};
 
 use serde_json::{json, Value};
 
+use crate::agent_loop::{run_agent, AgentConfig};
+use crate::backend::Backend;
 use crate::{doctor, tools};
 
 const HELP: &str = "commands:
   /help                 this help
   /quit                 exit
   /doctor               backend/model/audio report
+  /backend              active inference backend
   /tools                tool schemas
   /tool NAME JSON       call a tool
   /calc EXPR            arithmetic
   /now                  UTC time
   /echo TEXT            echo
   /workspace            workspace root
-plain text              inference backend is the next slice
+  /memory               session memory path
+  /reset                clear workspace/memory for the next turn
+plain text              run one agent cycle (backend: echo)
 ";
 
-pub fn run() -> i32 {
-    println!("jotnar-agent-rs repl (tools only; inference backend is next)");
+pub fn run(backend: &mut dyn Backend, tool_names: &[String]) -> i32 {
+    let mut cfg = AgentConfig {
+        goal: String::new(),
+        tools: tool_names.to_vec(),
+        ..Default::default()
+    };
+    let stamp = tools::now_utc();
+    cfg.memory = Some(tools::state_home().join("memory")
+        .join(format!("rust_repl_{stamp}.jsonl"))
+        .to_string_lossy().to_string());
+
+    println!("jotnar-agent-rs repl (backend: {})", backend.name());
     println!("/help for commands");
     loop {
         print!("agent-rs> ");
@@ -34,7 +49,16 @@ pub fn run() -> i32 {
             continue;
         }
         if !line.starts_with('/') {
-            println!("[no inference backend in the Rust shell yet; use /tool ...]");
+            cfg.goal = line.to_string();
+            let mut log = |s: &str| println!("{s}");
+            match run_agent(backend, &cfg, &mut log) {
+                Ok(res) => println!("\n[summary] {}", if res.summary.is_empty() {
+                    res.reason
+                } else {
+                    res.summary
+                }),
+                Err(e) => println!("[error] {e}"),
+            }
             continue;
         }
         let body = &line[1..];
@@ -49,6 +73,7 @@ pub fn run() -> i32 {
                 let rep = doctor::report(None);
                 doctor::render(&rep);
             }
+            "backend" => println!("{}", backend.name()),
             "tools" => {
                 println!("{}", serde_json::to_string_pretty(&tools::specs())
                     .unwrap_or_default());
@@ -92,6 +117,15 @@ pub fn run() -> i32 {
             }
             "workspace" => {
                 println!("{}", tools::workspace_root().to_string_lossy());
+            }
+            "memory" => {
+                println!("{}", cfg.memory.clone().unwrap_or_else(||
+                    "(per-run)".into()));
+            }
+            "reset" => {
+                cfg.workspace = None;
+                cfg.memory = None;
+                println!("reset");
             }
             other => println!("unknown command: {other}; /help"),
         }

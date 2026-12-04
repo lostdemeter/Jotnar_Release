@@ -8,9 +8,12 @@ This slice deliberately ports the **easy** pieces:
   and size, model-fit advice, TTS paths, STT status, `bwrap`, audio sinks.
 - tools: `calc`, `now`, `echo`, `workspace_list`, `workspace_read`,
   `workspace_write`, `verify` (file/text/json/value), `remember`, `recall`.
-- a tool REPL.
+- a tool REPL;
+- the plan → execute → verify → reflect **agent loop** with memory,
+  compaction/prune/metrics, and an `echo` backend;
+- a `scripted` backend for tests.
 
-Not yet: LLM inference and the agent loop, image/audio/TTS/STT tools,
+Not yet: real LLM inference (llama.cpp/candle), image/audio/TTS/STT tools,
 plot/templates, and the Python execution sandbox. The v10 Python
 `jotnar-agent` remains the model front end until the Rust inference backend
 lands.
@@ -23,7 +26,9 @@ cargo build --release -p jotnar-agent-rs
 ./target/release/jotnar-agent-rs doctor --json
 ./target/release/jotnar-agent-rs tools
 ./target/release/jotnar-agent-rs tool calc '{"expression":"(17*3+5)**2"}'
-./target/release/jotnar-agent-rs repl
+./target/release/jotnar-agent-rs run --goal "Use calc to compute 2+2." \
+  --tools calc
+./target/release/jotnar-agent-rs repl --tools calc
 ```
 
 The REPL is a tool shell: `/doctor`, `/tools`, `/tool NAME JSON`, `/calc`,
@@ -32,7 +37,7 @@ The REPL is a tool shell: `/doctor`, `/tools`, `/tool NAME JSON`, `/calc`,
 ## Tests and gates
 
 ```sh
-cargo test -p jotnar-agent-rs          # 5 unit tests
+cargo test -p jotnar-agent-rs          # 11 unit tests
 ```
 
 Verified in this slice:
@@ -42,7 +47,10 @@ Verified in this slice:
 - The copied release binary runs on `mintsession2`; `doctor --model
   /home/mintsession2/.local/share/jotnar-agent/model` reports
   `backend=rocm`, `Radeon RX 7900 XTX`, `25.75 GB`, model 15.24 GB, TTS ready.
-- The frozen v9 task suite: **16/16** after the refactor.
+- The echo loop: single goal, a `then` two-step goal (calc once, then actor),
+  and forced compaction/prune/metrics (`L0 -> L1`, 2 metrics rows).
+- The Rust REPL runs a plain goal through the loop.
+- The frozen v9 task suite is re-run after each refactor (see the report).
 
 ## Design notes
 
