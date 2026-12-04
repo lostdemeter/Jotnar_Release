@@ -88,6 +88,8 @@ pub struct Program {
     pub inputs: Vec<InDecl>,
     pub instrs: Vec<Instr>,
     pub state: Vec<String>,
+    /// Opt-in fixed-point scale tags: `SCALE <stream> <positive integer>`.
+    pub scales: BTreeMap<String, u64>,
 }
 
 /// Registry-bound instruction: arity checked, layout signature attached.
@@ -121,6 +123,8 @@ pub struct BoundProgram {
     pub inputs: Vec<InDecl>,
     pub instrs: Vec<BoundInstr>,
     pub state: Vec<String>,
+    /// Opt-in fixed-point scale tags, carried through assembly for `verify`.
+    pub scales: BTreeMap<String, u64>,
 }
 
 impl BoundProgram {

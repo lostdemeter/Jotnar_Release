@@ -41,6 +41,7 @@ pub mod profile;
 pub mod protocol;
 pub mod runtime;
 pub mod rv32;
+pub mod scale;
 pub mod showcase;
 pub mod stage;
 pub mod stream_arena;
