@@ -84,15 +84,40 @@ families; open question **across** families.
 - "Strict top" counts a task only when the correct candidate is the unique
   maximum; ties are not credited.
 
+## Diagnostics: capacity vs representation vs data
+
+Four heads on the same hard suite (saved features, no Qwen re-run). Text
+features are hashed word unigrams/bigrams + char 3-grams of the plan code
+(256-d); this is a diagnostic baseline, not the deliverable.
+
+| head | CV AUC | CV strict | CV rank | LOFO AUC | LOFO strict | LOFO rank |
+|---|---:|---:|---:|---:|---:|---:|
+| hidden-linear | 0.961 | 46/48 | 0.248 | 0.500 | 0/48 | 0.612 |
+| hidden-mlp | 0.953 | 46/48 | 0.252 | 0.473 | 0/48 | 0.629 |
+| text-linear | 0.853 | 48/48 | 0.233 | 0.566 | 29/48 | 0.375 |
+| text-mlp | 0.556 | 32/48 | 0.325 | 0.518 | 0/48 | 0.633 |
+
+- **Nonlinearity is not the limit.** The two-layer SILU head matches the linear
+  head in-distribution and is still at chance out-of-family.
+- **Text tokens transfer partially.** A linear head on hashed n-grams gets
+  29/48 strict out-of-family (rank 0.375), versus 0/48 for the hidden state.
+  Per family: count 8/8, group 8/8, mean 8/8, filter 5/8, upper 0/8, words 0/8.
+- So the semantic contrast *is* partially learnable across families from the
+  plan tokens, but the **last-token hidden state does not expose it in a
+  transferable way**. The bottleneck is the representation/pooling, not probe
+  capacity.
+
 ## Next
 
-- A **text n-gram baseline** would say whether the semantic contrast is
-  learnable across families from the plan tokens at all. If it generalizes and
-  the hidden head does not, the bottleneck is the representation/probe; if it
-  also fails, the contrast is family-specific.
-- A **nonlinear hidden head** (`MATMUL → SILU → MATMUL`) is the natural next
-  Jotnar listing and tests whether a linear probe is the limit.
-- More families would test the same question with less variance.
+- **Pooled / token-level hidden features.** The last token is a summary;
+  mean-pooling the code-token hidden states (or concatenating a few positions)
+  is the direct test of whether the model representation carries the
+  transferable signal that the text baseline found.
+- If pooled hidden features still fail out-of-family, the transferable signal
+  is not in this model's hidden states as probed. The honest options are then a
+  hybrid head (hidden + token features) or more families — not another layer.
+- The text baseline is a diagnostic, not a proposed component: it uses the plan
+  tokens directly.
 
 ## Reproduce
 
