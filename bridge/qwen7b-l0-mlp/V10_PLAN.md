@@ -216,3 +216,11 @@ but the install command chooses the index and constraints.
   is not reliable).
 - Live microphone capture / streaming conversation (still prerecorded STT).
 - A GUI.
+
+## Slice 1 status (done)
+
+- `agent/` package skeleton with `pyproject.toml`, console script, unit tests.
+- `jotnar-agent doctor` / `version`.
+- Backend detect + VRAM/model fit + TTS/STT/sandbox/audio report.
+- Verified on Balrog (CUDA, 3090 Ti) and mintsession2 (ROCm, 7900 XTX).
+- `pip install --no-deps ./agent` installs the console script.
