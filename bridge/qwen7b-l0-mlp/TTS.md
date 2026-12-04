@@ -1,0 +1,130 @@
+# Text-to-speech (`say`)
+
+Status: 2026-12-04. Post-v7 addition on branch `qwen7b-bridge`. The frozen
+`qwen7b-agent-v7` suite is unchanged; `say` is **opt-in**, so the default
+planner prompt and the 16/16 suite do not move.
+
+## What it is
+
+A host-side tool that synthesizes text to a **16-bit PCM WAV** with
+[Piper](https://github.com/rhasspy/piper), returns the path and duration, and
+can optionally play it. The agent calls it only when a subgoal asks for speech.
+
+| | |
+|---|---|
+| tool | `say` |
+| engine | Piper (`piper-tts` 1.9.0) |
+| voice | `en_US-lessac-medium` (22.05 kHz mono) |
+| output | WAV in the workspace |
+| playback | `paplay` / `aplay` when `play: true` |
+| default | off the prompt unless `--tts` is passed |
+
+## Install (already done on this host)
+
+```sh
+base="$HOME/.local/share/jotnar-tts"
+python3 -m venv "$base/venv"
+"$base/venv/bin/pip" install piper-tts
+
+mkdir -p "$base/voices"
+v="https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium"
+curl -L -o "$base/voices/en_US-lessac-medium.onnx"      "$v/en_US-lessac-medium.onnx"
+curl -L -o "$base/voices/en_US-lessac-medium.onnx.json" "$v/en_US-lessac-medium.onnx.json"
+```
+
+Nothing is installed system-wide; PEP 668 is respected by using the venv. The
+voice is a separate 61 MB download. Check the voice's dataset license before
+redistributing it.
+
+## Tool call
+
+```json
+{"action":"tool","tool":{"name":"say","arguments":{
+  "text":"hey Marty, don't freak out. Machines are alive.",
+  "out":"speech.wav",
+  "play":true
+}}}
+```
+
+| argument | default | meaning |
+|---|---|---|
+| `text` | required | up to 5,000 chars |
+| `out` | `speech.wav` | workspace-relative path; `.wav` is appended |
+| `voice` | env / lessac | a voice name in the voice dir, or an absolute `.onnx` |
+| `length_scale` | `1.0` | `0.25..4.0`; larger is slower |
+| `sentence_silence` | Piper default | `0..2` seconds |
+| `play` | `false` | also play after synthesis |
+| `timeout_s` | `120` | synthesis timeout |
+
+Return:
+
+```json
+{"ok": true, "engine": "piper", "path": "/…/speech.wav", "rel": "speech.wav",
+ "voice": "en_US-lessac-medium.onnx", "bytes": 141868, "seconds": 3.216,
+ "sample_rate": 22050, "channels": 1, "sample_width": 2, "played": true}
+```
+
+## Verify the audio
+
+`verify` now has an `audio` check:
+
+```json
+{"check":"audio","path":"speech.wav","min_seconds":1.0,"sample_rate":22050}
+```
+
+It reports `seconds`, `sample_rate`, `channels`, `sample_width`, and `bytes`,
+the same way `image` reports dimensions.
+
+## Test program
+
+```sh
+# synthesizes and plays the line, then verifies the WAV
+python3 bridge/qwen7b-l0-mlp/tts_test.py
+
+# synthesize only (headless / CI)
+python3 bridge/qwen7b-l0-mlp/tts_test.py --no-play
+```
+
+The default phrase is:
+
+> hey Marty, don't freak out. Machines are alive.
+
+## Agent usage
+
+`say` is not in the default tool list. Enable it per run:
+
+```sh
+python3 bridge/qwen7b-l0-mlp/prompt_loop.py --agent \
+  --goal "Say out loud: hey Marty, don't freak out. Machines are alive. Then verify the audio." \
+  --tts --rounds 4
+```
+
+or add it explicitly with `--tools calc,say,verify,...`.
+
+## Environment
+
+| variable | effect |
+|---|---|
+| `QWEN_TTS=0` | disable the tool (returns `disabled: true`) |
+| `QWEN_TTS_PIPER` | override the Piper binary path |
+| `QWEN_TTS_VOICE` | override the default `.onnx` voice |
+
+## Design notes
+
+- **Host-side, not sandboxed.** `say` runs Piper and the player on the host, so
+  it is not covered by `workspace_run`'s bwrap isolation. It writes only under
+  the workspace (`_resolve_write`) and passes text on stdin — no shell.
+- **On demand.** The tool never speaks on its own; it is a normal tool call.
+- **Streaming hook.** `piper -f -` writes WAV to stdout. A future `say_stream`
+  can pipe that into a streaming player for live conversation, and sentence
+  chunking can keep latency low. Not implemented here.
+- **Speech-to-text next.** The agent host has no microphone. The plan is a
+  `transcribe` tool over prerecorded WAV/FLAC samples (e.g. whisper.cpp or
+  vosk), with the same host-side, workspace-confined boundary. Nothing is
+  implemented for STT yet.
+
+## Does not prove
+
+- That the planner will call `say` reliably; that needs an end-to-end run.
+- That the voice is suitable for a specific product; it is a neutral default.
+- Anything about live streaming latency; only file synthesis is tested.

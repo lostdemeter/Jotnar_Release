@@ -18,6 +18,8 @@ import json
 import math
 import operator
 import os
+import shutil
+import subprocess
 import sys
 from datetime import datetime, timezone
 
@@ -832,6 +834,39 @@ def _verify(args):
                 "expected": exp, "tol": tol, "delta": delta,
                 "detail": (f"value {val} vs expected {exp} "
                            f"(tol {tol}, delta {delta})")}
+    if kind == "audio":
+        p = _resolve_existing(args.get("path"))
+        try:
+            import wave
+            with wave.open(p, "rb") as w:
+                frames, rate = w.getnframes(), w.getframerate()
+                channels, width = w.getnchannels(), w.getsampwidth()
+        except Exception as e:
+            return {"ok": False, "check": "audio", "path": p,
+                    "detail": f"cannot read wav: {e}",
+                    "hint": "create a valid PCM WAV"}
+        seconds = frames / rate if rate else 0.0
+        ok, details = True, []
+        if args.get("min_seconds") is not None:
+            if seconds < float(args["min_seconds"]):
+                ok = False
+                details.append(f"seconds: {seconds:.3f} < "
+                               f"{args['min_seconds']}")
+        if args.get("max_seconds") is not None:
+            if seconds > float(args["max_seconds"]):
+                ok = False
+                details.append(f"seconds: {seconds:.3f} > "
+                               f"{args['max_seconds']}")
+        for key, val in (("sample_rate", rate), ("channels", channels)):
+            if args.get(key) is not None and int(args[key]) != int(val):
+                ok = False
+                details.append(f"{key}: expected {args[key]} got {val}")
+        return {"ok": ok, "check": "audio", "path": p,
+                "seconds": round(seconds, 3), "frames": frames,
+                "sample_rate": rate, "channels": channels,
+                "sample_width": width, "bytes": os.path.getsize(p),
+                "detail": "; ".join(details) or "ok",
+                "hint": "" if ok else "audio metadata does not match"}
     if kind == "python":
         code = str(args.get("code", ""))
         if not code:
@@ -1185,6 +1220,113 @@ def _recall(args):
                           "text": r.get("text")} for r in recs]}
 
 
+def _tts_paths():
+    """Locate the Piper binary and default voice (env overrides first)."""
+    base = os.path.expanduser("~/.local/share/jotnar-tts")
+    piper = os.environ.get("QWEN_TTS_PIPER") or os.path.join(
+        base, "venv", "bin", "piper")
+    if not os.path.isfile(piper):
+        piper = shutil.which("piper") or ""
+    voice = os.environ.get("QWEN_TTS_VOICE") or os.path.join(
+        base, "voices", "en_US-lessac-medium.onnx")
+    return piper, voice
+
+
+def _say(args):
+    """Synthesize text to a WAV file with Piper; optionally play it.
+
+    On-demand only: the tool never speaks unless called. Set QWEN_TTS=0 to
+    disable it. Piper also supports `-f -` (WAV on stdout), which is the hook
+    for a future streaming path.
+    """
+    if os.environ.get("QWEN_TTS", "1").lower() in ("0", "false", "off", "no"):
+        return {"ok": False, "disabled": True,
+                "hint": "TTS is disabled (QWEN_TTS=0)."}
+    text = str(args.get("text", "")).strip()
+    if not text:
+        raise ValueError("text is required")
+    if len(text) > 5000:
+        raise ValueError("text is too long (max 5000 chars)")
+
+    piper, default_voice = _tts_paths()
+    if not piper or not os.path.isfile(piper):
+        return {"ok": False, "error": "no TTS engine",
+                "hint": "piper not found; set QWEN_TTS_PIPER or install "
+                        "piper-tts in ~/.local/share/jotnar-tts/venv"}
+
+    voice = str(args.get("voice") or default_voice)
+    if not voice.endswith(".onnx"):
+        voice += ".onnx"
+    if not os.path.isabs(voice):
+        cand = os.path.join(os.path.dirname(default_voice),
+                            os.path.basename(voice))
+        voice = cand if os.path.isfile(cand) else voice
+    if not os.path.isfile(voice):
+        return {"ok": False, "error": f"voice not found: {voice}"}
+
+    out = str(args.get("out") or "speech.wav")
+    if not out.lower().endswith(".wav"):
+        out += ".wav"
+    out = _resolve_write(out)
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+
+    cmd = [piper, "-m", voice, "-f", out]
+    if args.get("length_scale") is not None:
+        ls = float(args["length_scale"])
+        if not 0.25 <= ls <= 4.0:
+            raise ValueError("length_scale must be 0.25..4.0")
+        cmd += ["--length-scale", f"{ls}"]
+    if args.get("sentence_silence") is not None:
+        s = float(args["sentence_silence"])
+        if not 0.0 <= s <= 2.0:
+            raise ValueError("sentence_silence must be 0..2 seconds")
+        cmd += ["--sentence-silence", f"{s}"]
+
+    try:
+        r = subprocess.run(cmd, input=text + "\n", text=True,
+                           capture_output=True,
+                           timeout=float(args.get("timeout_s", 120)))
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "tts timed out"}
+    if r.returncode != 0:
+        return {"ok": False, "error": "piper failed",
+                "returncode": r.returncode,
+                "stderr": (r.stderr or "")[-500:]}
+
+    try:
+        import wave
+        with wave.open(out, "rb") as w:
+            frames, rate = w.getnframes(), w.getframerate()
+            channels, width = w.getnchannels(), w.getsampwidth()
+        seconds = frames / rate if rate else 0.0
+    except Exception as e:
+        return {"ok": False, "error": f"invalid wav: {e}", "path": out}
+
+    played, play_error = False, ""
+    if args.get("play"):
+        for player in (["paplay", out], ["aplay", "-q", out]):
+            if not shutil.which(player[0]):
+                continue
+            try:
+                pr = subprocess.run(player, capture_output=True, timeout=60)
+                if pr.returncode == 0:
+                    played = True
+                    break
+                play_error = (pr.stderr or b"").decode(
+                    "utf-8", "replace")[-300:]
+            except Exception as e:
+                play_error = str(e)
+
+    res = {"ok": True, "engine": "piper", "path": out,
+           "rel": os.path.relpath(out, _workspace_root()),
+           "voice": os.path.basename(voice), "bytes": os.path.getsize(out),
+           "seconds": round(seconds, 3), "sample_rate": rate,
+           "channels": channels, "sample_width": width, "played": played}
+    if play_error:
+        res["play_error"] = play_error
+    return res
+
+
 TOOLS = {
     "calc": {
         "description": "Evaluate a safe arithmetic expression "
@@ -1385,6 +1527,25 @@ TOOLS = {
         },
         "fn": _recall,
     },
+    "say": {
+        "description": "Synthesize speech from text into a WAV file (Piper). "
+                       "On demand only; set play=true to also play it. "
+                       "Returns the path, duration, and sample rate.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "text": {"type": "string"},
+                "out": {"type": "string"},
+                "voice": {"type": "string"},
+                "length_scale": {"type": "number"},
+                "sentence_silence": {"type": "number"},
+                "play": {"type": "boolean"},
+                "timeout_s": {"type": "number"},
+            },
+            "required": ["text"],
+        },
+        "fn": _say,
+    },
 }
 
 
@@ -1525,7 +1686,7 @@ Choose ONE action for the CURRENT SUBGOAL. Reply with EXACTLY ONE JSON object:
 Rules:
 - action=next: the executor performs the instruction.
 - action=tool: run one tool; arguments must match input_schema.
-- action=verify: run verification checks (file/image/json/text/value/python).
+- action=verify: run verification checks (file/image/audio/json/text/value/python).
 - action=done: the current subgoal is already satisfied; skip it.
 - Do not repeat an instruction that is already in the transcript.
 - If the CURRENT SUBGOAL asks to explain, describe, present, or write, use

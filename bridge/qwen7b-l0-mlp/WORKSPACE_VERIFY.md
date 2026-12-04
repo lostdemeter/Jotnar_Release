@@ -29,6 +29,7 @@ workspace and a first-class way to check its own work.
 |---|---|
 | `file` | `{"check":"file","path":"notes.txt","min_bytes":1}` |
 | `image` | `{"check":"image","path":"plot.png","width":840,"height":540}` |
+| `audio` | `{"check":"audio","path":"speech.wav","min_seconds":1.0,"sample_rate":22050}` |
 | `json` | `{"check":"json","path":"out.json","keys":["id"]}` |
 | `text` | `{"check":"text","path":"summary.txt","contains":"mean: 6"}` |
 | `value` | `{"check":"value","value":6,"expected":6,"tol":0}` |
@@ -94,6 +95,7 @@ a 840×540 PNG at the default figure size.
 |---|---|
 | `file` | `exists`, `bytes`, `min_bytes`, hint |
 | `image` | `expected` vs `actual` width/height/mode |
+| `audio` | `seconds`, `sample_rate`, `channels`, `sample_width`, `bytes` |
 | `json` | `keys`, `missing` |
 | `text` | `found`, `chars`, `sample` (first 200 chars) |
 | `value` | `delta` |

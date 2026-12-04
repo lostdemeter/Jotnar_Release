@@ -189,6 +189,17 @@ def image(op: str, input_path: str = "", name: str = "image") -> dict:
 
 
 @mcp.tool()
+def say(text: str, out: str = "speech.wav", voice: str = "",
+        length_scale: float = 1.0, play: bool = False) -> dict:
+    """Synthesize text to a WAV file with Piper; optionally play it."""
+    args = {"text": text, "out": out, "length_scale": length_scale,
+            "play": play}
+    if voice:
+        args["voice"] = voice
+    return call_tool("say", args)
+
+
+@mcp.tool()
 def remember(text: str, tags: list[str] | None = None) -> dict:
     """Append a durable note to cycle memory."""
     return call_tool("remember", {"text": text, "tags": tags or []})

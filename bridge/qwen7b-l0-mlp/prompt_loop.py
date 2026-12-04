@@ -124,6 +124,8 @@ def main():
                             "workspace_list,workspace_read,workspace_write,"
                             "workspace_run,csv_stats,template_list,"
                             "template_run")
+    ap.add_argument("--tts", action="store_true",
+                    help="add the say (text-to-speech) tool")
     ap.add_argument("--max-tool-calls", type=int, default=5)
     ap.add_argument("--agent-cycles", type=int, default=1,
                     help="agent: number of plan/execute/reflect cycles")
@@ -230,6 +232,8 @@ def main():
             rounds = max(1, a.rounds)
             cycles = max(1, a.agent_cycles)
             tool_names = [t.strip() for t in a.tools.split(",") if t.strip()]
+            if a.tts and "say" not in tool_names:
+                tool_names.append("say")
             specs = tool_specs(tool_names)
             mem_path = a.memory or (
                 "/tmp/opencode/jobs/agent_memory/run_"

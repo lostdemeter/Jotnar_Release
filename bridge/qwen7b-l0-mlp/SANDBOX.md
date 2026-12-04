@@ -39,6 +39,13 @@ when available; `QWEN_SANDBOX=off` is the unsandboxed debug path and reports
 - dynamic imports (`importlib`, `__import__`) are **not** caught by the AST
   gate. This is a policy preflight, not a security boundary.
 
+## Host-side tools
+
+`say` (text-to-speech) is **not** sandboxed: it runs Piper on the host, writes
+a WAV inside the workspace, and may play it through PulseAudio/ALSA. It does
+not use `workspace_run`, so the sandbox's network/device isolation does not
+apply to it. Disable it with `QWEN_TTS=0`. See `TTS.md`.
+
 ## Command shape
 
 ```bash

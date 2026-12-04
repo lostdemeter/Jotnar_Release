@@ -126,6 +126,7 @@ forever. If the reflection's `next` is empty, the chain stops early too.
 | `workspace_write` | `{"path": "notes.txt", "lines": [...]}` | bytes written |
 | `workspace_run` | `{"file": "script.py"}` | stdout/stderr + exit code |
 | `verify` | `{"check": "image", "path": "...", "width": 840, "height": 540}` | ok + detail |
+| `say` | `{"text": "...", "out": "speech.wav", "play": false}` | WAV path, duration, sample rate |
 | `csv_stats` | `{"path": "data.csv", "column": "y"}` | count/mean/min/max/stdev |
 | `template_list` | `{}` | safe template schemas |
 | `template_run` | `{"name": "csv_mean", "args": {...}}` | sandboxed stdout/stderr |
@@ -136,6 +137,8 @@ Templates: `csv_mean`, `csv_group_mean`, `csv_filter`, `csv_plot`,
 
 Default tools: `calc, now, remember, recall, plot, image, verify,
 workspace_list/read/write/run, csv_stats, template_list, template_run`.
+`say` is opt-in: pass `--tts` (or add `say` to `--tools`). It is on demand
+only; `QWEN_TTS=0` disables it. See `TTS.md`.
 
 `plot` and `image` maintain a **LAST ARTIFACT** pointer; the planner prompt
 includes it, and `image` falls back to it when `input_path` is omitted or
@@ -197,8 +200,8 @@ tool recall({"query": "The sky is blue"})
 
 ## Verification and workspace
 
-- `verify` checks file/images/JSON/text/values/Python, and the planner has a
-  first-class `action=verify` with a `checks` list.
+- `verify` checks file/image/audio/JSON/text/values/Python, and the planner has
+  a first-class `action=verify` with a `checks` list.
 - A failed check queues `Fix the failed verification: …` as the next subgoal.
 - `workspace_write` supports `lines` arrays; `workspace_run` supports `code`,
   `code_lines`, or `file`, with a 10 s default timeout and a minimal env.
