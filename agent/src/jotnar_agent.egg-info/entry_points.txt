@@ -1,2 +1,0 @@
-[console_scripts]
-jotnar-agent = jotnar_agent.cli:main
