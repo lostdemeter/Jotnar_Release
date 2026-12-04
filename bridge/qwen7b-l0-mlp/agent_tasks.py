@@ -69,6 +69,33 @@ TASKS = [
               "Then state the output in one sentence.",
          tools="workspace_write,workspace_run", rounds=3, png=0,
          files=["hello.py"], keywords=["4"]),
+    dict(name="csv_stats",
+         goal="Use workspace_write with path data.csv and lines "
+              "['x,y','0,0','1,1','2,4','3,9','4,16']. Then use csv_stats "
+              "with path data.csv, column y, out summary.txt. Then verify "
+              "summary.txt contains 'mean: 6'.",
+         tools="workspace_write,csv_stats,verify", rounds=4, png=0,
+         files=["data.csv", "summary.txt"], verify_kind="text",
+         keywords=["mean: 6", "ok"]),
+    dict(name="template_csv_mean",
+         goal="Use workspace_write with path data.csv and lines "
+              "['x,y','0,0','1,1','2,4','3,9','4,16']. Then use template_run "
+              "with name csv_mean and args "
+              '{"path":"data.csv","column":"y","out":"summary.txt"}. '
+              "Then verify summary.txt contains 'mean: 6'.",
+         tools="workspace_write,template_run,verify", rounds=4, png=0,
+         files=["data.csv", "summary.txt"], verify_kind="text",
+         keywords=["mean: 6", "ok"]),
+    dict(name="template_csv_plot",
+         goal="Use workspace_write with path data.csv and lines "
+              "['x,y','0,0','1,1','2,4','3,9','4,16']. Then use template_run "
+              "with name csv_plot and args "
+              '{"path":"data.csv","x":"x","y":"y","out":"plots/csv_plot.png",'
+              '"title":"y vs x"}. Then verify plots/csv_plot.png is 840 '
+              "pixels wide and 540 pixels high.",
+         tools="workspace_write,template_run,verify", rounds=4, png=1,
+         files=["data.csv", "plots/csv_plot.png"], verify_kind="image",
+         keywords=["840", "540", "ok"]),
 ]
 
 

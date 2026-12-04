@@ -27,12 +27,13 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from precision_probe import SNAP, install, pos_ids, restore  # noqa
 from sample_text import PROMPTS  # noqa
-from agent_protocol import (MemoryStore, actor_prompt, call_tool,  # noqa
-                            compact_prompt, cycle_prompt, format_summary,
-                            get_last_artifact, parse_compact_summary,
-                            parse_cycle_summary, parse_decision, parse_plan,
-                            plan_prompt, planner_prompt, set_last_artifact,
-                            set_memory, tool_specs)
+from agent_protocol import (MemoryStore, actor_prompt, auto_verify_check,
+                            call_tool, compact_prompt, cycle_prompt,
+                            format_summary, get_last_artifact,
+                            parse_compact_summary, parse_cycle_summary,
+                            parse_decision, parse_plan, plan_prompt,
+                            planner_prompt, set_last_artifact, set_memory,
+                            tool_specs)
 
 
 STOPS = ["\nassistant", "\nHuman:", "\nUser:", "\nSystem:", "\n###"]
@@ -121,7 +122,8 @@ def main():
     ap.add_argument("--tools",
                     default="calc,now,remember,recall,plot,image,verify,"
                             "workspace_list,workspace_read,workspace_write,"
-                            "workspace_run")
+                            "workspace_run,csv_stats,template_list,"
+                            "template_run")
     ap.add_argument("--max-tool-calls", type=int, default=5)
     ap.add_argument("--agent-cycles", type=int, default=1,
                     help="agent: number of plan/execute/reflect cycles")
@@ -305,6 +307,29 @@ def main():
                         cycle_reason = f"time cap ({a.max_seconds:.0f}s)"
                         break
                     current = todo[0]
+                    auto = auto_verify_check(current, get_last_artifact())
+                    if auto:
+                        try:
+                            res = call_tool("verify", auto)
+                        except Exception as e:
+                            res = {"ok": False, "error": str(e)}
+                        print(f"[auto-verify] "
+                              f"{json.dumps(auto, ensure_ascii=False)[:200]}"
+                              f" -> "
+                              f"{json.dumps(res, ensure_ascii=False)[:400]}")
+                        history = (history + f"\n[round {r}] auto-verify -> "
+                                   + json.dumps(res, ensure_ascii=False)
+                                   + "\n")[-a.history_chars:]
+                        if res.get("ok"):
+                            todo.pop(0)
+                            print("(auto-verified)")
+                            continue
+                        todo[0] = ("Fix the failed verification: "
+                                   + str(res.get("detail")
+                                         or res.get("error")
+                                         or res)[:400])
+                        print("(auto-verification failed; repair queued)")
+                        continue
                     planner_p = planner_prompt(goal, todo, current, history,
                                                specs, memory_brief,
                                                last_artifact=get_last_artifact())

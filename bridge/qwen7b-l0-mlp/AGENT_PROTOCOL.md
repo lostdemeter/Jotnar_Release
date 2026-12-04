@@ -126,9 +126,13 @@ forever. If the reflection's `next` is empty, the chain stops early too.
 | `workspace_write` | `{"path": "notes.txt", "lines": [...]}` | bytes written |
 | `workspace_run` | `{"file": "script.py"}` | stdout/stderr + exit code |
 | `verify` | `{"check": "image", "path": "...", "width": 840, "height": 540}` | ok + detail |
+| `csv_stats` | `{"path": "data.csv", "column": "y"}` | count/mean/min/max/stdev |
+| `template_list` | `{}` | safe template schemas |
+| `template_run` | `{"name": "csv_mean", "args": {...}}` | sandboxed stdout/stderr |
 | `echo` | `{"text": "..."}` | optional; not in the default set |
 
-Default tools: `calc, now, remember, recall, plot, image, verify, workspace_list/read/write/run`.
+Default tools: `calc, now, remember, recall, plot, image, verify,
+workspace_list/read/write/run, csv_stats, template_list, template_run`.
 
 `plot` and `image` maintain a **LAST ARTIFACT** pointer; the planner prompt
 includes it, and `image` falls back to it when `input_path` is omitted or
@@ -203,10 +207,10 @@ tool recall({"query": "The sky is blue"})
 
 ## Task suite
 
-`agent_tasks.py` runs eight end-to-end tasks with fresh memory/workspace/plot
-dirs: plot/explain, plot/edges, plot/grayscale, plot/verify, calc, memory, and
-two workspace tasks. **8/8 pass**, no protocol errors, 356–927 tokens and
-14–27 s per task. See `TASK_SUITE.md`.
+`agent_tasks.py` runs eleven end-to-end tasks with fresh memory/workspace/plot
+dirs: plot/explain, plot/edges, plot/grayscale, plot/verify, calc, memory, two
+workspace tasks, and three data tasks. **11/11 pass**, no protocol errors,
+356–746 tokens and 14–25 s per task. See `TASK_SUITE.md`.
 
 ```bash
 python3 bridge/qwen7b-l0-mlp/agent_tasks.py

@@ -610,11 +610,12 @@ def _workspace_run(args):
         script = _resolve_existing(file_path, [root])
         if not os.path.isfile(script):
             raise ValueError(f"script not found: {script}")
+        py = "/usr/bin/python3" if use_bwrap else sys.executable
         if use_bwrap:
             rel = os.path.relpath(script, root)
-            argv = [sys.executable, "-s", "/workspace/" + rel]
+            argv = [py, "-s", "/workspace/" + rel]
         else:
-            argv = [sys.executable, "-I", script]
+            argv = [py, "-I", script]
     else:
         code = args.get("code")
         if isinstance(args.get("code_lines"), list):
@@ -623,7 +624,8 @@ def _workspace_run(args):
             raise ValueError("missing code, code_lines, or file")
         if len(str(code)) > 20000:
             raise ValueError("code too long")
-        argv = [sys.executable, "-s" if use_bwrap else "-I", "-c", str(code)]
+        py = "/usr/bin/python3" if use_bwrap else sys.executable
+        argv = [py, "-s" if use_bwrap else "-I", "-c", str(code)]
 
     cwd = _resolve_existing(args.get("cwd", "."), [root])
     if not os.path.isdir(cwd):
@@ -737,6 +739,206 @@ def _verify(args):
                 "stdout": r.get("stdout", ""), "stderr": r.get("stderr", ""),
                 "detail": r.get("error", "")}
     raise ValueError(f"unknown check {kind!r}")
+
+
+def _csv_stats(args):
+    import csv
+    p = _resolve_existing(args.get("path"))
+    col = str(args.get("column", "")).strip()
+    if not col:
+        raise ValueError("missing column")
+    with open(p, newline="") as f:
+        rows = list(csv.DictReader(f))
+    if not rows:
+        raise ValueError("empty CSV")
+    if col not in rows[0]:
+        raise ValueError(f"column {col!r} not found")
+    vals = []
+    for r in rows:
+        v = r.get(col)
+        if v is None or str(v).strip() == "":
+            continue
+        try:
+            vals.append(float(v))
+        except ValueError:
+            pass
+    if not vals:
+        raise ValueError("no numeric values")
+    n = len(vals)
+    total = sum(vals)
+    mean = total / n
+    var = sum((x - mean) ** 2 for x in vals) / n
+    groups = None
+    group_by = str(args.get("group_by", "")).strip()
+    if group_by:
+        acc = {}
+        for r in rows:
+            v = r.get(col)
+            if v is None or str(v).strip() == "":
+                continue
+            try:
+                fv = float(v)
+            except ValueError:
+                continue
+            acc.setdefault(r.get(group_by, ""), []).append(fv)
+        groups = {g: {"count": len(vs), "mean": sum(vs) / len(vs)}
+                  for g, vs in acc.items()}
+    out = args.get("out")
+    outp = None
+    if out:
+        outp = _resolve_write(out)
+        if os.path.dirname(outp):
+            os.makedirs(os.path.dirname(outp), exist_ok=True)
+        with open(outp, "w") as f:
+            if groups:
+                for g, s in groups.items():
+                    f.write(f"{g}: mean: {s['mean']:.6g}\n")
+            else:
+                f.write(f"mean: {mean:.6g}\n")
+    return {"ok": True, "path": p, "column": col, "count": n,
+            "sum": total, "mean": mean, "min": min(vals), "max": max(vals),
+            "stdev": var ** 0.5, "groups": groups, "out": outp}
+
+
+TEMPLATES = {
+    "csv_mean": {
+        "description": "Mean of a numeric CSV column; optional summary file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"},
+                           "column": {"type": "string"},
+                           "out": {"type": "string"}},
+            "required": ["path", "column"],
+        },
+        "code": r'''import csv, json
+a = json.load(open('.template_args.json'))
+rows = list(csv.DictReader(open(a['path'])))
+vals = [float(r[a['column']]) for r in rows
+        if r.get(a['column']) not in (None, '')]
+mean = sum(vals) / len(vals)
+if a.get('out'):
+    open(a['out'], 'w').write(f"mean: {mean:.6g}\n")
+print(json.dumps({'count': len(vals), 'mean': mean}))
+''',
+    },
+    "csv_group_mean": {
+        "description": "Grouped mean of a numeric CSV column.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"},
+                           "group_by": {"type": "string"},
+                           "column": {"type": "string"},
+                           "out": {"type": "string"}},
+            "required": ["path", "group_by", "column"],
+        },
+        "code": r'''import csv, json
+a = json.load(open('.template_args.json'))
+rows = list(csv.DictReader(open(a['path'])))
+acc = {}
+for r in rows:
+    v = r.get(a['column'])
+    if v in (None, ''):
+        continue
+    acc.setdefault(r.get(a['group_by'], ''), []).append(float(v))
+res = {g: sum(vs) / len(vs) for g, vs in acc.items()}
+if a.get('out'):
+    open(a['out'], 'w').write('\n'.join(
+        f"{g}: mean: {m:.6g}" for g, m in res.items()) + '\n')
+print(json.dumps(res))
+''',
+    },
+    "csv_plot": {
+        "description": "Plot two numeric CSV columns to a PNG.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"},
+                           "x": {"type": "string"},
+                           "y": {"type": "string"},
+                           "kind": {"type": "string",
+                                    "enum": ["line", "bar", "scatter"]},
+                           "out": {"type": "string"},
+                           "title": {"type": "string"}},
+            "required": ["path", "x", "y"],
+        },
+        "code": r'''import csv, json
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+a = json.load(open('.template_args.json'))
+rows = list(csv.DictReader(open(a['path'])))
+xs = [float(r[a['x']]) for r in rows]
+ys = [float(r[a['y']]) for r in rows]
+fig, ax = plt.subplots(figsize=(7, 4.5))
+kind = a.get('kind', 'line')
+if kind == 'bar':
+    ax.bar(xs, ys)
+elif kind == 'scatter':
+    ax.scatter(xs, ys)
+else:
+    ax.plot(xs, ys)
+ax.set_title(a.get('title', 'CSV plot'))
+ax.set_xlabel(a['x']); ax.set_ylabel(a['y']); ax.grid(True, alpha=0.3)
+out = a.get('out') or 'plot.png'
+fig.tight_layout(); fig.savefig(out, dpi=120)
+print(json.dumps({'points': len(xs), 'out': out}))
+''',
+    },
+    "text_wordcount": {
+        "description": "Count lines, words, and characters in a text file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"},
+                           "out": {"type": "string"}},
+            "required": ["path"],
+        },
+        "code": r'''import json
+a = json.load(open('.template_args.json'))
+text = open(a['path'], errors='replace').read()
+res = {'lines': len(text.splitlines()),
+       'words': len(text.split()),
+       'chars': len(text)}
+if a.get('out'):
+    open(a['out'], 'w').write(
+        f"lines: {res['lines']}\nwords: {res['words']}\n")
+print(json.dumps(res))
+''',
+    },
+}
+
+
+def _template_list(args):
+    return {"templates": [
+        {"name": n, "description": t["description"],
+         "input_schema": t["input_schema"]}
+        for n, t in TEMPLATES.items()]}
+
+
+def _template_run(args):
+    name = str(args.get("name", ""))
+    if name not in TEMPLATES:
+        raise ValueError(f"unknown template {name!r}")
+    targs = args.get("args") or {}
+    if not isinstance(targs, dict):
+        raise ValueError("args must be an object")
+    root = _workspace_root()
+    tdir = os.path.join(root, ".templates")
+    os.makedirs(tdir, exist_ok=True)
+    script = os.path.join(tdir, f"{name}.py")
+    with open(script, "w") as f:
+        f.write(TEMPLATES[name]["code"])
+    safe = dict(targs)
+    if "path" in safe:
+        p = _resolve_existing(safe["path"], [root])
+        safe["path"] = os.path.relpath(p, root)
+    if safe.get("out"):
+        op = _resolve_write(safe["out"])
+        safe["out"] = os.path.relpath(op, root)
+    with open(os.path.join(root, ".template_args.json"), "w") as f:
+        json.dump(safe, f)
+    r = _workspace_run({"file": os.path.relpath(script, root), "cwd": ".",
+                        "timeout_s": args.get("timeout_s", 20)})
+    r["template"] = name
+    return r
 
 
 _MEMORY = None
@@ -915,6 +1117,36 @@ TOOLS = {
             "required": ["check"],
         },
         "fn": _verify,
+    },
+    "csv_stats": {
+        "description": "Compute count/sum/mean/min/max/stdev for a numeric "
+                       "CSV column; optional grouped means and summary file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"},
+                           "column": {"type": "string"},
+                           "group_by": {"type": "string"},
+                           "out": {"type": "string"}},
+            "required": ["path", "column"],
+        },
+        "fn": _csv_stats,
+    },
+    "template_list": {
+        "description": "List safe data/script templates and their schemas.",
+        "input_schema": {"type": "object", "properties": {}},
+        "fn": _template_list,
+    },
+    "template_run": {
+        "description": "Run a safe template (csv_mean, csv_group_mean, "
+                       "csv_plot, text_wordcount) with an args object.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"name": {"type": "string"},
+                           "args": {"type": "object"},
+                           "timeout_s": {"type": "number"}},
+            "required": ["name"],
+        },
+        "fn": _template_run,
     },
     "remember": {
         "description": "Append a durable note to cycle memory.",
@@ -1095,6 +1327,8 @@ TOOL TIPS:
 - If a tool result has ok=false, fix the error; do not repeat the same call.
 - Use verify check=text for content, check=image for dimensions, and
   check=file for existence.
+- For CSV data, prefer csv_stats or template_run (csv_mean, csv_group_mean,
+  csv_plot) over writing Python.
 
 VERIFY EXAMPLE:
 If CURRENT SUBGOAL is "verify summary.txt contains 'mean: 6'":
@@ -1114,11 +1348,19 @@ def parse_decision(text, tool_names):
     if not isinstance(obj, dict):
         return None, "decision is not an object"
     action = obj.get("action")
-    if action not in ("next", "tool", "verify", "done"):
-        return None, f"bad action {action!r}"
     reason = obj.get("reason", "")
     if not isinstance(reason, str):
         reason = str(reason)
+    if action in tool_names:
+        args = obj.get("arguments")
+        if args is None and isinstance(obj.get("tool"), dict):
+            args = obj["tool"].get("arguments", {})
+        if not isinstance(args, dict):
+            args = {}
+        return dict(action="tool", tool={"name": action, "arguments": args},
+                    reason=reason), None
+    if action not in ("next", "tool", "verify", "done"):
+        return None, f"bad action {action!r}"
     if action == "verify":
         checks = obj.get("checks")
         if (not isinstance(checks, list) or not checks
@@ -1128,6 +1370,8 @@ def parse_decision(text, tool_names):
     if action == "next":
         instruction = obj.get("instruction")
         if not isinstance(instruction, str) or not instruction.strip():
+            if reason.strip():
+                return dict(action="done", reason=reason), None
             return None, "action=next needs a non-empty instruction"
         return dict(action="next", instruction=instruction.strip(),
                     reason=reason), None
@@ -1144,6 +1388,39 @@ def parse_decision(text, tool_names):
         return dict(action="tool", tool={"name": name, "arguments": args},
                     reason=reason), None
     return dict(action="done", reason=reason), None
+
+
+def auto_verify_check(text, last_artifact=None):
+    """Parse a plain-language verify subgoal into a verify check."""
+    import re
+
+    s = str(text).strip().rstrip(".")
+
+    def path_of(p):
+        q = p.strip().strip("`'\"")
+        if q.lower() in ("the image", "the plot", "the plot image",
+                         "image", "plot"):
+            return last_artifact or q
+        return q
+
+    m = re.search(r"verify\s+(.+?)\s+contains\s+['\"](.+?)['\"]", s, re.I)
+    if m:
+        return {"check": "text", "path": path_of(m.group(1)),
+                "contains": m.group(2)}
+    m = re.search(
+        r"verify\s+(.+?)\s+is\s+(\d+)\s*pixels?\s*wide\s+and\s+"
+        r"(\d+)\s*pixels?\s*high", s, re.I)
+    if m:
+        return {"check": "image", "path": path_of(m.group(1)),
+                "width": int(m.group(2)), "height": int(m.group(3))}
+    m = re.search(r"verify\s+(.+?)\s+is\s+(\d+)\s*x\s*(\d+)", s, re.I)
+    if m:
+        return {"check": "image", "path": path_of(m.group(1)),
+                "width": int(m.group(2)), "height": int(m.group(3))}
+    m = re.search(r"verify\s+(.+?)\s+exists", s, re.I)
+    if m:
+        return {"check": "file", "path": path_of(m.group(1))}
+    return None
 
 
 def actor_prompt(goal, instruction, context=""):

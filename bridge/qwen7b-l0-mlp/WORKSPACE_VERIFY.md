@@ -48,22 +48,37 @@ If a check fails, the loop replaces the current subgoal with
 passes, the subgoal is popped. This is bounded by the normal round/token/time
 caps.
 
-## Suite — 8/8
+## Auto-verification
 
-| task | pass | checks |
-|---|---|---|
-| `plot_explain` | PASS | plot + explanation |
-| `plot_edges` | PASS | plot → edge image → explanation |
-| `plot_gray_info` | PASS | plot → grayscale → dimensions |
-| `plot_verify` | PASS | plot → **verify image 840×540** |
-| `calc_explain` | PASS | calc `= 3136` |
-| `remember_recall` | PASS | durable note + recall |
-| `workspace_notes` | PASS | write `alpha/beta/gamma` → read → **verify contains “beta”** |
-| `workspace_python` | PASS | write `print(2+2)` → run → state `4` |
+Explicit `verify …` subgoals are parsed deterministically and executed without
+asking the planner to choose an action:
 
-The suite now writes per-task workspaces and full outputs:
-`/tmp/opencode/jobs/task_suite/<task>/workspace/`,
-`.../out.txt`, `.../memory.jsonl`, and `results.json`.
+- `verify <path> contains '<text>'`
+- `verify <path> is W pixels wide and H pixels high`
+- `verify <path> is W x H`
+- `verify <path> exists`
+
+The loop runs the check, pops the subgoal on success, or queues
+`Fix the failed verification: …` on failure. This makes verification stable
+even when the 7B planner drifts.
+
+## Data tools
+
+| tool | what |
+|---|---|
+| `csv_stats` | count/sum/mean/min/max/stdev for a numeric CSV column; grouped means; summary file |
+| `template_list` | list safe templates and schemas |
+| `template_run` | run `csv_mean`, `csv_group_mean`, `csv_plot`, `text_wordcount` in bwrap |
+
+Templates are fixed scripts, not generated code. They read
+`.template_args.json` and write only inside the workspace. `csv_plot` produces
+a 840×540 PNG at the default figure size.
+
+## Suite — 11/11
+
+See `TASK_SUITE.md`. The three data tasks — `csv_stats`,
+`template_csv_mean`, `template_csv_plot` — pass alongside the plot, workspace,
+verify, calc, and memory tasks.
 
 ## The hard task we tried
 
@@ -76,6 +91,7 @@ repeated the same bad code. The files `data.csv` and `script.py` were created,
 but `summary.txt` was not.
 
 This is a **planner/code-generation limit**, not a workspace-tool failure. The
+data layer now covers the common cases without codegen; for free-form code, the
 mitigations are:
 - `lines` / `code_lines` / `file` for multi-line inputs (already added),
 - explicit goals with the exact script lines,

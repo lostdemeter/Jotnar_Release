@@ -1,4 +1,4 @@
-# Task suite — 8/8 end-to-end
+# Task suite — 11/11 end-to-end
 
 Status: 2026-12-04. Each task runs the frozen v2 lane with the JSON protocol,
 a fresh memory file, a fresh workspace, and a fresh plot directory. Checks are
@@ -6,57 +6,58 @@ on the process, artifacts, output keywords, memory, and verification.
 
 | task | pass | tokens | wall s | checks |
 |---|---|---:|---:|---|
-| `plot_explain` | PASS | 786 | 23.9 | plot + explanation |
-| `plot_edges` | PASS | 830 | 25.3 | plot → edge filter → explanation |
-| `plot_gray_info` | PASS | 927 | 27.4 | plot → grayscale → dimensions |
-| `plot_verify` | PASS | 680 | 21.7 | plot → **verify 840×540** |
-| `calc_explain` | PASS | 370 | 14.4 | calc `= 3136` |
-| `remember_recall` | PASS | 356 | 14.1 | note stored + recalled |
-| `workspace_notes` | PASS | 648 | 21.0 | write → read → **verify “beta”** |
-| `workspace_python` | PASS | 756 | 23.2 | write → run `print(2+2)` → `4` |
+| `plot_explain` | PASS | 784 | 24.0 | plot + explanation |
+| `plot_edges` | PASS | 790 | 24.6 | plot → edge filter → explanation |
+| `plot_gray_info` | PASS | 718 | 22.8 | plot → grayscale → dimensions |
+| `plot_verify` | PASS | 686 | 21.9 | plot → **verify 840×540** |
+| `calc_explain` | PASS | 370 | 14.5 | calc `= 3136` |
+| `remember_recall` | PASS | 356 | 14.2 | note stored + recalled |
+| `workspace_notes` | PASS | 538 | 18.4 | write → read → **verify “beta”** |
+| `workspace_python` | PASS | 572 | 19.3 | write → run `print(2+2)` → `4` |
+| `csv_stats` | PASS | 630 | 20.5 | CSV stats → **verify mean 6** |
+| `template_csv_mean` | PASS | 677 | 21.7 | `template_run csv_mean` → verify |
+| `template_csv_plot` | PASS | 746 | 24.1 | CSV → plot template → **verify 840×540** |
 
-**8/8 passed**, no protocol errors, no fallback.
+**11/11 passed**, no protocol errors, no fallback.
 
-## Tasks
+## Data layer
 
-1. **plot_explain** — plot `y = x**2`, explain the parabola.
-2. **plot_edges** — plot, edge filter, explain the edge image.
-3. **plot_gray_info** — plot `sin(x)`, grayscale, report 840×540.
-4. **plot_verify** — plot, then `verify` the image is 840×540.
-5. **calc_explain** — `(17*3+5)**2 = 3136`.
-6. **remember_recall** — store/recall “The sky is blue”.
-7. **workspace_notes** — write `alpha/beta/gamma`, read it, verify `beta`.
-8. **workspace_python** — write `print(2+2)`, run it, state `4`.
+- `csv_stats` — count/sum/mean/min/max/stdev for a numeric column, optional
+  grouped means and a summary file.
+- `template_list` / `template_run` — safe fixed scripts:
+  `csv_mean`, `csv_group_mean`, `csv_plot`, `text_wordcount`.
+- Templates run under bwrap, read args from `.template_args.json`, and write
+  only inside the workspace.
+- `csv_plot` produces a 7×4.5 in PNG; the suite verifies 840×540.
 
-## Workspace and verification
+## Verification
 
-- Workspace tools: `workspace_list`, `workspace_read`, `workspace_write`
-  (supports `lines`), `workspace_run` (`code`, `code_lines`, or `file`).
-- The suite runs with `QWEN_SANDBOX=bwrap`; `workspace_run` is bubblewrap
-  isolated (no network, read-only system, rw workspace). See `SANDBOX.md`.
-- `verify` checks: file, image, json, text, value, python, all.
-- `action=verify` is first-class; a failed check queues
-  `Fix the failed verification: …` as the next subgoal.
+- `verify` supports file/image/json/text/value/python/all.
+- `action=verify` is first-class.
+- **Auto-verify:** an explicit `verify …` subgoal is parsed deterministically
+  (`contains`, `is W×H`, `exists`) and executed without asking the planner to
+  choose an action. This is why the verification tasks are stable.
+- A failed check queues `Fix the failed verification: …` as the next subgoal.
 
-See `WORKSPACE_VERIFY.md` for the full design and caveats.
+## Workspace and sandbox
 
-## Chained artifacts
-
-`plot` and `image` maintain a **LAST ARTIFACT** pointer; the planner prompt
-includes it, and `image` falls back to it when `input_path` is omitted or
-`"last"`. That is what makes plot → edges → explain a real chain.
+- `workspace_write` supports `lines`; `workspace_run` supports `code`,
+  `code_lines`, or `file`.
+- `workspace_run` is bubblewrap-isolated: no network, read-only system, rw
+  workspace, CPU/memory/file limits. See `SANDBOX.md`.
+- The suite runs with `QWEN_SANDBOX=bwrap`.
 
 ## Known gap
 
-A harder task — CSV → mean → `summary.txt` → verify `mean: 6` — failed on the
-7B planner: malformed one-line CSV, invalid `with` after a semicolon, wrong
-verify check, repeated bad code. The workspace tools worked; the limitation is
-planner/code generation. Mitigations: `lines`/`code_lines`/`file`, explicit
-goals, verify examples, and dedicated data tools.
+A free-form CSV → code → summary task still fails on the 7B planner
+(malformed one-line CSV, invalid `with` after a semicolon, wrong verify check).
+The data layer (`csv_stats`, templates) removes that need for common cases.
 
 ## Run
 
 ```bash
+export TMPDIR=/tmp/opencode/tmp
+export TRITON_CACHE_DIR=/tmp/opencode/triton_cache
 python3 bridge/qwen7b-l0-mlp/agent_tasks.py
 ```
 
