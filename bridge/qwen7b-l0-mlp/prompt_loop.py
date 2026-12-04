@@ -28,7 +28,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from precision_probe import SNAP, install, pos_ids, restore  # noqa
 from sample_text import PROMPTS  # noqa
 from agent_protocol import (MemoryStore, actor_prompt, call_tool,  # noqa
-                            cycle_prompt, format_summary, parse_cycle_summary,
+                            compact_prompt, cycle_prompt, format_summary,
+                            parse_compact_summary, parse_cycle_summary,
                             parse_decision, parse_plan, plan_prompt,
                             planner_prompt, set_memory, tool_specs)
 
@@ -124,6 +125,12 @@ def main():
                     help="agent: JSONL memory path (default: per-run temp file)")
     ap.add_argument("--memory-chars", type=int, default=1500)
     ap.add_argument("--summary-tokens", type=int, default=192)
+    ap.add_argument("--compact-every", type=int, default=6)
+    ap.add_argument("--compact-batch", type=int, default=4)
+    ap.add_argument("--max-level", type=int, default=3)
+    ap.add_argument("--continue-if-empty", action="store_true",
+                    help="agent: if a summary has no next goal but cycles "
+                         "remain, continue from the original goal")
     ap.add_argument("--max-total-tokens", type=int, default=2000,
                     help="agent: hard cap on all generated tokens")
     ap.add_argument("--max-seconds", type=float, default=300.0,
@@ -238,6 +245,7 @@ def main():
                     print(f"[plan fallback] {e}; using the goal as one step")
 
                 # execute one action per subgoal; the loop owns the pop
+                cycle_tool_calls = 0
                 cycle_reason = f"round cap ({rounds})"
                 for r in range(1, rounds + 1):
                     if not todo:
@@ -274,8 +282,10 @@ def main():
                         continue
                     if dec["action"] == "tool":
                         tool_calls += 1
-                        if tool_calls > a.max_tool_calls:
-                            cycle_reason = f"tool cap ({a.max_tool_calls})"
+                        cycle_tool_calls += 1
+                        if cycle_tool_calls > a.max_tool_calls:
+                            cycle_reason = (f"tool cap "
+                                            f"({a.max_tool_calls}/cycle)")
                             break
                         name = dec["tool"]["name"]
                         args = dec["tool"]["arguments"]
@@ -337,17 +347,64 @@ def main():
                 store.append("cycle_summary", summ["summary"], summ)
                 print("\n" + format_summary(summ))
                 print(f"[memory] wrote cycle {cyc} summary")
+
+                # hierarchical compaction: fold old records into epoch summaries
+                while True:
+                    batch_size = min(a.compact_batch, a.compact_every)
+                    item = store.next_compaction(a.compact_every, batch_size,
+                                                 a.max_level)
+                    if item is None:
+                        break
+                    if (total_tokens >= a.max_total_tokens
+                            or time.time() - t_start >= a.max_seconds):
+                        print("[memory compact] skipped (cap)")
+                        break
+                    level, batch = item
+                    ctoks = generate_stream(model, W, bias, tok,
+                                            compact_prompt(batch),
+                                            a.summary_tokens, stream=False)
+                    total_tokens += len(ctoks)
+                    ctext = clean_text(tok, ctoks)
+                    fallback = False
+                    try:
+                        cs = parse_compact_summary(ctext)
+                    except Exception as e:
+                        fallback = True
+                        cs = dict(summary=" | ".join(
+                            str(r.get("text", "")) for r in batch)[:600],
+                            facts=[], open=[], next="")
+                        print(f"[memory compact] parse fallback: {e}")
+                    store.append("epoch_summary", cs["summary"],
+                                 data={"source_level": level,
+                                       "covers": [r["id"] for r in batch],
+                                       "facts": cs["facts"],
+                                       "open": cs["open"],
+                                       "next": cs["next"],
+                                       "count": len(batch),
+                                       "fallback": fallback},
+                                 level=level + 1)
+                    print(f"[memory compact] L{level} x{len(batch)} -> "
+                          f"L{level + 1}: {cs['summary'][:160]}")
                 if cycle_reason.startswith(("token cap", "time cap",
                                             "tool cap", "protocol error")):
                     reason = cycle_reason
                     break
                 if not summ["next"]:
+                    if a.continue_if_empty and cyc < cycles:
+                        goal = ("Continue the original goal: "
+                                f"{base_goal}. Take the next concrete step.")
+                        print("[continue] summary had no next; "
+                              "continuing from the original goal")
+                        continue
                     reason = "no next goal"
                     break
                 goal = summ["next"]
 
             print(f"\n[agent stopped: {reason}]")
-            print(f"memory: {store.path} ({len(store.load())} records)")
+            mem = store.load()
+            print(f"memory: {store.path} ({len(mem)} records, "
+                  f"{sum(1 for r in mem if r.get('kind') == 'epoch_summary')} "
+                  f"epoch summaries)")
             print(f"tool calls: {tool_calls}")
     except KeyboardInterrupt:
         print("\n[stopped]")

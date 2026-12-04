@@ -63,6 +63,31 @@ Default path is per run:
 `/tmp/opencode/jobs/agent_memory/run_<timestamp>.jsonl`. Pass `--memory` to
 continue the same store across runs.
 
+## Hierarchical memory
+
+Records carry a `level`:
+
+| level | content |
+|---|---|
+| 0 | notes and cycle summaries |
+| 1 | epoch summary of a batch of L0 records |
+| 2 | epoch summary of a batch of L1 summaries |
+| … | up to `--max-level` |
+
+An epoch summary stores `data.covers = [source_id, ...]`,
+`data.source_level`, `count`, `facts`, `open`, and `next`.
+
+Compaction runs automatically after each cycle:
+
+- If a level has at least `--compact-every` uncovered records, the oldest
+  `--compact-batch` are summarized by the model into one level+1 record.
+- The loop repeats, so L0 folds into L1, L1 into L2, and so on.
+- The brief prefers the highest-level summaries plus recent uncovered records;
+  covered raw records are hidden.
+
+The file stays append-only; compaction writes new summary records, it does not
+delete old ones. The **brief** stays bounded, not the file.
+
 ## Bounds
 
 | control | default | meaning |
@@ -74,6 +99,9 @@ continue the same store across runs.
 | `--max-tool-calls` | 5 | tool calls |
 | `--summary-tokens` | 192 | reflection budget |
 | `--memory-chars` | 1500 | brief size |
+| `--compact-every` | 6 | records at a level before compaction |
+| `--compact-batch` | 4 | records folded into one summary |
+| `--max-level` | 3 | highest source level to compact |
 
 Agent mode clamps both `--agent-cycles` and `--rounds` to ≥1, so it cannot run
 forever. If the reflection's `next` is empty, the chain stops early too.
@@ -119,6 +147,22 @@ memory: 3 records
 The planner in cycle 2 and cycle 3 sees only the compact summaries, not the
 earlier transcripts.
 
+**Hierarchical compaction (8 cycles, `--compact-every 3 --compact-batch 2`):**
+
+```
+cycle 3: [memory compact] L0 x2 -> L1: In the forest at dusk, a fox finds a lantern...
+cycle 5: [memory compact] L0 x2 -> L1: The fox navigates through the forest at night...
+cycle 7: [memory compact] L0 x2 -> L1: The fox investigates the area...
+         [memory compact] L1 x2 -> L2: A fox in the forest at dusk finds a lantern...
+cycle 8 brief:
+  - [L2:epoch_summary] A fox in the forest at dusk finds a lantern, using it to navigate...
+  - [L1:epoch_summary] The fox investigates the area around and cautiously approaches...
+  - [L0:cycle_summary] The fox cautiously approaches the lantern to examine its surroundings...
+```
+
+The old raw records covered by the L1/L2 summaries are hidden from the brief,
+so the context stays bounded even as the file grows.
+
 **Memory tools:**
 
 ```
@@ -142,7 +186,14 @@ work it chose to keep.
   one tool call. Split them in the plan, or add a narration step after tools.
 - Qwen2-7B still occasionally emits prose or duplicate JSON; the parser takes
   the first balanced object, and the bounds stop the loop.
-- Memory is append-only; there is no eviction or hierarchical summarization yet.
+- The memory file is append-only; hierarchical compaction bounds the **brief**,
+  not the file. A future step can archive or prune covered records.
+- Compaction is model-driven; a parse failure falls back to a deterministic
+  concatenation and is marked `fallback: true`. Coverage is a list of source
+  IDs, not a global range.
+- `--continue-if-empty` is a demo aid: if a summary has no `next` but cycles
+  remain, it continues from the original goal. Without it, an empty `next`
+  stops the chain.
 - The exact T2 bridge remains the guaranteed reference; this is a control and
   memory protocol, not a verification layer.
 
@@ -157,7 +208,8 @@ python3 prompt_loop.py \
 # three cycles with memory
 python3 prompt_loop.py \
   --goal "Write a three-part guide to rainbows; one part per cycle." \
-  --mode agent --agent-cycles 3 --rounds 3 \
+  --mode agent --agent-cycles 8 --rounds 1 \
+  --compact-every 3 --compact-batch 2 --max-level 3 \
   --memory /tmp/opencode/jobs/agent_memory/guide.jsonl
 
 # MCP manifest

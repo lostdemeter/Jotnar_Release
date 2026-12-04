@@ -60,7 +60,13 @@ def _echo(args):
 
 
 class MemoryStore:
-    """Append-only JSONL memory, with a compact text brief for the planner."""
+    """Append-only JSONL memory with hierarchical (epoch) summaries.
+
+    Records have an id and a level. A level-(L+1) epoch summary covers a
+    contiguous range of level-L record ids. The brief prefers the highest-level
+    summaries plus the most recent uncovered records, so the context stays
+    bounded as the number of cycles grows.
+    """
 
     def __init__(self, path, goal="", run_id=None):
         self.path = path
@@ -69,11 +75,20 @@ class MemoryStore:
             "%Y%m%dT%H%M%SZ")
         if os.path.dirname(path):
             os.makedirs(os.path.dirname(path), exist_ok=True)
+        self._next_id = None
 
-    def append(self, kind, text, data=None):
-        rec = {"ts": datetime.now(timezone.utc).isoformat(),
+    def _ensure_id(self):
+        if self._next_id is None:
+            self._next_id = len(self.load()) + 1
+
+    def append(self, kind, text, data=None, level=0):
+        self._ensure_id()
+        rec = {"id": self._next_id,
+               "ts": datetime.now(timezone.utc).isoformat(),
                "run": self.run_id, "goal": self.goal,
-               "kind": kind, "text": str(text), "data": data or {}}
+               "kind": kind, "level": int(level),
+               "text": str(text), "data": data or {}}
+        self._next_id += 1
         with open(self.path, "a") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         return rec
@@ -83,13 +98,18 @@ class MemoryStore:
             return []
         out = []
         with open(self.path) as f:
-            for line in f:
+            for idx, line in enumerate(f, start=1):
                 line = line.strip()
-                if line:
-                    try:
-                        out.append(json.loads(line))
-                    except Exception:
-                        pass
+                if not line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except Exception:
+                    continue
+                rec.setdefault("id", idx)
+                rec.setdefault("level", 0)
+                rec.setdefault("data", {})
+                out.append(rec)
         return out
 
     def recent(self, n=10):
@@ -105,13 +125,69 @@ class MemoryStore:
                 hits.append(r)
         return hits[-limit:]
 
-    def brief(self, max_chars=1500, n=10):
-        recs = self.recent(n)
-        if not recs:
+    @staticmethod
+    def _covered_ids(records):
+        covered = set()
+        for r in records:
+            if r.get("kind") == "epoch_summary":
+                cov = r.get("data", {}).get("covers")
+                if isinstance(cov, list):
+                    for x in cov:
+                        try:
+                            covered.add(int(x))
+                        except Exception:
+                            pass
+        return covered
+
+    def visible(self, records=None):
+        records = self.load() if records is None else records
+        covered = self._covered_ids(records)
+        return [r for r in records if r.get("id") not in covered]
+
+    def brief(self, max_chars=1500, n=12):
+        vis = self.visible()
+        if not vis:
             return ""
-        lines = [f"- [{r.get('kind', '?')}] {r.get('text', '')}"
-                 for r in recs]
-        return "\n".join(lines)[-max_chars:]
+        highs = sorted(
+            [r for r in vis if r.get("level", 0) >= 1],
+            key=lambda r: (r.get("level", 0), r.get("id", 0)),
+            reverse=True)[:2]
+        seen = {r["id"] for r in highs}
+        recent = [r for r in reversed(vis) if r["id"] not in seen][:n]
+
+        def fmt(r):
+            return (f"- [L{r.get('level', 0)}:{r.get('kind', '?')}] "
+                    f"{str(r.get('text', ''))[:400]}")
+
+        high_text = "\n".join(fmt(r) for r in highs)
+        budget = max(0, max_chars - len(high_text) - 1)
+        recent_text = "\n".join(fmt(r) for r in recent)
+        if len(recent_text) > budget:
+            recent_text = recent_text[-budget:] if budget else ""
+        return (high_text + "\n" + recent_text).strip()[:max_chars]
+
+    def next_compaction(self, compact_every=6, compact_batch=4, max_level=3):
+        """Return (level, contiguous batch) to compact, or None."""
+        records = self.load()
+        for level in range(0, max_level):
+            sources = [r for r in records if r.get("level", 0) == level]
+            if len(sources) < compact_every:
+                continue
+            covered = set()
+            for r in records:
+                if (r.get("kind") == "epoch_summary"
+                        and r.get("data", {}).get("source_level") == level):
+                    cov = r.get("data", {}).get("covers")
+                    if isinstance(cov, list):
+                        for x in cov:
+                            try:
+                                covered.add(int(x))
+                            except Exception:
+                                pass
+            uncovered = [r for r in sources if r.get("id") not in covered]
+            if len(uncovered) >= compact_every:
+                return level, uncovered[:compact_batch]
+        return None
 
 
 _MEMORY = None
@@ -273,8 +349,8 @@ Rules:
 - The last subgoal should present or explain the final answer.
 
 Example:
-GOAL: Compute (2+3)*4 with calc, then explain the result.
-{{"todo": ["Compute (2+3)*4 with the calc tool", "Explain the result in one sentence"]}}
+GOAL: Explain how a rainbow forms, then summarize it.
+{{"todo": ["Explain how a rainbow forms", "Summarize it in one sentence"]}}
 
 AVAILABLE TOOLS:
 {json.dumps(specs, ensure_ascii=False, indent=1)}
@@ -445,6 +521,47 @@ def format_summary(s):
     if s["next"]:
         lines.append(f"  next: {s['next']}")
     return "\n".join(lines)
+
+
+def compact_prompt(records):
+    lines = []
+    for r in records:
+        lines.append(f"[{r.get('id')}] ({r.get('kind')}) {r.get('text')}")
+    joined = "\n".join(lines)
+    return f"""You are compacting agent memory.
+Summarize the following records into one durable note. Preserve concrete
+decisions, facts, open questions, and any next goal. Do not invent results.
+
+RECORDS:
+{joined}
+
+Reply with exactly ONE JSON object and nothing else:
+{{
+  "summary": "compact paragraph",
+  "facts": ["durable facts"],
+  "open": ["unfinished questions"],
+  "next": "one next goal, or an empty string"
+}}
+
+Keep it under 120 words. No prose, no markdown fences.
+Respond now with the JSON object.
+"""
+
+
+def parse_compact_summary(text):
+    obj = _extract_json(text)
+
+    def as_list(x):
+        if isinstance(x, list):
+            return [str(v).strip() for v in x if str(v).strip()]
+        return [str(x).strip()] if x else []
+
+    return dict(
+        summary=str(obj.get("summary", "")).strip(),
+        facts=as_list(obj.get("facts", [])),
+        open=as_list(obj.get("open", [])),
+        next=str(obj.get("next", "")).strip(),
+    )
 
 
 if __name__ == "__main__":
