@@ -68,18 +68,21 @@ class MemoryStore:
     bounded as the number of cycles grows.
     """
 
-    def __init__(self, path, goal="", run_id=None):
+    def __init__(self, path, goal="", run_id=None, archive_path=None):
         self.path = path
         self.goal = goal
         self.run_id = run_id or datetime.now(timezone.utc).strftime(
             "%Y%m%dT%H%M%SZ")
+        self.archive_path = archive_path or (path + ".archive")
         if os.path.dirname(path):
             os.makedirs(os.path.dirname(path), exist_ok=True)
         self._next_id = None
 
     def _ensure_id(self):
         if self._next_id is None:
-            self._next_id = len(self.load()) + 1
+            ids = [r.get("id", 0) for r in self.load()]
+            ids += [r.get("id", 0) for r in self.load_archive()]
+            self._next_id = max(ids, default=0) + 1
 
     def append(self, kind, text, data=None, level=0):
         self._ensure_id()
@@ -93,11 +96,12 @@ class MemoryStore:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         return rec
 
-    def load(self):
-        if not os.path.exists(self.path):
+    @staticmethod
+    def _read(path):
+        if not os.path.exists(path):
             return []
         out = []
-        with open(self.path) as f:
+        with open(path) as f:
             for idx, line in enumerate(f, start=1):
                 line = line.strip()
                 if not line:
@@ -112,17 +116,27 @@ class MemoryStore:
                 out.append(rec)
         return out
 
+    def load(self):
+        return self._read(self.path)
+
+    def load_archive(self):
+        return self._read(self.archive_path)
+
     def recent(self, n=10):
         return self.load()[-n:]
 
-    def search(self, query, limit=5):
+    def search(self, query, limit=5, include_archive=True):
         q = query.lower()
+        recs = self.load()
+        if include_archive:
+            recs = recs + self.load_archive()
         hits = []
-        for r in self.load():
+        for r in recs:
             blob = (r.get("text", "") + " "
                     + json.dumps(r.get("data", {}), ensure_ascii=False)).lower()
             if q in blob:
                 hits.append(r)
+        hits.sort(key=lambda r: (r.get("ts", ""), r.get("id", 0)))
         return hits[-limit:]
 
     @staticmethod
@@ -165,6 +179,56 @@ class MemoryStore:
         if len(recent_text) > budget:
             recent_text = recent_text[-budget:] if budget else ""
         return (high_text + "\n" + recent_text).strip()[:max_chars]
+
+    def prune(self, archive=True):
+        """Drop records covered by an epoch summary.
+
+        With archive=True, append them to the archive file first. The active
+        file is rewritten atomically; ids stay stable and new ids continue
+        above both the active and archive maxima.
+        """
+        records = self.load()
+        covered = self._covered_ids(records)
+        keep = [r for r in records if r.get("id") not in covered]
+        drop = [r for r in records if r.get("id") in covered]
+        if not drop:
+            return 0, len(keep)
+        if archive:
+            if os.path.dirname(self.archive_path):
+                os.makedirs(os.path.dirname(self.archive_path), exist_ok=True)
+            now = datetime.now(timezone.utc).isoformat()
+            with open(self.archive_path, "a") as f:
+                for r in drop:
+                    r2 = dict(r)
+                    r2["pruned_at"] = now
+                    f.write(json.dumps(r2, ensure_ascii=False) + "\n")
+        tmp = self.path + ".tmp"
+        with open(tmp, "w") as f:
+            for r in keep:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        os.replace(tmp, self.path)
+        maxima = [max((r.get("id", 0) for r in keep), default=0),
+                  max((r.get("id", 0) for r in self.load_archive()), default=0)]
+        self._next_id = max([self._next_id or 0] + maxima) + 1
+        return len(drop), len(keep)
+
+    def stats(self):
+        records = self.load()
+        levels = {}
+        for r in records:
+            levels[str(r.get("level", 0))] = levels.get(
+                str(r.get("level", 0)), 0) + 1
+        return dict(
+            records=len(records),
+            levels=levels,
+            epoch_summaries=sum(1 for r in records
+                                if r.get("kind") == "epoch_summary"),
+            active_bytes=(os.path.getsize(self.path)
+                          if os.path.exists(self.path) else 0),
+            archive_records=len(self.load_archive()),
+            archive_bytes=(os.path.getsize(self.archive_path)
+                           if os.path.exists(self.archive_path) else 0),
+        )
 
     def next_compaction(self, compact_every=6, compact_batch=4, max_level=3):
         """Return (level, contiguous batch) to compact, or None."""

@@ -131,6 +131,16 @@ def main():
     ap.add_argument("--continue-if-empty", action="store_true",
                     help="agent: if a summary has no next goal but cycles "
                          "remain, continue from the original goal")
+    ap.add_argument("--prune", action="store_true",
+                    help="agent: archive covered records after compaction")
+    ap.add_argument("--prune-every", type=int, default=24,
+                    help="agent: active records before pruning")
+    ap.add_argument("--archive", default="",
+                    help="agent: archive path (default: <memory>.archive)")
+    ap.add_argument("--no-archive", action="store_true",
+                    help="agent: drop covered records instead of archiving")
+    ap.add_argument("--metrics", default="",
+                    help="agent: append per-cycle memory metrics here")
     ap.add_argument("--max-total-tokens", type=int, default=2000,
                     help="agent: hard cap on all generated tokens")
     ap.add_argument("--max-seconds", type=float, default=300.0,
@@ -210,7 +220,9 @@ def main():
             mem_path = a.memory or (
                 "/tmp/opencode/jobs/agent_memory/run_"
                 + time.strftime("%Y%m%dT%H%M%S") + ".jsonl")
-            store = MemoryStore(mem_path, goal=base_goal)
+            archive_path = a.archive or (mem_path + ".archive")
+            store = MemoryStore(mem_path, goal=base_goal,
+                                archive_path=archive_path)
             set_memory(store)
             print(f"[memory] {store.path} (run {store.run_id})")
             tool_calls = 0
@@ -231,9 +243,10 @@ def main():
                     print(f"[memory brief]\n{memory_brief[:800]}")
 
                 # plan this cycle
+                plan_p = plan_prompt(goal, specs, memory_brief, cyc, cycles)
+                plan_prompt_chars = len(plan_p)
                 ptoks = generate_stream(
-                    model, W, bias, tok,
-                    plan_prompt(goal, specs, memory_brief, cyc, cycles),
+                    model, W, bias, tok, plan_p,
                     a.planner_tokens, stream=False)
                 total_tokens += len(ptoks)
                 ptext = clean_text(tok, ptoks)
@@ -246,6 +259,7 @@ def main():
 
                 # execute one action per subgoal; the loop owns the pop
                 cycle_tool_calls = 0
+                planner_prompt_chars = 0
                 cycle_reason = f"round cap ({rounds})"
                 for r in range(1, rounds + 1):
                     if not todo:
@@ -258,10 +272,11 @@ def main():
                         cycle_reason = f"time cap ({a.max_seconds:.0f}s)"
                         break
                     current = todo[0]
+                    planner_p = planner_prompt(goal, todo, current, history,
+                                               specs, memory_brief)
+                    planner_prompt_chars = len(planner_p)
                     ptoks = generate_stream(
-                        model, W, bias, tok,
-                        planner_prompt(goal, todo, current, history, specs,
-                                       memory_brief),
+                        model, W, bias, tok, planner_p,
                         a.planner_tokens, stream=False)
                     total_tokens += len(ptoks)
                     ptext = clean_text(tok, ptoks)
@@ -385,6 +400,33 @@ def main():
                                  level=level + 1)
                     print(f"[memory compact] L{level} x{len(batch)} -> "
                           f"L{level + 1}: {cs['summary'][:160]}")
+                if a.prune and len(store.load()) >= a.prune_every:
+                    dropped, kept = store.prune(archive=not a.no_archive)
+                    if dropped:
+                        print(f"[memory prune] {dropped} covered records -> "
+                              f"archive, {kept} active")
+
+                if a.metrics:
+                    st = store.stats()
+                    row = dict(cycle=cyc, goal=goal,
+                               brief_chars=len(memory_brief),
+                               history_chars=len(history),
+                               plan_prompt_chars=plan_prompt_chars,
+                               planner_prompt_chars=planner_prompt_chars,
+                               total_tokens=total_tokens,
+                               elapsed_s=round(time.time() - t_start, 2),
+                               **st)
+                    if os.path.dirname(a.metrics):
+                        os.makedirs(os.path.dirname(a.metrics), exist_ok=True)
+                    with open(a.metrics, "a") as f:
+                        f.write(json.dumps(row) + "\n")
+                    print(f"[metrics] brief={row['brief_chars']}c "
+                          f"history={row['history_chars']}c "
+                          f"active={row['records']}recs/"
+                          f"{row['active_bytes']}B "
+                          f"archive={row['archive_records']}recs/"
+                          f"{row['archive_bytes']}B")
+
                 if cycle_reason.startswith(("token cap", "time cap",
                                             "tool cap", "protocol error")):
                     reason = cycle_reason
