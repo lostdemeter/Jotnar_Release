@@ -350,6 +350,7 @@ RUST_CONFIG="$HOME_DIR/rust.env"
 {
   echo "export JOTNAR_HOME='$HOME_DIR'"
   echo "export JOTNAR_RUST_BACKEND='$BACKEND'"
+  echo "export JOTNAR_BACKEND='$BACKEND'"
   echo "export JOTNAR_LD_DIRS='$LD_DIRS'"
   echo "export JOTNAR_GGUF='$GGUF_OUT'"
   [ -n "$WHISPER_OUT" ] && echo "export JOTNAR_WHISPER_MODEL='$WHISPER_OUT'"

@@ -82,3 +82,18 @@ tasks --only calc_explain: PASS
 | `agent/README.md` | `ece2e411633c9812446e3a9e76023db2c3062c61f4ff74dd63fffe0c9ab0bd45` |
 | `REQUIREMENTS_V11.md` | `7213199fbc29d051290f67a5590bce55db0e4fd2fe09b7c4d09669124599ce6b` |
 | `DEPENDENCY_AUDIT_V11.md` | `6f634a7675a898f2d56fe7938928a97d324bfee50fa8486c36ac65504f7acf8b` |
+
+## Post-freeze patch (v11.5.1)
+
+- Installers now pin `JOTNAR_BACKEND` in `rust.env`, so a CPU bundle reports
+  `backend=cpu` even on a host with a GPU.
+- Built and verified the CPU offline bundle (5.6 GB): install, doctor,
+  selftests, `parity` 16/16, and a CPU `calc_explain` task (~89 s).
+- This is the bundle intended for the fresh Linux Mint QEMU test (no GPU
+  passthrough).
+
+| file (v11.5.1) | sha256 |
+|---|---|
+| `agent/install_rust.sh` | `8550414cc2205dd05a364c13e2d415349d96c093605cb52f3ecb5d58a670bf85` |
+| `agent/install_offline.sh` | `5b5ec299ec90fa91dcd33a910e8a096a9e50707f588cf4b0bb1d248a8fc65a62` |
+| `DEPENDENCY_AUDIT_V11_5.md` | `ae845f6bf771802ef23ff786c9d1635bc09b791ff3d91257ab63a5cabc9abb3a` |

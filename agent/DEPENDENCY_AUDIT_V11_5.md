@@ -116,6 +116,7 @@ drm, rocprofiler, libc).
 | `jotnar` runner | 6.8 MB |
 | CUDA offline bundle | 6.4 GB |
 | ROCm offline bundle | 5.6 GB |
+| CPU offline bundle | 5.6 GB |
 
 ## 5. Host tooling
 
@@ -178,8 +179,9 @@ Checked on Balrog:
 
 Important constraint: a QEMU VM on Balrog has **no NVIDIA/AMD passthrough**,
 so the CUDA/ROCm bundles cannot run GPU inference there. The fresh-install
-test should use a **CPU bundle** (built with `llama,stt,tts`, no
-`cuda`/`rocm`), which is not built yet. That validates the installer, model,
+test uses the **CPU bundle** (built with `llama,stt,tts`, no `cuda`/`rocm`).
+It is built and verified locally: doctor `backend=cpu`, install/selftests
+pass, `parity` 16/16, and a CPU `calc_explain` task passes (~89 s). That validates the installer, model,
 tools, Jotnar runner, and CPU selftest/parity without a GPU.
 
 Proposed first pass:
