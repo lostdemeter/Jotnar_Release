@@ -50,7 +50,7 @@ Verified in this slice:
 - The echo loop: single goal, a `then` two-step goal (calc once, then actor),
   and forced compaction/prune/metrics (`L0 -> L1`, 2 metrics rows).
 - The Rust REPL runs a plain goal through the loop.
-- The frozen v9 task suite is re-run after each refactor (see the report).
+- The frozen v9 task suite: **16/16** after both v11 refactors.
 
 ## Design notes
 
