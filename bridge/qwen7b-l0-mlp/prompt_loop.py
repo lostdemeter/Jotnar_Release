@@ -147,6 +147,9 @@ def main():
                     help="agent: append per-cycle memory metrics here")
     ap.add_argument("--workspace", default="",
                     help="agent: workspace root (default: per-run temp dir)")
+    ap.add_argument("--sandbox", choices=("bwrap", "auto", "off"),
+                    default="bwrap",
+                    help="agent: workspace_run isolation (default: bwrap)")
     ap.add_argument("--archive-max-mb", type=float, default=8.0,
                     help="agent: rotate the archive above this size "
                          "(0 = off)")
@@ -240,11 +243,13 @@ def main():
             ws = os.path.abspath(ws)
             os.makedirs(ws, exist_ok=True)
             os.environ["QWEN_WORKSPACE"] = ws
+            os.environ["QWEN_SANDBOX"] = a.sandbox
             if not os.environ.get("QWEN_PLOT_DIR"):
                 os.environ["QWEN_PLOT_DIR"] = os.path.join(ws, "plots")
             os.makedirs(os.environ["QWEN_PLOT_DIR"], exist_ok=True)
             print(f"[memory] {store.path} (run {store.run_id})")
-            print(f"[workspace] {ws}  plots: {os.environ['QWEN_PLOT_DIR']}")
+            print(f"[workspace] {ws}  plots: {os.environ['QWEN_PLOT_DIR']}"
+                  f"  sandbox={a.sandbox}")
             tool_calls = 0
             reason = f"cycle cap ({cycles})"
 

@@ -196,8 +196,10 @@ tool recall({"query": "The sky is blue"})
 - `workspace_write` supports `lines` arrays; `workspace_run` supports `code`,
   `code_lines`, or `file`, with a 10 s default timeout and a minimal env.
 - Writes stay under `QWEN_WORKSPACE`; reads also allow `QWEN_PLOT_DIR`.
-- This is a convenience sandbox, not a security boundary. See
-  `WORKSPACE_VERIFY.md`.
+- `workspace_run` is **bubblewrap-sandboxed** by default (`--sandbox
+  bwrap|auto|off`): no network, read-only system, rw workspace, resource
+  limits. See `SANDBOX.md`. It is per-task isolation, not a multi-tenant
+  security boundary.
 
 ## Task suite
 

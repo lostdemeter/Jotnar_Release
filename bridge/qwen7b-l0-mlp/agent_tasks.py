@@ -83,6 +83,7 @@ def run_task(task):
     env = os.environ.copy()
     env["QWEN_WORKSPACE"] = workspace
     env["QWEN_PLOT_DIR"] = plot_dir
+    env["QWEN_SANDBOX"] = "bwrap"
     cmd = [sys.executable, SCRIPT, "--goal", task["goal"],
            "--mode", "agent", "--rounds", str(task["rounds"]),
            "--agent-cycles", "1", "--n", "64",

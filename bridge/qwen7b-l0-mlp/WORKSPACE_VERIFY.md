@@ -14,10 +14,12 @@ workspace and a first-class way to check its own work.
 
 - `QWEN_WORKSPACE` is the write root; reads also allow `QWEN_PLOT_DIR`.
 - Paths are resolved and must stay under the allowed roots.
-- `workspace_run` uses `python3 -I`, a minimal environment, `cwd` inside the
-  workspace, a 10 s default timeout (max 60 s), and 20k-char output caps.
-- **This is a convenience sandbox, not a security boundary.** There is no
-  network isolation or OS-level confinement yet.
+- `workspace_run` runs under **bubblewrap** by default: user/pid/net/ipc/uts/
+  cgroup namespaces, `--cap-drop ALL`, read-only system, read-write workspace,
+  **no network**, tmpfs `/tmp`, CPU/memory/file limits, 10 s default timeout,
+  20k output caps.
+- `QWEN_SANDBOX=bwrap|auto|off`; `bwrap` fails closed. See `SANDBOX.md`.
+- It is per-task isolation, not a multi-tenant security boundary.
 
 ## Verification
 
@@ -83,8 +85,9 @@ mitigations are:
 
 ## Caveats
 
-- `python3 -I` plus a timeout is not a security sandbox; do not expose this to
-  untrusted input.
+- bubblewrap is per-task isolation, not a multi-tenant security boundary;
+  `~/.local` is read-only bound for packages, and no GPU devices are bound.
+  Keep untrusted input out.
 - Verify checks are structural (bytes, dimensions, text, JSON keys, exit code);
   they do not prove semantic correctness.
 - The suite is a smoke gate; the hard codegen task remains a known gap.

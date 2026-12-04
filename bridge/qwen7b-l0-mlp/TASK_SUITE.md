@@ -32,8 +32,8 @@ on the process, artifacts, output keywords, memory, and verification.
 
 - Workspace tools: `workspace_list`, `workspace_read`, `workspace_write`
   (supports `lines`), `workspace_run` (`code`, `code_lines`, or `file`).
-- `workspace_run` is Python `-I` with a 10 s timeout and a minimal environment;
-  it is a convenience sandbox, not a security boundary.
+- The suite runs with `QWEN_SANDBOX=bwrap`; `workspace_run` is bubblewrap
+  isolated (no network, read-only system, rw workspace). See `SANDBOX.md`.
 - `verify` checks: file, image, json, text, value, python, all.
 - `action=verify` is first-class; a failed check queues
   `Fix the failed verification: …` as the next subgoal.

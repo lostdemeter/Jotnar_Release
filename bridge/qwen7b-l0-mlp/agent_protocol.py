@@ -540,18 +540,81 @@ def _workspace_write(args):
             "append": bool(args.get("append"))}
 
 
+def _bwrap_cmd(root, inside_cwd, argv):
+    import shutil
+    import sys
+
+    bwrap = shutil.which("bwrap") or "bwrap"
+    cmd = [bwrap, "--die-with-parent", "--new-session", "--unshare-all",
+           "--clearenv", "--cap-drop", "ALL"]
+    for p in ("/usr", "/lib", "/lib64", "/bin", "/sbin"):
+        if os.path.exists(p):
+            cmd += ["--ro-bind", p, p]
+    home_local = os.path.expanduser("~/.local")
+    if os.path.exists(home_local):
+        cmd += ["--ro-bind", home_local, home_local]
+    for p in ("/etc/ld.so.cache", "/etc/fonts"):
+        if os.path.exists(p):
+            cmd += ["--ro-bind", p, p]
+    cmd += ["--tmpfs", "/tmp", "--proc", "/proc", "--dev", "/dev"]
+    cmd += ["--bind", root, "/workspace", "--chdir", inside_cwd]
+    cmd += ["--setenv", "HOME", "/workspace",
+            "--setenv", "PATH", "/usr/bin:/bin",
+            "--setenv", "PYTHONIOENCODING", "utf-8",
+            "--setenv", "LANG", "C.UTF-8",
+            "--setenv", "MPLCONFIGDIR", "/workspace/.mplconfig",
+            "--setenv", "XDG_CACHE_HOME", "/workspace/.cache"]
+    pypath = os.path.join(
+        home_local, "lib",
+        f"python{sys.version_info.major}.{sys.version_info.minor}",
+        "site-packages")
+    if os.path.exists(pypath):
+        cmd += ["--setenv", "PYTHONPATH", pypath]
+    cmd += ["--"] + argv
+    return cmd
+
+
+def _rlimits(timeout):
+    import resource
+
+    def apply():
+        resource.setrlimit(resource.RLIMIT_CPU,
+                           (int(timeout) + 1, int(timeout) + 2))
+        resource.setrlimit(resource.RLIMIT_AS,
+                           (2 * 1024 ** 3, 2 * 1024 ** 3))
+        resource.setrlimit(resource.RLIMIT_FSIZE,
+                           (64 * 1024 ** 2, 64 * 1024 ** 2))
+        resource.setrlimit(resource.RLIMIT_NOFILE, (256, 256))
+
+    return apply
+
+
 def _workspace_run(args):
+    import shutil
     import subprocess
     import sys
     import time as _time
 
     root = _workspace_root()
+    mode = os.environ.get("QWEN_SANDBOX", "bwrap").lower()
+    if mode not in ("bwrap", "auto", "off"):
+        raise ValueError("QWEN_SANDBOX must be bwrap, auto, or off")
+    use_bwrap = (mode == "bwrap"
+                 or (mode == "auto" and shutil.which("bwrap") is not None))
+    if mode == "bwrap" and shutil.which("bwrap") is None:
+        return {"ok": False, "sandbox": "none",
+                "error": "bwrap not found; set QWEN_SANDBOX=off"}
+
     file_path = args.get("file")
     if file_path:
         script = _resolve_existing(file_path, [root])
         if not os.path.isfile(script):
             raise ValueError(f"script not found: {script}")
-        argv = [sys.executable, "-I", script]
+        if use_bwrap:
+            rel = os.path.relpath(script, root)
+            argv = [sys.executable, "-s", "/workspace/" + rel]
+        else:
+            argv = [sys.executable, "-I", script]
     else:
         code = args.get("code")
         if isinstance(args.get("code_lines"), list):
@@ -560,27 +623,40 @@ def _workspace_run(args):
             raise ValueError("missing code, code_lines, or file")
         if len(str(code)) > 20000:
             raise ValueError("code too long")
-        argv = [sys.executable, "-I", "-c", str(code)]
+        argv = [sys.executable, "-s" if use_bwrap else "-I", "-c", str(code)]
+
     cwd = _resolve_existing(args.get("cwd", "."), [root])
     if not os.path.isdir(cwd):
         raise ValueError("cwd is not a directory")
+    cwd_rel = os.path.relpath(cwd, root)
+    inside_cwd = ("/workspace" if cwd_rel in (".", "")
+                  else "/workspace/" + cwd_rel)
     timeout = float(args.get("timeout_s", 10))
     if not 0 < timeout <= 60:
         raise ValueError("timeout_s must be 0..60")
-    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-           "HOME": root, "TMPDIR": root,
-           "PYTHONIOENCODING": "utf-8", "LANG": "C.UTF-8"}
     t0 = _time.time()
     try:
-        p = subprocess.run(argv,
-                           cwd=cwd, env=env, capture_output=True, text=True,
-                           timeout=timeout)
+        if use_bwrap:
+            cmd = _bwrap_cmd(root, inside_cwd, argv)
+            run_env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+            p = subprocess.run(cmd, env=run_env, capture_output=True,
+                               text=True, timeout=timeout,
+                               preexec_fn=_rlimits(timeout))
+            sandbox = "bwrap"
+        else:
+            env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                   "HOME": root, "TMPDIR": root,
+                   "PYTHONIOENCODING": "utf-8", "LANG": "C.UTF-8"}
+            p = subprocess.run(argv, cwd=cwd, env=env, capture_output=True,
+                               text=True, timeout=timeout,
+                               preexec_fn=_rlimits(timeout))
+            sandbox = "off"
         return {"ok": p.returncode == 0, "returncode": p.returncode,
                 "stdout": p.stdout[-20000:], "stderr": p.stderr[-20000:],
-                "seconds": round(_time.time() - t0, 2)}
+                "seconds": round(_time.time() - t0, 2), "sandbox": sandbox}
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": f"timeout after {timeout}s",
-                "seconds": round(_time.time() - t0, 2)}
+                "seconds": round(_time.time() - t0, 2), "sandbox": sandbox}
 
 
 def _verify(args):
