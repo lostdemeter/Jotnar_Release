@@ -84,6 +84,45 @@ So the gate learns *family-specific* failure cues (pandas vs stdlib, indentation
 JSON shape). It generalizes to new instances of a known family, but not to a
 new family.
 
+## Structural features: the OOD fix is the preflight
+
+Added 12 execution-free plan features (JSON parsed, AST-valid, stdlib-only,
+non-stdlib import count, import count, line count, control-flow count, writes a
+file, f-string, paren balance, code length, mean line length) and retrained the
+same Jotnar head. Three ablations, same seeds, same trainer:
+
+| head | in-dist AUC | within-task | argmax | LOFO AUC |
+|---|---:|---:|---:|---:|
+| hidden | 0.945 | 0.905 | 11/24 | 0.436 |
+| struct | **1.000** | **1.000** | **15/24** | **1.000** |
+| both | 1.000 | 1.000 | 15/24 | 0.880 |
+
+The structural head is perfect, in and out of family. But look at what it is:
+
+```
+parsed & ast_ok & stdlib_only
+```
+
+matches runs/task on **188/192** train plans and **94/96** eval plans. Those
+are exactly the agent's existing preflight conditions: JSON parse, the AST
+syntax gate, and the stdlib import allowlist. So the head has learned the
+preflight, and on this suite preflight == success.
+
+Implications:
+
+- OOD is not solved by a better model here; it is solved by family-agnostic
+  static checks the agent already has.
+- The hidden state adds nothing beyond preflight, and the 76-d concat is
+  *worse* OOD (0.880) than struct alone.
+- The suite has almost no **preflight-passing-but-wrong** plans: only 2/96
+  eval plans pass preflight and fail at runtime (both `text_upper`). So there
+  is no semantic-correctness signal for a model-level gate to learn.
+
+The honest conclusion: this suite is preflight-dominated. A gate that predicts
+"will this run" is not a free-form gate; it is the preflight with a learned
+calibration. To test a real model-level gate, the suite needs plans that
+execute but produce the wrong answer.
+
 ## What this means
 
 - It is a real model-level, geometric result: a listing head trained on frozen
@@ -122,8 +161,11 @@ python3 bridge/qwen7b-l0-mlp/geo_gate_lofo.py
 
 ## Next
 
-- Add execution-free structural features (imports, AST shape, output filenames)
-  and see whether out-of-family AUC moves; that is the honest test of
-  generalization.
-- Or wire the gate into the loop as a resample trigger for known families and
-  measure end-to-end task success, including the cost of extra samples.
+- Build a **harder free-form suite** whose failures pass preflight: off-by-one,
+  wrong aggregation, wrong output filename, silent no-op, wrong filter
+  threshold. Then re-run hidden / struct / both. That is the real test of a
+  model-level gate, because the static preflight can no longer separate the
+  labels.
+- Wiring the gate into the loop now adds little on this suite: the existing
+  preflight already rejects the malformed/pandas plans, which is what the
+  structural head learned. It would matter only on the harder suite.

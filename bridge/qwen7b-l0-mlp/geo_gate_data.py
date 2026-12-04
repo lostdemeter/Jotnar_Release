@@ -179,7 +179,7 @@ def main():
                     family=task["name"].rsplit("_", 2)[0],
                     sample=s, tokens=nt, mean_logprob=round(mean_lp, 6),
                     **{k: v for k, v in lab.items() if k != "lines"},
-                    text=text[:600]))
+                    lines=lab["lines"], text=text))
                 print(f"[{len(rows):4d}] {task['name']:18s} s{s} "
                       f"parse={lab['parse_ok']} runs={lab['runs_ok']} "
                       f"task={lab['task_ok']} tok={nt}", flush=True)
