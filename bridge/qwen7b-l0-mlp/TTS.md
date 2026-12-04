@@ -80,17 +80,18 @@ the same way `image` reports dimensions.
 
 ## Test program
 
-```sh
-# synthesizes and plays the line, then verifies the WAV
-python3 bridge/qwen7b-l0-mlp/tts_test.py
+Silent by default — it will not surprise anyone:
 
-# synthesize only (headless / CI)
-python3 bridge/qwen7b-l0-mlp/tts_test.py --no-play
+```sh
+python3 bridge/qwen7b-l0-mlp/tts_test.py          # synthesize + verify, silent
+python3 bridge/qwen7b-l0-mlp/tts_test.py --play   # also play it
 ```
 
 The default phrase is:
 
 > hey Marty, don't freak out. Machines are alive.
+
+Speech-to-text is the mirror tool; see `STT.md`.
 
 ## Agent usage
 

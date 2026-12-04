@@ -41,7 +41,8 @@ python3 -m venv "\$HOME/jotnar-venv"
   --index-url https://download.pytorch.org/whl/rocm6.2
 "\$HOME/jotnar-venv/bin/pip" install --quiet "numpy==$NUMPY" \
   "transformers==$TF" "accelerate==$ACC" safetensors sentencepiece \
-  huggingface_hub piper-tts
+  huggingface_hub piper-tts faster-whisper
+"\$HOME/jotnar-venv/bin/pip" install --quiet --force-reinstall "numpy==$NUMPY"
 REMOTE
 fi
 
@@ -89,10 +90,11 @@ print("torch", torch.__version__, "cuda", torch.cuda.is_available(),
 assert torch.cuda.is_available(), "ROCm torch is not seeing the GPU"
 PY
 if [ "\$PLAY" = "1" ]; then
-  "\$HOME/jotnar-venv/bin/python" tts_test.py
+  "\$HOME/jotnar-venv/bin/python" tts_test.py --play
 else
   "\$HOME/jotnar-venv/bin/python" tts_test.py --no-play
 fi
+"\$HOME/jotnar-venv/bin/python" stt_test.py --limit 1
 "\$HOME/jotnar-venv/bin/python" - <<'PY'
 from agent_protocol import call_tool
 d = call_tool("audio_devices", {})

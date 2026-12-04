@@ -38,6 +38,7 @@ It repairs a CUDA torch if a later `pip install` swapped it in.
   accelerate   1.10.1   (pin < 1.16; 1.16 requires torch >= 2.6)
   numpy        1.26.4
   piper-tts    1.9.0
+  faster-whisper 1.2.1  (STT, CPU int8)
 ```
 
 `python3-venv` was installed with passwordless sudo. The torch wheel is from
@@ -68,6 +69,11 @@ Copied from `balrog` with symlinks dereferenced (`rsync -aL`):
 ```
 
 That is the path `precision_probe.SNAP` expects, so no code change is needed.
+
+STT uses faster-whisper and caches its model under
+`~/.cache/huggingface/hub/models--Systran--faster-whisper-small` (default) and
+`-base`. The first transcription downloads it; the deploy smoke warms it.
+
 Load test:
 
 ```text
@@ -112,6 +118,7 @@ ssh mintsession2
 cd ~/jotnar/bridge/qwen7b-l0-mlp
 mkdir -p /tmp/opencode/tmp
 TMPDIR=/tmp/opencode/tmp ~/jotnar-venv/bin/python tts_test.py
+TMPDIR=/tmp/opencode/tmp ~/jotnar-venv/bin/python stt_test.py
 
 TMPDIR=/tmp/opencode/tmp ~/jotnar-venv/bin/python prompt_loop.py \
   --mode agent --tts --tools say --rounds 2 --agent-cycles 1 \
@@ -138,3 +145,7 @@ tool say({"text":"hey Marty, don't freak out. Machines are alive.","play":true})
   benchmark.
 - `audio_devices` lists sources too; the current machine has the analog input
   and the sink monitor, no dedicated microphone.
+- STT is CPU int8 (faster-whisper); the `small` model is the default. The
+  helper shims PyAV 19 for faster-whisper 1.2.1.
+- TTS/STT tests are silent by default; add `--play` to `tts_test.py` only when
+  you want audio.

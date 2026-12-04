@@ -200,6 +200,18 @@ def say(text: str, out: str = "speech.wav", voice: str = "",
 
 
 @mcp.tool()
+def transcribe(path: str, model: str = "small", language: str = "",
+               host: str = "") -> dict:
+    """Transcribe an audio file with faster-whisper."""
+    args = {"path": path, "model": model}
+    if language:
+        args["language"] = language
+    if host:
+        args["host"] = host
+    return call_tool("transcribe", args)
+
+
+@mcp.tool()
 def remember(text: str, tags: list[str] | None = None) -> dict:
     """Append a durable note to cycle memory."""
     return call_tool("remember", {"text": text, "tags": tags or []})

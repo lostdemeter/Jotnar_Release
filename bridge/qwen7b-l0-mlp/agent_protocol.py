@@ -1336,6 +1336,71 @@ def _audio_devices(args):
             "cards": rows(["pactl", "list", "short", "cards"])}
 
 
+def _transcribe(args):
+    """Transcribe a workspace audio file with faster-whisper.
+
+    Runs locally with `QWEN_STT_PYTHON` (default: this interpreter) or over
+    SSH with `host` (default: `QWEN_STT_HOST`). Audio is streamed on stdin.
+    """
+    path = _resolve_existing(args.get("path"))
+    host = str(args.get("host") or os.environ.get("QWEN_STT_HOST") or "")
+    if host and not _safe_token(host):
+        raise ValueError("invalid host")
+    model = str(args.get("model") or os.environ.get("QWEN_STT_MODEL") or "small")
+    if not _safe_token(model, "/-."):
+        raise ValueError("invalid model")
+    language = str(args.get("language") or "")
+    if language and not _safe_token(language):
+        raise ValueError("invalid language")
+    timeout = float(args.get("timeout_s", 600))
+
+    helper_local = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "stt_transcribe.py")
+    if host:
+        python = os.environ.get(
+            "QWEN_STT_PYTHON_REMOTE", "~/jotnar-venv/bin/python")
+        helper = os.environ.get(
+            "QWEN_STT_HELPER_REMOTE",
+            "~/jotnar/bridge/qwen7b-l0-mlp/stt_transcribe.py")
+        cmd = f"{python} {helper} --stdin --model {model}"
+        if language:
+            cmd += f" --language {language}"
+        try:
+            with open(path, "rb") as f:
+                r = subprocess.run(["ssh", "-o", "BatchMode=yes", host, cmd],
+                                   stdin=f, capture_output=True, text=True,
+                                   timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return {"ok": False, "error": "transcription timed out",
+                    "path": path, "host": host}
+    else:
+        python = os.environ.get("QWEN_STT_PYTHON") or sys.executable
+        cmd = [python, helper_local, "--path", path, "--model", model]
+        if language:
+            cmd += ["--language", language]
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True,
+                               timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return {"ok": False, "error": "transcription timed out",
+                    "path": path, "host": "local"}
+
+    lines = (r.stdout or "").strip().splitlines()
+    try:
+        data = json.loads(lines[-1]) if lines else {"ok": False,
+                                                    "error": "no output"}
+    except Exception:
+        data = {"ok": False, "error": "bad helper output",
+                "stdout": (r.stdout or "")[-300:],
+                "stderr": (r.stderr or "")[-300:]}
+    data.setdefault("path", path)
+    data.setdefault("host", host or "local")
+    if not data.get("ok"):
+        data.setdefault("hint", "install faster-whisper in QWEN_STT_PYTHON, "
+                                "or pass host=mintsession2")
+    return data
+
+
 def _say(args):
     """Synthesize text to a WAV file with Piper; optionally play it.
 
@@ -1653,6 +1718,22 @@ TOOLS = {
             "properties": {"host": {"type": "string"}},
         },
         "fn": _audio_devices,
+    },
+    "transcribe": {
+        "description": "Transcribe a WAV/FLAC/MP3 with faster-whisper, "
+                       "locally or on an SSH host. Returns text and segments.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string"},
+                "model": {"type": "string"},
+                "language": {"type": "string"},
+                "host": {"type": "string"},
+                "timeout_s": {"type": "number"},
+            },
+            "required": ["path"],
+        },
+        "fn": _transcribe,
     },
 }
 

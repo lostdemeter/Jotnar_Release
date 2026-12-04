@@ -21,7 +21,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--text", default=PHRASE)
     ap.add_argument("--out", default="speech.wav")
-    ap.add_argument("--play", dest="play", action="store_true", default=True)
+    ap.add_argument("--play", dest="play", action="store_true", default=False,
+                    help="also play the audio (default: silent)")
     ap.add_argument("--no-play", dest="play", action="store_false")
     ap.add_argument("--workspace", default="")
     a = ap.parse_args()
