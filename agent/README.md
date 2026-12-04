@@ -7,30 +7,50 @@ Deployable packaging of the frozen `qwen7b-agent-v9` stack. v10 adds:
 - a terminal REPL (next slice)
 - `install.sh` and `deploy_ssh.sh` (next slices)
 
-## Slice 1 (this tree)
+## Slice 2 (this tree)
 
-`doctor` + backend detection only. Nothing here changes the frozen v9 bridge.
+- `jotnar-agent` package + `doctor` + backend detection (slice 1).
+- `install.sh` — local one-and-done install.
+- `deploy_ssh.sh` — remote one-and-done install.
+- Validated on `mintsession2`: fresh venv, ROCm torch 2.5.1+rocm6.2,
+  RX 7900 XTX, model 15.24 GB, TTS + STT ready.
+- Next slice: extract the agent loop/tools and add the terminal REPL.
+
+Nothing here changes the frozen v9 bridge.
 
 ```sh
 PYTHONPATH=agent/src python3 -m jotnar_agent doctor
 PYTHONPATH=agent/src python3 -m jotnar_agent doctor --json
-PYTHONPATH=agent/src python3 -m jotnar_agent version
 ```
 
-## Install (dev, once the next slices land)
-
-The installer owns the torch wheel because the backend matters:
+## Install (local)
 
 ```sh
-./install.sh                 # auto-detect
+./install.sh                 # auto-detect backend
 ./install.sh --backend rocm  # force
 ./install.sh --cpu
 ./install.sh --tts --stt
+./install.sh --dry-run
 ```
 
-The Python package itself declares `torch` as a dependency, but the install
-command chooses the index (`rocm6.2`, CUDA, or CPU) and pins it so a later
-`pip install` cannot swap it.
+The installer owns the torch wheel because the backend matters: it chooses the
+ROCm/CUDA/CPU index, writes a constraints file pinning torch, installs the
+runtime deps, fetches the model/voice/Whisper assets, writes
+`~/.local/share/jotnar-agent/config.env`, installs `~/.local/bin/jotnar-agent`,
+and runs `doctor`.
+
+## Deploy over SSH
+
+```sh
+./deploy_ssh.sh --host mintsession2 --tts --stt
+./deploy_ssh.sh --host mintsession2 --backend rocm
+./deploy_ssh.sh --host mintsession2 --no-model
+./deploy_ssh.sh --host mintsession2 --dry-run
+```
+
+It probes the remote OS/GPU, picks the backend, syncs this package, copies the
+local 15 GB model when available, runs `install.sh` remotely, and prints
+`doctor`. The remote host is treated as disposable.
 
 ## Backend signal
 

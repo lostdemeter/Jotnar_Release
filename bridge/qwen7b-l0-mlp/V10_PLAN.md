@@ -217,6 +217,16 @@ but the install command chooses the index and constraints.
 - Live microphone capture / streaming conversation (still prerecorded STT).
 - A GUI.
 
+## Slice 2 status (done)
+
+- `install.sh`: backend detect, venv, torch index + constraints, deps, assets,
+  config.env, launcher, doctor.
+- `deploy_ssh.sh`: remote probe, backend choice, package sync, model copy,
+  remote install, doctor.
+- Validated end-to-end on mintsession2: fresh v10 venv, ROCm
+  `2.5.1+rocm6.2`, RX 7900 XTX, model 15.24 GB, TTS + STT ready.
+- Next: extract the loop/tools and add the REPL.
+
 ## Slice 1 status (done)
 
 - `agent/` package skeleton with `pyproject.toml`, console script, unit tests.
