@@ -5,10 +5,15 @@ Measures batched greedy generation from the prompt, including prefill, for
 batch 8. Accuracy is reported from the prior gated runs; this script measures
 speed only.
 """
+import os
+import sys
 import time
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from precision_probe import install, restore  # noqa
 
 SNAP = (
     "/home/balrog/.cache/huggingface/hub/models--Qwen--Qwen2-7B-Instruct/"
@@ -78,6 +83,11 @@ def run(model, W32, W16, b32, b16, ids0, mask0, n, lane):
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", default="baseline",
+                    choices=("baseline", "fp32_resid"))
+    args = ap.parse_args()
     torch.manual_seed(0)
     tok = AutoTokenizer.from_pretrained(SNAP, local_files_only=True)
     tok.padding_side = "left"
@@ -91,6 +101,8 @@ def main():
            if model.lm_head.bias is not None else None)
     b16 = model.lm_head.bias.detach() if model.lm_head.bias is not None else None
     B = enc["input_ids"].shape[0]
+    saved = install(model, args.mode)
+    print("mode", args.mode, flush=True)
 
     # warmup
     for lane in ("full", "cache_fp32", "cache_fp16"):
@@ -110,6 +122,7 @@ def main():
             sec = time.time() - t0
             print(f"{lane:12s} {n:4d} {sec:7.3f} {sec/n*1000:8.2f} "
                   f"{B*n/sec:8.0f}")
+    restore(saved)
     print("peak VRAM", round(torch.cuda.max_memory_allocated() / 1e9, 2), "GB")
 
 
