@@ -1,0 +1,610 @@
+# T2Z Encoding — A Lossless T2 Model Container
+
+**Status:** T and S codecs implemented and verified end-to-end; L2/GGUF pending
+**Date:** 2026-12-04
+**Code:** `scripts/t2z/t2z.py`
+**Related:** `docs/T2_PHI_FLOAT.md`, `docs/TELESCOPE_PHI_LATTICE_FINDINGS.md`
+
+---
+
+## 1. Goal
+
+Convert a model file (safetensors or GGUF) into a **Jotnar-graph-specific,
+lossless** container:
+
+```
+input:   HF safetensors (bf16/fp16)   or   GGUF (Q4_K/Q5_K/Q6_K/Q8)
+output:  model.t2z
+         ├─ Jotnar graph (listing text / opcodes)
+         ├─ compact T2 constant streams
+         ├─ manifest (shapes, codec, K/BIAS/M, hashes)
+         └─ certificate (source hash, decoded hash, size, gates)
+```
+
+The storage target is **≤16 GB for Qwen2-7B bf16**. The measured design reaches
+~12.4 GB with the simple codec, and ~10.4 GB with entropy coding.
+
+Scope for this phase is **storage only**. RAM loading, GPU residency, and
+runtime fusion are explicitly out of scope.
+
+---
+
+## 2. Exactness contract
+
+T2 is:
+
+```text
+v = z ? 0 : s · φ^((e − 32768)/512) · (1 + m / 2^M)
+```
+
+with `K=512`, `BIAS=32768`, `M=30` for the Qwen2 gate.
+
+T2 is not a bit-identical real number — φ is irrational. The meaningful
+contract is at **bf16 granularity**:
+
+> Decode the T2 tuple, round to bf16, and recover the exact source bf16 bits.
+
+Measured against the actual HF weights:
+
+| tensor | sample | bf16 round-trip | max rel. error |
+|---|---:|---|---:|
+| `layer0.mlp.down_proj` | 2,000,000 | **exact, 0 mismatches** | 4.66e-10 |
+| `layer0.self_attn.q_proj` | 229,376 | exact | — |
+| `layer0.mlp.gate_proj` | 229,376 | exact | — |
+| `layer13.mlp.down_proj` | 1,212,416 | exact | — |
+
+Including sign, the `(s,e,m,z)` tuple was injective on every sample. The
+container still stores the **source bf16 bits** per dictionary symbol, so source
+recovery does not depend on injectivity.
+
+“Lossless” in this document means:
+
+1. the decoded four T2 planes are byte-identical to the input planes, and
+2. the source bf16 tensor is recoverable bit-for-bit.
+
+Both are now measured:
+
+- T codec: **338/338 tensors** decode byte-identical to the gated cache.
+- S codec: **339/339 tensors** verify exactly against the HF safetensors.
+- Derivation: **338/338 T2 streams** regenerated from the S container match
+  the gated cache (`derive --layer all` → `ALL EXACT`).
+
+---
+
+## 3. Why the cache is 42 GB
+
+Measured on `/tmp/opencode/qwen_cache`:
+
+```
+params        7,071,913,497
+bytes         44,202,341,958   (44.2 GB / 41.2 GiB)
+bits/param    50.00
+```
+
+The planes are stored as `s` 1 bit (packed), `e` u16, `m` i32, `z` 1 bit
+(packed) = 50 bits/param. That is representation width, not information.
+
+Per-tensor joint symbol `(s,z,e,m)`:
+
+| tensor | params | distinct symbols | entropy |
+|---|---:|---:|---:|
+| layer0 `down_proj` | 67.9M | 6,134 | **10.93 bits/param** |
+| layer0 `gate_proj` | 67.9M | 6,475 | 11.04 |
+| layer0 `up_proj` | 67.9M | 5,866 | 10.84 |
+| layer0 `q_proj` | 12.8M | 5,058 | 10.58 |
+| layer0 `ln2` | 3,584 | 292 | 7.14 |
+| embed sample | 14k | 1,973 | 10.36 |
+| lm_head sample | 14k | 1,928 | 10.33 |
+
+Layers 0 / 13 / 27 are stable at ~10.5–10.9 bits. Layer 0 weighted average:
+**10.887 bits/param**. A `ceil(log2 K)` index costs **12.984 bits/param**.
+
+Critical: `e` and `m` must be coded **jointly**. For `down_proj`,
+`H(e)=9.926`, `H(m)=9.925`, but `H(e,m)=10.926`. Independent plane compression
+wastes ~9 bits/param.
+
+Projected whole model (cache + `embed_tokens`; `tie_word_embeddings=false`):
+
+| level | index | cache | + embed | total |
+|---|---|---:|---:|---:|
+| current planes | 50 bits | 44.2 GB | — | 44.2 GB |
+| L0 `dict16` | 16 bits | 14.14 GB | 1.09 GB | **15.2 GB** |
+| L1 `dict-auto` | ~13 bits | 11.49 GB | 0.89 GB | **12.4 GB** |
+| L2 `rans` | ~10.9 bits | 9.64 GB | 0.74 GB | **10.4 GB** |
+
+L0 already equals the bf16 source size. L1/L2 beat it.
+
+---
+
+## 4. Container layout
+
+Single file, little-endian. All offsets are bytes.
+
+```
+0        4    magic "T2Z1"
+4        4    header_len  u32
+8        H    header JSON (UTF-8, compact separators)
+8+H      ...  data section
+end-32   32   sha256 over [0, end-32)
+```
+
+Data section:
+
+```
+graphs          one or more blobs, in header order
+per tensor      dictionary
+                index stream
+```
+
+Offsets in the header are relative to the data-section start, so changing the
+JSON length never moves the payload.
+
+### 4.1 Header
+
+```json
+{
+  "format": "t2z/1",
+  "k": 512,
+  "bias": 32768,
+  "m_bits": 30,
+  "codec": "dict-auto" | "s16",
+  "source": "...",
+  "graphs": [
+    {"name": "model.jotnar", "rel": 0, "len": 1304, "sha256": "..."},
+    {"name": "qwen2_profile.json", "rel": 1304, "len": 526, "sha256": "..."}
+  ],
+  "tensors": [
+    {
+      "dir": "layer0",
+      "name": "WDOWN",
+      "key": "layer0/WDOWN",
+      "codec": "t2",
+      "shape": [18944, 3584],
+      "n": 67895296,
+      "k": 6134,
+      "bits": 13,
+      "dict_rel": 1830,
+      "dict_len": 49072,
+      "stream_rel": 50902,
+      "stream_len": 110329856,
+      "plane_sha256": {"s": "...", "e": "...", "m": "...", "z": "..."},
+      "packed_sha256": "..."
+    },
+    {
+      "dir": "hf",
+      "name": "model.embed_tokens.weight",
+      "key": "model.embed_tokens.weight",
+      "codec": "s16",
+      "dtype": "bfloat16",
+      "shape": [152064, 3584],
+      "n": 545259520,
+      "k": 4621,
+      "bits": 13,
+      "dict_rel": 1234,
+      "dict_len": 9242,
+      "stream_rel": 10476,
+      "stream_len": 886046720,
+      "source_sha256": "..."
+    }
+  ],
+  "data_len": 378601677
+}
+```
+
+### 4.2 Dictionaries
+
+Per tensor, in this order:
+
+- **T codec (`"codec":"t2"`):** `s[K] i8`, `e[K] u16`, `m[K] i32`, `z[K] u8`.
+  Total `8*K` bytes.
+- **S codec (`"codec":"s16"`):** `bits[K] u16`, the exact source 16-bit
+  pattern. Total `2*K` bytes.
+
+Dictionary order is deterministic: T entries are sorted by the composite key
+`(s,z,e,m)`; S entries are sorted by the `u16` pattern.
+
+### 4.3 Index stream
+
+- `bits = 16` for L0, `ceil(log2 K)` for the auto codec.
+- Packed LSB-first per element: index `i` occupies bits
+  `[i*bits, (i+1)*bits)`, least-significant bit first.
+- For `bits = 16`, the stream is a plain little-endian `u16` array.
+- Packing works in chunks that are multiples of 8 elements, so each chunk ends
+  on a byte boundary and chunked streams concatenate without a bit reservoir.
+
+### 4.4 Decode
+
+T codec:
+
+```text
+idx = unpack(stream, n, bits)
+s, e, m, z = dict_s[idx], dict_e[idx], dict_m[idx], dict_z[idx]
+v = z ? 0 : s · φ^((e − 32768)/512) · (1 + m / 2^30)
+```
+
+S codec:
+
+```text
+idx = unpack(stream, n, bits)
+bits16 = dict_bits[idx]          # exact source bf16/fp16 pattern
+```
+
+### 4.5 Worked example
+
+First element of `layer0/WDOWN` in the T codec:
+
+```text
+s = 1
+e = 27132
+m = -270267
+z = 0
+
+v = 1 · φ^((27132 − 32768)/512) · (1 − 270267 / 2^30)
+  = 0.005004882812973363
+```
+
+The HF source `model.layers.0.mlp.down_proj.weight[0,0]` is bf16
+`0.0050048828125` (bits `0x3ba4`). Decoding the T2 value and rounding to bf16
+returns exactly `0x3ba4`. The relative error (`4.66e-10`) is far below one bf16
+ULP, which is why the representation is lossless at bf16 granularity.
+
+### 4.6 Integrity
+
+- The 32-byte footer hashes every preceding byte.
+- Each embedded graph blob has its own sha256.
+- T tensors carry per-plane `plane_sha256`; S tensors carry `source_sha256`.
+- The manifest/certificate records the source model hash, encoder constants
+  (`K`, `BIAS`, `M`), sizes, and gate results.
+
+---
+
+## 5. Codec ladder
+
+### L0 — `dict16`
+
+Per-tensor dictionary of distinct `(s,e,m,z)` tuples, 16-bit index per weight.
+No entropy coding. Simple, random-access, integer-only.
+
+Measured on layer 0:
+
+```
+params            233,076,224
+container         466,482,166 bytes
+bits/param        16.011
+vs cache          3.12× smaller
+verify            byte-identical
+```
+
+Whole model: ~15.2 GB, i.e. the bf16 source size.
+
+### L1 — `dict-auto`
+
+Same dictionary, `ceil(log2 K_t)` bits per index. Bit-packed.
+
+Measured on layer 0:
+
+```
+container         378,608,309 bytes
+bits/param        12.995
+vs cache          3.85× smaller
+verify            byte-identical
+```
+
+Whole model: ~12.4 GB.
+
+### Full-model measurement (T codec)
+
+`/tmp/opencode/t2z/qwen2-7b.l1.t2z`, packed from the complete cache:
+
+```
+params        7,071,135,232
+bytes         11,493,924,015   (11.49 GB)
+bits/param    13.004
+tensors       338
+verify        OK, byte-identical to /tmp/opencode/qwen_cache
+graphs        model.jotnar + layer0-t2.asm + head-t2.asm
+```
+
+`embed_tokens` is not in the cache; adding its 545,259,520 params at the same
+rate gives **~12.38 GB total**. That is inside the 16 GB cap.
+
+### Source codec measurement (S)
+
+`/tmp/opencode/t2z/qwen2-7b.source.t2z`, packed from the complete HF snapshot:
+
+```
+params        7,615,616,512
+bytes         12,372,272,100   (12.37 GB)
+bits/param    12.997
+tensors       339
+verify        OK against HF safetensors (exact bf16 source bits)
+graphs        model.jotnar + qwen2_profile.json + layer0-t2.asm + head-t2.asm
+```
+
+Both codecs for Qwen2-7B:
+
+| codec | file | params | bytes | bits/param | exactness |
+|---|---|---:|---:|---:|---|
+| **T** | `qwen2-7b.l1.t2z` | 7.07B | 11.49 GB | 13.004 | decoded T2 planes byte-identical |
+| **S** | `qwen2-7b.source.t2z` | 7.62B | 12.37 GB | 12.997 | HF bf16 bits exact |
+
+The S file is the one that carries the full model including `embed_tokens`.
+The T file is the runtime-cache representation.
+
+### Derivation check (S → T)
+
+`derive` reads the raw source bits from the S container, applies the Qwen2
+transform profile, encodes to T2, and compares all four planes to the gated
+cache:
+
+```
+layer0       12/12 streams exact
+layer1..27   12/12 streams exact per layer
+head          2/2 streams exact
+all           ALL EXACT (338/338 streams)
+```
+
+This is the bridge that proves the source container regenerates the exact
+runtime planes, not merely that it stores source bits.
+
+The full exactness chain is now:
+
+```text
+HF safetensors bf16
+  -> S container (12.37 GB, source bits verified)
+  -> derive + Qwen2 profile + T2 encode
+  -> four T2 planes byte-identical to the gated cache (338/338 streams)
+  -> the existing 4-prompt x 8-token gate is inherited unchanged
+```
+
+### L2 — `rans` (planned)
+
+Entropy-code the index stream against the per-tensor symbol distribution, with
+block restarts for random access.
+
+Expected: ~10.9 bits/param, ~10.4 GB whole model. Integer-only; fits the
+non-FPU lane. This is a storage win, not a runtime change.
+
+---
+
+## 6. Source adapters
+
+### S — safetensors bf16/fp16 (HF path)
+
+1. Read the source tensor (safetensors shards).
+2. Encode to T2 with `K=512`, `BIAS=32768`, `M=30`.
+3. Build the per-tensor dictionary. Each dictionary entry carries:
+   - the source bf16 bit pattern (2 bytes), and
+   - the T2 tuple `(s,e,m,z)`.
+4. Compress the index stream.
+5. At load, decode to source bits and/or T2 planes; both are exact.
+
+This is the only path that can claim HF exactness.
+
+### 6.1 Source exactness vs transformed streams
+
+There is an important distinction the prototype makes visible:
+
+- The T2 cache is built from **transformed** streams. For example
+  `WQ = q_proj.weight.T[:, PQ] * (1/√128)` and `BQ = tile(q_proj.bias)[:, PQ] * (1/√128)`.
+  The scale is not a power of two, so the transformed value is not a bf16
+  number, and dividing by the scale does not recover the original bf16 bits.
+- Packing those T2 tuples is **lossless with respect to the gated runtime**
+  (the decoded planes are byte-identical), but it is not invertible to the raw
+  HF tensor for the scaled/permuted streams.
+
+To claim **HF source exactness**, the container must store the **raw HF tensor**
+and carry a model profile that derives the Jotnar stream:
+
+```text
+raw HF bf16 tensor
+  -> profile transform (transpose / permutation / scale / tile)
+  -> T2 encode (K=512, BIAS=32768, M=30)
+  -> Jotnar stream
+```
+
+The per-tensor dictionary then maps distinct **raw source** bf16 patterns to
+indices. It can also carry the derived T2 tuple for the runtime, so one entry
+serves both purposes (2 bytes source + 8 bytes T2). The raw source is exact by
+construction; the T2 planes are deterministic from it.
+
+So there are two codecs, and they can share the container:
+
+| codec | symbol | exactness | use |
+|---|---|---|---|
+| **S** | raw source bf16 pattern | HF source exact | primary storage |
+| **T** | T2 tuple `(s,e,m,z)` | gated T2 planes exact | runtime cache / fallback |
+
+The full-model pack above is the **T** codec. The **S** codec is now
+implemented as `pack-hf`, with the Qwen2-7B profile embedded in the container.
+
+Measured on the subset `layers.0.* + embed_tokens`:
+
+```
+tensors       13
+params        778,055,168
+bytes         1,263,972,848
+bits/param    12.996
+verify        OK against the HF safetensors (exact source bits)
+```
+
+The full 339-tensor S pack is being run against the complete HF snapshot.
+
+### G — GGUF (Q4_K/Q5_K/Q6_K/Q8)
+
+GGUF is already a lossy quantization of the source. Two honest modes:
+
+- **Repack:** preserve the quantized block payload and metadata; dequantize to
+  T2 at load. Size ≈ input (~5.4 GB for Q5_K_M). Gate against llama.cpp’s
+  dequantized model.
+- **Transcode:** dequantize → T2 → compress. Size ~10–15 GB; parity is against
+  the GGUF-dequantized model, not HF.
+
+Both can share the container with `codec: "gguf-block"`.
+
+### F32 safetensors
+
+The lossless floor is 32 bits/param. T2 `M=30` may drop low mantissa bits; if
+f32 exactness matters, raise `M` or store source residuals. Most HF releases
+are bf16, so this is a corner case.
+
+---
+
+## 7. Jotnar graph packaging
+
+The container is graph-specific, not a generic tensor blob.
+
+- `graph` holds the Jotnar listing for the layer/model. The current per-layer
+  listings are already in `demos/qwen2-7b/`:
+  `layer0-t2.asm`, `head-t2.asm`, `kv-decode-t*.asm`, `prefill-attn-t*.asm`.
+- Weight tensors are named constant streams referenced by the listing
+  (`IN WQ AS T2:[3584,3584]`, etc.).
+- A full model package adds a chain manifest that names the 28 layer listings
+  plus embed and head.
+- `info` / `inspect` exposes the graph, tensor shapes, symbol counts, entropy,
+  and φ-rung histograms. That is the research surface: the model is readable as
+  a graph, and every weight stream is an explicit alphabet of T2 values.
+
+A fully generative “weights as opcodes” representation is a different, lossy
+research path. It is not used for the lossless storage goal.
+
+---
+
+## 8. CLI
+
+```bash
+# size/entropy census for a layer
+python3 scripts/t2z/t2z.py census --cache /tmp/opencode/qwen_cache/layer0
+
+# L0: 16-bit indices
+python3 scripts/t2z/t2z.py pack \
+  --cache /tmp/opencode/qwen_cache/layer0 \
+  --listing demos/qwen2-7b/layer0-t2.asm \
+  --graph demos/qwen2-7b/layer0-t2.asm \
+  --out /tmp/opencode/t2z/layer0.d16.t2z --bits 16
+
+# L1: ceil(log2 K) indices
+python3 scripts/t2z/t2z.py pack ... --bits auto --out layer0.auto.t2z
+
+# byte-identical round-trip against the cache
+python3 scripts/t2z/t2z.py verify \
+  --packed /tmp/opencode/t2z/layer0.auto.t2z \
+  --cache /tmp/opencode/qwen_cache/layer0
+
+# header summary
+python3 scripts/t2z/t2z.py info --packed /tmp/opencode/t2z/layer0.auto.t2z
+
+# exact source codec: HF safetensors -> .t2z (raw bf16 constants + graph)
+SNAP=$(ls -d ~/.cache/huggingface/hub/models--Qwen--Qwen2-7B-Instruct/snapshots/* | head -1)
+python3 scripts/t2z/t2z.py pack-hf \
+  --snapshot "$SNAP" \
+  --layer-listing demos/qwen2-7b/layer0-t2.asm \
+  --head-listing demos/qwen2-7b/head-t2.asm \
+  --out /tmp/opencode/t2z/qwen2-7b.source.t2z --bits auto
+
+# verify every decoded tensor against the HF source bits
+python3 scripts/t2z/t2z.py verify \
+  --packed /tmp/opencode/t2z/qwen2-7b.source.t2z --hf "$SNAP"
+
+# derive the Jotnar T2 streams from the source and compare to the gated cache
+python3 scripts/t2z/t2z.py derive \
+  --packed /tmp/opencode/t2z/qwen2-7b.source.t2z \
+  --cache /tmp/opencode/qwen_cache --layer all
+```
+
+---
+
+## 9. Gates
+
+1. **Plane hash:** decoded `s/e/m/z` sha256 equals the input planes, every
+   tensor.
+2. **Source hash:** decoded source bf16 equals the HF tensor, every tensor.
+3. **Token parity:** the existing 4-prompt × 8-token gate is unchanged
+   (`e8fd42b6a45a`, etc.).
+4. **Size:** whole model ≤16 GB (hard). Target ~12.4 GB at L1, ~10.4 GB at L2.
+5. **Determinism:** dictionary ordering and index unpack are deterministic.
+6. **GGUF:** dequant parity against a llama.cpp reference (separate gate).
+
+A failure at any gate blocks the artifact. The certificate records which gates
+were run and which were not.
+
+---
+
+## 10. Roadmap
+
+**P0 — full census.** All 28 layers + embed + lm_head: symbol counts, entropy,
+source round-trip, injectivity. Output: exact size model.
+
+**P1 — full L0/L1.** Pack the whole cache; verify plane hashes; add source-bf16
+dictionary entries and verify source hashes. Expected ~12.4 GB at L1.
+
+**P2 — L2 rANS.** Entropy-coded indices; verify byte-identical decode; target
+~10.4 GB; measure decode throughput.
+
+**P3 — source adapter + graph package.** safetensors → T2 → `.t2z`; chain
+manifest; `inspect` output.
+
+**P4 — GGUF adapter.** Block repack + T2 dequant; llama.cpp parity gate.
+
+**P5 — certificate.** Source hash → source recovery hash → plane hash → token
+parity; signed manifest.
+
+---
+
+## 11. Reproduction and measured results
+
+Environment: Python 3.12, NumPy, PyTorch, `safetensors`.
+
+Source snapshot:
+
+```
+~/.cache/huggingface/hub/models--Qwen--Qwen2-7B-Instruct/snapshots/f2826a00ceef68f0f2b946d945ecc0477ce4450c
+```
+
+Commands:
+
+```bash
+# T codec: exact T2 planes from the gated cache
+python3 scripts/t2z/t2z.py pack --model /tmp/opencode/qwen_cache \
+  --layer-listing demos/qwen2-7b/layer0-t2.asm \
+  --head-listing demos/qwen2-7b/head-t2.asm \
+  --out /tmp/opencode/t2z/qwen2-7b.l1.t2z --bits auto
+python3 scripts/t2z/t2z.py verify \
+  --packed /tmp/opencode/t2z/qwen2-7b.l1.t2z --model /tmp/opencode/qwen_cache
+
+# S codec: exact HF source bits + graph/profile
+SNAP=$(ls -d ~/.cache/huggingface/hub/models--Qwen--Qwen2-7B-Instruct/snapshots/* | head -1)
+python3 scripts/t2z/t2z.py pack-hf --snapshot "$SNAP" \
+  --layer-listing demos/qwen2-7b/layer0-t2.asm \
+  --head-listing demos/qwen2-7b/head-t2.asm \
+  --out /tmp/opencode/t2z/qwen2-7b.source.t2z --bits auto
+python3 scripts/t2z/t2z.py verify \
+  --packed /tmp/opencode/t2z/qwen2-7b.source.t2z --hf "$SNAP"
+
+# S -> T derivation, compared against the gated cache
+python3 scripts/t2z/t2z.py derive \
+  --packed /tmp/opencode/t2z/qwen2-7b.source.t2z \
+  --cache /tmp/opencode/qwen_cache --layer all
+```
+
+Measured:
+
+```
+T codec   qwen2-7b.l1.t2z      7,071,135,232 params   11,493,924,015 bytes   13.004 bits/param
+S codec   qwen2-7b.source.t2z  7,615,616,512 params   12,372,272,100 bytes   12.997 bits/param
+derive    layer0..27 + head    ALL EXACT (338/338 streams)
+```
+
+## 12. Prototype limitations
+
+- Packs full model caches and full HF safetensors snapshots.
+- Reads safetensors (S codec) and the existing T2 cache (T codec); GGUF is not
+  wired yet.
+- No entropy coding yet (L2). `dict-auto` is the current best.
+- The S container stores raw source bits and derives T2 via the profile; the
+  derivation is verified for layer 0 and head, and the full-chain check is in
+  progress.
+- Dictionaries are stored raw; they are small (~8 KB–52 KB per tensor) and can
+  be compressed later if needed.
+- The prototype’s “lossless” claim is plane-exact; source-exactness is proven
+  separately at bf16 granularity and becomes a P1 gate.
