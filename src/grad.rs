@@ -32,6 +32,9 @@ struct Step {
 fn arr(v: &Value, op: &str) -> Result<ArrayD<f64>> {
     match v {
         Value::F64(a) => Ok(a.clone()),
+        // Integer streams (for example ROTARY's POS) are carried on the tape
+        // as f64 shadows so the VJP can read them. They are not differentiated.
+        Value::I64(a) => Ok(a.mapv(|x| x as f64)),
         other => Err(Error::unimplemented(format!(
             "grad: {op} needs F streams, got {other:?}"
         ))),
@@ -218,6 +221,107 @@ pub(crate) fn vjp(
                 v.push(d(dout.clone()));
             }
             Ok(v)
+        }
+        "RMSNORM" => {
+            // Forward (no bias): rs = 1/sqrt(mean(x^2)+eps); y = x*rs*w.
+            // dx_k = rs*w_k*dy_k - (x_k*rs^2/d) * sum_j dy_j*y_j
+            // dw_j = sum_r dy_rj*x_rj*rs_r
+            let (a, w) = (&x[0], &x[1]);
+            let sh = a.shape();
+            if sh.is_empty() {
+                return Err(Error::runtime("grad: RMSNORM needs rank >= 1"));
+            }
+            let dim = sh[sh.len() - 1];
+            if dim == 0 {
+                return Err(Error::runtime("grad: RMSNORM empty last axis"));
+            }
+            let rows = a.len() / dim;
+            let eps = config.get_f64("eps_rms").ok_or_else(|| {
+                Error::runtime("grad: RMSNORM needs CONFIG eps_rms")
+            })?;
+            let af: Vec<f64> = a.iter().copied().collect();
+            let wf: Vec<f64> = w.iter().copied().collect();
+            if wf.len() != dim {
+                return Err(Error::runtime(format!(
+                    "grad: RMSNORM weight length {} != {dim}",
+                    wf.len()
+                )));
+            }
+            let of: Vec<f64> = out.iter().copied().collect();
+            let df: Vec<f64> = dout.iter().copied().collect();
+            let mut dxf = vec![0.0f64; af.len()];
+            let mut dwf = vec![0.0f64; wf.len()];
+            for r in 0..rows {
+                let base = r * dim;
+                let mut ss = 0.0;
+                for j in 0..dim {
+                    ss += af[base + j] * af[base + j];
+                }
+                let rs = 1.0 / (ss / dim as f64 + eps).sqrt();
+                let mut dot = 0.0;
+                for j in 0..dim {
+                    dot += df[base + j] * of[base + j];
+                }
+                for j in 0..dim {
+                    dwf[j] += df[base + j] * af[base + j] * rs;
+                    dxf[base + j] = rs * wf[j] * df[base + j]
+                        - (af[base + j] * rs * rs / dim as f64) * dot;
+                }
+            }
+            let dx = ArrayD::from_shape_vec(IxDyn(sh), dxf)
+                .map_err(|e| Error::runtime(format!("grad: RMSNORM/dx: {e}")))?;
+            let dw = ArrayD::from_shape_vec(w.raw_dim(), dwf)
+                .map_err(|e| Error::runtime(format!("grad: RMSNORM/dw: {e}")))?;
+            Ok(vec![d(dx), d(dw)])
+        }
+        "ROTARY" => {
+            // Forward rotates pairs (2j, 2j+1) by pos*theta_j. The VJP is the
+            // transpose rotation; POS is a non-differentiable integer stream.
+            let (a, posv) = (&x[0], &x[1]);
+            let sh = a.shape();
+            if sh.is_empty() {
+                return Err(Error::runtime("grad: ROTARY needs rank >= 1"));
+            }
+            let dim = sh[sh.len() - 1];
+            if dim % 2 != 0 {
+                return Err(Error::runtime(format!(
+                    "grad: ROTARY head dim must be even, got {dim}"
+                )));
+            }
+            let half = dim / 2;
+            let rows = a.len() / dim;
+            let pos: Vec<i64> = posv.iter().map(|v| *v as i64).collect();
+            if pos.len() != 1 && pos.len() != rows {
+                return Err(Error::runtime(format!(
+                    "grad: ROTARY pos length {} not broadcastable to {rows} rows",
+                    pos.len()
+                )));
+            }
+            let base = config.get_f64_or("rope_base", 10000.0);
+            let theta: Vec<f64> = (0..half)
+                .map(|i| base.powf(-2.0 * i as f64 / dim as f64))
+                .collect();
+            let df: Vec<f64> = dout.iter().copied().collect();
+            let mut dxf = vec![0.0f64; a.len()];
+            for r in 0..rows {
+                let p = pos[if pos.len() == 1 { 0 } else { r }];
+                if p < 0 {
+                    return Err(Error::runtime("grad: ROTARY negative position"));
+                }
+                for j in 0..half {
+                    let ang = p as f64 * theta[j];
+                    let c = ang.cos();
+                    let s = ang.sin();
+                    let i0 = r * dim + 2 * j;
+                    let i1 = i0 + 1;
+                    dxf[i0] = df[i0] * c + df[i1] * s;
+                    dxf[i1] = -df[i0] * s + df[i1] * c;
+                }
+            }
+            let dx = ArrayD::from_shape_vec(IxDyn(sh), dxf)
+                .map_err(|e| Error::runtime(format!("grad: ROTARY/dx: {e}")))?;
+            // POS is not differentiable.
+            Ok(vec![d(dx), None])
         }
         "LAYERNORM" => {
             let (a, w) = (&x[0], &x[1]);

@@ -1,14 +1,14 @@
 # `jotnar-fit` smoke demo
 
 The repo had `src/bin/jotnar-fit.rs`, `grad::grad`, and the VJP ops, but no
-worked example. This demo closes that gap: two listings trained end-to-end by
-the interpreter's own reverse-mode gradients, with Adam applied on the host.
+worked example. This demo closes that gap: listings trained end-to-end by the
+interpreter's own reverse-mode gradients, with Adam applied on the host.
 
 ```sh
 ./demos/geo-train/run_smoke.sh
 ```
 
-Expected tail:
+Expected:
 
 ```text
 PASS linreg max|W-W_true| = 2.384e-07
@@ -28,19 +28,30 @@ PASS cls acc train/val = 1.000/1.000
 |---|---|---|---|
 | `linreg.asm` | `P = X @ W` | `L = (P - Y)^2` | recovers `W_true`, max err `2.4e-7` |
 | `cls.asm` | `S = softmax(X @ W)` | `L = (S - onehot)^2` | 100% train and val |
+| `block.asm` | RMSNORM → QKV → ROTARY → attention → SOFTMAX → out | `L = (O - T)^2` | train loss `0.088 → 0` |
 
-## VJP coverage (the real boundary)
+## VJP coverage
 
-`grad::grad` differentiates only:
+`grad::grad` differentiates:
 
 ```text
 ADD SUB MUL DIV RELU SILU GELU MATMUL MATMUL_BIAS*
-LAYERNORM SOFTMAX TRANSPOSE CONCAT SLICE
+LAYERNORM RMSNORM SOFTMAX TRANSPOSE CONCAT SLICE ROTARY
 ```
 
-It does **not** differentiate `RMSNORM`, `ROPE`/`ROTARY`, or GQA attention.
-That is why Qwen2 cannot be a trainable listing: its forward needs all three.
-The existing `demos/qwen2-7b/*` listings are `T2` inference graphs, and
-`ADAM` / `*_BWD` are `t2_supported: false`, so they cannot be trained either.
+`RMSNORM` and `ROTARY` were added here (they already existed as forward ops in
+the interpreter and emitters, but had no backward). Both are gated by central
+differences in `tests/grad_fd.rs`, including a composed Qwen-style block:
 
-This demo validates the *lane*, not any claim about Qwen.
+```sh
+cargo test --test grad_fd
+# 9 passed; 0 failed
+```
+
+So a Qwen2-shaped attention block is now differentiable and trainable in the
+geometric lane. What is still missing is the *scale* (7B in the interpreter is
+impractical) and the matching arms in the emitted trainer
+(`jotnar-emit-train` / `train_plan.rs`), which currently covers the older op
+set.
+
+This demo validates the *lane*, not any claim about Qwen quality.

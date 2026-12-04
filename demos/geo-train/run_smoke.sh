@@ -17,4 +17,9 @@ echo "--- cls ---"
 "$fit" --listing "$here/cls.asm" --train "$tmp/cls/train.json" \
   --val "$tmp/cls/val.json" --params W --steps 200 --lr 0.1 \
   --out "$tmp/cls/out" | tail -3
+echo "--- block (RMSNORM + ROTARY + attention) ---"
+python3 "$here/make_block_payload.py" "$tmp/block" >/dev/null
+"$fit" --listing "$here/block.asm" --train "$tmp/block/train.json" \
+  --val "$tmp/block/val.json" --params LN,WQ,WK,WV,WO --steps 200 --lr 0.02 \
+  --out "$tmp/block/out" | tail -2
 python3 "$here/check.py" "$tmp"
