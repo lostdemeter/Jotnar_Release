@@ -107,17 +107,48 @@ features are hashed word unigrams/bigrams + char 3-grams of the plan code
   transferable way**. The bottleneck is the representation/pooling, not probe
   capacity.
 
+## Pooling does not fix transfer
+
+Re-ran the 208 forwards and kept four pools: last token, mean/max over the last
+160 tokens (the plan), and mean over the whole sequence. Each is PCA-64 and fed
+to the same linear Jotnar head.
+
+| features | CV AUC | CV strict | CV rank | LOFO AUC | LOFO strict | LOFO rank |
+|---|---:|---:|---:|---:|---:|---:|
+| last | 0.961 | 46/48 | 0.248 | 0.525 | 0/48 | 0.592 |
+| tail_mean | 0.953 | 46/48 | 0.252 | 0.530 | 0/48 | 0.602 |
+| tail_max | 0.959 | 46/48 | 0.250 | 0.500 | 0/48 | 0.617 |
+| all_mean | 0.935 | 46/48 | 0.258 | 0.533 | 0/48 | 0.600 |
+| last+tail_mean | 0.953 | 46/48 | 0.252 | 0.474 | 0/48 | 0.623 |
+| tail_mean+tail_max | 0.959 | 46/48 | 0.250 | 0.550 | 0/48 | 0.596 |
+| all four | 0.941 | 46/48 | 0.256 | 0.550 | 0/48 | 0.592 |
+
+Pooling and concatenation do not recover out-of-family transfer. The
+in-distribution signal is robust to pooling; the OOD failure is not a
+last-token artifact. Together with the nonlinear-head result, this rules out
+probe capacity and token-position choice as the cause.
+
+The remaining contrast with the text baseline (29/48 OOD) says the transferable
+signal is in **token identity**, not in the pooled hidden state as probed.
+
 ## Next
 
-- **Pooled / token-level hidden features.** The last token is a summary;
-  mean-pooling the code-token hidden states (or concatenating a few positions)
-  is the direct test of whether the model representation carries the
-  transferable signal that the text baseline found.
-- If pooled hidden features still fail out-of-family, the transferable signal
-  is not in this model's hidden states as probed. The honest options are then a
-  hybrid head (hidden + token features) or more families — not another layer.
-- The text baseline is a diagnostic, not a proposed component: it uses the plan
-  tokens directly.
+The pure hidden-state line now has a clear boundary:
+
+- in-distribution: strong semantic selector (AUC 0.961, 46/48 strict);
+- out-of-family: chance, regardless of pooling or nonlinearity;
+- token n-grams: partial transfer (29/48), so the signal exists, but not in the
+  probed hidden state.
+
+Options from here:
+
+- **Hybrid head** (hidden + token features): likely the best OOD numbers, but
+  the token part is hand-crafted; call it a hybrid, not a pure model-level win.
+- **More families**: test whether the representation learns invariant
+  directions with more variety.
+- **Wire the in-distribution gate into the loop** for known families and
+  measure end-to-end success and sampling cost.
+- Otherwise record the boundary and stop this line.
 
 ## Reproduce
 
