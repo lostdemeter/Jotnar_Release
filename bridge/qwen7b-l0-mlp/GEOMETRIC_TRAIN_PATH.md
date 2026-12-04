@@ -87,13 +87,19 @@ step: training a block needs a well-posed objective and held-out gate, and
 
 ## Recommendation
 
-The honest order is:
+The acceptance gate has now been run; see `GEO_GATE.md`.
 
-1. Keep the **acceptance gate** as the first model-level measurement, because
-   its labels are objective (parse/runs/task) and its failure mode is legible.
+- **In-distribution** (new instances of seen families): AUC **0.945**, task
+  selection **6/24 → 11/24** (oracle 15/24).
+- **Out-of-family** (leave-one-family-out): AUC **0.436** — at chance.
+
+So it is a real geometric, model-level selector for *known* task families, but
+not a general free-form gate. The honest order from here:
+
+1. Test whether **structural features** (imports, AST shape, output filenames)
+   move the out-of-family AUC. That is the real generalization question.
 2. Use the new VJP coverage to train a **small Qwen-shaped block** on a real
-   local objective, and gate it. That tests whether geometric training of the
-   architecture is useful, not merely possible.
+   local objective, and gate it.
 3. Only after 1–2 show signal should scale be discussed. A negative result is
    a result and should be reported as one; it is not a license to fall back to
    templates.
