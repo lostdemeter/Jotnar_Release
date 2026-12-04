@@ -288,3 +288,17 @@ but the install command chooses the index and constraints.
 - Requirements: `REQUIREMENTS_V11.md`; record: `FREEZE_AGENT_V11.md`.
 - Still missing: `workspace_run` (needs a `python3` tool runtime), image/audio/
   plot tools, and parity comparison against v10 on free-form tasks.
+
+## v11.1 offline bundles (frozen 2026-12-04, tag `qwen7b-agent-v11.1`)
+
+- `agent/make_bundle.sh` builds a self-contained tarball: Rust binary, GGUF,
+  CUDA llama/ggml + cudart/cublas libs, offline installer, `SHA256SUMS`.
+- `agent/install_offline.sh` uses no network commands; verifies checksums,
+  installs, then runs doctor + selftest + 40 tok/s gate.
+- `agent/deploy_ssh.sh --bundle PATH` copies/extracts the archive and runs the
+  offline installer on the remote host.
+- Verified: CUDA 5.9 GB archive offline install 145.4 tok/s; ROCm 5.1 GB
+  archive on mintsession2 108.1 tok/s; `deploy_ssh.sh --bundle` 107.8 tok/s.
+- Host dependency: GPU kernel driver only (CUDA userspace bundled; ROCm uses
+  host `/opt/rocm-7.2.4`).
+- Audio is not in the Rust-core bundle; v10 sidecar until the Rust audio port.

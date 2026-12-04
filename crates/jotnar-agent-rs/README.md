@@ -172,6 +172,29 @@ agent/deploy_ssh.sh --host balrog --backend cuda --rust \
 `--gguf PATH` copies a specific model; `--gguf-download` lets the remote
 installer download it; `--no-model` skips the model.
 
+## Offline bundle
+
+`agent/make_bundle.sh` (build time, network allowed) produces a tarball that
+installs with no downloads: binary, GGUF, native libs, launcher, and
+`install.sh` + `SHA256SUMS`.
+
+```sh
+# CUDA bundle (includes cudart/cublas)
+agent/make_bundle.sh --backend cuda \
+  --gguf ~/models/qwen2-7b-instruct-q5_k_m.gguf
+
+# ROCm bundle (uses the host ROCm runtime)
+agent/make_bundle.sh --backend rocm --binary <rocm-binary> \
+  --gguf ~/models/qwen2-7b-instruct-q5_k_m.gguf --rocm-lib /opt/rocm-7.2.4/lib
+
+# deploy the archive; the remote extracts and installs offline
+agent/deploy_ssh.sh --host mintsession2 --bundle dist/<name>.tar.zst
+```
+
+The bundled installer verifies `SHA256SUMS`, then runs doctor, llama selftest,
+and the 40 tok/s throughput gate. Verified offline installs: CUDA 145.4 tok/s,
+ROCm 108.1 tok/s. Audio is not in the Rust-core bundle (v10 sidecar for now).
+
 ## Design notes
 
 - Base dependencies: `serde_json` + `regex`. The optional `llama` feature adds `llama-cpp-2`; `cuda`/`rocm` select the GPU build. No clap, no tokio, no torch.

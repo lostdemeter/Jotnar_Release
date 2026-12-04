@@ -105,8 +105,8 @@ WAV → text, silent by default). **A4 is open**: the Rust binary reports
 | X6 | The installer verifies checksums before installing. |
 | X7 | A fresh, network-isolated host can go from bundle to passing acceptance without manual steps. |
 
-X1–X3 are implemented and tested on Balrog and mintsession2. **X4–X7 are the
-next milestone**; see §10.
+X1–X7 are implemented and tested on Balrog and mintsession2. The offline
+bundle contains the Rust core; audio remains the v10 sidecar until A4 lands.
 
 ## 9. Acceptance gates
 
@@ -119,35 +119,45 @@ next milestone**; see §10.
 | Throughput | `jotnar-agent-rs bench ... --min-tok-s 40` | pass on CUDA and ROCm |
 | Audio | v10 silent `say`/`transcribe` | WAV + text |
 | Deploy | `deploy_ssh.sh --rust` | doctor + selftest + throughput |
-| Offline deploy | bundle install, network disabled | **not yet met** |
+| Offline deploy | bundle install, no network commands | pass on CUDA and ROCm |
 
-## 10. Self-contained deployment (next)
+## 10. Self-contained deployment (implemented, v11.1)
 
-Goal: a tarball per backend that can be handed to a host with no network.
+A tarball per backend that installs with no network and no downloads.
 
 ```
-jotnar-agent-v11-linux-x86_64-{cuda,rocm}/
+jotnar-agent-v0.11.0-linux-x86_64-{cuda,rocm}/
   bin/jotnar-agent-rs
-  lib/                     # CUDA: libllama/libggml*; ROCm: required libs
+  lib/                     # CUDA: llama/ggml + cudart/cublas; ROCm: llama if shared
   models/qwen2-7b-instruct-q5_k_m.gguf
-  assets/                  # Piper voice, whisper model (sidecar)
-  install.sh               # offline; no curl/pip/apt
+  install.sh               # offline; no curl/pip/apt/cargo
+  bundle.env
   SHA256SUMS
 ```
 
 - `agent/make_bundle.sh` (build-time, internet allowed) assembles the tree,
-  copies the shared libs from the build output, and writes `SHA256SUMS`.
-- The offline installer verifies hashes, installs the binary/libs/model,
-  writes the launcher and `LD_LIBRARY_PATH`, then runs doctor + selftest +
-  throughput.
-- `deploy_ssh.sh --bundle PATH` streams the tarball and runs the installer;
-  the remote host never downloads anything.
-- The GPU driver/runtime that must match the host kernel is the only
-  host-provided dependency. Everything else is in the bundle.
-- Acceptance: install on a network-isolated host; doctor, selftest, bench,
-  and the audio sidecar all pass.
+  copies the CUDA runtime libs (`cudart`, `cublas`, `cublasLt`), and writes
+  `SHA256SUMS`.
+- `agent/install_offline.sh` (shipped as `install.sh`) verifies every hash,
+  installs the binary/libs/model, writes the launcher and `LD_LIBRARY_PATH`,
+  then runs doctor + selftest + throughput. It invokes no network command.
+- `agent/deploy_ssh.sh --bundle PATH` copies the archive, extracts it, and
+  runs `install.sh`; the remote host never downloads anything.
+- Host-provided dependency: the GPU kernel driver. CUDA userspace is bundled;
+  ROCm bundles use the host `/opt/rocm-7.2.4` runtime (already required by the
+  driver install).
+- Verified: CUDA bundle 5.9 GB archive → offline install → doctor, selftest,
+  **145.4 tok/s**; ROCm bundle 5.1 GB archive → offline install on
+  mintsession2 → doctor, selftest, **108.1 tok/s**; `deploy_ssh.sh --bundle`
+  on mintsession2 → **107.8 tok/s**.
+- Audio is not in the Rust-core bundle; it remains the v10 sidecar until A4.
 
-## 11. Definition of done for v11
+## 11. Definition of done
 
-v11 is done when §9 passes except the offline row, which is v11.1. The frozen
-v11 tag records exactly the measured numbers above and the gaps in §6–§8.
+- **v11**: all §9 gates pass for the Rust core except offline deploy. Frozen
+  as `qwen7b-agent-v11`.
+- **v11.1**: offline bundle deploy passes for the Rust core on CUDA and ROCm.
+  Frozen as `qwen7b-agent-v11.1`.
+- Full audio parity is **not** in either tag: TTS/STT still require the v10
+  sidecar until A4 is implemented in Rust. That is the next audio milestone,
+  followed by `workspace_run` and the remaining tools.

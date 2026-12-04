@@ -27,6 +27,7 @@ RUST_BINARY=""
 RUST_SRC=""
 GGUF_PATH=""
 GGUF_DOWNLOAD=0
+BUNDLE_PATH=""
 
 usage() {
   cat <<'EOF'
@@ -47,6 +48,7 @@ Rust agent (jotnar-agent-rs):
   --rust-src DIR             crate source (default: crates/jotnar-agent-rs)
   --gguf PATH                local GGUF to copy (default: ~/models Q5_K_M)
   --gguf-download            let the remote install download the GGUF
+  --bundle PATH              deploy a self-contained offline bundle instead
 EOF
 }
 
@@ -68,6 +70,7 @@ while [ $# -gt 0 ]; do
     --rust-src) RUST_SRC=$2; shift 2 ;;
     --gguf) GGUF_PATH=$2; shift 2 ;;
     --gguf-download) GGUF_DOWNLOAD=1; shift ;;
+    --bundle) RUST=1; BUNDLE_PATH=$2; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "unknown option: $1" >&2; usage; exit 2 ;;
   esac
@@ -100,6 +103,37 @@ if [ "$RUST" = 1 ]; then
   RUST_STAGE="$RUST_HOME/rust-src"
   RARGS="--backend $BACKEND"
   REMOTE_GGUF="$RUST_HOME/models/qwen2-7b-instruct-q5_k_m.gguf"
+
+  if [ -n "$BUNDLE_PATH" ]; then
+    [ -f "$BUNDLE_PATH" ] || {
+      echo "bundle not found: $BUNDLE_PATH" >&2; exit 1; }
+    BNAME=$(basename "$BUNDLE_PATH")
+    RDIR="$RUST_HOME/bundles"
+    echo "== bundle: $BNAME (offline) =="
+    if [ "$DRY" = 1 ]; then
+      echo "   [dry] rsync $BUNDLE_PATH -> $HOST:$RDIR/$BNAME"
+      echo "   [dry] ssh $HOST 'extract + $RDIR/unpacked/install.sh'"
+      exit 0
+    fi
+    "${SSH[@]}" "mkdir -p '$RDIR'"
+    rsync -a --info=progress2 "$BUNDLE_PATH" "$HOST:$RDIR/$BNAME"
+    "${SSH[@]}" "bash -s" <<REMOTE
+set -euo pipefail
+RDIR="$RDIR"
+BNAME="$BNAME"
+rm -rf "\$RDIR/unpacked"
+mkdir -p "\$RDIR/unpacked"
+case "\$BNAME" in
+  *.tar.zst) tar --zstd -xf "\$RDIR/\$BNAME" -C "\$RDIR/unpacked" --strip-components=1 ;;
+  *.tar.gz|*.tgz) tar -xzf "\$RDIR/\$BNAME" -C "\$RDIR/unpacked" --strip-components=1 ;;
+  *) echo "unsupported bundle archive: \$BNAME" >&2; exit 1 ;;
+esac
+"\$RDIR/unpacked/install.sh"
+REMOTE
+    echo "== remote doctor =="
+    "${SSH[@]}" '"$HOME/.local/bin/jotnar-agent-rs" doctor' || true
+    exit 0
+  fi
 
   copy_gguf() {
     local src=$1
