@@ -27,9 +27,10 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from precision_probe import SNAP, install, pos_ids, restore  # noqa
 from sample_text import PROMPTS  # noqa
-from agent_protocol import (actor_prompt, call_tool, parse_decision,  # noqa
-                            parse_plan, plan_prompt, planner_prompt,
-                            tool_specs)
+from agent_protocol import (MemoryStore, actor_prompt, call_tool,  # noqa
+                            cycle_prompt, format_summary, parse_cycle_summary,
+                            parse_decision, parse_plan, plan_prompt,
+                            planner_prompt, set_memory, tool_specs)
 
 
 STOPS = ["\nassistant", "\nHuman:", "\nUser:", "\nSystem:", "\n###"]
@@ -115,8 +116,14 @@ def main():
     ap.add_argument("--rounds", type=int, default=5,
                     help="agent: hard cap on actor rounds")
     ap.add_argument("--planner-tokens", type=int, default=96)
-    ap.add_argument("--tools", default="calc,now,echo")
+    ap.add_argument("--tools", default="calc,now,remember,recall")
     ap.add_argument("--max-tool-calls", type=int, default=5)
+    ap.add_argument("--agent-cycles", type=int, default=1,
+                    help="agent: number of plan/execute/reflect cycles")
+    ap.add_argument("--memory", default="",
+                    help="agent: JSONL memory path (default: per-run temp file)")
+    ap.add_argument("--memory-chars", type=int, default=1500)
+    ap.add_argument("--summary-tokens", type=int, default=192)
     ap.add_argument("--max-total-tokens", type=int, default=2000,
                     help="agent: hard cap on all generated tokens")
     ap.add_argument("--max-seconds", type=float, default=300.0,
@@ -186,101 +193,161 @@ def main():
                       + ("..." if len(prompt) > 200 else ""))
                 if a.delay:
                     time.sleep(a.delay)
-        else:  # agent: plan once, then one action per subgoal
-            goal = a.goal or queue[0]
+        else:  # agent: plan -> execute -> reflect, with durable memory
+            base_goal = a.goal or queue[0]
+            goal = base_goal
             rounds = max(1, a.rounds)
+            cycles = max(1, a.agent_cycles)
             tool_names = [t.strip() for t in a.tools.split(",") if t.strip()]
             specs = tool_specs(tool_names)
-            history = ""
+            mem_path = a.memory or (
+                "/tmp/opencode/jobs/agent_memory/run_"
+                + time.strftime("%Y%m%dT%H%M%S") + ".jsonl")
+            store = MemoryStore(mem_path, goal=base_goal)
+            set_memory(store)
+            print(f"[memory] {store.path} (run {store.run_id})")
             tool_calls = 0
+            reason = f"cycle cap ({cycles})"
 
-            # phase 1: decompose the goal
-            ptoks = generate_stream(model, W, bias, tok,
-                                    plan_prompt(goal, specs),
-                                    a.planner_tokens, stream=False)
-            total_tokens += len(ptoks)
-            ptext = clean_text(tok, ptoks)
-            try:
-                todo = parse_plan(ptext)
-                print(f"[plan] {json.dumps(todo, ensure_ascii=False)}")
-            except Exception as e:
-                todo = [goal]
-                print(f"[plan fallback] {e}; using the goal as one step")
-
-            # phase 2: one action per subgoal; the loop owns the pop
-            reason = f"round cap ({rounds})"
-            for r in range(1, rounds + 1):
-                if not todo:
-                    reason = "todo empty (done)"
-                    break
+            for cyc in range(1, cycles + 1):
                 if total_tokens >= a.max_total_tokens:
                     reason = f"token cap ({a.max_total_tokens})"
                     break
                 if time.time() - t_start >= a.max_seconds:
                     reason = f"time cap ({a.max_seconds:.0f}s)"
                     break
-                current = todo[0]
+                memory_brief = store.brief(a.memory_chars)
+                history = ""
+                print(f"\n{'#' * 70}")
+                print(f"[cycle {cyc}/{cycles}] goal: {goal}")
+                if memory_brief:
+                    print(f"[memory brief]\n{memory_brief[:800]}")
+
+                # plan this cycle
                 ptoks = generate_stream(
                     model, W, bias, tok,
-                    planner_prompt(goal, todo, current, history, specs),
+                    plan_prompt(goal, specs, memory_brief, cyc, cycles),
                     a.planner_tokens, stream=False)
                 total_tokens += len(ptoks)
                 ptext = clean_text(tok, ptoks)
-                dec, err = parse_decision(ptext, tool_names)
-                if err:
-                    print(f"\n[planner raw] {ptext[:400]!r}")
-                    reason = f"protocol error: {err}"
-                    break
-                print("\n" + "=" * 70)
-                print(f"[agent {r}/{rounds}] current: {current}")
-                shown = {k: v for k, v in dec.items() if k != "reason"}
-                print(f"planner: {json.dumps(shown, ensure_ascii=False)[:600]}")
-                print("-" * 70)
-                if dec["action"] == "done":
-                    todo.pop(0)
-                    print("(skipped)")
-                    continue
-                if dec["action"] == "tool":
-                    tool_calls += 1
-                    if tool_calls > a.max_tool_calls:
-                        reason = f"tool cap ({a.max_tool_calls})"
+                try:
+                    todo = parse_plan(ptext)
+                    print(f"[plan] {json.dumps(todo, ensure_ascii=False)}")
+                except Exception as e:
+                    todo = [goal]
+                    print(f"[plan fallback] {e}; using the goal as one step")
+
+                # execute one action per subgoal; the loop owns the pop
+                cycle_reason = f"round cap ({rounds})"
+                for r in range(1, rounds + 1):
+                    if not todo:
+                        cycle_reason = "todo empty (done)"
                         break
-                    name = dec["tool"]["name"]
-                    args = dec["tool"]["arguments"]
-                    try:
-                        result = call_tool(name, args)
-                    except Exception as e:
-                        result = {"error": str(e)}
-                    print(f"tool {name}({json.dumps(args, ensure_ascii=False)})"
-                          f" -> {json.dumps(result, ensure_ascii=False)}")
+                    if total_tokens >= a.max_total_tokens:
+                        cycle_reason = f"token cap ({a.max_total_tokens})"
+                        break
+                    if time.time() - t_start >= a.max_seconds:
+                        cycle_reason = f"time cap ({a.max_seconds:.0f}s)"
+                        break
+                    current = todo[0]
+                    ptoks = generate_stream(
+                        model, W, bias, tok,
+                        planner_prompt(goal, todo, current, history, specs,
+                                       memory_brief),
+                        a.planner_tokens, stream=False)
+                    total_tokens += len(ptoks)
+                    ptext = clean_text(tok, ptoks)
+                    dec, err = parse_decision(ptext, tool_names)
+                    if err:
+                        print(f"\n[planner raw] {ptext[:400]!r}")
+                        cycle_reason = f"protocol error: {err}"
+                        break
+                    print("\n" + "=" * 70)
+                    print(f"[agent {r}/{rounds}] current: {current}")
+                    shown = {k: v for k, v in dec.items() if k != "reason"}
+                    print(f"planner: "
+                          f"{json.dumps(shown, ensure_ascii=False)[:600]}")
+                    print("-" * 70)
+                    if dec["action"] == "done":
+                        todo.pop(0)
+                        print("(skipped)")
+                        continue
+                    if dec["action"] == "tool":
+                        tool_calls += 1
+                        if tool_calls > a.max_tool_calls:
+                            cycle_reason = f"tool cap ({a.max_tool_calls})"
+                            break
+                        name = dec["tool"]["name"]
+                        args = dec["tool"]["arguments"]
+                        try:
+                            result = call_tool(name, args)
+                        except Exception as e:
+                            result = {"error": str(e)}
+                        print(f"tool {name}("
+                              f"{json.dumps(args, ensure_ascii=False)})"
+                              f" -> {json.dumps(result, ensure_ascii=False)}")
+                        history = (history
+                                   + f"\n[round {r}] subgoal: {current}\n"
+                                   + f"tool {name} "
+                                   + json.dumps(args, ensure_ascii=False)
+                                   + " -> "
+                                   + json.dumps(result, ensure_ascii=False)
+                                   + "\n")[-a.history_chars:]
+                        todo.pop(0)
+                        continue
+                    instruction = dec["instruction"]
+                    print(f"instruction: {instruction}")
+                    t0 = time.time()
+                    toks = generate_stream(
+                        model, W, bias, tok,
+                        actor_prompt(goal, instruction, history),
+                        a.n, stream=stream)
+                    dt = time.time() - t0
+                    total_tokens += len(toks)
+                    out_text = clean_text(tok, toks)
                     history = (history
                                + f"\n[round {r}] subgoal: {current}\n"
-                               + f"tool {name} "
-                               + json.dumps(args, ensure_ascii=False)
-                               + " -> "
-                               + json.dumps(result, ensure_ascii=False)
-                               + "\n")[-a.history_chars:]
+                               + f"instruction: {instruction}\n"
+                               + f"output: {out_text}\n")[-a.history_chars:]
+                    print(f"({len(toks)} tokens, {dt:.2f}s, "
+                          f"{len(toks)/dt:.0f} tok/s)")
                     todo.pop(0)
-                    continue
-                instruction = dec["instruction"]
-                print(f"instruction: {instruction}")
-                t0 = time.time()
-                toks = generate_stream(
+
+                # reflect / compact into durable memory
+                if total_tokens >= a.max_total_tokens:
+                    reason = f"token cap ({a.max_total_tokens})"
+                    break
+                if time.time() - t_start >= a.max_seconds:
+                    reason = f"time cap ({a.max_seconds:.0f}s)"
+                    break
+                stoks = generate_stream(
                     model, W, bias, tok,
-                    actor_prompt(goal, instruction, history),
-                    a.n, stream=stream)
-                dt = time.time() - t0
-                total_tokens += len(toks)
-                out_text = clean_text(tok, toks)
-                history = (history
-                           + f"\n[round {r}] subgoal: {current}\n"
-                           + f"instruction: {instruction}\n"
-                           + f"output: {out_text}\n")[-a.history_chars:]
-                print(f"({len(toks)} tokens, {dt:.2f}s, "
-                      f"{len(toks)/dt:.0f} tok/s)")
-                todo.pop(0)
+                    cycle_prompt(goal, history, memory_brief, cyc, cycles),
+                    a.summary_tokens, stream=False)
+                total_tokens += len(stoks)
+                stext = clean_text(tok, stoks)
+                try:
+                    summ = parse_cycle_summary(stext)
+                except Exception as e:
+                    print(f"\n[cycle summary parse error] "
+                          f"{e}: {stext[:300]!r}")
+                    store.append("cycle_raw", stext)
+                    reason = f"summary parse error: {e}"
+                    break
+                store.append("cycle_summary", summ["summary"], summ)
+                print("\n" + format_summary(summ))
+                print(f"[memory] wrote cycle {cyc} summary")
+                if cycle_reason.startswith(("token cap", "time cap",
+                                            "tool cap", "protocol error")):
+                    reason = cycle_reason
+                    break
+                if not summ["next"]:
+                    reason = "no next goal"
+                    break
+                goal = summ["next"]
+
             print(f"\n[agent stopped: {reason}]")
-            print(f"todo: {todo}")
+            print(f"memory: {store.path} ({len(store.load())} records)")
             print(f"tool calls: {tool_calls}")
     except KeyboardInterrupt:
         print("\n[stopped]")

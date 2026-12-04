@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
-"""Fixed-format planner protocol, plan decomposition, and MCP-shaped tools.
+"""Fixed-format planner protocol, durable cycle memory, and MCP-shaped tools.
 
-Two planner calls:
+Planner calls:
   1. plan:     {"todo": ["subgoal 1", "subgoal 2", ...]}
-  2. execute:  {"action": "next" | "tool" | "done",
-                "instruction": "...",              # next
-                "tool": {"name": "...", "arguments": {...}},  # tool
-                "reason": "short"}
+  2. execute:  {"action": "next" | "tool" | "done", ...}
+  3. reflect:  {"summary": "...", "completed": [...], "learned": [...],
+                "open": [...], "next": "..."}   (end of cycle)
 
 The loop owns the todo stack: it pops one subgoal per completed action, so the
-planner cannot repeat the same instruction forever. The tool schema is the MCP
-shape: name, description, input_schema.
+planner cannot repeat the same instruction forever. The reflect record is
+appended to durable memory and becomes the compact brief for the next cycle.
+
+Tools are MCP-shaped: name, description, input_schema.
 """
 import ast
 import json
 import operator
+import os
 from datetime import datetime, timezone
 
 _BIN = {
@@ -57,6 +59,92 @@ def _echo(args):
     return {"text": str(args.get("text", ""))}
 
 
+class MemoryStore:
+    """Append-only JSONL memory, with a compact text brief for the planner."""
+
+    def __init__(self, path, goal="", run_id=None):
+        self.path = path
+        self.goal = goal
+        self.run_id = run_id or datetime.now(timezone.utc).strftime(
+            "%Y%m%dT%H%M%SZ")
+        if os.path.dirname(path):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+
+    def append(self, kind, text, data=None):
+        rec = {"ts": datetime.now(timezone.utc).isoformat(),
+               "run": self.run_id, "goal": self.goal,
+               "kind": kind, "text": str(text), "data": data or {}}
+        with open(self.path, "a") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        return rec
+
+    def load(self):
+        if not os.path.exists(self.path):
+            return []
+        out = []
+        with open(self.path) as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    try:
+                        out.append(json.loads(line))
+                    except Exception:
+                        pass
+        return out
+
+    def recent(self, n=10):
+        return self.load()[-n:]
+
+    def search(self, query, limit=5):
+        q = query.lower()
+        hits = []
+        for r in self.load():
+            blob = (r.get("text", "") + " "
+                    + json.dumps(r.get("data", {}), ensure_ascii=False)).lower()
+            if q in blob:
+                hits.append(r)
+        return hits[-limit:]
+
+    def brief(self, max_chars=1500, n=10):
+        recs = self.recent(n)
+        if not recs:
+            return ""
+        lines = [f"- [{r.get('kind', '?')}] {r.get('text', '')}"
+                 for r in recs]
+        return "\n".join(lines)[-max_chars:]
+
+
+_MEMORY = None
+
+
+def set_memory(store):
+    global _MEMORY
+    _MEMORY = store
+
+
+def _remember(args):
+    if _MEMORY is None:
+        raise ValueError("memory not configured")
+    text = str(args.get("text", "")).strip()
+    if not text:
+        raise ValueError("missing text")
+    tags = args.get("tags", [])
+    if not isinstance(tags, list):
+        tags = [str(tags)]
+    _MEMORY.append("note", text, {"tags": tags})
+    return {"ok": True, "stored": text}
+
+
+def _recall(args):
+    if _MEMORY is None:
+        raise ValueError("memory not configured")
+    query = str(args.get("query", "")).strip()
+    limit = int(args.get("limit", 5))
+    recs = _MEMORY.search(query, limit) if query else _MEMORY.recent(limit)
+    return {"memories": [{"ts": r.get("ts"), "kind": r.get("kind"),
+                          "text": r.get("text")} for r in recs]}
+
+
 TOOLS = {
     "calc": {
         "description": "Evaluate a safe arithmetic expression "
@@ -81,6 +169,29 @@ TOOLS = {
             "required": ["text"],
         },
         "fn": _echo,
+    },
+    "remember": {
+        "description": "Append a durable note to cycle memory.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "text": {"type": "string"},
+                "tags": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["text"],
+        },
+        "fn": _remember,
+    },
+    "recall": {
+        "description": "Search cycle memory, or return recent entries.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "limit": {"type": "integer"},
+            },
+        },
+        "fn": _recall,
     },
 }
 
@@ -131,16 +242,32 @@ def _extract_json(text):
     raise ValueError("no valid JSON object found")
 
 
-def plan_prompt(goal, specs):
-    return f"""You are the planner in a bounded agent loop.
+def _memory_block(memory_brief):
+    if not memory_brief:
+        return "(empty)"
+    return memory_brief
+
+
+def plan_prompt(goal, specs, memory_brief="", cycle=1, cycles=1):
+    return f"""You are the planner in a bounded agent cycle.
 GOAL: {goal}
 
-Decompose the goal into 2-5 concrete subgoals, in order. Each subgoal must be
-exactly one action: either a single tool call or one short instruction.
-Use a tool only if it is in AVAILABLE TOOLS.
+This is cycle {cycle} of {cycles}.
+
+MEMORY FROM EARLIER CYCLES (compact):
+{_memory_block(memory_brief)}. Do only this cycle's portion of the goal;
+leave later parts for later cycles.
+
+MEMORY FROM EARLIER CYCLES (compact):
+{_memory_block(memory_brief)}
+
+Decompose this cycle's portion into 1-5 concrete subgoals, in order. Each
+subgoal must be exactly one action: either a single tool call or one short
+instruction. Use a tool only if it is in AVAILABLE TOOLS.
 
 Rules:
-- Produce at least 2 subgoals. Each "then" / "and then" clause is its own subgoal.
+- Use 1 subgoal for a single action; use more only for distinct parts or a
+  "then" clause. Do not duplicate the same action.
 - A computation subgoal should name the tool; a reporting subgoal should say
   to explain or present the result.
 - The last subgoal should present or explain the final answer.
@@ -170,9 +297,12 @@ def parse_plan(text):
     return todo
 
 
-def planner_prompt(goal, todo, current, history, specs):
-    return f"""You are the planner in a bounded agent loop.
+def planner_prompt(goal, todo, current, history, specs, memory_brief=""):
+    return f"""You are the planner in a bounded agent cycle.
 GOAL: {goal}
+
+MEMORY FROM EARLIER CYCLES (compact):
+{_memory_block(memory_brief)}
 
 TODO (remaining, in order):
 {json.dumps(todo, ensure_ascii=False, indent=1)}
@@ -202,6 +332,7 @@ Rules:
   action=next, not a tool.
 - If the needed tool result is already in the TRANSCRIPT, do not call the tool
   again; use action=next and refer to the result.
+- Use remember when a fact or decision must survive into the next cycle.
 - One JSON object only. No prose, no markdown fences.
 
 Respond now with the JSON object.
@@ -244,7 +375,7 @@ def parse_decision(text, tool_names):
 
 
 def actor_prompt(goal, instruction, context=""):
-    return f"""You are the executor in a bounded agent loop.
+    return f"""You are the executor in a bounded agent cycle.
 GOAL: {goal}
 
 CONTEXT (recent actions and tool results):
@@ -255,6 +386,65 @@ INSTRUCTION: {instruction}
 Answer directly and concisely. Do not say "Understood" or "I will", do not
 repeat the instruction, and do not use chat role labels such as "assistant".
 """
+
+
+def cycle_prompt(goal, transcript, memory_brief="", cycle=1, cycles=1):
+    return f"""You are the reflective memory writer at the end of an agent cycle.
+GOAL: {goal}
+
+This is cycle {cycle} of {cycles}.
+
+MEMORY FROM EARLIER CYCLES (compact):
+{_memory_block(memory_brief)}
+
+CYCLE TRANSCRIPT:
+{transcript}
+
+Write exactly ONE JSON object and nothing else:
+{{
+  "summary": "one short paragraph on what this cycle did",
+  "completed": ["concrete completed items"],
+  "learned": ["facts or decisions worth keeping"],
+  "open": ["unfinished questions or risks"],
+  "next": "one concrete next goal, or an empty string"
+}}
+
+If {cycle} < {cycles}, set "next" to the concrete next goal. If the goal is
+complete, set "next" to an empty string.
+
+Keep it concrete and short. Do not invent results. No prose, no fences.
+Respond now with the JSON object.
+"""
+
+
+def parse_cycle_summary(text):
+    obj = _extract_json(text)
+
+    def as_list(x):
+        if isinstance(x, list):
+            return [str(v).strip() for v in x if str(v).strip()]
+        if x:
+            return [str(x).strip()]
+        return []
+
+    return dict(
+        summary=str(obj.get("summary", "")).strip(),
+        completed=as_list(obj.get("completed", [])),
+        learned=as_list(obj.get("learned", [])),
+        open=as_list(obj.get("open", [])),
+        next=str(obj.get("next", "")).strip(),
+    )
+
+
+def format_summary(s):
+    lines = ["[cycle summary]", f"  summary: {s['summary']}"]
+    for key in ("completed", "learned", "open"):
+        if s[key]:
+            lines.append(f"  {key}:")
+            lines += [f"    - {x}" for x in s[key]]
+    if s["next"]:
+        lines.append(f"  next: {s['next']}")
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

@@ -1,43 +1,82 @@
-# Agent protocol — fixed JSON, loop-owned plan, MCP-shaped tools
+# Agent protocol — fixed JSON, durable cycle memory, MCP-shaped tools
 
-Status: 2026-12-04. The agent loop now uses a strict JSON protocol with an
-explicit plan, instead of parsing prose. It runs on the frozen v2 lane
-(`qwen7b-cache-resid-v1.1`), no fallback.
+Status: 2026-12-04. The agent runs on the frozen v2 lane
+(`qwen7b-cache-resid-v1.1`). It uses a strict JSON protocol, a loop-owned
+subgoal stack, and a durable cycle memory with an automatic reflection
+template. No fallback.
 
-## Two planner calls
+## Two-level context
 
-**Plan (once):**
+| level | what | bound |
+|---|---|---|
+| working transcript | actions, tool results, actor outputs **within one cycle** | `--history-chars` (2000) |
+| durable memory | append-only JSONL: notes and cycle summaries | `--memory-chars` brief (1500) |
 
+At the start of a cycle the planner receives a **compact memory brief** built
+from recent records, not the full transcript. At the end of the cycle a
+**reflection template** compacts the transcript into one structured record.
+This is the context-window loop: working set in, compact memory out.
+
+## Planner calls
+
+**Plan (per cycle):**
 ```json
 {"todo": ["subgoal 1", "subgoal 2"]}
 ```
 
 **Execute (one action per subgoal):**
-
 ```json
 {"action": "next" | "tool" | "done",
- "instruction": "required when action=next",
+ "instruction": "...",
  "tool": {"name": "calc", "arguments": {"expression": "..."}},
- "reason": "short"}
+ "reason": "..."}
 ```
 
-The loop, not the model, owns the subgoal stack: after each completed action it
-pops `todo[0]`. The planner cannot re-issue the same instruction forever; the
-next call sees a different current subgoal.
+**Reflect (end of cycle, automatic):**
+```json
+{"summary": "one short paragraph",
+ "completed": ["..."],
+ "learned": ["..."],
+ "open": ["..."],
+ "next": "one concrete next goal, or an empty string"}
+```
+
+The loop owns the todo stack: it pops `todo[0]` after each completed action.
+The reflection record is appended to memory, and `next` becomes the goal of the
+following cycle.
+
+## Memory store
+
+JSONL, one record per line:
+
+```json
+{"ts": "...", "run": "...", "goal": "...",
+ "kind": "note" | "cycle_summary" | "cycle_raw",
+ "text": "...", "data": {...}}
+```
+
+- `note`: written by the `remember` tool.
+- `cycle_summary`: written automatically after each cycle.
+- `cycle_raw`: fallback if the reflection JSON cannot be parsed.
+
+Default path is per run:
+`/tmp/opencode/jobs/agent_memory/run_<timestamp>.jsonl`. Pass `--memory` to
+continue the same store across runs.
 
 ## Bounds
 
 | control | default | meaning |
 |---|---:|---|
-| `--rounds` | 5 | hard cap on executed subgoals/actions |
-| `--max-total-tokens` | 2000 | all planner + actor tokens |
+| `--agent-cycles` | 1 | hard cap on plan/execute/reflect cycles |
+| `--rounds` | 5 | actions per cycle |
+| `--max-total-tokens` | 2000 | plan + execute + reflect tokens |
 | `--max-seconds` | 300 | wall-clock cap |
 | `--max-tool-calls` | 5 | tool calls |
-| plan length | 2–5 | prompt-enforced |
-| `--tools` | `calc,now,echo` | enabled tools |
+| `--summary-tokens` | 192 | reflection budget |
+| `--memory-chars` | 1500 | brief size |
 
-Agent mode clamps `--rounds` to ≥1, so it cannot run forever. The queue/chain
-modes still support `--cycles 0`, but agent mode does not.
+Agent mode clamps both `--agent-cycles` and `--rounds` to ≥1, so it cannot run
+forever. If the reflection's `next` is empty, the chain stops early too.
 
 ## Tools (MCP-shaped)
 
@@ -45,77 +84,91 @@ modes still support `--cycles 0`, but agent mode does not.
 |---|---|---|
 | `calc` | `{"expression": "..."}` | safe arithmetic result |
 | `now` | `{}` | UTC timestamp |
-| `echo` | `{"text": "..."}` | the text |
+| `remember` | `{"text": "...", "tags": [...]}` | appends a durable note |
+| `recall` | `{"query": "...", "limit": n}` | matching / recent memories |
+| `echo` | `{"text": "..."}` | optional; not in the default set |
 
-`agent_protocol.py --manifest` prints the MCP tool list
-(`name`, `description`, `input_schema`). `mcp_server.py` is an optional
-FastMCP wrapper exposing `calc`, `now`, `echo`, `agent_tools`, and
-`agent_run`; it needs `pip install mcp`.
+Default tools: `calc,now,remember,recall`. `agent_protocol.py` prints the MCP
+manifest (`name`, `description`, `input_schema`).
 
-## Demo
+## Demos
 
-Goal: “Use the calc tool to compute (17*3+5)**2, then explain the result in one
-sentence.”
+**Closed task (one cycle):** “Use calc to compute (17*3+5)**2, then explain it.”
 
 ```
-[plan] ["Compute (17*3+5)**2 with the calc tool", "Explain the result in one sentence"]
-
-[agent 1/4] current: Compute (17*3+5)**2 with the calc tool
-planner: {"action": "tool", "tool": {"name": "calc", "arguments": {"expression": "(17*3+5)**2"}}}
-tool calc({"expression": "(17*3+5)**2"}) -> {"expression": "(17*3+5)**2", "result": 3136}
-
-[agent 2/4] current: Explain the result in one sentence
-planner: {"action": "next", "instruction": "Explain the result in one sentence"}
-instruction: Explain the result in one sentence
-The result of computing (17*3+5)**2 is 3136.
-
-[agent stopped: todo empty (done)]
-todo: []
-tool calls: 1
+plan: ["Compute (17*3+5)**2 with the calc tool", "Explain the result in one sentence"]
+tool calc -> 3136
+actor: The result of computing (17*3+5)**2 is 3136.
+summary: Calculated ... next: ""   -> stop (goal complete)
 ```
 
-The actor sees the tool result through the transcript context, so the
-explanation is grounded in `3136`, not re-derived.
+**Open task (three cycles):** a three-part rainbow guide, one part per cycle.
 
-## Parser behavior
+```
+cycle 1 -> summary: "Explained how rainbows form."
+           next: "Describe reflection and refraction in more detail."
+cycle 2 -> memory brief: [cycle 1 summary]
+           plan from the new goal, execute, summary
+           next: "Explain specific examples ..."
+cycle 3 -> memory brief: [cycle 1, cycle 2 summaries]
+           plan 4 subgoals, execute, summary
+stopped: cycle cap (3)
+memory: 3 records
+```
 
-- Takes the **first balanced, valid JSON object** in the output; prose around
-  it is ignored.
-- If the plan is malformed, it falls back to `[goal]` as a single step.
-- If an execute decision is malformed, the loop stops with a protocol error
-  (it does not guess).
-- Stop strings (`\nassistant`, `\nHuman:`, `\nUser:`, `\nSystem:`) cut chat
-  role leakage from the actor output.
+The planner in cycle 2 and cycle 3 sees only the compact summaries, not the
+earlier transcripts.
+
+**Memory tools:**
+
+```
+plan: ["remember the fact 'The sky is blue'", "recall it and state it"]
+tool remember({"text": "The sky is blue", "tags": ["sky", "color"]})
+tool recall({"query": "The sky is blue"})
+   -> [{"kind": "note", "text": "The sky is blue"}]
+```
+
+## Context-window reading
+
+This is the answer to “wouldn’t this be building the context window?”:
+the full transcript is the working context; the reflection template is the
+compaction; the memory brief is the rebuilt context for the next cycle. The
+agent does not carry every prior token forward, only the decisions and open
+work it chose to keep.
 
 ## Caveats
 
-- Qwen2-7B still sometimes emits prose or duplicate JSON; the parser takes the
-  first valid object, and the bounds stop the loop if the planner misbehaves.
-- The plan can collapse to one subgoal; the prompt asks for 2–5 and gives a
-  worked example, but it is not guaranteed.
-- The actor is one v2 generation per subgoal; tool calls do not consume actor
-  tokens.
-- The exact T2 bridge remains the guaranteed reference; this is a control
-  protocol, not a verification layer.
+- Planner granularity: compound subgoals (“recall and state”) may collapse into
+  one tool call. Split them in the plan, or add a narration step after tools.
+- Qwen2-7B still occasionally emits prose or duplicate JSON; the parser takes
+  the first balanced object, and the bounds stop the loop.
+- Memory is append-only; there is no eviction or hierarchical summarization yet.
+- The exact T2 bridge remains the guaranteed reference; this is a control and
+  memory protocol, not a verification layer.
 
 ## Run
 
 ```bash
-# tool-using agent
-python3 bridge/qwen7b-l0-mlp/prompt_loop.py \
-  --goal "Use the calc tool to compute (17*3+5)**2, then explain it in one sentence." \
+# one cycle with a tool
+python3 prompt_loop.py \
+  --goal "Use calc to compute (17*3+5)**2, then explain it in one sentence." \
   --mode agent --rounds 4
 
-# tool manifest (MCP shape)
-python3 bridge/qwen7b-l0-mlp/agent_protocol.py
+# three cycles with memory
+python3 prompt_loop.py \
+  --goal "Write a three-part guide to rainbows; one part per cycle." \
+  --mode agent --agent-cycles 3 --rounds 3 \
+  --memory /tmp/opencode/jobs/agent_memory/guide.jsonl
 
-# optional MCP server
-pip install mcp
-python3 bridge/qwen7b-l0-mlp/mcp_server.py
+# MCP manifest
+python3 agent_protocol.py
+
+# optional MCP server (pip install mcp)
+python3 mcp_server.py
 ```
 
 ## Artifacts
 
-- `agent_protocol.py` — schema, parser, planner/actor prompts, tool registry.
-- `prompt_loop.py` — queue/chain/agent modes.
-- `mcp_server.py` — optional FastMCP wrapper.
+- `agent_protocol.py` — schema, parser, memory store, prompts, tools.
+- `prompt_loop.py` — queue/chain/agent modes; agent cycles + reflection.
+- `mcp_server.py` — optional FastMCP wrapper with `remember`/`recall`.
