@@ -122,7 +122,7 @@ ensure_cmake() {
 }
 
 ensure_libclang() {
-  local inc dir found
+  local inc found
   inc=$(gcc -print-file-name=include)
   export BINDGEN_EXTRA_CLANG_ARGS="-I$inc -I/usr/include/x86_64-linux-gnu -I/usr/include"
   if [ -n "${LIBCLANG_PATH:-}" ] && [ -e "$LIBCLANG_PATH" ]; then
@@ -131,34 +131,31 @@ ensure_libclang() {
     fi
     return
   fi
-  # Prefer a system libclang; only fall back to the pip wheel.
   found=$(ldconfig -p 2>/dev/null | awk '/libclang\.so/{print $NF; exit}')
   if [ -n "$found" ] && [ -e "$found" ]; then
     LIBCLANG_PATH=$(dirname "$found"); export LIBCLANG_PATH; return
   fi
-  for dir in "$HOME/clangvenv" "$HOME_DIR/clangvenv"; do
-    found=$(find "$dir" -name 'libclang.so*' 2>/dev/null | head -1)
+  for dir in /usr/lib/llvm-*/lib /usr/lib/x86_64-linux-gnu /usr/local/lib; do
+    found=$(find "$dir" -maxdepth 1 -name 'libclang.so*' 2>/dev/null | head -1)
     if [ -n "$found" ]; then
       LIBCLANG_PATH=$(dirname "$found"); export LIBCLANG_PATH; return
     fi
   done
-  local v="$HOME_DIR/clangvenv"
-  if [ ! -x "$v/bin/python" ]; then
-    run python3 -m venv "$v"
-  fi
-  run "$v/bin/pip" install --quiet libclang
-  found=$(find "$v" -name 'libclang.so*' 2>/dev/null | head -1)
-  [ -n "$found" ] || { echo "libclang not found after pip install" >&2; exit 1; }
-  LIBCLANG_PATH=$(dirname "$found"); export LIBCLANG_PATH
+  echo "libclang not found. Install libclang-dev or set LIBCLANG_PATH." >&2
+  exit 1
 }
 
 find_cuda() {
   if [ -n "$CUDA_ROOT" ] && [ -x "$CUDA_ROOT/bin/nvcc" ]; then
     CUDA_LIB=${CUDA_LIB:-$CUDA_ROOT/lib}; return
   fi
-  for c in "$HOME/.local/lib/python3.12/site-packages/nvidia/cu13" \
-           /usr/local/cuda /opt/cuda; do
-    if [ -x "$c/bin/nvcc" ]; then CUDA_ROOT=$c; CUDA_LIB=${CUDA_LIB:-$c/lib}; return; fi
+  local c
+  c=$(find "$HOME/.local/lib" -maxdepth 4 -type d -path '*nvidia/cu*' \
+    2>/dev/null | head -1)
+  for c in "$c" /usr/local/cuda /opt/cuda; do
+    if [ -n "$c" ] && [ -x "$c/bin/nvcc" ]; then
+      CUDA_ROOT=$c; CUDA_LIB=${CUDA_LIB:-$c/lib}; return
+    fi
   done
   echo "CUDA toolkit not found; set --cuda-root" >&2
   exit 1

@@ -98,10 +98,12 @@ fi
 
 find_cuda_runtime() {
   local d
+  d=$(find "$HOME/.local/lib" -maxdepth 5 -type d \
+    -path '*nvidia/cu*/lib' 2>/dev/null | head -1)
   for d in ${RUNTIME_LIB_DIR:+"$RUNTIME_LIB_DIR"} \
            ${CUDA_LIB:+"$CUDA_LIB"} \
            ${CUDAToolkit_ROOT:+"$CUDAToolkit_ROOT/lib"} \
-           "$HOME/.local/lib/python3.12/site-packages/nvidia/cu13/lib" \
+           ${d:+"$d"} \
            /usr/local/cuda/lib64 /usr/local/cuda/lib; do
     [ -n "$d" ] && [ -d "$d" ] || continue
     if ls "$d"/libcudart.so* >/dev/null 2>&1; then

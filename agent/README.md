@@ -1,79 +1,85 @@
 # jotnar-agent
 
-Deployable packaging of the frozen `qwen7b-agent-v9` stack. v10 adds:
+Deployable Rust agent for the frozen Qwen2-7B stack. Python is not part of the
+runtime or the deploy path.
 
-- backend auto-detection (ROCm/HIP, CUDA, CPU, optional MPS)
-- `jotnar-agent doctor` — torch/GPU/VRAM/model/TTS/STT/audio report
-- a terminal REPL (next slice)
-- `install.sh` and `deploy_ssh.sh` (next slices)
+## Layout
 
-## v10 (this tree)
+| file | purpose |
+|---|---|
+| `install_rust.sh` | one-command install: binary or `--build`, GGUF + whisper + voice, doctor, selftest, throughput, silent audio |
+| `install_offline.sh` | the no-network installer shipped inside a bundle |
+| `make_bundle.sh` | build a self-contained tarball (binary, GGUF, audio assets, `jotnar` runner, checksums) |
+| `deploy_ssh.sh` | Rust-only SSH deploy: build on target, push a prebuilt binary, or `--bundle` |
+| `DEPENDENCY_AUDIT_V11.md` | current dependency/language audit |
 
-- `jotnar-agent` package + `doctor` + backend detection.
-- `install.sh` and `deploy_ssh.sh` (one-and-done, local or SSH).
-- extracted plan → execute → verify → reflect loop.
-- `jotnar-agent run` and the streaming `jotnar-agent repl`.
-- packaged tools: workspace/verify/plot/image/data/memory + `say`,
-  `transcribe`, `audio_devices`.
-- Validated on Balrog (CUDA, source tree) and mintsession2 (ROCm, installed).
+The agent crate is `crates/jotnar-agent-rs`. The frozen Python v9 bridge in
+`bridge/qwen7b-l0-mlp/` remains only as the regression oracle; the v10 Python
+package and `install.sh` were retired in v11.5.
 
-Nothing here changes the frozen v9 bridge; v10 packages it.
-
-```sh
-jotnar-agent doctor
-jotnar-agent run --goal "Use calc to compute 2+2." --tools calc
-jotnar-agent repl
-```
-
-The REPL supports `/help`, `/doctor`, `/tools`, `/say [--play] TEXT`,
-`/transcribe PATH`, `/audio [HOST]`, `/workspace`, `/memory`, `/reset`, and
-`/quit`. Tests are silent by default.
-
-## Install (local)
+## Install
 
 ```sh
-./install.sh                 # auto-detect backend
-./install.sh --backend rocm  # force
-./install.sh --cpu
-./install.sh --tts --stt
-./install.sh --dry-run
+# prebuilt (CUDA example)
+./install_rust.sh --backend cuda \
+  --binary ../target/release/jotnar-agent-rs \
+  --lib-dir <llama-out>/lib --cuda-root /path/to/cuda \
+  --gguf ~/models/qwen2-7b-instruct-q5_k_m.gguf
+
+# from source (ROCm example)
+ROCM_PATH=/opt/rocm-7.2.4 ./install_rust.sh \
+  --backend rocm --build --gguf ~/models/qwen2-7b-instruct-q5_k_m.gguf
 ```
 
-The installer owns the torch wheel because the backend matters: it chooses the
-ROCm/CUDA/CPU index, writes a constraints file pinning torch, installs the
-runtime deps, fetches the model/voice/Whisper assets, writes
-`~/.local/share/jotnar-agent/config.env`, installs `~/.local/bin/jotnar-agent`,
-and runs `doctor`.
+Source builds need `cargo`, `cmake`, and a system `libclang` (set
+`LIBCLANG_PATH` if needed). There is no Python/pip fallback.
+
+The installer copies the model and audio assets, writes the launcher, and runs:
+
+- `doctor`
+- llama selftest (`calc 2+2 -> 4`)
+- 40 tok/s throughput gate (CUDA/ROCm)
+- silent `say` → `transcribe` audio self-test
 
 ## Deploy over SSH
 
 ```sh
-./deploy_ssh.sh --host mintsession2 --tts --stt
-./deploy_ssh.sh --host mintsession2 --backend rocm
-./deploy_ssh.sh --host mintsession2 --no-model
-./deploy_ssh.sh --host mintsession2 --dry-run
+# build and install on the target
+./deploy_ssh.sh --host mintsession2 --backend rocm --rust-build
+
+# push a prebuilt binary
+./deploy_ssh.sh --host balrog --backend cuda \
+  --rust-binary ../target/release/jotnar-agent-rs
+
+# offline bundle
+./deploy_ssh.sh --host mintsession2 --bundle ../dist/<name>.tar.zst
 ```
 
-It probes the remote OS/GPU, picks the backend, syncs this package, copies the
-local 15 GB model when available, runs `install.sh` remotely, and prints
-`doctor`. The remote host is treated as disposable.
+`--gguf PATH` copies a model; `--gguf-download` lets the target download it;
+`--no-model` skips it.
 
-## Backend signal
+## Offline bundle
 
-```text
-torch.version.hip != None  -> rocm
-torch.cuda.is_available()  -> cuda
-torch.backends.mps         -> mps
-else                       -> cpu
+```sh
+./make_bundle.sh --backend cuda \
+  --gguf ~/models/qwen2-7b-instruct-q5_k_m.gguf \
+  --whisper-model ~/models/ggml-small.bin \
+  --tts-voice ~/.local/share/jotnar-tts/voices/en_US-lessac-medium.onnx \
+  --jotnar-binary ../target/release/jotnar
 ```
 
-Both CUDA and ROCm report `cuda=True`, so `torch.version.hip` is the
-discriminator. `nvidia-smi`, `rocminfo`, and `/dev/kfd` are torch-free
-fallbacks for the installer.
+The bundle carries the binary, GGUF, whisper model, Piper voice, the `jotnar`
+listing runner, `install.sh`, and `SHA256SUMS`. The installer performs no
+network access.
 
-## Model
+## Verify
 
-Default: `~/.cache/huggingface/hub/models--Qwen--Qwen2-7B-Instruct/snapshots/f2826…`
-Override with `JOTNAR_MODEL` (or `QWEN_MODEL`). The doctor reports whether the
-model exists, its disk size, and whether the detected VRAM can hold 7B fp16
-(~16 GB).
+```sh
+jotnar-agent-rs doctor
+jotnar-agent-rs parity          # deterministic 16-task tool check
+jotnar-agent-rs tasks --gguf model.gguf   # LLM-driven 16 tasks
+jotnar-agent-rs bench --gguf model.gguf --tokens 128 --min-tok-s 40
+```
+
+See `crates/jotnar-agent-rs/README.md` and
+`bridge/qwen7b-l0-mlp/FREEZE_AGENT_V11_4.md`.

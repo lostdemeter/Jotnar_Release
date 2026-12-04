@@ -358,8 +358,12 @@ goals through the Rust loop + llama backend and passes 16/16 on CUDA and
 ROCm. The two Python code tasks are covered by a Jotnar listing and a native
 template.
 
+v11.5 cleanup removes the v10 Python package (`agent/src/jotnar_agent`),
+`agent/install.sh`, `pyproject.toml`, and the Python tests. `deploy_ssh.sh` is
+Rust-only and the installer no longer creates a pip/libclang venv. The only
+Python left in the repository is the frozen v9 bridge under
+`bridge/qwen7b-l0-mlp/`, kept as the regression oracle.
+
 What remains:
 
-- Retire `agent/install.sh` and the v10 Python package from the deploy path;
-  keep the v9 bridge as the regression oracle.
 - Optional: pure-Rust TTS (Kokoro/Candle) instead of ONNX Runtime + espeak.

@@ -256,8 +256,8 @@ Bundles include `ggml-small.bin` and the Piper voice; Python is not required.
 
 ## Next
 
-- Retire the v10 Python package from the deploy path; keep the v9 bridge as
-  the regression oracle.
+- Keep the v9 Python bridge only as the regression oracle (the v10 package
+  and Python deploy path are gone).
 - Optional: fold the LLM task suite timing/token report into `results.json`
   for cross-host comparison.
 - Longer term: express the model/inference/tool core as Jotnar listings while

@@ -24,7 +24,7 @@ implementation; gaps are called out rather than hidden.
 | D3 | A dependency that is not Rust or Jotnar is allowed only when it is a native runtime we cannot reasonably replace: GPU driver/runtime (CUDA/ROCm), llama.cpp kernels, the OS (`bwrap`, audio server). |
 | D4 | MCP tools are exempt from the Jotnar requirement; they may wrap external systems. |
 | D5 | Every removed or replaced dependency is recorded in `agent/DEPENDENCY_AUDIT.md`. |
-| D6 | Python remains only where a capability has not been ported yet; each such exception is listed in §8. |
+| D6 | No Python is used at runtime or in the deploy path. The frozen v9 bridge is test-only. |
 
 ## 3. Inference
 
@@ -181,5 +181,8 @@ jotnar-agent-v0.11.0-linux-x86_64-{cuda,rocm}/
   Frozen as `qwen7b-agent-v11.3`.
 - **v11.4**: LLM-driven parity — the Rust loop + llama backend passes the
   16-task suite 16/16 on CUDA and ROCm. Frozen as `qwen7b-agent-v11.4`.
-- Remaining: retire the v10 Python package from the deploy path (the v9
-  bridge stays as the regression oracle).
+- **v11.5**: cleanup — the v10 Python package and `install.sh` are removed;
+  the deploy path is Rust-only; the build no longer creates a pip venv for
+  libclang. Frozen as `qwen7b-agent-v11.5`.
+- Remaining: none for functionality. The v9 bridge stays as the test oracle;
+  optional pure-Rust TTS is a future refinement.

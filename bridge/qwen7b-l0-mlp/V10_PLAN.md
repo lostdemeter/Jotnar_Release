@@ -347,3 +347,20 @@ but the install command chooses the index and constraints.
 - Verified: deterministic parity 16/16, Rust tests 15/15, v9 planning suite
   16/16, CUDA 144.6 tok/s, ROCm 108.0 tok/s, audio pass.
 - Freeze: `FREEZE_AGENT_V11_4.md`.
+
+## v11.5 cleanup (frozen 2026-12-04, tag `qwen7b-agent-v11.5`)
+
+- Removed the v10 Python package (`agent/src/jotnar_agent`), `agent/install.sh`,
+  `pyproject.toml`, Python tests, and the agent-local `.gitignore`.
+- `agent/deploy_ssh.sh` is Rust-only: build on target, prebuilt binary, or
+  offline bundle. Python model/venv flags are gone.
+- `install_rust.sh` no longer creates a pip/libclang venv; it requires system
+  libclang (`LIBCLANG_PATH` or `libclang-dev`) and generalizes CUDA discovery.
+- `make_bundle.sh` discovers the CUDA runtime without a hard-coded
+  `python3.12` path.
+- Host cleanup: mintsession2 reclaimed 85 GB (18 GB v10 venv, 15 GB HF model,
+  12 GB bundles/build caches, duplicate models); Balrog removed test homes,
+  extracted bundle stages, and the Python Piper venv. Offline archives kept.
+- Verified after cleanup: mintsession2 doctor + parity 16/16 + LLM
+  `calc_explain`; Rust tests 15/15; v9 oracle 16/16.
+- Freeze: `FREEZE_AGENT_V11_5.md`.
