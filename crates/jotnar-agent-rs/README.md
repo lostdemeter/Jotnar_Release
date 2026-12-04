@@ -1,4 +1,4 @@
-# `jotnar-agent-rs` — v11 slice 1
+# `jotnar-agent-rs` — v11
 
 Rust CLI shell for the Jotnar agent. No Python, no torch, no virtualenv.
 
@@ -11,12 +11,12 @@ This slice deliberately ports the **easy** pieces:
 - a tool REPL;
 - the plan → execute → verify → reflect **agent loop** with memory,
   compaction/prune/metrics, and an `echo` backend;
-- a `scripted` backend for tests.
+- a `scripted` backend for tests;
+- a **llama.cpp GGUF backend** (`llama` / `cuda` / `rocm` features) behind the
+  same `Backend` trait.
 
-Not yet: real LLM inference (llama.cpp/candle), image/audio/TTS/STT tools,
-plot/templates, and the Python execution sandbox. The v10 Python
-`jotnar-agent` remains the model front end until the Rust inference backend
-lands.
+Not yet: image/audio/TTS/STT tools, plot/templates, and the Python execution
+sandbox. The v10 Python `jotnar-agent` remains the oracle for parity.
 
 ## Build and run
 
@@ -33,6 +33,42 @@ cargo build --release -p jotnar-agent-rs
 
 The REPL is a tool shell: `/doctor`, `/tools`, `/tool NAME JSON`, `/calc`,
 `/now`, `/echo`, `/workspace`, `/quit`.
+
+## llama backend
+
+CPU build (static, no CUDA):
+
+```sh
+export LIBCLANG_PATH=/path/to/libclang
+export BINDGEN_EXTRA_CLANG_ARGS="-I$(gcc -print-file-name=include) -I/usr/include/x86_64-linux-gnu -I/usr/include"
+cargo build --release -p jotnar-agent-rs --features llama
+```
+
+CUDA build (tested on the RTX 3090 Ti):
+
+```sh
+export CUDAToolkit_ROOT=/path/to/nvidia/cu13
+export CMAKE_CUDA_COMPILER=$CUDAToolkit_ROOT/bin/nvcc
+export CMAKE_ARGS="-DCMAKE_CUDA_ARCHITECTURES=86 -DCUDAToolkit_ROOT=$CUDAToolkit_ROOT"
+export LLAMA_BUILD_SHARED_LIBS=1
+cargo build --release -p jotnar-agent-rs --features cuda
+```
+
+Run:
+
+```sh
+out=$(find target/release/build -path '*llama-cpp-sys-2*/out/lib' -type d | head -1)
+export LD_LIBRARY_PATH="$out:$CUDAToolkit_ROOT/lib:$LD_LIBRARY_PATH"
+./target/release/jotnar-agent-rs run --backend llama \
+  --gguf /home/balrog/models/qwen2-7b-instruct-q5_k_m.gguf \
+  --goal "Use calc to compute 2+2." --tools calc
+```
+
+Result: Qwen2-7B-Instruct **Q5_K_M** on the 3090 Ti, `calc → 4`,
+**~2.6 s wall**. The CUDA build is shared because static cudart needs
+`culibos`, which the pip CUDA toolkit does not ship; the binary therefore
+needs the build libs on `LD_LIBRARY_PATH` (the installer will bundle them).
+The `rocm` feature is analogous (`--features rocm`, `ROCM_PATH=/opt/rocm-7.2.4`).
 
 ## Tests and gates
 
@@ -54,7 +90,7 @@ Verified in this slice:
 
 ## Design notes
 
-- Dependencies: `serde_json` + `regex` only. No clap, no tokio, no torch.
+- Base dependencies: `serde_json` + `regex`. The optional `llama` feature adds `llama-cpp-2`; `cuda`/`rocm` select the GPU build. No clap, no tokio, no torch.
 - Backend detection uses `nvidia-smi`, `rocminfo`, `/dev/kfd`, and `lspci`;
   it does not import a Python or torch stack.
 - Workspace paths are canonicalized and confined to the workspace root.
@@ -65,6 +101,8 @@ Verified in this slice:
 
 ## Next
 
-- Rust inference backend (`llama.cpp-rs` + GGUF on CUDA/HIP) behind a
-  `Backend` trait, then the extracted agent loop and the remaining tools.
-- Keep v10 as the oracle until a gated parity comparison passes.
+- Build/test the ROCm (`--features rocm`) variant on mintsession2.
+- Bundle the shared llama libs + `LD_LIBRARY_PATH` in the installer.
+- Compare the GGUF backend against v10 outputs on the free-form tasks.
+- Longer term: express the model/inference/tool core as Jotnar listings while
+  keeping the llama.cpp path as the practical backend.

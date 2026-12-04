@@ -4,6 +4,8 @@ mod agent_loop;
 mod backend;
 mod calc;
 mod doctor;
+#[cfg(feature = "llama")]
+mod llama_backend;
 mod memory;
 mod prompts;
 mod repl;
@@ -14,19 +16,20 @@ use std::env;
 use serde_json::Value;
 
 use crate::agent_loop::{run_agent, AgentConfig};
-use crate::backend::EchoBackend;
+use crate::backend::{Backend, EchoBackend};
 
 fn usage() {
     println!("jotnar-agent-rs <command>");
     println!("  doctor [--json] [--model PATH]  backend/model/audio report");
     println!("  tools [--json]                  tool names or schemas");
     println!("  tool NAME [JSON]                call a tool");
-    println!("  run --goal TEXT [options]       agent loop (echo backend)");
+    println!("  run --goal TEXT [options]       agent loop");
     println!("  repl [--tools LIST]             tool + agent REPL");
     println!("  version                         print version");
     println!();
-    println!("Inference backends: `echo` only in this slice. The llama.cpp");
-    println!("backend and the v10 Python oracle are the next step.");
+    println!("Backends: echo (no model) or llama (GGUF). For llama:");
+    println!("  --backend llama --gguf PATH [--ctx N]");
+    println!("Build with --features cuda or --features rocm to enable it.");
 }
 
 fn flag(args: &[String], name: &str) -> Option<String> {
@@ -43,6 +46,33 @@ fn tool_list(args: &[String]) -> Vec<String> {
         tools::TOOL_NAMES.join(","));
     raw.split(',').map(str::trim).filter(|s| !s.is_empty())
         .map(str::to_string).collect()
+}
+
+fn make_backend(name: &str, gguf: Option<&str>, tools: &[String], n_ctx: u32)
+    -> Result<Box<dyn Backend>, String> {
+    match name {
+        "echo" => Ok(Box::new(EchoBackend::new(tools))),
+        "llama" => {
+            #[cfg(feature = "llama")]
+            {
+                let path = gguf.ok_or(
+                    "--gguf PATH or JOTNAR_GGUF is required for the llama backend")?;
+                let gpu = if cfg!(any(feature = "cuda", feature = "rocm")) {
+                    999
+                } else {
+                    0
+                };
+                Ok(Box::new(crate::llama_backend::LlamaBackend::new(
+                    path, n_ctx, gpu)?))
+            }
+            #[cfg(not(feature = "llama"))]
+            {
+                let _ = (gguf, n_ctx);
+                Err("built without the llama feature; rebuild with --features cuda or --features rocm".into())
+            }
+        }
+        other => Err(format!("unknown backend {other:?}")),
+    }
 }
 
 fn cmd_doctor(args: &[String]) -> i32 {
@@ -86,11 +116,18 @@ fn cmd_run(args: &[String]) -> i32 {
         }
     };
     let backend_name = flag(args, "--backend").unwrap_or_else(|| "echo".into());
-    if backend_name != "echo" {
-        eprintln!("only the `echo` backend exists in this slice; got {backend_name}");
-        return 2;
-    }
     let tools = tool_list(args);
+    let gguf = flag(args, "--gguf").or_else(|| env::var("JOTNAR_GGUF").ok());
+    let n_ctx: u32 = flag(args, "--ctx").and_then(|v| v.parse().ok())
+        .unwrap_or(4096);
+    let mut backend = match make_backend(&backend_name, gguf.as_deref(),
+                                         &tools, n_ctx) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("{e}");
+            return 2;
+        }
+    };
     let mut cfg = AgentConfig {
         goal,
         tools: tools.clone(),
@@ -134,9 +171,8 @@ fn cmd_run(args: &[String]) -> i32 {
     cfg.metrics = flag(args, "--metrics");
     cfg.continue_if_empty = has(args, "--continue-if-empty");
 
-    let mut backend = EchoBackend::new(&tools);
     let mut log = |s: &str| println!("{s}");
-    match run_agent(&mut backend, &cfg, &mut log) {
+    match run_agent(&mut *backend, &cfg, &mut log) {
         Ok(res) => {
             println!("\n[summary] {}", if res.summary.is_empty() {
                 res.reason.clone()
@@ -158,13 +194,19 @@ fn cmd_run(args: &[String]) -> i32 {
 
 fn cmd_repl(args: &[String]) -> i32 {
     let backend_name = flag(args, "--backend").unwrap_or_else(|| "echo".into());
-    if backend_name != "echo" {
-        eprintln!("only the `echo` backend exists in this slice; got {backend_name}");
-        return 2;
-    }
     let tools = tool_list(args);
-    let mut backend = EchoBackend::new(&tools);
-    repl::run(&mut backend, &tools)
+    let gguf = flag(args, "--gguf").or_else(|| env::var("JOTNAR_GGUF").ok());
+    let n_ctx: u32 = flag(args, "--ctx").and_then(|v| v.parse().ok())
+        .unwrap_or(4096);
+    let mut backend = match make_backend(&backend_name, gguf.as_deref(),
+                                         &tools, n_ctx) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("{e}");
+            return 2;
+        }
+    };
+    repl::run(&mut *backend, &tools)
 }
 
 fn main() {
