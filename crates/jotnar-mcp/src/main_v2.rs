@@ -40,6 +40,7 @@ mod chain;
 mod identify;
 mod publish;
 mod runlock;
+mod surface;
 mod toolchain;
 mod v2;
 
@@ -193,13 +194,15 @@ fn str_list(args: &Json, key: &str) -> Result<Vec<String>, String> {
 
 fn listing_arg(args: &Json) -> Result<String, String> {
     // Accept either an inline listing or a path to one.
-    if let Some(s) = args.get("listing").and_then(|v| v.as_str()) {
-        return Ok(s.to_string());
-    }
-    if let Some(p) = args.get("listing_path").and_then(|v| v.as_str()) {
-        return std::fs::read_to_string(p).map_err(|e| format!("cannot read {p}: {e}"));
-    }
-    Err("missing 'listing' (inline text) or 'listing_path'".to_string())
+    let text = if let Some(s) = args.get("listing").and_then(|v| v.as_str()) {
+        s.to_string()
+    } else if let Some(p) = args.get("listing_path").and_then(|v| v.as_str()) {
+        std::fs::read_to_string(p).map_err(|e| format!("cannot read {p}: {e}"))?
+    } else {
+        return Err("missing 'listing' (inline text) or 'listing_path'".to_string());
+    };
+    // v3 preview: translate canonical names before the engine sees the text.
+    surface::prepare(&text)
 }
 
 /// Accept an inline payload object/string or a path to a payload JSON file.
@@ -599,6 +602,10 @@ fn t_ops(args: &Json) -> Result<Json, String> {
         .and_then(|v| v.as_bool())
         .unwrap_or(false);
 
+    if surface::enabled() {
+        return Ok(surface::ops_json(filter.as_deref()));
+    }
+
     let reg = jotnar::ops::registry();
     let mut list = Vec::new();
     for name in reg.names() {
@@ -629,7 +636,8 @@ fn t_ops(args: &Json) -> Result<Json, String> {
 
 fn t_explain(args: &Json) -> Result<Json, String> {
     let raw = str_arg(args, "mnemonic")?;
-    let name = raw.trim().to_ascii_uppercase();
+    let (lookup, canonical) = surface::explain_lookup(&raw)?;
+    let name = lookup.trim().to_ascii_uppercase();
     let reg = jotnar::ops::registry();
     let def = reg
         .get(&name)
@@ -749,6 +757,9 @@ fn t_explain(args: &Json) -> Result<Json, String> {
         out["capabilities"] = Json::Object(per_kind);
     } else {
         out["matrix"] = capabilities::matrix_json();
+    }
+    if let Some(c) = canonical {
+        out["canonical"] = json!(c);
     }
     Ok(out)
 }
@@ -2145,6 +2156,15 @@ fn migrate_corpus(dir: &Path) -> Result<Json, String> {
 
 fn main() {
     let argv: Vec<String> = std::env::args().collect();
+    if let Some(i) = argv.iter().position(|a| a == "--surface") {
+        if argv
+            .get(i + 1)
+            .map(|s| s.eq_ignore_ascii_case("v3"))
+            .unwrap_or(false)
+        {
+            std::env::set_var("JOTNAR_SURFACE", "v3");
+        }
+    }
     if let Some(i) = argv.iter().position(|a| a == "--verify-claims") {
         let Some(path) = argv.get(i + 1) else {
             eprintln!("usage: jotnar-mcp --verify-claims <certificate.json>");

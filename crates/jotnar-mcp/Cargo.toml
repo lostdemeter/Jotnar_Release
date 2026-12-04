@@ -16,6 +16,12 @@ path = "src/main.rs"
 name = "jotnar-mcp-v2"
 path = "src/main_v2.rs"
 
+# v3 surface preview: canonical names, classes, glosses. The engine is v2; this
+# binary selects the v3 surface and re-execs v2 with the same stdio.
+[[bin]]
+name = "jotnar-mcp-v3"
+path = "src/main_v3.rs"
+
 [dependencies]
 jotnar = { path = "../.." }
 jotnar-lab = { path = "../jotnar-lab" }
