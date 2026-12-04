@@ -450,6 +450,219 @@ def _image(args):
             "mean": round(float(stats.mean[0]), 2)}
 
 
+def _workspace_root():
+    root = os.environ.get("QWEN_WORKSPACE",
+                          "/tmp/opencode/jobs/workspace")
+    os.makedirs(root, exist_ok=True)
+    return os.path.abspath(root)
+
+
+def _plot_root():
+    root = os.environ.get("QWEN_PLOT_DIR",
+                          "/tmp/opencode/jobs/agent_plots")
+    os.makedirs(root, exist_ok=True)
+    return os.path.abspath(root)
+
+
+def _allowed_roots():
+    roots = [_workspace_root(), _plot_root()]
+    return list(dict.fromkeys(roots))
+
+
+def _resolve_existing(path, roots=None):
+    if not path:
+        raise ValueError("missing path")
+    if not os.path.isabs(path):
+        path = os.path.join(_workspace_root(), path)
+    path = os.path.abspath(path)
+    for root in (roots or _allowed_roots()):
+        if path == root or path.startswith(root + os.sep):
+            return path
+    raise ValueError("path is outside the workspace and plot roots")
+
+
+def _resolve_write(path):
+    root = _workspace_root()
+    if not os.path.isabs(path):
+        path = os.path.join(root, path)
+    path = os.path.abspath(path)
+    if not (path == root or path.startswith(root + os.sep)):
+        raise ValueError("write path is outside the workspace")
+    return path
+
+
+def _workspace_list(args):
+    root = _workspace_root()
+    base = _resolve_existing(args.get("path", "."), [root])
+    if not os.path.isdir(base):
+        raise ValueError("not a directory")
+    entries = []
+    if args.get("recursive"):
+        for dirpath, _, files in os.walk(base):
+            for fn in sorted(files):
+                full = os.path.join(dirpath, fn)
+                entries.append({"path": os.path.relpath(full, root),
+                                "bytes": os.path.getsize(full)})
+    else:
+        for fn in sorted(os.listdir(base)):
+            full = os.path.join(base, fn)
+            entries.append({"path": os.path.relpath(full, root),
+                            "bytes": (os.path.getsize(full)
+                                      if os.path.isfile(full) else None)})
+    limit = int(args.get("limit", 200))
+    return {"root": root, "entries": entries[:limit],
+            "count": len(entries)}
+
+
+def _workspace_read(args):
+    p = _resolve_existing(args.get("path"))
+    raw = open(p, "rb").read()
+    text = raw.decode("utf-8", "replace")
+    max_chars = int(args.get("max_chars", 20000))
+    return {"path": p, "bytes": len(raw), "chars": len(text),
+            "text": text[:max_chars], "truncated": len(text) > max_chars}
+
+
+def _workspace_write(args):
+    p = _resolve_write(args.get("path"))
+    if isinstance(args.get("lines"), list):
+        text = "\n".join(str(x) for x in args["lines"])
+        if args.get("trailing_newline", True):
+            text += "\n"
+    else:
+        text = str(args.get("text", ""))
+    if os.path.dirname(p):
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+    mode = "a" if args.get("append") else "w"
+    with open(p, mode) as f:
+        f.write(text)
+    return {"ok": True, "path": p, "bytes": len(text.encode("utf-8")),
+            "append": bool(args.get("append"))}
+
+
+def _workspace_run(args):
+    import subprocess
+    import sys
+    import time as _time
+
+    root = _workspace_root()
+    file_path = args.get("file")
+    if file_path:
+        script = _resolve_existing(file_path, [root])
+        if not os.path.isfile(script):
+            raise ValueError(f"script not found: {script}")
+        argv = [sys.executable, "-I", script]
+    else:
+        code = args.get("code")
+        if isinstance(args.get("code_lines"), list):
+            code = "\n".join(str(x) for x in args["code_lines"])
+        if not code:
+            raise ValueError("missing code, code_lines, or file")
+        if len(str(code)) > 20000:
+            raise ValueError("code too long")
+        argv = [sys.executable, "-I", "-c", str(code)]
+    cwd = _resolve_existing(args.get("cwd", "."), [root])
+    if not os.path.isdir(cwd):
+        raise ValueError("cwd is not a directory")
+    timeout = float(args.get("timeout_s", 10))
+    if not 0 < timeout <= 60:
+        raise ValueError("timeout_s must be 0..60")
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+           "HOME": root, "TMPDIR": root,
+           "PYTHONIOENCODING": "utf-8", "LANG": "C.UTF-8"}
+    t0 = _time.time()
+    try:
+        p = subprocess.run(argv,
+                           cwd=cwd, env=env, capture_output=True, text=True,
+                           timeout=timeout)
+        return {"ok": p.returncode == 0, "returncode": p.returncode,
+                "stdout": p.stdout[-20000:], "stderr": p.stderr[-20000:],
+                "seconds": round(_time.time() - t0, 2)}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": f"timeout after {timeout}s",
+                "seconds": round(_time.time() - t0, 2)}
+
+
+def _verify(args):
+    kind = args.get("check") or args.get("kind")
+    if kind == "all":
+        checks = args.get("checks")
+        if not isinstance(checks, list) or not checks:
+            raise ValueError("all needs a non-empty checks list")
+        results = [_verify(c) for c in checks]
+        return {"ok": all(r.get("ok") for r in results),
+                "check": "all", "results": results}
+    if kind == "file":
+        p = _resolve_existing(args.get("path"))
+        if not os.path.isfile(p):
+            return {"ok": False, "check": "file", "path": p,
+                    "detail": "missing"}
+        size = os.path.getsize(p)
+        minb = int(args.get("min_bytes", 0))
+        return {"ok": size >= minb, "check": "file", "path": p,
+                "bytes": size, "detail": f"{size} bytes"}
+    if kind == "image":
+        from PIL import Image
+        p = _resolve_existing(args.get("path"))
+        with Image.open(p) as im:
+            w, h, mode = im.width, im.height, im.mode
+        ok, details = True, []
+        for key, val in (("width", w), ("height", h), ("mode", mode)):
+            if args.get(key) is not None and args[key] != val:
+                ok = False
+                details.append(f"{key}: expected {args[key]} got {val}")
+        return {"ok": ok, "check": "image", "path": p,
+                "width": w, "height": h, "mode": mode,
+                "detail": "; ".join(details) or "ok"}
+    if kind == "json":
+        p = _resolve_existing(args.get("path"))
+        try:
+            data = json.load(open(p))
+        except Exception as e:
+            return {"ok": False, "check": "json", "path": p,
+                    "detail": f"invalid JSON: {e}"}
+        keys = args.get("keys") or []
+        missing = [k for k in keys
+                   if not (isinstance(data, dict) and k in data)]
+        return {"ok": not missing, "check": "json", "path": p,
+                "keys": list(data.keys()) if isinstance(data, dict) else None,
+                "detail": f"missing {missing}" if missing else "ok"}
+    if kind == "text":
+        p = _resolve_existing(args.get("path"))
+        text = open(p, errors="replace").read()
+        ok, details = True, []
+        if args.get("contains") is not None:
+            if str(args["contains"]) not in text:
+                ok = False
+                details.append("contains failed")
+        if args.get("regex") is not None:
+            import re as _re
+            if not _re.search(str(args["regex"]), text):
+                ok = False
+                details.append("regex failed")
+        return {"ok": ok, "check": "text", "path": p,
+                "detail": "; ".join(details) or "ok"}
+    if kind == "value":
+        val, exp = args.get("value"), args.get("expected")
+        tol = float(args.get("tol", 0))
+        try:
+            ok = abs(float(val) - float(exp)) <= tol
+        except Exception:
+            ok = val == exp
+        return {"ok": ok, "check": "value", "value": val,
+                "expected": exp, "tol": tol}
+    if kind == "python":
+        code = str(args.get("code", ""))
+        if not code:
+            raise ValueError("missing python code")
+        r = _workspace_run({"code": code, "cwd": args.get("cwd", "."),
+                            "timeout_s": args.get("timeout_s", 10)})
+        return {"ok": bool(r.get("ok")), "check": "python",
+                "stdout": r.get("stdout", ""), "stderr": r.get("stderr", ""),
+                "detail": r.get("error", "")}
+    raise ValueError(f"unknown check {kind!r}")
+
+
 _MEMORY = None
 
 
@@ -550,6 +763,83 @@ TOOLS = {
         },
         "fn": _image,
     },
+    "workspace_list": {
+        "description": "List files in the workspace.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"},
+                           "recursive": {"type": "boolean"},
+                           "limit": {"type": "integer"}},
+        },
+        "fn": _workspace_list,
+    },
+    "workspace_read": {
+        "description": "Read a text file under the workspace or plot root.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"},
+                           "max_chars": {"type": "integer"}},
+            "required": ["path"],
+        },
+        "fn": _workspace_read,
+    },
+    "workspace_write": {
+        "description": "Write or append a text file under the workspace.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"path": {"type": "string"},
+                           "text": {"type": "string"},
+                           "lines": {"type": "array",
+                                     "items": {"type": "string"}},
+                           "trailing_newline": {"type": "boolean"},
+                           "append": {"type": "boolean"}},
+            "required": ["path"],
+        },
+        "fn": _workspace_write,
+    },
+    "workspace_run": {
+        "description": "Run Python (-I) in the workspace with a timeout; "
+                       "returns stdout/stderr.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"code": {"type": "string"},
+                           "code_lines": {"type": "array",
+                                          "items": {"type": "string"}},
+                           "file": {"type": "string"},
+                           "cwd": {"type": "string"},
+                           "timeout_s": {"type": "number"}},
+        },
+        "fn": _workspace_run,
+    },
+    "verify": {
+        "description": "Check a file, image, JSON, text, value, or Python "
+                       "assertions; returns ok and details.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "check": {"type": "string",
+                          "enum": ["file", "image", "json", "text", "value",
+                                   "python", "all"]},
+                "path": {"type": "string"},
+                "min_bytes": {"type": "integer"},
+                "width": {"type": "integer"},
+                "height": {"type": "integer"},
+                "mode": {"type": "string"},
+                "keys": {"type": "array", "items": {"type": "string"}},
+                "contains": {"type": "string"},
+                "regex": {"type": "string"},
+                "value": {},
+                "expected": {},
+                "tol": {"type": "number"},
+                "code": {"type": "string"},
+                "cwd": {"type": "string"},
+                "timeout_s": {"type": "number"},
+                "checks": {"type": "array", "items": {"type": "object"}},
+            },
+            "required": ["check"],
+        },
+        "fn": _verify,
+    },
     "remember": {
         "description": "Append a durable note to cycle memory.",
         "input_schema": {
@@ -648,6 +938,7 @@ instruction. Use a tool only if it is in AVAILABLE TOOLS.
 Rules:
 - Use 1 subgoal for a single action; use more only for distinct parts or a
   "then" clause. Do not duplicate the same action.
+- Use `lines` arrays for multi-line tool arguments.
 - A computation subgoal should name the tool; a reporting subgoal should say
   to explain or present the result.
 - The last subgoal should present or explain the final answer.
@@ -700,15 +991,17 @@ AVAILABLE TOOLS:
 
 Choose ONE action for the CURRENT SUBGOAL. Reply with EXACTLY ONE JSON object:
 {{
-  "action": "next" | "tool" | "done",
+  "action": "next" | "tool" | "verify" | "done",
   "instruction": "required when action=next",
   "tool": {{"name": "...", "arguments": {{...}}}},
+  "checks": [{{"check": "file", "path": "...", "min_bytes": 1}}],
   "reason": "short"
 }}
 
 Rules:
 - action=next: the executor performs the instruction.
 - action=tool: run one tool; arguments must match input_schema.
+- action=verify: run verification checks (file/image/json/text/value/python).
 - action=done: the current subgoal is already satisfied; skip it.
 - Do not repeat an instruction that is already in the transcript.
 - If the CURRENT SUBGOAL asks to explain, describe, present, or write, use
@@ -716,7 +1009,21 @@ Rules:
 - If the needed tool result is already in the TRANSCRIPT, do not call the tool
   again; use action=next and refer to the result.
 - Use remember when a fact or decision must survive into the next cycle.
+- Use workspace_run for real computations and verify for checkable artifacts.
 - One JSON object only. No prose, no markdown fences.
+
+TOOL TIPS:
+- For multi-line files or code, pass `lines` / `code_lines` arrays.
+- Write a script with workspace_write, then run it with
+  workspace_run {{"file": "script.py"}}.
+- If a tool result has ok=false, fix the error; do not repeat the same call.
+- Use verify check=text for content, check=image for dimensions, and
+  check=file for existence.
+
+VERIFY EXAMPLE:
+If CURRENT SUBGOAL is "verify summary.txt contains 'mean: 6'":
+{{"action": "verify", "checks": [{{"check": "text",
+  "path": "summary.txt", "contains": "mean: 6"}}]}}
 
 Respond now with the JSON object.
 """
@@ -731,11 +1038,17 @@ def parse_decision(text, tool_names):
     if not isinstance(obj, dict):
         return None, "decision is not an object"
     action = obj.get("action")
-    if action not in ("next", "tool", "done"):
+    if action not in ("next", "tool", "verify", "done"):
         return None, f"bad action {action!r}"
     reason = obj.get("reason", "")
     if not isinstance(reason, str):
         reason = str(reason)
+    if action == "verify":
+        checks = obj.get("checks")
+        if (not isinstance(checks, list) or not checks
+                or not all(isinstance(c, dict) for c in checks)):
+            return None, "action=verify needs a non-empty checks list"
+        return dict(action="verify", checks=checks, reason=reason), None
     if action == "next":
         instruction = obj.get("instruction")
         if not isinstance(instruction, str) or not instruction.strip():

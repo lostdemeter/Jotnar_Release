@@ -119,7 +119,9 @@ def main():
                     help="agent: hard cap on actor rounds")
     ap.add_argument("--planner-tokens", type=int, default=96)
     ap.add_argument("--tools",
-                    default="calc,now,remember,recall,plot,image")
+                    default="calc,now,remember,recall,plot,image,verify,"
+                            "workspace_list,workspace_read,workspace_write,"
+                            "workspace_run")
     ap.add_argument("--max-tool-calls", type=int, default=5)
     ap.add_argument("--agent-cycles", type=int, default=1,
                     help="agent: number of plan/execute/reflect cycles")
@@ -143,6 +145,8 @@ def main():
                     help="agent: drop covered records instead of archiving")
     ap.add_argument("--metrics", default="",
                     help="agent: append per-cycle memory metrics here")
+    ap.add_argument("--workspace", default="",
+                    help="agent: workspace root (default: per-run temp dir)")
     ap.add_argument("--archive-max-mb", type=float, default=8.0,
                     help="agent: rotate the archive above this size "
                          "(0 = off)")
@@ -230,7 +234,17 @@ def main():
                                 archive_path=archive_path)
             set_memory(store)
             set_last_artifact(None)
+            ws = (a.workspace or os.environ.get("QWEN_WORKSPACE")
+                  or (f"/tmp/opencode/jobs/workspace/run_"
+                      + time.strftime("%Y%m%dT%H%M%S")))
+            ws = os.path.abspath(ws)
+            os.makedirs(ws, exist_ok=True)
+            os.environ["QWEN_WORKSPACE"] = ws
+            if not os.environ.get("QWEN_PLOT_DIR"):
+                os.environ["QWEN_PLOT_DIR"] = os.path.join(ws, "plots")
+            os.makedirs(os.environ["QWEN_PLOT_DIR"], exist_ok=True)
             print(f"[memory] {store.path} (run {store.run_id})")
+            print(f"[workspace] {ws}  plots: {os.environ['QWEN_PLOT_DIR']}")
             tool_calls = 0
             reason = f"cycle cap ({cycles})"
 
@@ -309,6 +323,33 @@ def main():
                     if dec["action"] == "done":
                         todo.pop(0)
                         print("(skipped)")
+                        continue
+                    if dec["action"] == "verify":
+                        results = []
+                        for chk in dec["checks"]:
+                            try:
+                                res = call_tool("verify", chk)
+                            except Exception as e:
+                                res = {"ok": False, "error": str(e)}
+                            results.append(res)
+                            print(f"verify "
+                                  f"{json.dumps(chk, ensure_ascii=False)[:200]}"
+                                  f" -> "
+                                  f"{json.dumps(res, ensure_ascii=False)[:400]}")
+                        all_ok = all(x.get("ok") for x in results)
+                        history = (history + f"\n[round {r}] verify -> "
+                                   + json.dumps(results, ensure_ascii=False)
+                                   + "\n")[-a.history_chars:]
+                        if all_ok:
+                            todo.pop(0)
+                            print("(verified)")
+                            continue
+                        fail = next((x for x in results if not x.get("ok")), {})
+                        todo[0] = ("Fix the failed verification: "
+                                   + str(fail.get("detail")
+                                         or fail.get("error")
+                                         or fail)[:400])
+                        print("(verification failed; repair queued)")
                         continue
                     if dec["action"] == "tool":
                         tool_calls += 1

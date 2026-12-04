@@ -40,6 +40,13 @@ TASKS = [
               "grayscale. Then report the image width and height.",
          tools="plot,image", rounds=4, png=2,
          keywords=["840", "540", "width", "height"]),
+    dict(name="plot_verify",
+         goal="Use the plot tool to create a line plot of y = x**2 for x "
+              "from 0 to 10 with 11 points. Then use the verify tool to "
+              "check that the plot image is 840 pixels wide and 540 pixels "
+              "high.",
+         tools="plot,verify", rounds=3, png=1, verify_kind="image",
+         keywords=["840", "540", "verify"]),
     dict(name="calc_explain",
          goal="Use the calc tool to compute (17*3+5)**2. Then explain the "
               "result in one sentence.",
@@ -49,6 +56,19 @@ TASKS = [
               "recall to retrieve it and state the fact.",
          tools="remember,recall", rounds=3, png=0,
          keywords=["sky is blue"], memory_contains="sky is blue"),
+    dict(name="workspace_notes",
+         goal="Use workspace_write with path notes.txt and lines "
+              "['alpha','beta','gamma']. Then use workspace_read with path "
+              "notes.txt. Then verify notes.txt contains 'beta'.",
+         tools="workspace_write,workspace_read,verify", rounds=4, png=0,
+         files=["notes.txt"], verify_kind="text",
+         keywords=["beta", "ok"]),
+    dict(name="workspace_python",
+         goal="Use workspace_write with path hello.py and lines "
+              "['print(2 + 2)']. Then use workspace_run with file hello.py. "
+              "Then state the output in one sentence.",
+         tools="workspace_write,workspace_run", rounds=3, png=0,
+         files=["hello.py"], keywords=["4"]),
 ]
 
 
@@ -56,22 +76,27 @@ def run_task(task):
     task_dir = os.path.join(ROOT, task["name"])
     if os.path.exists(task_dir):
         shutil.rmtree(task_dir)
-    plot_dir = os.path.join(task_dir, "plots")
+    workspace = os.path.join(task_dir, "workspace")
+    plot_dir = os.path.join(workspace, "plots")
     os.makedirs(plot_dir, exist_ok=True)
     memory = os.path.join(task_dir, "memory.jsonl")
     env = os.environ.copy()
+    env["QWEN_WORKSPACE"] = workspace
     env["QWEN_PLOT_DIR"] = plot_dir
     cmd = [sys.executable, SCRIPT, "--goal", task["goal"],
            "--mode", "agent", "--rounds", str(task["rounds"]),
            "--agent-cycles", "1", "--n", "64",
-           "--planner-tokens", "256", "--summary-tokens", "192",
-           "--tools", task["tools"], "--max-tool-calls", "5",
-           "--max-total-tokens", "3500", "--max-seconds", "300",
+           "--planner-tokens", str(task.get("planner_tokens", 256)),
+           "--summary-tokens", "192",
+           "--tools", task["tools"], "--max-tool-calls", "6",
+           "--max-total-tokens", str(task.get("max_tokens", 4000)),
+           "--max-seconds", "300",
            "--memory", memory]
     t0 = time.time()
     p = subprocess.run(cmd, cwd=HERE, env=env, capture_output=True, text=True)
     sec = time.time() - t0
     out = p.stdout + p.stderr
+    open(os.path.join(task_dir, "out.txt"), "w").write(out)
     low = out.lower()
     pngs = sorted(glob.glob(os.path.join(plot_dir, "*.png")))
     checks = {
@@ -82,6 +107,11 @@ def run_task(task):
     kws = task.get("keywords", [])
     if kws:
         checks["keyword"] = any(k.lower() in low for k in kws)
+    for f in task.get("files", []):
+        checks[f"file:{f}"] = os.path.exists(os.path.join(workspace, f))
+    if task.get("verify_kind"):
+        checks["verify_used"] = bool(re.search(
+            r'"check"\s*:\s*"' + task["verify_kind"] + r'"', out))
     if task.get("memory_contains"):
         mem_text = ""
         if os.path.exists(memory):

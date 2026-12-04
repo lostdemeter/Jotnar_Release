@@ -121,9 +121,14 @@ forever. If the reflection's `next` is empty, the chain stops early too.
 | `recall` | `{"query": "...", "limit": n}` | matching / recent memories |
 | `plot` | `{"expr": "x**2", "x_min": 0, "x_max": 10, "steps": 11}` or `x`/`y` arrays | PNG path |
 | `image` | `{"op": "edges", "input_path": "last"}` | PNG path + width/height/mean |
+| `workspace_list` | `{}` | files under the workspace |
+| `workspace_read` | `{"path": "notes.txt"}` | text + size |
+| `workspace_write` | `{"path": "notes.txt", "lines": [...]}` | bytes written |
+| `workspace_run` | `{"file": "script.py"}` | stdout/stderr + exit code |
+| `verify` | `{"check": "image", "path": "...", "width": 840, "height": 540}` | ok + detail |
 | `echo` | `{"text": "..."}` | optional; not in the default set |
 
-Default tools: `calc,now,remember,recall,plot,image`.
+Default tools: `calc, now, remember, recall, plot, image, verify, workspace_list/read/write/run`.
 
 `plot` and `image` maintain a **LAST ARTIFACT** pointer; the planner prompt
 includes it, and `image` falls back to it when `input_path` is omitted or
@@ -183,12 +188,23 @@ tool recall({"query": "The sky is blue"})
    -> [{"kind": "note", "text": "The sky is blue"}]
 ```
 
+## Verification and workspace
+
+- `verify` checks file/images/JSON/text/values/Python, and the planner has a
+  first-class `action=verify` with a `checks` list.
+- A failed check queues `Fix the failed verification: …` as the next subgoal.
+- `workspace_write` supports `lines` arrays; `workspace_run` supports `code`,
+  `code_lines`, or `file`, with a 10 s default timeout and a minimal env.
+- Writes stay under `QWEN_WORKSPACE`; reads also allow `QWEN_PLOT_DIR`.
+- This is a convenience sandbox, not a security boundary. See
+  `WORKSPACE_VERIFY.md`.
+
 ## Task suite
 
-`agent_tasks.py` runs five end-to-end tasks with fresh memory and plot dirs:
-plot/explain, plot/edges/explain, plot/grayscale/info, calc/explain, and
-remember/recall. **5/5 pass**, no protocol errors, 412–756 tokens and 15–24 s
-per task. See `TASK_SUITE.md`.
+`agent_tasks.py` runs eight end-to-end tasks with fresh memory/workspace/plot
+dirs: plot/explain, plot/edges, plot/grayscale, plot/verify, calc, memory, and
+two workspace tasks. **8/8 pass**, no protocol errors, 356–927 tokens and
+14–27 s per task. See `TASK_SUITE.md`.
 
 ```bash
 python3 bridge/qwen7b-l0-mlp/agent_tasks.py
