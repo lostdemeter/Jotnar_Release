@@ -1,0 +1,218 @@
+# v10 plan — deployable package, auto-detect, terminal REPL
+
+Status: 2026-12-04. Investigation for v10. v9 is the frozen hand-built stack;
+v10 turns it into something installable and interactive.
+
+## Goal
+
+One-and-done install (local or over SSH), automatic backend selection
+(ROCm/HIP, CUDA, or CPU), and a terminal REPL that does not depend on Hermes or
+another agent runtime.
+
+## What exists today
+
+- **No Python packaging.** The bridge is a flat directory of scripts. The repo
+  root is a Rust workspace (`Cargo.toml`); there is no `pyproject.toml`,
+  `setup.py`, or `requirements.txt` for the agent.
+- **The agent loop is monolithic.** `prompt_loop.py` is a ~580-line CLI with
+  queue/chain/agent modes; the plan/execute/verify/reflect loop lives inline in
+  `main()`. A REPL needs that extracted.
+- **Hermes is not imported by the core.** References are confined to
+  `supervisor.py`, `pipeline_supervisor.py`, `job_runner.py`, and
+  `provider-snippet.yaml` (external orchestration). The agent itself is
+  self-contained.
+- **Backends are already proven**: CUDA on Balrog (RTX 3090 Ti), ROCm on
+  mintsession2 (RX 7900 XTX), CPU fallback works.
+- **Current tools**: workspace, verify, plot/image, data, templates, memory,
+  `say`, `transcribe`, `audio_devices`. Dependencies: torch, transformers,
+  accelerate, numpy, safetensors, Pillow, matplotlib, piper-tts,
+  faster-whisper, optional mcp.
+
+## Package layout
+
+```text
+agent/
+  pyproject.toml
+  install.sh
+  deploy_ssh.sh
+  src/jotnar_agent/
+    __init__.py
+    __main__.py          # `python -m jotnar_agent`
+    cli.py               # console_scripts: jotnar-agent
+    doctor.py            # backend/model/asset report
+    runtime.py           # backend detect + model load
+    loop.py              # extracted plan/execute/verify/reflect
+    repl.py              # terminal REPL
+    prompts.py
+    memory.py
+    sandbox.py
+    assets.py            # model/voice/whisper download + verify
+    tools/
+      base.py
+      workspace.py
+      verify.py
+      media.py           # plot/image
+      audio.py           # say/transcribe/audio_devices
+      data.py            # csv_stats/templates
+```
+
+Keep the v9 bridge directory intact as the frozen reference; v10 moves the code
+into a package and updates imports. The old CLI stays as `jotnar-agent run` so
+existing scripts keep working.
+
+## Backend auto-detection
+
+At install and at runtime:
+
+```text
+if torch.version.hip:        rocm   (AMD gfx…)
+elif torch.cuda.is_available: cuda  (NVIDIA)
+elif torch.backends.mps:      mps    (Apple; optional)
+else:                         cpu
+```
+
+`jotnar-agent doctor` reports: OS/arch, Python, torch build, backend, GPU name,
+VRAM, model path, TTS/STT availability, sandbox, audio sinks.
+
+Validated on the two hosts:
+
+```text
+balrog        torch 2.14.1+cu130    hip=None              cuda=True   RTX 3090 Ti
+mintsession2  torch 2.5.1+rocm6.2   hip=6.2.41133-dd7f…   cuda=True   RX 7900 XTX
+```
+
+Both report `cuda=True`, so `torch.version.hip` is the reliable discriminator
+(and `nvidia-smi` / `rocminfo` / `/dev/kfd` confirm it without torch).
+
+Installer mapping:
+
+| detected | torch wheel |
+|---|---|
+| NVIDIA | CUDA wheel (driver-derived; default cu124/cu126) |
+| AMD | `torch==2.5.1+rocm6.2` from the ROCm index (tested) |
+| CPU | `torch` from the CPU index |
+| Apple | default wheel with MPS |
+
+A constraints file pins torch so a later `pip install` cannot replace the ROCm
+wheel with CUDA (this already happened once).
+
+### VRAM guard
+
+Qwen2-7B fp16 needs ~16 GB. `doctor`/`run` checks VRAM:
+
+- ≥ 20 GB: 7B fp16 on GPU.
+- 12–19 GB: warn; offer CPU or a smaller model.
+- < 12 GB or no GPU: CPU (slow) or a smaller model.
+
+Do not silently fall back; print the decision and the reason.
+
+## Installer (`install.sh`)
+
+One command:
+
+```sh
+./install.sh                 # auto-detect backend, venv, assets, smoke
+./install.sh --backend rocm  # force
+./install.sh --cpu
+./install.sh --no-model      # use an existing HF cache
+./install.sh --tts --stt
+```
+
+Steps:
+
+1. Detect OS/arch, Python ≥ 3.10, `python3-venv`, `bubblewrap`.
+2. Create `~/.local/share/jotnar-agent/venv`.
+3. Install the package with the right torch index + constraints.
+4. Fetch assets:
+   - Qwen2-7B-Instruct (download, or `--model-path` / existing HF cache).
+   - Piper `en_US-lessac-medium` voice if `--tts`.
+   - Warm faster-whisper `small` if `--stt`.
+5. Install `~/.local/bin/jotnar-agent` launcher.
+6. `jotnar-agent doctor` + a silent `selftest` (TTS→STT round-trip with
+   `--no-play`).
+
+Everything is idempotent; `--force` rebuilds.
+
+## SSH deploy (`deploy_ssh.sh`)
+
+```sh
+./deploy_ssh.sh --host mintsession2
+./deploy_ssh.sh --host mintsession2 --backend rocm --tts --stt
+```
+
+1. Probe the remote: OS/arch, Python, GPU vendor (`lspci`, `rocminfo`,
+   `nvidia-smi`), disk.
+2. Rsync the package to a staging dir.
+3. Run `install.sh` remotely.
+4. Optionally `rsync -aL` the model from the local HF cache (much faster than
+   re-downloading).
+5. Run the remote `doctor` + `selftest`.
+
+This generalizes `deploy_mintsession2.sh`; the v9 script becomes a thin wrapper
+or is replaced.
+
+## Terminal REPL
+
+```sh
+jotnar-agent repl
+jotnar-agent repl --backend auto --tts --stt --workspace ~/agent-ws
+```
+
+```
+jotnar> /help
+jotnar> /doctor
+jotnar> summarize data.csv and make a plot
+jotnar> /say hey Marty, don't freak out. Machines are alive.
+jotnar> /transcribe sample.wav
+jotnar> /quit
+```
+
+- Load the model once; stream tokens.
+- Plain line = a goal; run plan → execute → verify → reflect and print the
+  summary.
+- Commands: `/help`, `/quit`, `/clear`, `/tools`, `/tool NAME JSON`,
+  `/say`, `/transcribe`, `/audio`, `/doctor`, `/backend`, `/workspace`,
+  `/memory`, `/reset`.
+- Use stdlib `readline` for history/editing; no `prompt_toolkit` dependency.
+- Ctrl-C cancels the current turn, not the process.
+- No Hermes, no gateway, no Zero Claw dependency; the REPL is the front end.
+
+## Dependencies
+
+| group | packages |
+|---|---|
+| core | torch (backend-managed), transformers, accelerate, numpy, safetensors, Pillow, matplotlib |
+| `[tts]` | piper-tts |
+| `[stt]` | faster-whisper |
+| `[mcp]` | mcp |
+| system | bubblewrap (optional), PulseAudio/ALSA |
+
+The installer owns the torch wheel; `pyproject.toml` takes it as a dependency
+but the install command chooses the index and constraints.
+
+## Milestones
+
+1. **v9 freeze** — current stack (done separately).
+2. Package skeleton + `doctor` + backend detection.
+3. Extract the agent loop; `jotnar-agent run` parity with `prompt_loop.py`.
+4. REPL.
+5. Local `install.sh`.
+6. `deploy_ssh.sh`; run it against mintsession2.
+7. `qwen7b-agent-v10` freeze.
+
+## Open questions
+
+- Package/distribution name: `jotnar-agent` vs `qwen7b-agent`.
+- Model distribution: download from HF vs copy from a cache vs require the
+  user to supply it.
+- Default CUDA wheel (cu124 vs cu126) and driver probing.
+- Whether to support macOS/MPS in v10 or Linux-only.
+- Keep the flat v9 scripts as the frozen reference, or fully replace them.
+- How much of the Hermes/MCP surface to preserve as optional adapters.
+
+## Non-goals for v10
+
+- 8-bit quantization / low-VRAM support (separate experiment; ROCm bitsandbytes
+  is not reliable).
+- Live microphone capture / streaming conversation (still prerecorded STT).
+- A GUI.
