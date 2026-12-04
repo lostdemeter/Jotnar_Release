@@ -373,7 +373,6 @@ version = "0.1.0"
 dependencies = [
  "llama-cpp-2",
  "regex",
- "serde",
  "serde_json",
 ]
 
