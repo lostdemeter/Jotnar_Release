@@ -101,6 +101,7 @@ prepare() {
     echo "== creating bundle ext4 image ($BUNDLE_IMG_SIZE) =="
     truncate -s "$BUNDLE_IMG_SIZE" "$BUNDLE_IMG"
     mke2fs -q -t ext4 -F -d "$BUNDLE_STAGE" "$BUNDLE_IMG"
+    rm -rf "$BUNDLE_STAGE"
   fi
 
   echo "bundle image: $BUNDLE_IMG"
