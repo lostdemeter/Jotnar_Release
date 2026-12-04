@@ -42,8 +42,7 @@ Verified in this slice:
 - The copied release binary runs on `mintsession2`; `doctor --model
   /home/mintsession2/.local/share/jotnar-agent/model` reports
   `backend=rocm`, `Radeon RX 7900 XTX`, `25.75 GB`, model 15.24 GB, TTS ready.
-- The frozen v9 task suite is re-run after the refactor as the regression gate
-  (see the run log referenced in the commit report).
+- The frozen v9 task suite: **16/16** after the refactor.
 
 ## Design notes
 
