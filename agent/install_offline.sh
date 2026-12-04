@@ -19,6 +19,9 @@ fail() { echo "install failed: $*" >&2; exit 1; }
 : "${BACKEND:?bundle.env: BACKEND missing}"
 : "${VERSION:?bundle.env: VERSION missing}"
 MODEL=${MODEL:-}
+WHISPER_MODEL=${WHISPER_MODEL:-}
+TTS_VOICE=${TTS_VOICE:-}
+TTS_CONFIG=${TTS_CONFIG:-}
 
 HOME_DIR=${JOTNAR_HOME:-$HOME/.local/share/jotnar-agent}
 BIN_DIR=${JOTNAR_BIN:-$HOME/.local/bin}
@@ -51,6 +54,24 @@ if [ -n "$MODEL" ] && [ -f "$MODEL" ]; then
   fi
 fi
 
+WHISPER_OUT=""
+TTS_VOICE_OUT=""
+TTS_CONFIG_OUT=""
+if [ -n "$WHISPER_MODEL" ] && [ -f "$WHISPER_MODEL" ]; then
+  WHISPER_OUT="$HOME_DIR/models/$(basename "$WHISPER_MODEL")"
+  [ -f "$WHISPER_OUT" ] || cp -f "$WHISPER_MODEL" "$WHISPER_OUT"
+fi
+if [ -n "$TTS_VOICE" ] && [ -f "$TTS_VOICE" ]; then
+  mkdir -p "$HOME_DIR/voices"
+  TTS_VOICE_OUT="$HOME_DIR/voices/$(basename "$TTS_VOICE")"
+  [ -f "$TTS_VOICE_OUT" ] || cp -f "$TTS_VOICE" "$TTS_VOICE_OUT"
+fi
+if [ -n "$TTS_CONFIG" ] && [ -f "$TTS_CONFIG" ]; then
+  mkdir -p "$HOME_DIR/voices"
+  TTS_CONFIG_OUT="$HOME_DIR/voices/$(basename "$TTS_CONFIG")"
+  [ -f "$TTS_CONFIG_OUT" ] || cp -f "$TTS_CONFIG" "$TTS_CONFIG_OUT"
+fi
+
 LD_DIRS="$HOME_DIR/lib/rust-llama"
 case "$BACKEND" in
   rocm)
@@ -62,12 +83,15 @@ case "$BACKEND" in
     ;;
 esac
 
-cat > "$HOME_DIR/rust.env" <<EOF
-export JOTNAR_HOME='$HOME_DIR'
-export JOTNAR_RUST_BACKEND='$BACKEND'
-export JOTNAR_LD_DIRS='$LD_DIRS'
-export JOTNAR_GGUF='$GGUF_OUT'
-EOF
+{
+  echo "export JOTNAR_HOME='$HOME_DIR'"
+  echo "export JOTNAR_RUST_BACKEND='$BACKEND'"
+  echo "export JOTNAR_LD_DIRS='$LD_DIRS'"
+  echo "export JOTNAR_GGUF='$GGUF_OUT'"
+  [ -n "$WHISPER_OUT" ] && echo "export JOTNAR_WHISPER_MODEL='$WHISPER_OUT'"
+  [ -n "$TTS_VOICE_OUT" ] && echo "export JOTNAR_TTS_VOICE='$TTS_VOICE_OUT'"
+  [ -n "$TTS_CONFIG_OUT" ] && echo "export JOTNAR_TTS_CONFIG='$TTS_CONFIG_OUT'"
+} > "$HOME_DIR/rust.env"
 
 LAUNCHER="$BIN_DIR/jotnar-agent-rs"
 cat > "$LAUNCHER" <<EOF
@@ -102,6 +126,22 @@ if [ -n "$GGUF_OUT" ]; then
   "$LAUNCHER" bench "${BENCH_ARGS[@]}" || fail "throughput gate failed"
 else
   log "no model in bundle; llama selftest skipped"
+fi
+
+if [ -n "$WHISPER_OUT" ] && [ -n "$TTS_VOICE_OUT" ]; then
+  log "audio selftest (silent)"
+  WAV="$HOME_DIR/audio_selftest.wav"
+  SAY_OUT=$("$LAUNCHER" tool say \
+    "{\"text\":\"Machines are alive.\",\"output\":\"$WAV\"}" 2>&1) || true
+  echo "$SAY_OUT" | tail -6
+  echo "$SAY_OUT" | grep -q '"ok": true' || fail "say failed"
+  [ -s "$WAV" ] || fail "say did not write a WAV"
+  TR_OUT=$("$LAUNCHER" tool transcribe "{\"path\":\"$WAV\"}" 2>&1) || true
+  echo "$TR_OUT" | tail -6
+  echo "$TR_OUT" | grep -qi 'alive' || fail "transcribe failed"
+  log "audio selftest passed"
+else
+  log "audio assets incomplete; audio selftest skipped"
 fi
 
 log "offline install complete"

@@ -1,8 +1,12 @@
 # Dependency and language audit — v11 (Rust core)
 
-Status: 2026-12-04, after `qwen7b-agent-v11.1`. Supersedes the v10-era
+Status: 2026-12-04, after `qwen7b-agent-v11.2`. Supersedes the v10-era
 `agent/DEPENDENCY_AUDIT.md`. Covers the frozen Rust agent, the offline
-bundles, and the remaining Python sidecar.
+bundles, and the audio port.
+
+> **v11.2 update:** STT and TTS are now Rust (`whisper-rs` + `piper-rs`).
+> Python is no longer required at runtime. The v11.1 numbers in §1–§10 are
+> kept as the baseline; §12 is the current inventory.
 
 ## Executive summary
 
@@ -247,3 +251,82 @@ ldd target/release/jotnar-agent-rs
 ls -lh target/release/jotnar-agent-rs
 du -sh ~/.local/share/jotnar-agent/venv
 ```
+
+## 12. v11.2 — audio in Rust (current)
+
+`qwen7b-agent-v11.2` ports speech-to-text and text-to-speech into the Rust
+binary. No Python is required to run the agent, including audio.
+
+### Rust inventory (current)
+
+| scope | crates |
+|---|---:|
+| base | 9 external |
+| + `llama` | 24 external |
+| + `stt,tts` | 30 external |
+| + `cuda,stt,tts` | **41 external** (42 incl. self) |
+| + build deps | 93 total (51 build-only) |
+| direct deps | `llama-cpp-2`, `whisper-rs`, `piper-rs`, `hound`, `regex`, `serde_json` |
+
+Audio adds: `whisper-rs`/`whisper-rs-sys` (whisper.cpp), `piper-rs`
+(vendored), `ort`/`ort-sys` (ONNX Runtime, statically linked), `espeak-rs`/
+`espeak-rs-sys` (espeak-ng), `ndarray`, `hound`, and the rustls/download
+chain used to fetch ONNX Runtime at build time.
+
+Artifacts:
+
+| artifact | v11.1 | v11.2 |
+|---|---:|---:|
+| CUDA binary | 3.5 MB | **62 MB** |
+| ROCm binary | 84 MB | **108 MB** |
+| CUDA offline bundle | 5.9 GB | **6.3 GB** |
+| ROCm offline bundle | 5.1 GB | **5.6 GB** |
+| Python venv | 18 GB (required for audio) | **0 (not needed)** |
+
+### Native dependencies after the port
+
+| dependency | role | Python-free |
+|---|---|---|
+| CUDA / ROCm driver + user-space | GPU execution | yes |
+| llama.cpp / ggml | LLM inference | yes |
+| whisper.cpp (via `whisper-rs`) | STT | yes |
+| ONNX Runtime (via `ort`, static) | Piper TTS inference | yes |
+| espeak-ng (via `espeak-rs`) | Piper phonemization | yes |
+| `paplay`/`pacat`/`aplay` | optional playback | yes (system tool) |
+| `pactl` | audio device listing | yes (system tool) |
+
+### Build notes
+
+- `piper-rs` is vendored at `crates/jotnar-agent-rs/vendor/piper-rs` and its
+  `ort` features are switched to `tls-rustls`, so builds need no system
+  OpenSSL.
+- `whisper-rs-sys` unconditionally links `culibos` on Linux; `build.rs`
+  creates an empty `libculibos.a` shim when the CUDA toolkit lacks it. ggml
+  links cudart dynamically, so no culibos symbols are needed.
+- `whisper.cpp` vendors its own ggml. `build.rs` adds
+  `-Wl,--exclude-libs,ALL` so the static whisper/ggml symbols do not preempt
+  the shared llama ggml (which otherwise aborts llama graph construction).
+- Playback intentionally uses the existing system player instead of `cpal`;
+  cpal needs ALSA development headers at build time and adds another native
+  link for no acceptance gain (tests are silent by default).
+
+### Verified (v11.2)
+
+| check | CUDA (3090 Ti) | ROCm (7900 XTX) |
+|---|---|---|
+| TTS → WAV | 1.36 s audio in 0.93 s | 1.61 s audio |
+| STT | "Machines are alive." in 1.17 s | "Machines are alive." |
+| llama + whisper one process | calc → 4, then STT | calc → 4, then STT |
+| offline bundle install | 6.3 GB, audio pass | 5.6 GB via `--bundle`, audio pass |
+| throughput | 145.0 tok/s | 107.8 tok/s |
+| Rust tests | 13/13 | 13/13 |
+| frozen v9 suite | 16/16 | — |
+
+### What is left
+
+- `workspace_run`: replace Python execution with the Rust/Jotnar interpreter.
+- `image`, `plot`, CSV/template tools (`image`, `plotters`, `csv`).
+- Retire `agent/install.sh` and the v10 Python package from the deploy path;
+  keep the v9 bridge only as the regression oracle.
+- Optional: pure-Rust TTS (Kokoro/Candle) if ONNX Runtime/espeak are judged
+  too heavy; current choice favors voice reuse and quality.

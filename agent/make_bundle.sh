@@ -22,6 +22,10 @@ OUT="$ROOT/dist"
 NAME=""
 COMPRESS=auto
 VERSION=""
+NO_AUDIO=0
+WHISPER_MODEL=""
+TTS_VOICE=""
+TTS_CONFIG=""
 
 usage() {
   cat <<'EOF'
@@ -32,6 +36,10 @@ Options:
   --runtime-lib-dir DIR          CUDA runtime libs (cudart/cublas) to bundle
   --gguf PATH                    model to include (default ~/models Q5_K_M)
   --no-gguf                      build a bundle without the model
+  --whisper-model PATH           GGML whisper model to include
+  --tts-voice PATH               Piper .onnx voice to include
+  --tts-config PATH              Piper .onnx.json config to include
+  --no-audio                     build a bundle without audio assets
   --out DIR                      output dir (default: ./dist)
   --name NAME                    bundle dir name (default includes version/backend)
   --compress auto|zstd|gzip|none default: zstd if available
@@ -47,6 +55,10 @@ while [ $# -gt 0 ]; do
     --runtime-lib-dir) RUNTIME_LIB_DIR=$2; shift 2 ;;
     --gguf) GGUF=$2; shift 2 ;;
     --no-gguf) NO_GGUF=1; shift ;;
+    --whisper-model) WHISPER_MODEL=$2; shift 2 ;;
+    --tts-voice) TTS_VOICE=$2; shift 2 ;;
+    --tts-config) TTS_CONFIG=$2; shift 2 ;;
+    --no-audio) NO_AUDIO=1; shift ;;
     --out) OUT=$2; shift 2 ;;
     --name) NAME=$2; shift 2 ;;
     --compress) COMPRESS=$2; shift 2 ;;
@@ -152,6 +164,27 @@ if [ "$NO_GGUF" = 0 ]; then
   MODEL_REL="models/$(basename "$GGUF")"
 fi
 
+WHISPER_REL=""
+TTS_VOICE_REL=""
+TTS_CONFIG_REL=""
+if [ "$NO_AUDIO" = 0 ]; then
+  [ -n "$WHISPER_MODEL" ] || WHISPER_MODEL="$HOME/models/ggml-small.bin"
+  [ -n "$TTS_VOICE" ] || TTS_VOICE="$HOME/.local/share/jotnar-tts/voices/en_US-lessac-medium.onnx"
+  [ -n "$TTS_CONFIG" ] || TTS_CONFIG="$TTS_VOICE.json"
+  [ -s "$WHISPER_MODEL" ] || fail "whisper model not found: $WHISPER_MODEL (or pass --no-audio)"
+  [ -s "$TTS_VOICE" ] || fail "tts voice not found: $TTS_VOICE (or pass --no-audio)"
+  [ -s "$TTS_CONFIG" ] || fail "tts config not found: $TTS_CONFIG"
+  mkdir -p "$STAGE/voices"
+  log "whisper:  $WHISPER_MODEL"
+  log "voice:    $TTS_VOICE"
+  cp -f "$WHISPER_MODEL" "$STAGE/models/ggml-small.bin"
+  cp -f "$TTS_VOICE" "$STAGE/voices/en_US-lessac-medium.onnx"
+  cp -f "$TTS_CONFIG" "$STAGE/voices/en_US-lessac-medium.onnx.json"
+  WHISPER_REL="models/ggml-small.bin"
+  TTS_VOICE_REL="voices/en_US-lessac-medium.onnx"
+  TTS_CONFIG_REL="voices/en_US-lessac-medium.onnx.json"
+fi
+
 cp -f "$HERE/install_offline.sh" "$STAGE/install.sh"
 chmod +x "$STAGE/install.sh"
 
@@ -160,6 +193,9 @@ cat > "$STAGE/bundle.env" <<EOF
 BACKEND=$BACKEND
 VERSION=$VERSION
 MODEL=$MODEL_REL
+WHISPER_MODEL=$WHISPER_REL
+TTS_VOICE=$TTS_VOICE_REL
+TTS_CONFIG=$TTS_CONFIG_REL
 ROCM_LIB=$ROCM_LIB
 EOF
 

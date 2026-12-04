@@ -1,6 +1,7 @@
 //! `jotnar-agent-rs`: the Rust CLI shell for the Jotnar agent.
 
 mod agent_loop;
+mod audio;
 mod backend;
 mod calc;
 mod doctor;

@@ -29,6 +29,10 @@ CUDA_ROOT=${CUDAToolkit_ROOT:-${JOTNAR_CUDA_ROOT:-}}
 CUDA_LIB=${JOTNAR_CUDA_LIB:-}
 ROCM_ROOT=${ROCM_PATH:-${JOTNAR_ROCM_ROOT:-}}
 ROCM_LIB=${JOTNAR_ROCM_LIB:-}
+AUDIO=1
+WHISPER_MODEL=${JOTNAR_WHISPER_MODEL:-}
+TTS_VOICE=${JOTNAR_TTS_VOICE:-}
+TTS_CONFIG=${JOTNAR_TTS_CONFIG:-}
 
 usage() {
   cat <<'EOF'
@@ -46,6 +50,10 @@ Options:
   --rocm-lib DIR                 ROCm lib dir
   --gguf PATH                    copy this GGUF into the install
   --no-gguf                      skip the model/selftest
+  --whisper-model PATH           GGML whisper model (default: download small)
+  --tts-voice PATH               Piper .onnx voice (default: en_US-lessac)
+  --tts-config PATH              Piper .onnx.json config
+  --no-audio                     build without STT/TTS and skip audio assets
   --dry-run                      print the plan and exit
 EOF
 }
@@ -65,6 +73,10 @@ while [ $# -gt 0 ]; do
     --rocm-lib) ROCM_LIB=$2; shift 2 ;;
     --gguf) GGUF=$2; shift 2 ;;
     --no-gguf) NO_GGUF=1; shift ;;
+    --whisper-model) WHISPER_MODEL=$2; shift 2 ;;
+    --tts-voice) TTS_VOICE=$2; shift 2 ;;
+    --tts-config) TTS_CONFIG=$2; shift 2 ;;
+    --no-audio) AUDIO=0; shift ;;
     --force) FORCE=1; shift ;;
     --dry-run) DRY=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -73,6 +85,7 @@ while [ $# -gt 0 ]; do
 done
 
 log() { printf '== %s\n' "$*"; }
+fail() { echo "install failed: $*" >&2; exit 1; }
 run() { if [ "$DRY" = 1 ]; then printf '   [dry] %s\n' "$*"; else "$@"; fi; }
 
 detect_backend() {
@@ -189,11 +202,15 @@ if [ -z "$BINARY" ]; then
       ;;
     cpu) ;;
   esac
+  if [ "$AUDIO" = 1 ]; then FEATURES="$FEATURES,stt,tts"; fi
+  # espeak-ng's data compiler uses a fixed path buffer; a deep build dir
+  # truncates filenames. Use a short, stable target dir.
+  export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/.jotnar-target}
   run cargo build --release --features "$FEATURES" \
     --manifest-path "$RUST_SRC/Cargo.toml"
-  BINARY="$RUST_SRC/target/release/jotnar-agent-rs"
+  BINARY="$CARGO_TARGET_DIR/release/jotnar-agent-rs"
   if [ "$BACKEND" = cuda ]; then
-    LIB_DIR=$(find "$RUST_SRC/target/release/build" \
+    LIB_DIR=$(find "$CARGO_TARGET_DIR/release/build" \
       -path '*llama-cpp-sys-2*/out/lib' -type d 2>/dev/null | head -1)
   fi
 fi
@@ -235,6 +252,71 @@ if [ "$NO_GGUF" = 0 ]; then
   fi
 fi
 
+
+WHISPER_OUT=""
+TTS_VOICE_OUT=""
+TTS_CONFIG_OUT=""
+if [ "$AUDIO" = 1 ]; then
+  mkdir -p "$HOME_DIR/voices"
+  if [ -z "$WHISPER_MODEL" ]; then
+    for c in "$HOME/models/ggml-small.bin" \
+             "$HOME_DIR/models/ggml-small.bin"; do
+      [ -s "$c" ] && WHISPER_MODEL=$c && break
+    done
+  fi
+  WHISPER_OUT="$HOME_DIR/models/ggml-small.bin"
+  if [ -n "$WHISPER_MODEL" ]; then
+    [ -f "$WHISPER_MODEL" ] || fail "whisper model not found: $WHISPER_MODEL"
+    if [ "$(readlink -f "$WHISPER_MODEL")" != "$(readlink -f "$WHISPER_OUT" 2>/dev/null || echo)" ]; then
+      cp -f "$WHISPER_MODEL" "$WHISPER_OUT"
+    fi
+  elif [ ! -s "$WHISPER_OUT" ]; then
+    log "downloading whisper ggml-small"
+    curl -L --fail --silent --show-error -o "$WHISPER_OUT.part" \
+      "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin"
+    mv "$WHISPER_OUT.part" "$WHISPER_OUT"
+  fi
+  [ -s "$WHISPER_OUT" ] || WHISPER_OUT=""
+
+  if [ -z "$TTS_VOICE" ]; then
+    for c in "$HOME/.local/share/jotnar-tts/voices/en_US-lessac-medium.onnx" \
+             "$HOME_DIR/voices/en_US-lessac-medium.onnx"; do
+      [ -s "$c" ] && TTS_VOICE=$c && break
+    done
+  fi
+  TTS_VOICE_OUT="$HOME_DIR/voices/en_US-lessac-medium.onnx"
+  if [ -n "$TTS_VOICE" ]; then
+    [ -f "$TTS_VOICE" ] || fail "tts voice not found: $TTS_VOICE"
+    if [ "$(readlink -f "$TTS_VOICE")" != "$(readlink -f "$TTS_VOICE_OUT" 2>/dev/null || echo)" ]; then
+      cp -f "$TTS_VOICE" "$TTS_VOICE_OUT"
+    fi
+  elif [ ! -s "$TTS_VOICE_OUT" ]; then
+    log "downloading Piper voice"
+    curl -L --fail --silent --show-error -o "$TTS_VOICE_OUT" \
+      "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
+  fi
+
+  if [ -z "$TTS_CONFIG" ]; then
+    for c in "${TTS_VOICE:+$TTS_VOICE.json}" \
+             "$HOME/.local/share/jotnar-tts/voices/en_US-lessac-medium.onnx.json" \
+             "$HOME_DIR/voices/en_US-lessac-medium.onnx.json"; do
+      [ -n "$c" ] && [ -s "$c" ] && TTS_CONFIG=$c && break
+    done
+  fi
+  TTS_CONFIG_OUT="$HOME_DIR/voices/en_US-lessac-medium.onnx.json"
+  if [ -n "$TTS_CONFIG" ]; then
+    [ -f "$TTS_CONFIG" ] || fail "tts config not found: $TTS_CONFIG"
+    if [ "$(readlink -f "$TTS_CONFIG")" != "$(readlink -f "$TTS_CONFIG_OUT" 2>/dev/null || echo)" ]; then
+      cp -f "$TTS_CONFIG" "$TTS_CONFIG_OUT"
+    fi
+  elif [ ! -s "$TTS_CONFIG_OUT" ]; then
+    curl -L --fail --silent --show-error -o "$TTS_CONFIG_OUT" \
+      "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json"
+  fi
+  [ -s "$TTS_VOICE_OUT" ] && [ -s "$TTS_CONFIG_OUT" ] || {
+    TTS_VOICE_OUT=""; TTS_CONFIG_OUT=""; }
+fi
+
 LD_DIRS="$HOME_DIR/lib/rust-llama"
 case "$BACKEND" in
   cuda) [ -n "$CUDA_LIB" ] && LD_DIRS="$LD_DIRS:$CUDA_LIB" ;;
@@ -242,12 +324,15 @@ case "$BACKEND" in
 esac
 
 RUST_CONFIG="$HOME_DIR/rust.env"
-cat > "$RUST_CONFIG" <<EOF
-export JOTNAR_HOME='$HOME_DIR'
-export JOTNAR_RUST_BACKEND='$BACKEND'
-export JOTNAR_LD_DIRS='$LD_DIRS'
-export JOTNAR_GGUF='$GGUF_OUT'
-EOF
+{
+  echo "export JOTNAR_HOME='$HOME_DIR'"
+  echo "export JOTNAR_RUST_BACKEND='$BACKEND'"
+  echo "export JOTNAR_LD_DIRS='$LD_DIRS'"
+  echo "export JOTNAR_GGUF='$GGUF_OUT'"
+  [ -n "$WHISPER_OUT" ] && echo "export JOTNAR_WHISPER_MODEL='$WHISPER_OUT'"
+  [ -n "$TTS_VOICE_OUT" ] && echo "export JOTNAR_TTS_VOICE='$TTS_VOICE_OUT'"
+  [ -n "$TTS_CONFIG_OUT" ] && echo "export JOTNAR_TTS_CONFIG='$TTS_CONFIG_OUT'"
+} > "$RUST_CONFIG"
 
 LAUNCHER="$BIN_DIR/jotnar-agent-rs"
 cat > "$LAUNCHER" <<EOF
@@ -284,4 +369,20 @@ if [ -n "$GGUF_OUT" ]; then
     echo "throughput gate failed" >&2; exit 1; }
 else
   log "no GGUF; llama selftest skipped"
+fi
+
+if [ -n "$WHISPER_OUT" ] && [ -n "$TTS_VOICE_OUT" ]; then
+  log "audio selftest (silent)"
+  WAV="$HOME_DIR/audio_selftest.wav"
+  SAY_OUT=$("$LAUNCHER" tool say \
+    "{\"text\":\"Machines are alive.\",\"output\":\"$WAV\"}" 2>&1) || true
+  echo "$SAY_OUT" | tail -6
+  echo "$SAY_OUT" | grep -q '"ok": true' || fail "say failed"
+  [ -s "$WAV" ] || fail "say did not write a WAV"
+  TR_OUT=$("$LAUNCHER" tool transcribe "{\"path\":\"$WAV\"}" 2>&1) || true
+  echo "$TR_OUT" | tail -6
+  echo "$TR_OUT" | grep -qi 'alive' || fail "transcribe failed"
+  log "audio selftest passed"
+else
+  log "audio assets incomplete; audio selftest skipped"
 fi

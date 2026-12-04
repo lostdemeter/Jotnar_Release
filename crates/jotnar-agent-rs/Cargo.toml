@@ -13,9 +13,14 @@ path = "src/main.rs"
 serde_json = "1"
 regex = "1"
 llama-cpp-2 = { version = "0.1.161", optional = true }
+whisper-rs = { version = "0.16", optional = true }
+hound = { version = "3.5", optional = true }
+piper-rs = { path = "vendor/piper-rs", optional = true }
 
 [features]
 default = []
 llama = ["dep:llama-cpp-2"]
-cuda = ["llama", "llama-cpp-2/cuda"]
-rocm = ["llama", "llama-cpp-2/rocm"]
+cuda = ["llama", "llama-cpp-2/cuda", "whisper-rs?/cuda"]
+rocm = ["llama", "llama-cpp-2/rocm", "whisper-rs?/hipblas"]
+stt = ["dep:whisper-rs", "dep:hound"]
+tts = ["dep:piper-rs", "dep:hound"]

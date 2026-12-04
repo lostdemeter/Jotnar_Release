@@ -102,6 +102,37 @@ export LD_LIBRARY_PATH=/opt/rocm-7.2.4/lib:$LD_LIBRARY_PATH
 Result: Qwen2-7B Q5 on the **RX 7900 XTX**, `calc → 4`, **~5.5 s**;
 `cargo test --features rocm` **13/13**.
 
+## Audio (Rust)
+
+STT and TTS are now part of the Rust binary; Python is not involved.
+
+- **STT**: `whisper-rs` (whisper.cpp) with `cuda`/`hipblas`; GGML model
+  (`ggml-small.bin`, 466 MB).
+- **TTS**: `piper-rs` (vendored) with the existing Piper voice
+  (`en_US-lessac-medium.onnx`, 61 MB). `ort` uses rustls and static ONNX
+  Runtime; no system OpenSSL or Python.
+- **WAV**: `hound`. **Playback** (optional): `paplay`/`pacat`/`aplay`.
+- Tools: `say`, `transcribe`, `audio_devices`. Silent by default.
+
+```sh
+# CUDA
+cargo build --release -p jotnar-agent-rs --features cuda,stt,tts
+# ROCm
+cargo build --release -p jotnar-agent-rs --features rocm,stt,tts
+```
+
+`whisper.cpp` vendors its own ggml; `build.rs` adds
+`-Wl,--exclude-libs,ALL` so static whisper symbols do not preempt llama's
+shared ggml. On CUDA, `build.rs` also provides the `libculibos.a` shim that
+`whisper-rs-sys` expects but the pip CUDA toolkit omits.
+
+```sh
+jotnar-agent-rs tool say '{"text":"Machines are alive.","output":"speech.wav"}'
+jotnar-agent-rs tool transcribe '{"path":"speech.wav"}'
+```
+
+Verified round-trip on both GPUs: **"Machines are alive."**
+
 ## Tests and gates
 
 ```sh
@@ -121,15 +152,21 @@ Verified in this slice:
 - The echo loop: single goal, a `then` two-step goal (calc once, then actor),
   and forced compaction/prune/metrics (`L0 -> L1`, 2 metrics rows).
 - The Rust REPL runs a plain goal through the loop.
+- Rust audio: `say` → WAV → `transcribe` returns "Machines are alive." on
+  CUDA (1.17 s) and ROCm; llama and whisper run in the same process
+  (calc → 4, then STT).
+- Offline bundles with audio: CUDA 6.3 GB (145.0 tok/s), ROCm 5.6 GB
+  (107.8 tok/s), silent audio self-test pass.
 - The frozen v9 task suite: **16/16** after every v11 refactor (loop, CUDA
-  llama, ROCm llama, installer, bench).
+  llama, ROCm llama, installer, bench, audio).
 
 ## Install
 
 `agent/install_rust.sh` installs a prebuilt binary (fast) or builds from source
-with the validated CUDA/ROCm recipes. It copies the GGUF, writes a launcher
-that sets `LD_LIBRARY_PATH`, runs `doctor`, and runs a llama self-test
-(`calc 2+2 -> 4`).
+with the validated CUDA/ROCm recipes. It copies the GGUF and audio assets
+(whisper GGML + Piper voice), writes a launcher that sets `LD_LIBRARY_PATH`,
+and runs `doctor`, a llama self-test (`calc 2+2 -> 4`), the throughput gate,
+and a silent TTS→STT self-test. `--no-audio` skips audio features/assets.
 
 ```sh
 # prebuilt binary (CUDA example)
@@ -192,24 +229,26 @@ agent/deploy_ssh.sh --host mintsession2 --bundle dist/<name>.tar.zst
 ```
 
 The bundled installer verifies `SHA256SUMS`, then runs doctor, llama selftest,
-and the 40 tok/s throughput gate. Verified offline installs: CUDA 145.4 tok/s,
-ROCm 108.1 tok/s. Audio is not in the Rust-core bundle (v10 sidecar for now).
+the 40 tok/s throughput gate, and a silent TTS→STT self-test. Verified offline
+installs with audio: CUDA 6.3 GB, 145.0 tok/s; ROCm 5.6 GB, 107.8 tok/s.
+Bundles include `ggml-small.bin` and the Piper voice; Python is not required.
 
 ## Design notes
 
-- Base dependencies: `serde_json` + `regex`. The optional `llama` feature adds `llama-cpp-2`; `cuda`/`rocm` select the GPU build. No clap, no tokio, no torch.
+- Base dependencies: `serde_json` + `regex`. The optional `llama` feature adds `llama-cpp-2`; `cuda`/`rocm` select the GPU build; `stt` adds `whisper-rs` + `hound`; `tts` adds vendored `piper-rs`. No clap, no tokio, no torch, no Python.
 - Backend detection uses `nvidia-smi`, `rocminfo`, `/dev/kfd`, and `lspci`;
   it does not import a Python or torch stack.
 - Workspace paths are canonicalized and confined to the workspace root.
-- Memory is a Rust JSONL at `$JOTNAR_HOME/memory/rust.jsonl`, separate from the
-  Python memory file while the two shells coexist.
-- `stt` is reported as not ported rather than pretending the Python stack is
-  available.
+- Memory is a Rust JSONL at `$JOTNAR_HOME/memory/rust.jsonl`; the Rust shell no
+  longer shares state with the Python agent.
+- Playback uses the system player (`paplay`/`pacat`/`aplay`); tests stay silent.
 
 ## Next
 
+- Replace `workspace_run` with a Jotnar/Rust runner (no Python execution).
+- Port image/plot/CSV tools (`image`, `plotters`, `csv`).
+- Retire the v10 Python package from the deploy path; keep the v9 bridge as
+  the regression oracle.
 - Compare the GGUF backend against v10 outputs on the free-form tasks.
-- Port `workspace_run` (needs a `python3` tool runtime) or the remaining
-  image/audio/plot tools.
 - Longer term: express the model/inference/tool core as Jotnar listings while
   keeping the llama.cpp path as the practical backend.

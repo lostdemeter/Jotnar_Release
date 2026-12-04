@@ -147,49 +147,74 @@ fn fit(vram_gb: Option<f64>, model_gb: f64) -> Value {
     }
 }
 
-fn tts_info() -> Value {
-    let mut piper = String::new();
-    for key in ["JOTNAR_TTS_PIPER", "QWEN_TTS_PIPER"] {
-        if let Ok(p) = env::var(key) {
-            if !p.is_empty() { piper = p; break; }
-        }
-    }
-    if piper.is_empty() {
-        let candidates = [
-            tools::state_home().join("venv/bin/piper"),
-            home().join(".local/share/jotnar-tts/venv/bin/piper"),
-        ];
-        if let Some(p) = candidates.into_iter().find(|p| p.is_file()) {
-            piper = p.to_string_lossy().to_string();
-        } else if let Some(p) = which("piper") {
-            piper = p.to_string_lossy().to_string();
-        }
-    }
-    let mut voice = String::new();
+fn tts_voice() -> PathBuf {
     for key in ["JOTNAR_TTS_VOICE", "QWEN_TTS_VOICE"] {
         if let Ok(p) = env::var(key) {
-            if !p.is_empty() { voice = p; break; }
+            if !p.is_empty() { return PathBuf::from(p); }
         }
     }
-    if voice.is_empty() {
-        let candidates = [
-            home().join(".local/share/jotnar-tts/voices/en_US-lessac-medium.onnx"),
-            tools::state_home().join("voices/en_US-lessac-medium.onnx"),
-        ];
-        if let Some(p) = candidates.into_iter().find(|p| p.is_file()) {
-            voice = p.to_string_lossy().to_string();
+    for p in [
+        home().join(".local/share/jotnar-tts/voices/en_US-lessac-medium.onnx"),
+        tools::state_home().join("voices/en_US-lessac-medium.onnx"),
+    ] {
+        if p.is_file() { return p; }
+    }
+    tools::state_home().join("voices/en_US-lessac-medium.onnx")
+}
+
+fn tts_config(voice: &Path) -> PathBuf {
+    if let Ok(p) = env::var("JOTNAR_TTS_CONFIG") {
+        if !p.is_empty() { return PathBuf::from(p); }
+    }
+    PathBuf::from(format!("{}.json", voice.display()))
+}
+
+fn tts_info() -> Value {
+    let voice = tts_voice();
+    let config = tts_config(&voice);
+    let ready = voice.is_file() && config.is_file();
+    #[cfg(feature = "tts")]
+    {
+        json!({"engine": "piper-rs", "voice": voice.to_string_lossy(),
+               "config": config.to_string_lossy(), "ready": ready})
+    }
+    #[cfg(not(feature = "tts"))]
+    {
+        json!({"engine": "not built", "voice": voice.to_string_lossy(),
+               "config": config.to_string_lossy(), "ready": false,
+               "note": "rebuild with --features tts"})
+    }
+}
+
+fn whisper_model() -> PathBuf {
+    if let Ok(p) = env::var("JOTNAR_WHISPER_MODEL") {
+        if !p.is_empty() {
+            return PathBuf::from(p);
         }
     }
-    json!({"piper": piper, "voice": voice,
-           "ready": !piper.is_empty() && Path::new(&piper).is_file()
-                    && !voice.is_empty() && Path::new(&voice).is_file()})
+    for name in ["ggml-small.bin", "ggml-base.bin", "ggml-tiny.bin"] {
+        let p = tools::state_home().join("models").join(name);
+        if p.is_file() {
+            return p;
+        }
+    }
+    tools::state_home().join("models").join("ggml-small.bin")
 }
 
 fn stt_info() -> Value {
-    // The Rust shell does not transcribe yet; the v10 Python backend is the
-    // current STT path.
-    json!({"ready": false,
-           "note": "not ported to Rust yet; use the v10 Python agent for STT"})
+    let model = whisper_model();
+    let exists = model.is_file();
+    #[cfg(feature = "stt")]
+    {
+        json!({"ready": exists, "engine": "whisper-rs",
+               "model": model.to_string_lossy(), "exists": exists})
+    }
+    #[cfg(not(feature = "stt"))]
+    {
+        json!({"ready": false, "engine": "not built",
+               "model": model.to_string_lossy(), "exists": exists,
+               "note": "rebuild with --features stt"})
+    }
 }
 
 fn sandbox_info() -> Value {
@@ -302,15 +327,23 @@ pub fn render(rep: &Value) {
         println!("          {}", m["fit"]["message"].as_str().unwrap_or(""));
     }
     let t = &rep["tts"];
-    println!("tts       piper={}  voice={}  ready={}",
-             t["piper"].as_str().unwrap_or("-"),
-             Path::new(t["voice"].as_str().unwrap_or(""))
-                 .file_name().map(|s| s.to_string_lossy().to_string())
-                 .unwrap_or_else(|| "-".into()),
-             t["ready"]);
+    match t["note"].as_str() {
+        Some(note) => println!("tts       ready={}  {}", t["ready"], note),
+        None => println!("tts       ready={}  engine={}  voice={}",
+            t["ready"], t["engine"].as_str().unwrap_or("?"),
+            Path::new(t["voice"].as_str().unwrap_or(""))
+                .file_name().map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_else(|| "-".into())),
+    }
     let st = &rep["stt"];
-    println!("stt       ready={}  {}", st["ready"],
-             st["note"].as_str().unwrap_or(""));
+    match st["note"].as_str() {
+        Some(note) => println!("stt       ready={}  {}", st["ready"], note),
+        None => println!("stt       ready={}  engine={}  model={}",
+            st["ready"], st["engine"].as_str().unwrap_or("?"),
+            Path::new(st["model"].as_str().unwrap_or(""))
+                .file_name().map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_else(|| "-".into())),
+    }
     let sb = &rep["sandbox"];
     println!("sandbox   bwrap={}  ready={}",
              sb["bwrap"].as_str().unwrap_or("-"), sb["ready"]);

@@ -302,3 +302,19 @@ but the install command chooses the index and constraints.
 - Host dependency: GPU kernel driver only (CUDA userspace bundled; ROCm uses
   host `/opt/rocm-7.2.4`).
 - Audio is not in the Rust-core bundle; v10 sidecar until the Rust audio port.
+
+## v11.2 audio in Rust (frozen 2026-12-04, tag `qwen7b-agent-v11.2`)
+
+- STT: `whisper-rs` (whisper.cpp, CUDA/hipBLAS), GGML small model.
+- TTS: `piper-rs` (vendored, `ort` rustls + espeak-ng), existing Piper voice.
+- Tools: `say`, `transcribe`, `audio_devices`; WAV via `hound`; playback via
+  `paplay`/`pacat`/`aplay`.
+- Build fixes: `libculibos.a` shim for the pip CUDA toolkit;
+  `-Wl,--exclude-libs,ALL` so whisper's static ggml does not preempt llama's
+  shared ggml; short `CARGO_TARGET_DIR` for espeak-ng's path buffer.
+- Verified: CUDA 145.0 tok/s + audio; ROCm 107.8 tok/s + audio; remote
+  `--rust-build` 107.7 tok/s + audio; 6.3/5.6 GB offline bundles; silent
+  TTS→STT smoke test contains "alive"; v9 suite 16/16.
+- Runtime dependencies: 42 crates with `cuda,stt,tts` (93 incl. build deps);
+  binaries 62 MB CUDA / 108 MB ROCm. Python is no longer required at runtime.
+- Freeze: `FREEZE_AGENT_V11_2.md`.

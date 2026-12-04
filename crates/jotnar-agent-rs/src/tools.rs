@@ -18,7 +18,8 @@ use crate::calc;
 
 pub const TOOL_NAMES: &[&str] = &[
     "calc", "now", "echo", "workspace_list", "workspace_read",
-    "workspace_write", "verify", "remember", "recall",
+    "workspace_write", "verify", "remember", "recall", "transcribe", "say",
+    "audio_devices",
 ];
 
 fn home() -> PathBuf {
@@ -101,7 +102,10 @@ pub fn specs() -> Value {
         {"name":"workspace_write","description":"Write or append a workspace file.","input_schema":{"type":"object","properties":{"path":{"type":"string"},"text":{"type":"string"},"lines":{"type":"array","items":{"type":"string"}},"append":{"type":"boolean"},"trailing_newline":{"type":"boolean"}},"required":["path"]}},
         {"name":"verify","description":"Verify a file/text/json/value artifact.","input_schema":{"type":"object","properties":{"check":{"type":"string"},"path":{"type":"string"},"contains":{"type":"string"},"regex":{"type":"string"},"keys":{"type":"array","items":{"type":"string"}},"value":{},"expected":{},"tol":{"type":"number"},"min_bytes":{"type":"integer"},"checks":{"type":"array"}}}},
         {"name":"remember","description":"Append a durable note to the Rust shell memory.","input_schema":{"type":"object","properties":{"text":{"type":"string"},"tags":{"type":"array","items":{"type":"string"}}},"required":["text"]}},
-        {"name":"recall","description":"Search the Rust shell memory.","input_schema":{"type":"object","properties":{"query":{"type":"string"},"limit":{"type":"integer"}}}}
+        {"name":"recall","description":"Search the Rust shell memory.","input_schema":{"type":"object","properties":{"query":{"type":"string"},"limit":{"type":"integer"}}}},
+        {"name":"transcribe","description":"Transcribe a WAV file to text with whisper.cpp.","input_schema":{"type":"object","properties":{"path":{"type":"string"},"model":{"type":"string"},"language":{"type":"string"}},"required":["path"]}},
+        {"name":"say","description":"Synthesize speech to a WAV file with Piper; optionally play it.","input_schema":{"type":"object","properties":{"text":{"type":"string"},"voice":{"type":"string"},"config":{"type":"string"},"output":{"type":"string"},"play":{"type":"boolean"},"speaker_id":{"type":"integer"},"length_scale":{"type":"number"}},"required":["text"]}},
+        {"name":"audio_devices","description":"List audio sinks/sources and defaults.","input_schema":{"type":"object","properties":{}}}
     ])
 }
 
@@ -127,6 +131,9 @@ pub fn call(name: &str, args: &Value) -> Value {
         "verify" => verify(args),
         "remember" => remember(args),
         "recall" => recall(args),
+        "transcribe" => crate::audio::transcribe(args),
+        "say" => crate::audio::say(args),
+        "audio_devices" => crate::audio::devices(args),
         other => json!({"error": format!("unknown tool {other:?}")}),
     }
 }

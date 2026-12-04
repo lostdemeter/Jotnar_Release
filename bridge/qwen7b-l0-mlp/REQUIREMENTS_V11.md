@@ -76,6 +76,9 @@ Required now (implemented in Rust):
 | `workspace_write` | write/append a workspace file |
 | `verify` | `file`, `text`, `json`, `value`, `all` checks |
 | `remember` / `recall` | durable notes |
+| `say` | Piper text-to-speech to WAV (optional playback) |
+| `transcribe` | whisper.cpp WAV-to-text |
+| `audio_devices` | sinks/sources via `pactl` |
 
 Required later (not yet Rust): `workspace_run` (code execution sandbox),
 `image`, `plot`, CSV/template tools, audio tools.
@@ -87,11 +90,12 @@ Required later (not yet Rust): `workspace_run` (code execution sandbox),
 | A1 | Text-to-speech produces an audio artifact; tests are silent unless playback is requested. |
 | A2 | Speech-to-text transcribes a WAV to text. |
 | A3 | Both work on the supported GPU hosts. |
-| A4 | The Rust core must eventually own these (whisper.cpp/whisper-rs, Piper/ONNX); until then the v10 Python sidecar is the accepted implementation. |
+| A4 | The Rust core owns these: `whisper-rs` for STT, `piper-rs` for TTS. |
 
-Status: **A1–A3 pass via the frozen v10 sidecar** (`say` → WAV, `transcribe`
-WAV → text, silent by default). **A4 is open**: the Rust binary reports
-`stt: not ported to Rust yet`.
+Status: **A1–A4 pass in Rust** (`whisper-rs` STT, `piper-rs` TTS, `hound`
+WAV, silent by default; playback uses the system player). Verified on CUDA
+and ROCm: "Machines are alive." round-trips through WAV. Python is no longer
+involved.
 
 ## 8. Deployment
 
@@ -106,7 +110,8 @@ WAV → text, silent by default). **A4 is open**: the Rust binary reports
 | X7 | A fresh, network-isolated host can go from bundle to passing acceptance without manual steps. |
 
 X1–X7 are implemented and tested on Balrog and mintsession2. The offline
-bundle contains the Rust core; audio remains the v10 sidecar until A4 lands.
+bundle contains the Rust core plus the whisper model and Piper voice; no
+Python is required.
 
 ## 9. Acceptance gates
 
@@ -120,6 +125,7 @@ bundle contains the Rust core; audio remains the v10 sidecar until A4 lands.
 | Audio | v10 silent `say`/`transcribe` | WAV + text |
 | Deploy | `deploy_ssh.sh --rust` | doctor + selftest + throughput |
 | Offline deploy | bundle install, no network commands | pass on CUDA and ROCm |
+| Rust audio | silent `say` → `transcribe` | "Machines are alive." on CUDA and ROCm |
 
 ## 10. Self-contained deployment (implemented, v11.1)
 
@@ -130,6 +136,8 @@ jotnar-agent-v0.11.0-linux-x86_64-{cuda,rocm}/
   bin/jotnar-agent-rs
   lib/                     # CUDA: llama/ggml + cudart/cublas; ROCm: llama if shared
   models/qwen2-7b-instruct-q5_k_m.gguf
+  models/ggml-small.bin    # whisper STT
+  voices/en_US-lessac-medium.onnx(.json)  # Piper TTS
   install.sh               # offline; no curl/pip/apt/cargo
   bundle.env
   SHA256SUMS
@@ -146,11 +154,10 @@ jotnar-agent-v0.11.0-linux-x86_64-{cuda,rocm}/
 - Host-provided dependency: the GPU kernel driver. CUDA userspace is bundled;
   ROCm bundles use the host `/opt/rocm-7.2.4` runtime (already required by the
   driver install).
-- Verified: CUDA bundle 5.9 GB archive → offline install → doctor, selftest,
-  **145.4 tok/s**; ROCm bundle 5.1 GB archive → offline install on
-  mintsession2 → doctor, selftest, **108.1 tok/s**; `deploy_ssh.sh --bundle`
-  on mintsession2 → **107.8 tok/s**.
-- Audio is not in the Rust-core bundle; it remains the v10 sidecar until A4.
+- Verified with audio: CUDA bundle 6.3 GB → offline install → doctor,
+  selftest, **145.0 tok/s**, TTS→STT "Machines are alive."; ROCm bundle
+  5.6 GB via `deploy_ssh.sh --bundle` → **107.8 tok/s**, audio pass.
+- Python is no longer part of the bundle or the runtime.
 
 ## 11. Definition of done
 
@@ -158,6 +165,8 @@ jotnar-agent-v0.11.0-linux-x86_64-{cuda,rocm}/
   as `qwen7b-agent-v11`.
 - **v11.1**: offline bundle deploy passes for the Rust core on CUDA and ROCm.
   Frozen as `qwen7b-agent-v11.1`.
-- Full audio parity is **not** in either tag: TTS/STT still require the v10
-  sidecar until A4 is implemented in Rust. That is the next audio milestone,
-  followed by `workspace_run` and the remaining tools.
+- **v11.2**: audio is Rust (`whisper-rs` + `piper-rs`), offline bundles carry
+  the whisper model and Piper voice, and Python is not required at runtime.
+  Frozen as `qwen7b-agent-v11.2`.
+- Remaining: replace `workspace_run` with a Jotnar/Rust runner, port
+  image/plot/CSV, and retire the v10 Python package from the deploy path.

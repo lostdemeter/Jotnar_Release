@@ -18,6 +18,9 @@ const HELP: &str = "commands:
   /calc EXPR            arithmetic
   /now                  UTC time
   /echo TEXT            echo
+  /say TEXT             text -> WAV (piper-rs)
+  /transcribe PATH      WAV -> text (whisper.cpp)
+  /audio                audio sinks/sources
   /workspace            workspace root
   /memory               session memory path
   /reset                clear workspace/memory for the next turn
@@ -113,6 +116,21 @@ pub fn run(backend: &mut dyn Backend, tool_names: &[String]) -> i32 {
             "echo" => {
                 println!("{}", serde_json::to_string_pretty(
                     &tools::call("echo", &json!({"text": rest})))
+                    .unwrap_or_default());
+            }
+            "say" => {
+                println!("{}", serde_json::to_string_pretty(
+                    &tools::call("say", &json!({"text": rest})))
+                    .unwrap_or_default());
+            }
+            "transcribe" => {
+                println!("{}", serde_json::to_string_pretty(
+                    &tools::call("transcribe", &json!({"path": rest})))
+                    .unwrap_or_default());
+            }
+            "audio" => {
+                println!("{}", serde_json::to_string_pretty(
+                    &tools::call("audio_devices", &json!({})))
                     .unwrap_or_default());
             }
             "workspace" => {
