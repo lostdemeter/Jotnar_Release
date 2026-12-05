@@ -26,6 +26,7 @@ pub struct OptReport {
     pub cse: usize,
     pub double_transpose: usize,
     pub matmul_bias: usize,
+    pub transpose_matmul: usize,
     pub skipped: Option<String>,
 }
 
@@ -36,13 +37,14 @@ impl fmt::Display for OptReport {
         }
         write!(
             f,
-            "opt={} instructions {} -> {} (dce {}, cse {}, transpose {}, matmul_bias {})",
+            "opt={} instructions {} -> {} (dce {}, cse {}, transpose {}, transpose_matmul {}, matmul_bias {})",
             self.level,
             self.before,
             self.after,
             self.dce,
             self.cse,
             self.double_transpose,
+            self.transpose_matmul,
             self.matmul_bias
         )
     }
@@ -82,6 +84,7 @@ pub fn optimize_text(
     // Level 1: canonical cleanup.
     report.dce += dce(&mut program, outputs);
     report.double_transpose += eliminate_double_transpose(&mut program, outputs);
+    report.transpose_matmul += fuse_transpose_matmul(&mut program, outputs);
     report.cse += cse(&mut program, outputs);
     report.dce += dce(&mut program, outputs);
 
@@ -294,6 +297,54 @@ fn eliminate_double_transpose(program: &mut BoundProgram, outputs: &[String]) ->
     removed
 }
 
+fn fuse_transpose_matmul(program: &mut BoundProgram, outputs: &[String]) -> usize {
+    let output_set: HashSet<&str> = outputs.iter().map(|s| s.as_str()).collect();
+    let input_set: HashSet<String> = program
+        .input_names()
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+    let mut removed = 0usize;
+    loop {
+        let mut uses: HashMap<String, usize> = HashMap::new();
+        for ins in &program.instrs {
+            for a in &ins.args {
+                *uses.entry(a.clone()).or_default() += 1;
+            }
+        }
+        let mut change = None;
+        'outer: for i in 0..program.instrs.len() {
+            let tr = &program.instrs[i];
+            if tr.mn != "TRANSPOSE" || tr.outs.len() != 1 || tr.args.len() != 1 {
+                continue;
+            }
+            let t = &tr.outs[0];
+            if output_set.contains(t.as_str())
+                || input_set.contains(t.as_str())
+                || uses.get(t).copied().unwrap_or(0) != 1
+            {
+                continue;
+            }
+            for j in (i + 1)..program.instrs.len() {
+                let mm = &program.instrs[j];
+                if mm.mn == "MATMUL" && mm.outs.len() == 1 && mm.args.len() == 2 && &mm.args[1] == t
+                {
+                    change = Some((i, j, mm.args[0].clone(), tr.args[0].clone()));
+                    break 'outer;
+                }
+            }
+        }
+        let Some((i, j, a, b)) = change else {
+            break;
+        };
+        program.instrs[j].mn = "MATMUL_T".into();
+        program.instrs[j].args = vec![a, b];
+        program.instrs.remove(i);
+        removed += 1;
+    }
+    removed
+}
+
 fn fuse_matmul_bias(program: &mut BoundProgram, outputs: &[String]) -> usize {
     let output_set: HashSet<&str> = outputs.iter().map(|s| s.as_str()).collect();
     let input_set: HashSet<String> = program
@@ -493,6 +544,15 @@ mod tests {
         assert!(report.matmul_bias >= 1);
         assert!(reduced.contains("O = MATMUL_BIAS(A, W, B)"));
         assert!(!reduced.contains("MATMUL(A, W)"));
+    }
+
+    #[test]
+    fn transpose_into_matmul_fuses() {
+        let text = "IN A AS F:[2,3]\nIN B AS F:[4,3]\nT = TRANSPOSE(B)\nO = MATMUL(A, T)\n";
+        let (reduced, report) = run(text, &["O"], 1);
+        assert!(report.transpose_matmul >= 1);
+        assert!(reduced.contains("O = MATMUL_T(A, B)"));
+        assert!(!reduced.contains("TRANSPOSE"));
     }
 
     #[test]

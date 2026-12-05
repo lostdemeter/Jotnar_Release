@@ -273,6 +273,12 @@ fn t2_argmax_build() -> Feeds {
 fn matmul_build() -> Feeds {
     feed_f(&[("A", &[2, 3], &MM_A), ("B", &[3, 2], &MM_B)])
 }
+fn f_matmul_t_build() -> Feeds {
+    let b = [
+        7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0,
+    ];
+    feed_f(&[("A", &[2, 3], &MM_A), ("B", &[4, 3], &b)])
+}
 fn f_rmsnorm_build() -> Feeds {
     feed_f(&[("X", &[2, 3], &A), ("W", &[3], &RMS_W)])
 }
@@ -533,6 +539,8 @@ const L_F32_CONV: &str =
     "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = CONV2D(X, W, B, 1, 0)\n";
 const L_F32_DECONV: &str =
     "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = DECONV2D(X, W, B, 1, 0)\n";
+const L_F32_MATMUL_T: &str =
+    "CONFIG accept f32\nIN A AS F:[2,3]\nIN B AS F:[4,3]\nO = MATMUL_T(A, B)\n";
 const L_F32_RMSNORM: &str =
     "CONFIG accept f32\nCONFIG eps_rms 1e-6\nIN X AS F:[2,3]\nIN W AS F:[3]\nO = RMSNORM(X, W)\n";
 const L_F32_ROTARY: &str =
@@ -1134,6 +1142,16 @@ pub static WITNESSES: &[Witness] = &[
         },
     },
     Witness {
+        id: "e_matmul_t_cuda_f32",
+        listing: L_F32_MATMUL_T,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: f_matmul_t_build,
+            target: "cuda",
+            must_contain: &["float", "k_matmul_t"],
+        },
+    },
+    Witness {
         id: "e_add_cuda_f32",
         listing: L_ADD,
         outputs: &["O"],
@@ -1660,6 +1678,15 @@ pub fn slice_cells() -> Vec<Cell> {
         Status::Supported,
         "CUDA f32 lowering exists",
         Some("e_matmul_cuda_f32"),
+    );
+    push(
+        "MATMUL_T",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f32 transposed-B GEMM",
+        Some("e_matmul_t_cuda_f32"),
     );
     for (op, id) in [
         ("ADD", "e_add_cuda_f32"),
