@@ -273,6 +273,29 @@ fn t2_argmax_build() -> Feeds {
 fn matmul_build() -> Feeds {
     feed_f(&[("A", &[2, 3], &MM_A), ("B", &[3, 2], &MM_B)])
 }
+fn f_rmsnorm_build() -> Feeds {
+    feed_f(&[("X", &[2, 3], &A), ("W", &[3], &RMS_W)])
+}
+fn f_rotary_build() -> Feeds {
+    let mut f = feed_f(&[("X", &[2, 4], &ROT_X)]);
+    f.insert(
+        "POS".into(),
+        Value::I64(ArrayD::from_shape_vec(IxDyn(&[2]), vec![0i64, 1]).unwrap()),
+    );
+    f
+}
+fn f_slice_build() -> Feeds {
+    feed_f(&[("A", &[2, 3], &A)])
+}
+fn f_transpose_build() -> Feeds {
+    feed_f(&[("A", &[2, 3], &A)])
+}
+fn f_concat_build() -> Feeds {
+    feed_f(&[
+        ("A", &[2, 2], &[1.0, 2.0, 3.0, 4.0]),
+        ("B", &[2, 2], &[5.0, 6.0, 7.0, 8.0]),
+    ])
+}
 
 fn binary_expected(op: fn(f64, f64) -> f64) -> Vec<f64> {
     A.iter().zip(B.iter()).map(|(a, b)| op(*a, *b)).collect()
@@ -491,9 +514,11 @@ const L_T2_SUB: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN A\nIN B\nO = SUB(A,
 const L_T2_MUL: &str = "CONFIG t2 24\nIN A\nIN B\nO = MUL(A, B)\n";
 const L_T2_SQUARE: &str = "CONFIG t2 24\nIN A\nO = SQUARE(A)\n";
 const L_T2_MATMUL: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN A\nIN B\nO = MATMUL(A, B)\n";
-const L_T2_RMSNORM: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nCONFIG eps_ln 1e-6\nIN X\nIN W\nO = RMSNORM(X, W)\n";
+const L_T2_RMSNORM: &str =
+    "CONFIG t2 24\nCONFIG bridge_f 24\nCONFIG eps_ln 1e-6\nIN X\nIN W\nO = RMSNORM(X, W)\n";
 const L_T2_BMM: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN A\nIN B\nO = BATCH_MATMUL(A, B)\n";
-const L_T2_ROTARY: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nCONFIG rope_base 10000\nIN X\nIN POS\nO = ROTARY(X, POS)\n";
+const L_T2_ROTARY: &str =
+    "CONFIG t2 24\nCONFIG bridge_f 24\nCONFIG rope_base 10000\nIN X\nIN POS\nO = ROTARY(X, POS)\n";
 const L_T2_ARGMAX: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN X\nO = ARGMAX(X, 1)\n";
 const L_T2_GT: &str = "CONFIG t2 24\nIN X\nIN Y\nO = GT(X, Y)\n";
 const L_T2_SELECT: &str = "CONFIG t2 24\nIN X\nIN Y\nIN MASK\nO = SELECT(MASK, X, Y)\n";
@@ -508,6 +533,15 @@ const L_F32_CONV: &str =
     "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = CONV2D(X, W, B, 1, 0)\n";
 const L_F32_DECONV: &str =
     "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = DECONV2D(X, W, B, 1, 0)\n";
+const L_F32_RMSNORM: &str =
+    "CONFIG accept f32\nCONFIG eps_rms 1e-6\nIN X AS F:[2,3]\nIN W AS F:[3]\nO = RMSNORM(X, W)\n";
+const L_F32_ROTARY: &str =
+    "CONFIG accept f32\nCONFIG rope_base 10000\nIN X AS F:[2,4]\nIN POS AS I:[2]\nO = ROTARY(X, POS)\n";
+const L_F32_SILU: &str = "CONFIG accept f32\nIN A AS F:[2,3]\nO = SILU(A)\n";
+const L_F32_SLICE: &str = "CONFIG accept f32\nIN A AS F:[2,3]\nO = SLICE(A, 1, 0, 2)\n";
+const L_F32_TRANSPOSE: &str = "CONFIG accept f32\nIN A AS F:[2,3]\nO = TRANSPOSE(A)\n";
+const L_F32_CONCAT: &str =
+    "CONFIG accept f32\nIN A AS F:[2,2]\nIN B AS F:[2,2]\nO = CONCAT(A, B, 1)\n";
 
 // ---------------------------------------------------------------------------
 // witness table
@@ -1098,6 +1132,106 @@ pub static WITNESSES: &[Witness] = &[
         },
     },
     Witness {
+        id: "e_add_cuda_f32",
+        listing: L_ADD,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: binary_build,
+            target: "cuda",
+            must_contain: &["float", "k_add"],
+        },
+    },
+    Witness {
+        id: "e_sub_cuda_f32",
+        listing: L_SUB,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: binary_build,
+            target: "cuda",
+            must_contain: &["float", "k_sub"],
+        },
+    },
+    Witness {
+        id: "e_mul_cuda_f32",
+        listing: L_MUL,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: binary_build,
+            target: "cuda",
+            must_contain: &["float", "k_mul"],
+        },
+    },
+    Witness {
+        id: "e_softmax_cuda_f32",
+        listing: L_SOFTMAX,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: unary_build,
+            target: "cuda",
+            must_contain: &["float", "k_softmax"],
+        },
+    },
+    Witness {
+        id: "e_rmsnorm_cuda_f32",
+        listing: L_F32_RMSNORM,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: f_rmsnorm_build,
+            target: "cuda",
+            must_contain: &["float", "k_rmsnorm"],
+        },
+    },
+    Witness {
+        id: "e_rotary_cuda_f32",
+        listing: L_F32_ROTARY,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: f_rotary_build,
+            target: "cuda",
+            must_contain: &["float", "k_rotary"],
+        },
+    },
+    Witness {
+        id: "e_silu_cuda_f32",
+        listing: L_F32_SILU,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: unary_build,
+            target: "cuda",
+            must_contain: &["float", "k_silu"],
+        },
+    },
+    Witness {
+        id: "e_slice_cuda_f32",
+        listing: L_F32_SLICE,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: f_slice_build,
+            target: "cuda",
+            must_contain: &["float", "k_slice1"],
+        },
+    },
+    Witness {
+        id: "e_transpose_cuda_f32",
+        listing: L_F32_TRANSPOSE,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: f_transpose_build,
+            target: "cuda",
+            must_contain: &["float", "k_transpose"],
+        },
+    },
+    Witness {
+        id: "e_concat_cuda_f32",
+        listing: L_F32_CONCAT,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: f_concat_build,
+            target: "cuda",
+            must_contain: &["float", "k_concat"],
+        },
+    },
+    Witness {
         id: "e_matmul_hip_f32",
         listing: L_MATMUL,
         outputs: &["O"],
@@ -1515,6 +1649,28 @@ pub fn slice_cells() -> Vec<Cell> {
         "CUDA f32 lowering exists",
         Some("e_matmul_cuda_f32"),
     );
+    for (op, id) in [
+        ("ADD", "e_add_cuda_f32"),
+        ("SUB", "e_sub_cuda_f32"),
+        ("MUL", "e_mul_cuda_f32"),
+        ("SOFTMAX", "e_softmax_cuda_f32"),
+        ("RMSNORM", "e_rmsnorm_cuda_f32"),
+        ("ROTARY", "e_rotary_cuda_f32"),
+        ("SILU", "e_silu_cuda_f32"),
+        ("SLICE", "e_slice_cuda_f32"),
+        ("TRANSPOSE", "e_transpose_cuda_f32"),
+        ("CONCAT", "e_concat_cuda_f32"),
+    ] {
+        push(
+            op,
+            Kind::F,
+            Width::F32,
+            "cuda",
+            Status::Supported,
+            "CUDA f32 lowering exists",
+            Some(id),
+        );
+    }
     push(
         "MATMUL",
         Kind::F,
