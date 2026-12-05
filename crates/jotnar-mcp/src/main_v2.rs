@@ -61,7 +61,11 @@ Numeric model: T is a phi-ladder triple (s,e,z); T2 adds a binary mantissa \
 (s,e,m,z). Neither is IEEE float. The exponent is a rung on a log-phi grid \
 (K=512, BIAS=32768). The scale (m_acc/m_cov) is part of the contract, and \
 bridge_f is not a precision knob. Before a numeric listing, call \
-`numeric_model` and declare representation, m_bits, exactness, and op support.\n\
+`numeric_model` and `opcode_audit`, and declare representation, m_bits, \
+exactness, and op support. Opcode presence and lowering support are separate: \
+ROPE, ROTARY, RMSNORM, ARGMAX, and TSHIFT are opcodes with reference patterns \
+even when a kind/target lacks a lowering. Name the missing lane; never report \
+the opcode as absent.\n\
 \n\
 Recall mnemonics with `ops` and `explain`; never invent one. Work skeleton-first: \
 declare streams and layouts, `check` that it assembles, `verify` that layouts \
@@ -580,15 +584,7 @@ fn t_help(_args: &Json) -> Result<Json, String> {
 // tools
 // ---------------------------------------------------------------------------
 
-const T2_NOT_YET: &[&str] = &[
-    "BATCH_MATMUL",
-    "ROTARY",
-    "ARGMAX",
-    "RMSNORM",
-    "T2I",
-    "GT",
-    "TSHIFT",
-];
+const T2_NOT_YET: &[&str] = &["ROPE", "T2I", "TSHIFT"];
 
 fn t2_supported(name: &str) -> bool {
     capabilities::T2_INTERPRETER.contains(&name)
@@ -658,10 +654,11 @@ fn t_explain(args: &Json) -> Result<Json, String> {
         None => None,
     };
     let t2 = t2_supported(&name);
+    let opcode = capabilities::opcode_entry(&name);
     let t2_note = if t2 {
         "T2 interpreter reference present; check target=nonfpu for the emitter subset"
     } else if T2_NOT_YET.contains(&name.as_str()) {
-        "no T2 lowering yet; restructure the math or use an agreement claim"
+        "T2 lowering absent; the opcode and reference pattern are present. Use another lane or add the lowering."
     } else {
         "not in the T2 supported list; verify before use"
     };
@@ -671,7 +668,9 @@ fn t_explain(args: &Json) -> Result<Json, String> {
         "name": def.name,
         "arity_in": def.arity_in,
         "arity_out": def.arity_out,
+        "opcode_present": opcode["present"].clone(),
         "has_pattern": def.run.is_some(),
+        "missing_lowerings": opcode["missing_lowerings"].clone(),
         "signature": signature,
         "t2_supported": t2,
         "t2_nonfpu_supported": capabilities::T2_NONFPU.contains(&name.as_str()),
@@ -709,7 +708,7 @@ fn t_explain(args: &Json) -> Result<Json, String> {
             let a = capabilities::lookup(&name, k, t);
             if !a.available {
                 unavailable.push(format!(
-                    "{} is not available for kind {} on target {}: {}. supported: {}",
+                    "{} exists as an opcode but has no {} lowering on target {}: {}. supported: {}",
                     name,
                     k.as_str(),
                     t,
@@ -785,14 +784,32 @@ fn t_numeric_model(_args: &Json) -> Result<Json, String> {
             "state representation (T/T2/F/I)",
             "state m_bits for T2",
             "state exactness (exact/agreement)",
-            "check t2_supported for every op"
+            "call opcode_audit for the model profile, then check the lane/target for each op"
         ],
+        "opcode_rule": "Presence is not lowering support. ROPE, ROTARY, RMSNORM, ARGMAX, and TSHIFT are opcodes with reference patterns even when a kind/target has no lowering. Never report an opcode as missing because T2/CUDA/HIP lacks a lowering; name the missing lane and choose another lane or add the lowering.",
+        "model_profiles": {
+            "qwen2": {
+                "required_ops": capabilities::QWEN2_REQUIRED,
+                "audit": capabilities::opcode_audit(
+                    &capabilities::QWEN2_REQUIRED.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+            }
+        },
+        "opcodes": capabilities::QWEN2_REQUIRED.iter()
+            .map(|op| capabilities::opcode_entry(op)).collect::<Vec<_>>(),
         "t2_supported": capabilities::T2_INTERPRETER,
         "t2_nonfpu_supported": capabilities::T2_NONFPU,
         "t2_not_yet": T2_NOT_YET,
+        "lowering_gaps": T2_NOT_YET.iter().map(|op| json!({
+            "op": op,
+            "opcode_present": true,
+            "missing": ["T2"],
+            "reason": "T2 lowering absent; the opcode and reference pattern are present. Use another lane or add the lowering."
+        })).collect::<Vec<_>>(),
         "refusals": T2_NOT_YET.iter().map(|op| json!({
             "op": op,
-            "reason": "no T2 lowering; a refusal is a result, not a silent approximation"
+            "opcode_present": true,
+            "missing": ["T2"],
+            "reason": "T2 lowering absent; the opcode and reference pattern are present. This is not a missing opcode."
         })).collect::<Vec<_>>(),
         "common_e": {
             "preserves": capabilities::COMMON_E_PRESERVING,
@@ -807,9 +824,29 @@ fn t_numeric_model(_args: &Json) -> Result<Json, String> {
             "T2 is exact on its four integer planes; float is an agreement class",
             "do not treat T2 as IEEE float",
             "do not widen bridge_f and call it a fix",
-            "if an op refuses, treat it as unsupported and report it"
+            "if a lowering is missing, the opcode still exists: name the missing lane/target; do not say the opcode is absent",
+            "ROPE, ROTARY, RMSNORM, ARGMAX, and TSHIFT are opcodes with patterns in this build"
         ]
     }))
+}
+
+fn t_opcode_audit(args: &Json) -> Result<Json, String> {
+    let required: Vec<String> = if let Some(arr) = args.get("required").and_then(|v| v.as_array()) {
+        arr.iter()
+            .filter_map(|v| v.as_str())
+            .map(str::to_string)
+            .collect()
+    } else {
+        let profile = args
+            .get("profile")
+            .and_then(|v| v.as_str())
+            .unwrap_or("qwen2");
+        capabilities::profile_ops(profile)?
+    };
+    if required.is_empty() {
+        return Err("opcode_audit needs `required` or a known `profile`".into());
+    }
+    Ok(capabilities::opcode_audit(&required))
 }
 
 fn t_check(args: &Json) -> Result<Json, String> {
@@ -1592,10 +1629,22 @@ fn tool_defs() -> Json {
         },
         {
             "name": "numeric_model",
-            "description": "Return the numeric model card: the phi-ladder, T2 planes, spoof identity, scale contract, bridge_f caveat, preflight checklist, and T2-supported ops. Call before any T2 or precision task.",
+            "description": "Return the numeric model card: the phi-ladder, T2 planes, spoof identity, scale contract, bridge_f caveat, preflight checklist, opcode presence, model profiles, and T2 lowering gaps. Call before any T2 or precision task.",
             "inputSchema": {
                 "type": "object",
                 "properties": {},
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "opcode_audit",
+            "description": "Audit a model profile's required opcodes. Separates opcode presence/pattern from missing kind/target lowerings. Default profile qwen2; pass `required` for a custom set. `ok` means opcodes are present, not that every lowering exists.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "profile": {"type": "string", "description": "qwen2 (default)"},
+                    "required": {"type": "array", "items": {"type": "string"}, "description": "Explicit opcode list; overrides profile."}
+                },
                 "additionalProperties": false
             }
         },
@@ -1977,6 +2026,7 @@ fn dispatch(name: &str, args: &Json) -> Result<Json, String> {
         "help" => t_help(args),
         "declare" => t_declare(args),
         "numeric_model" => t_numeric_model(args),
+        "opcode_audit" => t_opcode_audit(args),
         "t2_encode" => t_t2_encode(args),
         "t2_decode" => t_t2_decode(args),
         "ops" => t_ops(args),

@@ -52,8 +52,40 @@ pub const T2_INTERPRETER: &[&str] = &[
 
 /// Ops the NonFpu T2 emitter implements. FX ops use the dedicated T2 pattern;
 /// structural ops (CONCAT/SLICE/RESHAPE/TRANSPOSE) use the shared C pattern,
-/// which already carries the mantissa plane when `CONFIG t2` is set.
-pub const T2_NONFPU: &[&str] = T2_INTERPRETER;
+/// which already carries the mantissa plane when `CONFIG t2` is set. This
+/// currently matches the interpreter set; keeping it explicit makes emitter
+/// gaps visible instead of inheriting interpreter support by accident.
+pub const T2_NONFPU: &[&str] = &[
+    "ADD",
+    "ARGMAX",
+    "BATCH_MATMUL",
+    "CONCAT",
+    "CONV2D",
+    "DECONV2D",
+    "DIV",
+    "GATHER",
+    "GELU",
+    "GT",
+    "LAYERNORM",
+    "MATMUL",
+    "MUL",
+    "RELU",
+    "RESHAPE2",
+    "RESHAPE3",
+    "RESIZE2D",
+    "RMSNORM",
+    "ROTARY",
+    "SELECT",
+    "SILU",
+    "SLICE",
+    "SOFTMAX",
+    "SOFTMAX_WIDE",
+    "SQUARE",
+    "SUB",
+    "T2CONST",
+    "T2IDX",
+    "TRANSPOSE",
+];
 
 /// Ops the Vulkan backend lowers with four-plane T2 support. The GPU path is
 /// integer-only here: MUL/SQUARE are the ladder identity, ADD/SUB use the
@@ -873,6 +905,140 @@ pub fn preflight(
     errors
 }
 
+/// Opcodes a Qwen2-style forward pass needs. This is a *presence* profile,
+/// not a promise that every kind/target has a lowering. ROPE/ROTARY/RMSNORM/
+/// ARGMAX are opcodes even when T2/GPU lowerings are missing.
+pub const QWEN2_REQUIRED: &[&str] = &[
+    "ROPE",
+    "ROTARY",
+    "RMSNORM",
+    "ARGMAX",
+    "TSHIFT",
+    "MATMUL",
+    "SOFTMAX",
+    "SILU",
+    "GELU",
+    "LAYERNORM",
+    "CONCAT",
+    "SLICE",
+    "GATHER",
+    "TRANSPOSE",
+    "ADD",
+    "SUB",
+    "MUL",
+    "DIV",
+];
+
+/// Resolve the required opcode list for a named model profile.
+pub fn profile_ops(profile: &str) -> Result<Vec<String>, String> {
+    match profile.trim().to_ascii_lowercase().as_str() {
+        "qwen2" | "qwen" => Ok(QWEN2_REQUIRED.iter().map(|s| s.to_string()).collect()),
+        other => Err(format!(
+            "unknown model profile {other:?}; use qwen2 or pass `required`"
+        )),
+    }
+}
+
+/// Presence and lowering support for one opcode. Presence is always separate
+/// from support: an opcode with a reference pattern remains present even when
+/// a kind/target has no lowering.
+pub fn opcode_entry(op: &str) -> Json {
+    let name = op.trim().to_ascii_uppercase();
+    let reg = jotnar::ops::registry();
+    let present = reg.get(&name).is_some();
+    let pattern = reg.get(&name).and_then(|d| d.run.as_ref()).is_some();
+    if !present {
+        return json!({
+            "name": name,
+            "present": false,
+            "pattern": false,
+            "f_interpreter": false,
+            "t2": false,
+            "cuda": false,
+            "hip": false,
+            "missing_lowerings": ["opcode"],
+            "note": "not in the opcode registry"
+        });
+    }
+    let f = lookup(&name, KindClass::F, "interpreter");
+    let t2 = lookup(&name, KindClass::T2, "interpreter");
+    let cuda = lookup(&name, KindClass::F, "cuda");
+    let hip = lookup(&name, KindClass::F, "hip");
+    let mut missing = Vec::new();
+    if !f.available {
+        missing.push("F interpreter".to_string());
+    }
+    if !t2.available {
+        missing.push("T2".to_string());
+    }
+    if !cuda.available {
+        missing.push(
+            if cuda.unknown {
+                "cuda (unwitnessed)"
+            } else {
+                "cuda"
+            }
+            .to_string(),
+        );
+    }
+    if !hip.available {
+        missing.push(
+            if hip.unknown {
+                "hip (unwitnessed)"
+            } else {
+                "hip"
+            }
+            .to_string(),
+        );
+    }
+    json!({
+        "name": name,
+        "present": true,
+        "pattern": pattern,
+        "f_interpreter": f.available,
+        "t2": t2.available,
+        "cuda": cuda.available,
+        "hip": hip.available,
+        "missing_lowerings": missing,
+        "note": if pattern {
+            "opcode and reference pattern are present; missing entries are lowerings, not missing opcodes"
+        } else {
+            "opcode is registered but has no reference pattern yet"
+        }
+    })
+}
+
+/// Audit a required set. `ok` means every opcode is present; it does **not**
+/// mean every lowering exists. Read `gaps` for missing lanes/targets.
+pub fn opcode_audit(required: &[String]) -> Json {
+    let entries: Vec<Json> = required.iter().map(|o| opcode_entry(o)).collect();
+    let missing_opcodes: Vec<String> = entries
+        .iter()
+        .filter(|e| e["present"].as_bool() != Some(true))
+        .filter_map(|e| e["name"].as_str().map(str::to_string))
+        .collect();
+    let gaps: Vec<Json> = entries
+        .iter()
+        .filter(|e| e["present"].as_bool() == Some(true))
+        .filter(|e| {
+            e["missing_lowerings"]
+                .as_array()
+                .map(|a| !a.is_empty())
+                .unwrap_or(false)
+        })
+        .cloned()
+        .collect();
+    json!({
+        "ok": missing_opcodes.is_empty(),
+        "opcodes_present": entries.len() - missing_opcodes.len(),
+        "opcodes_required": entries.len(),
+        "missing_opcodes": missing_opcodes,
+        "gaps": gaps,
+        "opcodes": entries,
+        "rule": "Presence is not lowering support. An opcode with a pattern is present even when a kind/target lacks a lowering; use another lane or add the lowering."
+    })
+}
+
 #[cfg(test)]
 fn t2_drift_errors(cells: &[jotnar::capability::Cell]) -> Vec<String> {
     use jotnar::capability::{Kind, Status};
@@ -912,6 +1078,24 @@ fn t2_drift_errors(cells: &[jotnar::capability::Cell]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn qwen2_opcode_audit_never_reports_present_ops_as_missing() {
+        let required = profile_ops("qwen2").unwrap();
+        let audit = opcode_audit(&required);
+        assert_eq!(audit["ok"], json!(true));
+        assert_eq!(audit["missing_opcodes"], json!([]));
+        let ops = audit["opcodes"].as_array().unwrap();
+        let rotary = ops.iter().find(|e| e["name"] == json!("ROTARY")).unwrap();
+        assert_eq!(rotary["present"], json!(true));
+        assert_eq!(rotary["t2"], json!(true));
+        assert!(!rotary["missing_lowerings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m == "T2"));
+        assert!(profile_ops("not-a-model").is_err());
+    }
 
     #[test]
     fn capability_matrix_matches_core() {
@@ -984,9 +1168,10 @@ mod tests {
                 "{op} is F-only; I must refuse"
             );
         }
-        // ARGMAX is unavailable on both exact paths in this core.
-        assert!(!lookup("ARGMAX", KindClass::T2, "interpreter").available);
+        // ARGMAX has a T2 interpreter lowering; nonfpu still refuses F.
+        assert!(lookup("ARGMAX", KindClass::T2, "interpreter").available);
         assert!(!lookup("ARGMAX", KindClass::F, "nonfpu").available);
+        assert!(lookup("ARGMAX", KindClass::T2, "nonfpu").available);
         // T2 nonfpu uses the shared C structural patterns for CONCAT/SLICE/
         // RESHAPE/TRANSPOSE, so the set matches the interpreter's T2 set.
         assert!(lookup("CONCAT", KindClass::T2, "interpreter").available);
