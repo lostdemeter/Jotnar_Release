@@ -73,8 +73,27 @@ match: True
 wall 1029.34 s
 ```
 
-The all-layer extraction from the container is the remaining step: it writes a
-fresh `qwen_cache_t2z` and the next p1 run will use only that cache.
+All 28 layers plus the head were then materialized from the container into a
+fresh `qwen_cache_t2z`:
+
+```text
+28 layers: 12 tensors / 233,076,224 params each
+head:       2 tensors / 545,000,960 params
+total:     42 GB in 580.52 s with 8 parallel extractors
+```
+
+All **1,357** weight/static plane files match the container's source cache
+byte-for-byte. Running p1 from this fresh cache gives:
+
+```text
+T2 tokens: [12095, 13, 1084, 374, 279, 1429, 94451, 3283]
+REF tokens: [12095, 13, 1084, 374, 279, 1429, 94451, 3283]
+match: True
+wall 795.63 s
+```
+
+This is the direct T2Z1 chain: the weights and listing came from the container,
+not the pre-existing 42 GB cache. p2–p4 are running from the same cache.
 
 ## Boundary
 

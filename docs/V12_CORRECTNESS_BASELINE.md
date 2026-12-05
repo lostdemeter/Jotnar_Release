@@ -19,12 +19,17 @@ Status: 2026-12-05. Correctness-first baseline; no performance optimization.
 | T2Z1 T verify | **OK: 338 tensors, 7,071,135,232 params**, 225.16 s |
 | direct T2Z1 layer 0 | **48/48 plane files exact** vs `qwen_cache/layer0`; listing output exact |
 | source-cache p1 | **8/8 exact**, wall **1029.34 s** |
+| container-built cache p1 | **8/8 exact**, wall **795.63 s** |
 
 The 1015.73 s row is the `qwen_cache_gguf` chain. The 1029.34 s row is the
 same listing run on the T2Z1 container's declared source cache
-(`/tmp/opencode/qwen_cache`); both are 8/8. This reproduces the handoff’s
-4/4 prompt, 32/32 token result (f32 KV). The handoff remains the 4-prompt
-record; this run re-baselines the current machine and durable artifacts.
+(`/tmp/opencode/qwen_cache`). The 795.63 s row is the direct chain: all 28
+layers and the head were materialized from `qwen2-7b.l2.t2z` into
+`qwen_cache_t2z`, and p1 ran from that cache only. All three are 8/8.
+
+This reproduces the handoff’s 4/4 prompt, 32/32 token result (f32 KV). The
+handoff remains the 4-prompt record; this run re-baselines the current machine
+and durable artifacts.
 
 ## What is running
 
