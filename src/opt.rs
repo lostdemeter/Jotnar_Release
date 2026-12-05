@@ -28,6 +28,7 @@ pub struct OptReport {
     pub matmul_bias: usize,
     pub transpose_matmul: usize,
     pub head_rope: usize,
+    pub attn_fused: usize,
     pub skipped: Option<String>,
 }
 
@@ -38,7 +39,7 @@ impl fmt::Display for OptReport {
         }
         write!(
             f,
-            "opt={} instructions {} -> {} (dce {}, cse {}, transpose {}, transpose_matmul {}, head_rope {}, matmul_bias {})",
+            "opt={} instructions {} -> {} (dce {}, cse {}, transpose {}, transpose_matmul {}, head_rope {}, attn_fused {}, matmul_bias {})",
             self.level,
             self.before,
             self.after,
@@ -47,6 +48,7 @@ impl fmt::Display for OptReport {
             self.double_transpose,
             self.transpose_matmul,
             self.head_rope,
+            self.attn_fused,
             self.matmul_bias
         )
     }
@@ -104,6 +106,20 @@ pub fn optimize_text(
         report.dce += dce(&mut program, outputs);
     }
 
+    // Level 3: composite recognition. A chunk can hold several layers, so
+    // keep recognizing until no more attention blocks match.
+    if level >= 3 && !has_t2 {
+        for _ in 0..64 {
+            let n = fuse_qwen_attention(&mut program);
+            if n == 0 {
+                break;
+            }
+            report.attn_fused += n;
+            report.cse += cse(&mut program, outputs);
+            report.dce += dce(&mut program, outputs);
+        }
+    }
+
     let reduced = serialize(&program);
     // The reduced text must still assemble; otherwise the pass is a bug.
     asm::assemble(&reduced, asm_opts)?;
@@ -153,6 +169,7 @@ fn is_pure(mn: &str) -> bool {
             | "RELU"
             | "SWIGLU"
             | "SELF_ATTN"
+            | "QWEN_ATTN"
             | "ATTN"
             | "LINEAR_ATTN"
             | "CONCAT"
@@ -304,6 +321,291 @@ fn eliminate_double_transpose(program: &mut BoundProgram, outputs: &[String]) ->
         removed += 2;
     }
     removed
+}
+
+fn is_qk_temp(
+    program: &BoundProgram,
+    def: &HashMap<String, usize>,
+    name: &str,
+) -> Option<(String, String)> {
+    let i = *def.get(name)?;
+    let ins = &program.instrs[i];
+    match ins.mn.as_str() {
+        "MATMUL_T" if ins.args.len() == 2 => Some((ins.args[0].clone(), ins.args[1].clone())),
+        "MATMUL" if ins.args.len() == 2 => {
+            let kt = *def.get(&ins.args[1])?;
+            let tr = &program.instrs[kt];
+            if tr.mn == "TRANSPOSE" && tr.args.len() == 1 {
+                Some((ins.args[0].clone(), tr.args[0].clone()))
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+fn parse_square_layout(layout: &str) -> Option<i64> {
+    let (_, geom) = layout.split_once(':')?;
+    let inner = geom.trim().strip_prefix('[')?.strip_suffix(']')?;
+    let parts: Vec<&str> = inner.split(',').map(str::trim).collect();
+    if parts.len() != 2 {
+        return None;
+    }
+    let a = parts[0].parse::<i64>().ok()?;
+    let b = parts[1].parse::<i64>().ok()?;
+    (a == b && a > 0).then_some(a)
+}
+
+fn fuse_qwen_attention(program: &mut BoundProgram) -> usize {
+    let mut def: HashMap<String, usize> = HashMap::new();
+    for (i, ins) in program.instrs.iter().enumerate() {
+        if ins.outs.len() == 1 {
+            def.entry(ins.outs[0].clone()).or_insert(i);
+        }
+    }
+
+    // Find the output projection whose first operand is a CONCAT chain.
+    let mut o_idx = None;
+    let mut cc = String::new();
+    for (i, ins) in program.instrs.iter().enumerate() {
+        if (ins.mn == "MATMUL_F16" || ins.mn == "MATMUL") && ins.args.len() == 2 {
+            if let Some(&j) = def.get(&ins.args[0]) {
+                if program.instrs[j].mn == "CONCAT" {
+                    o_idx = Some(i);
+                    cc = ins.args[0].clone();
+                    break;
+                }
+            }
+        }
+    }
+    let Some(o_idx) = o_idx else { return 0 };
+
+    // Walk the concat chain and collect A0..A{n-1}.
+    let mut heads: Vec<String> = Vec::new();
+    let mut cc_idx: Vec<usize> = Vec::new();
+    let mut cur = cc;
+    for _ in 0..128 {
+        let Some(&i) = def.get(&cur) else { break };
+        let ins = &program.instrs[i];
+        if ins.mn != "CONCAT" || ins.args.len() != 3 || ins.args[2] != "1" {
+            break;
+        }
+        cc_idx.push(i);
+        heads.push(ins.args[1].clone());
+        let prev = ins.args[0].clone();
+        if let Some(&j) = def.get(&prev) {
+            if program.instrs[j].mn == "CONCAT" {
+                cur = prev;
+            } else {
+                heads.push(prev);
+                break;
+            }
+        } else {
+            heads.push(prev);
+            break;
+        }
+    }
+    heads.reverse();
+    if heads.len() < 2 {
+        return 0;
+    }
+
+    let mut remove: HashSet<usize> = cc_idx.iter().copied().collect();
+    let mut qrot: Option<String> = None;
+    let mut krot: Option<String> = None;
+    let mut vstream: Option<String> = None;
+    let mut mask: Option<String> = None;
+    let mut nh: i64 = 0;
+    let mut kvh: i64 = 0;
+    let mut dh: i64 = 0;
+
+    for (h, ah) in heads.iter().enumerate() {
+        let Some(&ai) = def.get(ah) else { return 0 };
+        let a = &program.instrs[ai];
+        if a.mn != "MATMUL" || a.args.len() != 2 {
+            return 0;
+        }
+        let Some(&pi) = def.get(&a.args[0]) else {
+            return 0;
+        };
+        let p = &program.instrs[pi];
+        if p.mn != "SOFTMAX" || p.args.len() != 1 {
+            return 0;
+        }
+        let Some(&sci) = def.get(&p.args[0]) else {
+            return 0;
+        };
+        let sc = &program.instrs[sci];
+        if sc.mn != "ADD" || sc.args.len() != 2 {
+            return 0;
+        }
+        let (temp, mname) = if is_qk_temp(program, &def, &sc.args[0]).is_some() {
+            (sc.args[0].clone(), sc.args[1].clone())
+        } else if is_qk_temp(program, &def, &sc.args[1]).is_some() {
+            (sc.args[1].clone(), sc.args[0].clone())
+        } else {
+            return 0;
+        };
+        let Some((qname, kname)) = is_qk_temp(program, &def, &temp) else {
+            return 0;
+        };
+        if mask.as_ref().is_some_and(|m| m != &mname) {
+            return 0;
+        }
+        mask = Some(mname);
+
+        let Some(&qi) = def.get(&qname) else { return 0 };
+        let Some(&ki) = def.get(&kname) else { return 0 };
+        let Some(&vi) = def.get(&a.args[1]) else {
+            return 0;
+        };
+        let qs = &program.instrs[qi];
+        let ks = &program.instrs[ki];
+        let vs = &program.instrs[vi];
+        for (sl, what) in [(qs, "Q"), (ks, "K"), (vs, "V")] {
+            if sl.mn != "SLICE" || sl.args.len() != 4 || sl.args[1] != "1" {
+                return 0;
+            }
+            if what != "Q" && sl.args[0] == qname {
+                return 0;
+            }
+        }
+        if qrot.is_none() {
+            qrot = Some(qs.args[0].clone());
+            krot = Some(ks.args[0].clone());
+            vstream = Some(vs.args[0].clone());
+            let Some(&qri) = def.get(qs.args[0].as_str()) else {
+                return 0;
+            };
+            let Some(&kri) = def.get(ks.args[0].as_str()) else {
+                return 0;
+            };
+            let qr = &program.instrs[qri];
+            let kr = &program.instrs[kri];
+            if qr.mn != "ROPE" || kr.mn != "ROPE" || qr.args.len() != 4 || kr.args.len() != 4 {
+                return 0;
+            }
+            let Ok(nh0) = qr.args[2].parse::<i64>() else {
+                return 0;
+            };
+            let Ok(dh0) = qr.args[3].parse::<i64>() else {
+                return 0;
+            };
+            let Ok(kvh0) = kr.args[2].parse::<i64>() else {
+                return 0;
+            };
+            let Ok(kdh0) = kr.args[3].parse::<i64>() else {
+                return 0;
+            };
+            if nh0 <= 0 || kvh0 <= 0 || dh0 <= 0 || kdh0 != dh0 || nh0 % kvh0 != 0 {
+                return 0;
+            }
+            nh = nh0;
+            kvh = kvh0;
+            dh = dh0;
+        }
+        if qs.args[0] != *qrot.as_ref().unwrap()
+            || ks.args[0] != *krot.as_ref().unwrap()
+            || vs.args[0] != *vstream.as_ref().unwrap()
+        {
+            return 0;
+        }
+        let per = nh / kvh;
+        let qlo = (h as i64) * dh;
+        let qhi = qlo + dh;
+        let g = (h as i64) / per;
+        let klo = g * dh;
+        let khi = klo + dh;
+        if qs.args[2] != qlo.to_string() || qs.args[3] != qhi.to_string() {
+            return 0;
+        }
+        if ks.args[2] != klo.to_string() || ks.args[3] != khi.to_string() {
+            return 0;
+        }
+        if vs.args[2] != klo.to_string() || vs.args[3] != khi.to_string() {
+            return 0;
+        }
+        // Record every instruction that belongs to this head.
+        for idx in [ai, pi, sci, def[&temp], qi, ki, vi] {
+            remove.insert(idx);
+        }
+    }
+    if heads.len() as i64 != nh {
+        return 0;
+    }
+    let Some(mask) = mask else { return 0 };
+    let Some(qrot) = qrot else { return 0 };
+    let Some(krot) = krot else { return 0 };
+    let Some(vstream) = vstream else { return 0 };
+    let s = program
+        .inputs
+        .iter()
+        .find(|i| i.name == mask)
+        .and_then(|i| i.layout.as_deref())
+        .and_then(parse_square_layout);
+    let Some(s) = s else { return 0 };
+
+    // No removed stream may be read outside the fused region, except for the
+    // final concat feeding the output projection, which we rewrite.
+    let final_cc = cc_idx.first().copied();
+    for (idx, ins) in program.instrs.iter().enumerate() {
+        if remove.contains(&idx) {
+            continue;
+        }
+        for (ai, arg) in ins.args.iter().enumerate() {
+            if let Some(&producer) = def.get(arg) {
+                if remove.contains(&producer) {
+                    if idx == o_idx && ai == 0 && Some(producer) == final_cc {
+                        continue;
+                    }
+                    return 0;
+                }
+            }
+        }
+    }
+
+    let mut used: HashSet<String> = program.inputs.iter().map(|i| i.name.clone()).collect();
+    for ins in &program.instrs {
+        used.extend(ins.outs.iter().cloned());
+        used.extend(ins.args.iter().cloned());
+    }
+    let mut name = "_opt_attn".to_string();
+    let mut n = 0usize;
+    while used.contains(&name) {
+        n += 1;
+        name = format!("_opt_attn{n}");
+    }
+    let attn = BoundInstr {
+        outs: vec![name.clone()],
+        mn: "QWEN_ATTN".into(),
+        args: vec![
+            qrot,
+            krot,
+            vstream,
+            mask,
+            nh.to_string(),
+            kvh.to_string(),
+            dh.to_string(),
+            s.to_string(),
+        ],
+        line: String::new(),
+        sig: None,
+    };
+    let mut out = Vec::with_capacity(program.instrs.len());
+    for (idx, mut ins) in program.instrs.drain(..).enumerate() {
+        if idx == o_idx {
+            out.push(attn.clone());
+            ins.args[0] = name.clone();
+            out.push(ins);
+        } else if remove.contains(&idx) {
+            continue;
+        } else {
+            out.push(ins);
+        }
+    }
+    program.instrs = out;
+    heads.len()
 }
 
 fn fuse_head_rope(program: &mut BoundProgram, outputs: &[String]) -> usize {

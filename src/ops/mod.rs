@@ -375,6 +375,13 @@ fn build_registry() -> Registry {
     );
 
     // --- triples arithmetic / transformer ---
+    add(
+        "QWEN_ATTN",
+        8,
+        1,
+        sig(&["*", "*", "*", "*", "*", "*", "*", "*"], &["*"]),
+        Some(op_qwen_attn),
+    );
     add("MATMUL", 2, 1, sig(&["*", "*"], &["*"]), Some(op_matmul));
     add(
         "MATMUL_F16",

@@ -1703,6 +1703,96 @@ pub fn op_attn(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
     Ok(vec![Value::F64(from_flat(&[rows, nh * dh], out)?)])
 }
 
+/// Fused Qwen2 attention: Q/K already RoPE-rotated, V grouped.
+///
+/// `QWEN_ATTN(qrot, krot, v, mask, nh, nkv, dh, s)` computes, for each query
+/// row `r`, query head `h`, and `g = h / (nh/nkv)`:
+///
+///   scores[t] = sum_d qrot[r, h, d] * krot[t, g, d] + mask[r, t]
+///   p         = softmax(scores)
+///   out[r, h, d] = sum_t p[t] * v[t, g, d]
+///
+/// The scale is expected to be folded into the cached weights, matching the
+/// current Qwen2 T2/F16 lane. No RoPE is applied here; `ROPE` does that once
+/// on the full Q/K streams.
+pub fn op_qwen_attn(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
+    let q = arg_f64_array(args, 0, "QWEN_ATTN")?;
+    let k = arg_f64_array(args, 1, "QWEN_ATTN")?;
+    let v = arg_f64_array(args, 2, "QWEN_ATTN")?;
+    let mask = arg_f64_array(args, 3, "QWEN_ATTN")?;
+    let nh = arg_i64(args, 4, "QWEN_ATTN", "nh")? as usize;
+    let nkv = arg_i64(args, 5, "QWEN_ATTN", "nkv")? as usize;
+    let dh = arg_i64(args, 6, "QWEN_ATTN", "dh")? as usize;
+    let s = arg_i64(args, 7, "QWEN_ATTN", "s")? as usize;
+    if nh == 0 || nkv == 0 || dh == 0 || !nh.is_multiple_of(nkv) {
+        return Err(Error::runtime(format!(
+            "QWEN_ATTN: bad nh={nh} nkv={nkv} dh={dh}"
+        )));
+    }
+    let per = nh / nkv;
+    let qsh = q.shape();
+    if qsh.len() != 2 || qsh[1] != nh * dh || qsh[0] != s {
+        return Err(Error::runtime(format!(
+            "QWEN_ATTN: q {:?} vs ({s},{})",
+            qsh,
+            nh * dh
+        )));
+    }
+    let ksh = k.shape();
+    let vsh = v.shape();
+    if ksh.len() != 2 || ksh != vsh || ksh[0] != s || ksh[1] != nkv * dh {
+        return Err(Error::runtime(format!(
+            "QWEN_ATTN: k/v {:?}/{:?} vs ({s},{})",
+            ksh,
+            vsh,
+            nkv * dh
+        )));
+    }
+    let msh = mask.shape();
+    if msh.len() != 2 || msh[0] != s || msh[1] != s {
+        return Err(Error::runtime(format!(
+            "QWEN_ATTN: mask {:?} vs ({s},{s})",
+            msh
+        )));
+    }
+    let qf = flat(&q);
+    let kf = flat(&k);
+    let vf = flat(&v);
+    let mf = flat(&mask);
+    let mut out = vec![0f64; s * nh * dh];
+    let mut scores = vec![0f64; s];
+    for h in 0..nh {
+        let g = h / per;
+        for r in 0..s {
+            let mut mx = f64::NEG_INFINITY;
+            for t in 0..s {
+                let mut acc = 0.0;
+                for d in 0..dh {
+                    acc += qf[r * nh * dh + h * dh + d] * kf[t * nkv * dh + g * dh + d];
+                }
+                let sc = acc + mf[r * s + t];
+                scores[t] = sc;
+                if sc > mx {
+                    mx = sc;
+                }
+            }
+            let mut se = 0.0;
+            for sc in scores.iter_mut() {
+                *sc = (*sc - mx).exp();
+                se += *sc;
+            }
+            for d in 0..dh {
+                let mut acc = 0.0;
+                for t in 0..s {
+                    acc += (scores[t] / se) * vf[t * nkv * dh + g * dh + d];
+                }
+                out[r * nh * dh + h * dh + d] = acc;
+            }
+        }
+    }
+    Ok(vec![Value::F64(from_flat(&[s, nh * dh], out)?)])
+}
+
 pub fn op_self_attn(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
     let q = arg_f64_array(args, 0, "SELF_ATTN")?;
     let k = arg_f64_array(args, 1, "SELF_ATTN")?;

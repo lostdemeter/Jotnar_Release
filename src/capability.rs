@@ -273,6 +273,14 @@ fn t2_argmax_build() -> Feeds {
 fn matmul_build() -> Feeds {
     feed_f(&[("A", &[2, 3], &MM_A), ("B", &[3, 2], &MM_B)])
 }
+fn qwen_attn_build() -> Feeds {
+    feed_f(&[
+        ("Q", &[2, 4], &[1.0, 0.0, 0.5, 0.5, 0.0, 1.0, 1.0, 0.0]),
+        ("K", &[2, 2], &[1.0, 0.0, 0.0, 1.0]),
+        ("V", &[2, 2], &[0.5, 0.25, 0.75, 0.125]),
+        ("M", &[2, 2], &[0.0, -60.0, 0.0, 0.0]),
+    ])
+}
 fn f_rope_build() -> Feeds {
     let mut f = feed_f(&[("X", &[2, 4], &ROT_X)]);
     f.insert(
@@ -547,6 +555,8 @@ const L_F32_CONV: &str =
     "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = CONV2D(X, W, B, 1, 0)\n";
 const L_F32_DECONV: &str =
     "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = DECONV2D(X, W, B, 1, 0)\n";
+const L_QWEN_ATTN: &str =
+    "CONFIG accept f32\nIN Q AS F:[2,4]\nIN K AS F:[2,2]\nIN V AS F:[2,2]\nIN M AS F:[2,2]\nO = QWEN_ATTN(Q, K, V, M, 2, 1, 2, 2)\n";
 const L_F32_ROPE: &str =
     "CONFIG accept f32\nCONFIG rope_base 10000\nIN X AS F:[2,4]\nIN POS AS I:[2]\nO = ROPE(X, POS, 2, 2)\n";
 const L_F32_MATMUL_T: &str =
@@ -1152,6 +1162,16 @@ pub static WITNESSES: &[Witness] = &[
         },
     },
     Witness {
+        id: "e_qwen_attn_cuda_f32",
+        listing: L_QWEN_ATTN,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: qwen_attn_build,
+            target: "cuda",
+            must_contain: &["float", "k_qwen_attn"],
+        },
+    },
+    Witness {
         id: "e_rope_cuda_f32",
         listing: L_F32_ROPE,
         outputs: &["O"],
@@ -1698,6 +1718,15 @@ pub fn slice_cells() -> Vec<Cell> {
         Status::Supported,
         "CUDA f32 lowering exists",
         Some("e_matmul_cuda_f32"),
+    );
+    push(
+        "QWEN_ATTN",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f32 fused Qwen2 GQA attention",
+        Some("e_qwen_attn_cuda_f32"),
     );
     push(
         "ROPE",

@@ -22,6 +22,10 @@ Passes:
 - **Head-RoPE fusion** — contiguous `ROTARY(SLICE(X, 1, k*D, (k+1)*D), POS)`
   groups become `ROPE(X, POS, NH, D)` plus slices of the rotated stream.
   This is F-lane only; T2 is guarded out.
+- **Fused Qwen2 attention** — `--opt=3` recognizes the whole head block
+  (`SLICE` + `MATMUL_T` + `ADD(MASK)` + `SOFTMAX` + `MATMUL` + `CONCAT`) and
+  replaces it with one `QWEN_ATTN(QROT, KROT, V, MASK, NH, KVH, DH, S)`.
+  The CUDA lowering is a single GQA/causal-mask kernel.
 
 The optimizer does not reassociate floats. It preserves instruction order and
 arithmetic for every rewrite.
@@ -109,7 +113,24 @@ opt=2 instructions 323 -> 193
 |---|---:|---:|---|
 | unoptimized | 1.6058 | 1.000× | reference |
 | CSE + transpose | 1.3179 | 1.219× | bit-identical |
-| **+ head-RoPE** | **1.2504** | **1.284×** | **bit-identical** |
+| + head-RoPE | 1.2504 | 1.284× | bit-identical |
+| **+ fused attention (`--opt=3`)** | **0.7534** | **2.131×** | agreement, max abs 9.15e-5 vs unoptimized |
+
+The fused layer is **19 instructions** after `--opt=3`, versus 323 unoptimized
+and 193 with only RoPE fusion.
+
+Full model:
+
+| build | instructions | ms/frame | token-rows/s | top-1 |
+|---|---:|---:|---:|---:|
+| unoptimized | 9,046 | 46.22 | 108.18 | 12095 |
+| CSE + transpose | 6,246 | 39.96 | 125.11 | 12095 |
+| + head-RoPE | 5,406 | 36.82 | 135.78 | 12095 |
+| **+ fused attention** | **534** | **23.34** | **214.20** | **12095** |
+
+`--opt=3` reduces each 4-layer chunk from 1,292 to 76 instructions. The
+full-model prefill is **1.98×** faster than the unoptimized build and **1.08×**
+HF fp16 prefill (~21.6 ms), with the same top-5 tokens.
 
 ## Optimization plan
 
@@ -134,9 +155,9 @@ the ordering is the useful evidence.
 parity. The per-layer GEMM sum is ~0.538 ms; the layer is 1.318 ms, so the
 non-GEMM seam is ~0.780 ms. PyTorch's non-GEMM seam is ~0.274 ms.
 
-1. **Head/layout fusion — in progress.** Head-RoPE fusion is done. The next
-   slice is the 28 head `SLICE` + attention + `CONCAT` path: 56 tiny F32
-   attention matmuls, 28 slices, 27 concats, and 28 softmaxes remain.
+1. **Head/layout fusion — done for the layer.** Head-RoPE and fused
+   QWEN_ATTN are in. The full model is at 23.34 ms/frame, within 1.08× of HF
+   prefill.
 2. **Epilogue fusion.** Fuse row-broadcast bias and residual adds into the
    projection/MLP epilogues once attention is settled.
 3. **Precision/accumulation.** Only if attention fusion leaves a GEMM-bound

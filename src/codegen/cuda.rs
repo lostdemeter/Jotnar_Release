@@ -734,6 +734,46 @@ __global__ void k_attn(const float *qr, const float *kf, const float *vf,
     o[idx] = sum;
   }
 }
+__global__ void k_qwen_attn(const float *q, const float *k, const float *v,
+                            const float *mask, float *o,
+                            int64_t rows, int64_t nh, int64_t nkv,
+                            int64_t dh, int64_t S) {
+  extern __shared__ float sh[];
+  float *qs = sh;
+  float *ks = qs + dh;
+  float *red = ks + dh;
+  float *sc = red + dh;
+  int64_t per = nh / nkv;
+  int64_t idx = blockIdx.x;
+  if (idx >= nh * rows) return;
+  int64_t h = idx / rows, r = idx % rows;
+  int64_t g = h / per;
+  int64_t d = threadIdx.x;
+  if (d < dh) qs[d] = q[r * nh * dh + h * dh + d];
+  __syncthreads();
+  for (int64_t t = 0; t < S; ++t) {
+    float kd = (d < dh) ? k[t * nkv * dh + g * dh + d] : 0.0f;
+    red[d] = (d < dh) ? qs[d] * kd : 0.0f;
+    __syncthreads();
+    for (int64_t st = blockDim.x / 2; st > 0; st >>= 1) {
+      if (d < st) red[d] += red[d + st];
+      __syncthreads();
+    }
+    if (d == 0) sc[t] = red[0] + mask[r * S + t];
+    __syncthreads();
+  }
+  if (d == 0) {
+    float mx = -3.402823466e+38f;
+    for (int64_t t = 0; t < S; ++t) mx = fmaxf(mx, sc[t]);
+    float se = 0.0f;
+    for (int64_t t = 0; t < S; ++t) { sc[t] = expf(sc[t] - mx); se += sc[t]; }
+    for (int64_t t = 0; t < S; ++t) sc[t] /= se;
+  }
+  __syncthreads();
+  float acc = 0.0f;
+  for (int64_t t = 0; t < S; ++t) acc += sc[t] * v[t * nkv * dh + g * dh + d];
+  o[r * nh * dh + h * dh + d] = acc;
+}
 // Fused multi-head self-attention: out = softmax(scale * Q K^T) V.
 // One block per (head, 32-query tile); one warp per query. For each key tile,
 // each lane owns one key, so the online softmax needs one warp max/sum per
@@ -2067,6 +2107,53 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 body = body.replace(key, &val);
             }
             Ok(body)
+        }
+        "QWEN_ATTN" => {
+            let (q, k, v, mask) = (a(0), a(1), a(2), a(3));
+            let nh = a(4)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("CUDA QWEN_ATTN nh"))?;
+            let nkv = a(5)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("CUDA QWEN_ATTN nkv"))?;
+            let dh = a(6)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("CUDA QWEN_ATTN dh"))?;
+            let s = a(7)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("CUDA QWEN_ATTN S"))?;
+            if nh <= 0 || nkv <= 0 || dh <= 0 || s <= 0 || nh % nkv != 0 {
+                return Err(Error::asm("CUDA QWEN_ATTN: bad nh/nkv/dh/S"));
+            }
+            let qsh = c.s(q)?.shape.clone();
+            let ksh = c.s(k)?.shape.clone();
+            let vsh = c.s(v)?.shape.clone();
+            let msh = c.s(mask)?.shape.clone();
+            let (Some(rows), Some(qw)) = (
+                qsh.first().copied().flatten(),
+                qsh.get(1).copied().flatten(),
+            ) else {
+                return Err(Error::unimplemented("CUDA QWEN_ATTN: dynamic Q shape"));
+            };
+            if qsh.len() != 2 || ksh.len() != 2 || vsh.len() != 2 || msh.len() != 2 {
+                return Err(Error::unimplemented("CUDA QWEN_ATTN needs 2D Q/K/V/MASK"));
+            }
+            if rows != s as usize
+                || qw != (nh * dh) as usize
+                || ksh[0] != Some(s as usize)
+                || ksh[1] != Some((nkv * dh) as usize)
+                || vsh != ksh
+                || msh[0] != Some(s as usize)
+                || msh[1] != Some(s as usize)
+            {
+                return Err(Error::asm("CUDA QWEN_ATTN: shape mismatch"));
+            }
+            let grid = (rows as i64) * nh;
+            let shmem = format!("((3*{dh}+{s})*sizeof(float))");
+            Ok(format!(
+                "  k_qwen_attn<<<{}, {}, {}>>>({}, {}, {}, {}, {}, {}, {}, {}, {}, {});\n  CK(cudaGetLastError());\n  CK(cudaDeviceSynchronize());",
+                grid, dh, shmem, q, k, v, mask, o, rows, nh, nkv, dh, s
+            ))
         }
         "SELF_ATTN" => {
             let (q, k, v, o) = (a(0), a(1), a(2), o);
