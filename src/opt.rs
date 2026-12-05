@@ -392,10 +392,23 @@ fn serialize(program: &BoundProgram) -> String {
         }
     }
     synthetic.sort();
+    let mut used: HashSet<String> = program.inputs.iter().map(|i| i.name.clone()).collect();
+    used.extend(program.state.iter().cloned());
+    for ins in &program.instrs {
+        for n in ins.outs.iter().chain(ins.args.iter()) {
+            if !n.starts_with("__") {
+                used.insert(n.clone());
+            }
+        }
+    }
+    let mut prefix = "_opt_tmp".to_string();
+    while used.iter().any(|n| n.starts_with(&prefix)) {
+        prefix.push('x');
+    }
     let rename: HashMap<String, String> = synthetic
         .into_iter()
         .enumerate()
-        .map(|(i, n)| (n, format!("_opt_tmp{i}")))
+        .map(|(i, n)| (n, format!("{prefix}{i}")))
         .collect();
     let rn = |n: &str| rename.get(n).cloned().unwrap_or_else(|| n.to_string());
 
