@@ -141,9 +141,9 @@ independent.
 |---|---|---|
 | **M0 — tooling** | DONE: MCP presence/lowering split; `opcode_audit`; T2 interpreter lowerings | `numeric_model` cannot call present opcodes absent; T2 end-to-end tests pass |
 | **M1 — lowerings** | T2 non-FPU RMSNorm/Rotary/Argmax; F GPU witnesses; benchmark Path A vs B on one block | op-level agreement bounds; capability card flips only on passing tests |
-| **M2 — reader** | T2Z1 reader + hash check + layer decode; no 45 GB cache | `info`/`verify` on T/S/GGUF containers; one layer materialized |
+| **M2 — reader** | DONE: T2Z1 reader + hash check + layer decode; all 28 layers + head materialized from the container | `info`/`verify` pass; 1,357 weight/static files byte-exact; direct p1 8/8 |
 | **M3 — tiny model** | Qwen2-0.5B T2Z1 + listing + KV + tokenizer; run 4 prompts | logits agreement; token parity vs llama.cpp on f32 KV |
-| **M4 — 7B** | Qwen2-7B T2Z1; choose A/B; run the same prompts | **4/4 prompts, 32/32 tokens** target; declared logit bounds |
+| **M4 — 7B** | Qwen2-7B T2Z1; choose A/B; run the same prompts | **p1 8/8 direct (795.63 s)**; p2–p4 in progress; declared logit bounds |
 | **M5 — speed** | fuse norm/RoPE/attention; KV; profile per op | target set after M3: candidate ≥40 tok/s on 3090 Ti, ≥30 on 7900 XTX, or within 2× llama.cpp Q5 |
 | **M6 — generic** | converter profile + GGUF/safetensors adapters; freeze v12 | convert a second Qwen2 variant; sealed acceptance certificate |
 
