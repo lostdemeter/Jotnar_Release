@@ -19,6 +19,9 @@ Passes:
   `MATMUL_BIAS(A,W,B)` when `B` is a declared 1-D input.
 - **Transpose-into-matmul** — `MATMUL(A, TRANSPOSE(B))` becomes
   `MATMUL_T(A,B)` when the transpose is single-use and not an output.
+- **Head-RoPE fusion** — contiguous `ROTARY(SLICE(X, 1, k*D, (k+1)*D), POS)`
+  groups become `ROPE(X, POS, NH, D)` plus slices of the rotated stream.
+  This is F-lane only; T2 is guarded out.
 
 The optimizer does not reassociate floats. It preserves instruction order and
 arithmetic for every rewrite.
@@ -89,10 +92,24 @@ Full model (seven 4-layer chunks + head):
 |---|---:|---:|---:|---:|
 | unoptimized | 9,046 (1292/chunk) | 46.22 | 108.18 | 12095 |
 | `--opt=2`, CSE only | 6,358 (908/chunk) | 41.59 | 120.22 | 12095 |
-| `--opt=2`, CSE + transpose fusion | **6,246 (892/chunk)** | **39.96** | **125.11** | **12095** |
+| `--opt=2`, CSE + transpose fusion | 6,246 (892/chunk) | 39.96 | 125.11 | 12095 |
+| `--opt=2`, + head-RoPE fusion | **5,406 (772/chunk)** | **36.82** | **135.78** | **12095** |
 
-The full model is **1.157×** faster than the unoptimized build. The top-5
+The full model is **1.255×** faster than the unoptimized build. The top-5
 logits are identical to the unoptimized run.
+
+Head-RoPE fusion on layer 0:
+
+```text
+opt=2 instructions 323 -> 193
+      cse 48, transpose_matmul 28, head_rope 112
+```
+
+| build | ms/frame | vs unoptimized | output |
+|---|---:|---:|---|
+| unoptimized | 1.6058 | 1.000× | reference |
+| CSE + transpose | 1.3179 | 1.219× | bit-identical |
+| **+ head-RoPE** | **1.2504** | **1.284×** | **bit-identical** |
 
 ## Optimization plan
 
@@ -117,10 +134,9 @@ the ordering is the useful evidence.
 parity. The per-layer GEMM sum is ~0.538 ms; the layer is 1.318 ms, so the
 non-GEMM seam is ~0.780 ms. PyTorch's non-GEMM seam is ~0.274 ms.
 
-1. **Head/layout fusion — the next target.** Fuse per-head `SLICE` +
-   `ROTARY` + attention + `CONCAT` into a head-aware attention unit. The 56
-   tiny F32 attention matmuls, 28 slices, 56 RoPEs, 27 concats, and 28
-   softmaxes are the largest remaining share.
+1. **Head/layout fusion — in progress.** Head-RoPE fusion is done. The next
+   slice is the 28 head `SLICE` + attention + `CONCAT` path: 56 tiny F32
+   attention matmuls, 28 slices, 27 concats, and 28 softmaxes remain.
 2. **Epilogue fusion.** Fuse row-broadcast bias and residual adds into the
    projection/MLP epilogues once attention is settled.
 3. **Precision/accumulation.** Only if attention fusion leaves a GEMM-bound

@@ -27,6 +27,7 @@ pub struct OptReport {
     pub double_transpose: usize,
     pub matmul_bias: usize,
     pub transpose_matmul: usize,
+    pub head_rope: usize,
     pub skipped: Option<String>,
 }
 
@@ -37,7 +38,7 @@ impl fmt::Display for OptReport {
         }
         write!(
             f,
-            "opt={} instructions {} -> {} (dce {}, cse {}, transpose {}, transpose_matmul {}, matmul_bias {})",
+            "opt={} instructions {} -> {} (dce {}, cse {}, transpose {}, transpose_matmul {}, head_rope {}, matmul_bias {})",
             self.level,
             self.before,
             self.after,
@@ -45,6 +46,7 @@ impl fmt::Display for OptReport {
             self.cse,
             self.double_transpose,
             self.transpose_matmul,
+            self.head_rope,
             self.matmul_bias
         )
     }
@@ -84,13 +86,20 @@ pub fn optimize_text(
     // Level 1: canonical cleanup.
     report.dce += dce(&mut program, outputs);
     report.double_transpose += eliminate_double_transpose(&mut program, outputs);
-    report.transpose_matmul += fuse_transpose_matmul(&mut program, outputs);
+    // These rewrites target the F lane. T2 has its own ROTARY/MATMUL paths.
+    let has_t2 = program.config.get("t2").is_some();
+    if !has_t2 {
+        report.transpose_matmul += fuse_transpose_matmul(&mut program, outputs);
+        report.head_rope += fuse_head_rope(&mut program, outputs);
+    }
     report.cse += cse(&mut program, outputs);
     report.dce += dce(&mut program, outputs);
 
     // Level 2: local algebraic fusion.
     if level >= 2 {
-        report.matmul_bias += fuse_matmul_bias(&mut program, outputs);
+        if !has_t2 {
+            report.matmul_bias += fuse_matmul_bias(&mut program, outputs);
+        }
         report.cse += cse(&mut program, outputs);
         report.dce += dce(&mut program, outputs);
     }
@@ -295,6 +304,136 @@ fn eliminate_double_transpose(program: &mut BoundProgram, outputs: &[String]) ->
         removed += 2;
     }
     removed
+}
+
+fn fuse_head_rope(program: &mut BoundProgram, outputs: &[String]) -> usize {
+    use std::collections::BTreeMap;
+    let output_set: HashSet<&str> = outputs.iter().map(|s| s.as_str()).collect();
+    let input_set: HashSet<String> = program
+        .input_names()
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+    let mut uses: HashMap<String, usize> = HashMap::new();
+    for ins in &program.instrs {
+        for a in &ins.args {
+            *uses.entry(a.clone()).or_default() += 1;
+        }
+    }
+    let slice_by_out: HashMap<String, usize> = program
+        .instrs
+        .iter()
+        .enumerate()
+        .filter(|(_, i)| {
+            i.mn == "SLICE" && i.outs.len() == 1 && i.args.len() == 4 && i.args[1] == "1"
+        })
+        .map(|(idx, i)| (i.outs[0].clone(), idx))
+        .collect();
+
+    // (source, pos) -> (rotary index, slice index, lo, hi)
+    let mut groups: BTreeMap<(String, String), Vec<(usize, usize, i64, i64)>> = BTreeMap::new();
+    for (ri, ins) in program.instrs.iter().enumerate() {
+        if ins.mn != "ROTARY" || ins.args.len() != 2 || ins.outs.len() != 1 {
+            continue;
+        }
+        let Some(&si) = slice_by_out.get(&ins.args[0]) else {
+            continue;
+        };
+        let sl = &program.instrs[si];
+        let Ok(lo) = sl.args[2].parse::<i64>() else {
+            continue;
+        };
+        let Ok(hi) = sl.args[3].parse::<i64>() else {
+            continue;
+        };
+        if hi <= lo || (hi - lo) % 2 != 0 || output_set.contains(sl.outs[0].as_str()) {
+            continue;
+        }
+        groups
+            .entry((sl.args[0].clone(), ins.args[1].clone()))
+            .or_default()
+            .push((ri, si, lo, hi));
+    }
+
+    let mut remove: HashSet<usize> = HashSet::new();
+    let mut rewrite: HashMap<usize, (String, i64, i64)> = HashMap::new();
+    let mut insert_before: HashMap<usize, BoundInstr> = HashMap::new();
+    let mut used: HashSet<String> = input_set.clone();
+    for ins in &program.instrs {
+        used.extend(ins.outs.iter().cloned());
+        used.extend(ins.args.iter().cloned());
+    }
+    let mut fresh = 0usize;
+    let mut count = 0usize;
+    for ((x, pos), items) in groups {
+        let width = (items[0].3 - items[0].2) as i64;
+        if items.iter().any(|(_, _, lo, hi)| hi - lo != width) {
+            continue;
+        }
+        let mut unique: Vec<(i64, i64)> = items.iter().map(|(_, _, lo, hi)| (*lo, *hi)).collect();
+        unique.sort();
+        unique.dedup();
+        let mut expect = 0i64;
+        let mut ok = true;
+        for (lo, hi) in &unique {
+            if *lo != expect {
+                ok = false;
+                break;
+            }
+            expect = *hi;
+        }
+        if !ok || unique.len() < 2 || expect % width != 0 {
+            continue;
+        }
+        let nh = expect / width;
+        if nh <= 0 {
+            continue;
+        }
+        let Some(&(first, _, _, _)) = items.iter().min_by_key(|(ri, _, _, _)| *ri) else {
+            continue;
+        };
+        let mut name = format!("_opt_rope{fresh}");
+        fresh += 1;
+        while used.contains(&name) {
+            name = format!("_opt_rope{fresh}");
+            fresh += 1;
+        }
+        used.insert(name.clone());
+        let rope = BoundInstr {
+            outs: vec![name.clone()],
+            mn: "ROPE".into(),
+            args: vec![x.clone(), pos.clone(), nh.to_string(), width.to_string()],
+            line: String::new(),
+            sig: None,
+        };
+        insert_before.insert(first, rope);
+        for (ri, si, lo, hi) in items {
+            if remove.insert(si) {
+                count += 1;
+            }
+            rewrite.insert(ri, (name.clone(), lo, hi));
+            count += 1;
+        }
+    }
+    if remove.is_empty() {
+        return 0;
+    }
+    let mut out = Vec::with_capacity(program.instrs.len());
+    for (idx, mut ins) in program.instrs.drain(..).enumerate() {
+        if remove.contains(&idx) {
+            continue;
+        }
+        if let Some(rope) = insert_before.remove(&idx) {
+            out.push(rope);
+        }
+        if let Some((name, lo, hi)) = rewrite.remove(&idx) {
+            ins.mn = "SLICE".into();
+            ins.args = vec![name, "1".into(), lo.to_string(), hi.to_string()];
+        }
+        out.push(ins);
+    }
+    program.instrs = out;
+    count
 }
 
 fn fuse_transpose_matmul(program: &mut BoundProgram, outputs: &[String]) -> usize {
@@ -544,6 +683,16 @@ mod tests {
         assert!(report.matmul_bias >= 1);
         assert!(reduced.contains("O = MATMUL_BIAS(A, W, B)"));
         assert!(!reduced.contains("MATMUL(A, W)"));
+    }
+
+    #[test]
+    fn head_rope_fuses_contiguous_slices() {
+        let text = "IN X AS F:[2,4]\nIN POS AS I:[2]\nA = ROTARY(SLICE(X, 1, 0, 2), POS)\nB = ROTARY(SLICE(X, 1, 2, 4), POS)\nO = ADD(A, B)\n";
+        let (reduced, report) = run(text, &["O"], 1);
+        assert!(report.head_rope >= 2);
+        assert!(reduced.contains("ROPE(X, POS, 2, 2)"));
+        assert!(!reduced.contains("ROTARY"));
+        assert!(reduced.contains("SLICE(_opt_rope0, 1, 0, 2)"));
     }
 
     #[test]
