@@ -81,6 +81,16 @@ Output comparison:
 The CSE reduction is bit-identical because it merges identical operations with
 identical operand order.
 
+Full model (seven 4-layer chunks + head):
+
+| build | instruction count | ms/frame | token-rows/s | top-1 |
+|---|---:|---:|---:|---:|
+| unoptimized | 9,046 (1292/chunk) | 46.22 | 108.18 | 12095 |
+| `--opt=2` | **6,358 (908/chunk)** | **41.59** | **120.22** | **12095** |
+
+The optimized full model is **1.111×** faster. The top-5 logits are identical
+to the unoptimized run, not merely the same token.
+
 ## Boundaries
 
 - No float reassociation or algebraic reassociation is attempted yet.
