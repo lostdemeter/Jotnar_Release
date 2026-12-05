@@ -64,6 +64,18 @@ The correctness baseline in `V12_CORRECTNESS_BASELINE.md` used
 chain must therefore be validated on the source cache, or the container must
 be repacked from the GGUF cache if that is the chosen model.
 
+Running the same listing on the source cache gives:
+
+```text
+T2 tokens: [12095, 13, 1084, 374, 279, 1429, 94451, 3283]
+REF tokens: [12095, 13, 1084, 374, 279, 1429, 94451, 3283]
+match: True
+wall 1029.34 s
+```
+
+The all-layer extraction from the container is the remaining step: it writes a
+fresh `qwen_cache_t2z` and the next p1 run will use only that cache.
+
 ## Boundary
 
 - Verified: container parse, rANS decode, fixed-bit decode, layer-0 planes,
