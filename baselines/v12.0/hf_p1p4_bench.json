@@ -1,0 +1,233 @@
+{
+ "model": "/home/balrog/.cache/huggingface/hub/models--Qwen--Qwen2-7B-Instruct/snapshots/f2826a00ceef68f0f2b946d945ecc0477ce4450c",
+ "dtype": "float16",
+ "device": "cuda",
+ "load_s": 7.43,
+ "prompts": {
+  "p1": {
+   "text": "The capital of France is",
+   "cache_tokens": [
+    12095,
+    13,
+    1084,
+    374,
+    279,
+    1429,
+    94451,
+    3283
+   ],
+   "cache_match": true,
+   "full_tokens": [
+    12095,
+    13,
+    1084,
+    374,
+    279,
+    1429,
+    94451,
+    3283
+   ],
+   "full_match": true,
+   "prefill_s": 0.066327,
+   "decode_s": [
+    0.006886,
+    0.007064,
+    0.00746,
+    0.006979,
+    0.007459,
+    0.007041,
+    0.007402,
+    0.007043
+   ],
+   "decode_ms_per_token": 7.1669,
+   "cache_total_s": 0.123662,
+   "cache_tok_per_s": 64.692,
+   "full_total_s": 0.281902,
+   "full_tok_per_s": 28.379
+  },
+  "p2": {
+   "text": "The capital of Japan is",
+   "cache_tokens": [
+    32671,
+    563,
+    624,
+    52854,
+    16032,
+    198,
+    28867,
+    13334
+   ],
+   "cache_match": true,
+   "full_tokens": [
+    32671,
+    563,
+    624,
+    52854,
+    16032,
+    198,
+    28867,
+    13334
+   ],
+   "full_match": true,
+   "prefill_s": 0.021606,
+   "decode_s": [
+    0.007408,
+    0.006971,
+    0.007414,
+    0.006954,
+    0.007412,
+    0.007028,
+    0.007431,
+    0.007039
+   ],
+   "decode_ms_per_token": 7.2071,
+   "cache_total_s": 0.079263,
+   "cache_tok_per_s": 100.93,
+   "full_total_s": 0.236413,
+   "full_tok_per_s": 33.839
+  },
+  "p3": {
+   "text": "The capital of Italy is",
+   "cache_tokens": [
+    21718,
+    13,
+    1084,
+    374,
+    1083,
+    279,
+    7772,
+    3283
+   ],
+   "cache_match": true,
+   "full_tokens": [
+    21718,
+    13,
+    1084,
+    374,
+    1083,
+    279,
+    7772,
+    3283
+   ],
+   "full_match": true,
+   "prefill_s": 0.022667,
+   "decode_s": [
+    0.007022,
+    0.007419,
+    0.006964,
+    0.007412,
+    0.006963,
+    0.007422,
+    0.006965,
+    0.00742
+   ],
+   "decode_ms_per_token": 7.1985,
+   "cache_total_s": 0.080255,
+   "cache_tok_per_s": 99.682,
+   "full_total_s": 0.236422,
+   "full_tok_per_s": 33.838
+  },
+  "p4": {
+   "text": "The opposite of hot is",
+   "cache_tokens": [
+    9255,
+    13,
+    576,
+    14002,
+    315,
+    4937,
+    374,
+    6301
+   ],
+   "cache_match": true,
+   "full_tokens": [
+    9255,
+    13,
+    576,
+    14002,
+    315,
+    4937,
+    374,
+    6301
+   ],
+   "full_match": true,
+   "prefill_s": 0.022128,
+   "decode_s": [
+    0.007408,
+    0.007043,
+    0.007425,
+    0.00705,
+    0.007311,
+    0.007058,
+    0.007284,
+    0.007346
+   ],
+   "decode_ms_per_token": 7.2408,
+   "cache_total_s": 0.080054,
+   "cache_tok_per_s": 99.932,
+   "full_total_s": 0.236486,
+   "full_tok_per_s": 33.829
+  }
+ },
+ "batch4": {
+  "prefill_s": 0.077186,
+  "decode_s": [
+   0.012338,
+   0.007208,
+   0.006657,
+   0.007279,
+   0.007428,
+   0.007493,
+   0.007097,
+   0.007503
+  ],
+  "decode_ms_per_step": 7.8752,
+  "total_s": 0.140188,
+  "tokens": 32,
+  "tok_per_s": 228.265,
+  "tokens_by_prompt": {
+   "p1": [
+    12095,
+    13,
+    1084,
+    374,
+    279,
+    1429,
+    94451,
+    3283
+   ],
+   "p2": [
+    32671,
+    563,
+    624,
+    52854,
+    16032,
+    198,
+    28867,
+    13334
+   ],
+   "p3": [
+    21718,
+    13,
+    1084,
+    374,
+    1083,
+    279,
+    7772,
+    3283
+   ],
+   "p4": [
+    9255,
+    13,
+    576,
+    14002,
+    315,
+    4937,
+    374,
+    6301
+   ]
+  },
+  "all_match": true
+ },
+ "peak_vram_gb": 17.43
+}
