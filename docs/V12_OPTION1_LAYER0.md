@@ -90,6 +90,23 @@ The next performance step is F16 compute and graph fusion; the target is within
 - The resident serve path is **4.40×** HF fp16 and **2.35×** HF fp32 on one
   layer, before fusion or F16 compute.
 
+## What is still missing
+
+- **F16 compute.** `--fp16` currently emits F32 `cublasSgemm` calls in this
+  graph; it does not lower the GEMMs to Hgemm. The F16 lane needs emitter work
+  before it can approach the HF fp16 layer.
+- **Fusion.** The graph launches 28 separate head paths, 27 `CONCAT`s, and
+  syncs per op. Fused attention and fewer frame boundaries are the next
+  structural win.
+- **A full 28-layer + head chain.** The 3.57 ms is layer 0 only.
+- **T2-on-GPU decode.** The current boundary decodes T2 to F32 on the host and
+  reads 890 MB/layer. A device-side T2→F16/F32 decode would cut the weight
+  bandwidth (the container is ~10.6 bits/param vs 32 bits for F32).
+
+A TF32 override on the same F32 binary measured 3.49 ms/frame (2% faster) with
+max abs 1.85e-3 versus the exact path, so tensor-core math is not the current
+bottleneck; weight bandwidth and unfused launches are.
+
 ## Not proven
 
 - A full 28-layer + head chain in Option 1.
