@@ -92,14 +92,31 @@ match: True
 wall 795.63 s
 ```
 
+p2–p4 from the same cache give **4/4 prompts, 32/32 tokens** against the HF
+f32 full-forward reference:
+
+| prompt | direct T2 | HF f32 |
+|---|---|---|
+| p1 | `12095 13 1084 374 279 1429 94451 3283` | same |
+| p2 | `32671 563 624 52854 16032 198 28867 13334` | same |
+| p3 | `21718 13 1084 374 1083 279 7772 3283` | same |
+| p4 | `9255 13 576 14002 315 4937 374 6301` | same |
+
 This is the direct T2Z1 chain: the weights and listing came from the container,
-not the pre-existing 42 GB cache. p2–p4 are running from the same cache.
+not the pre-existing 42 GB cache. The four walls were 795.63 / 741.94 / 754.80
+/ 751.92 s.
+
+The llama.cpp `Q5_K_M` reference is a **different model materialization**. It
+diverges on p4 with high confidence (`9255 13 220 50404 ...`, Chinese text),
+while HF and the direct T2Z1 chain agree. The GGUF cache chain also fails p2
+and p3 against llama.cpp. See the reference-boundary section in
+`V12_CORRECTNESS_BASELINE.md`.
 
 ## Boundary
 
-- Verified: container parse, rANS decode, fixed-bit decode, layer-0 planes,
-  layer-0 listing output.
-- Pending: all 28 layers + head materialized from the container and a full
-  p1 run from that fresh cache.
+- Verified: container parse, rANS decode, fixed-bit decode, all 28 layers and
+  head, 1,357 plane files exact, direct 4/4 prompts / 32/32 tokens vs HF f32.
 - External input: the token embedding table is not in this 338-tensor
   container; the current chain still reads `gguf_embed_f32.npy`.
+- Not verified: a Jotnar certificate for the full chain; llama.cpp parity
+  across p1–p4.
