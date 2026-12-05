@@ -111,24 +111,28 @@ The per-op profile on the F16 layer is the current evidence:
 Profile mode adds per-op synchronization, so the absolute shares are inflated;
 the ordering is the useful evidence.
 
-### Ordered optimization stages
+### Ordered optimization stages (revised by the GEMM harness)
 
-1. **GEMM scheduling and small-M.** The projections are the dominant cost.
-   Compare `cublasGemmEx`, `cublasLt` heuristics, and a small-M tensor-core
-   kernel at the exact Qwen2 shapes. Then fuse QKV and gate/up where the
-   packed-weight form is available. This is the largest expected win.
-2. **Head/layout fusion.** The transpose-into-matmul rewrite is done. Next:
-   fuse per-head `SLICE` + `ROTARY` + `TRANSPOSE` + attention + `CONCAT` into
-   a head-aware attention unit. Targets the ~20% non-GEMM share.
-3. **Epilogue fusion.** Fuse row-broadcast bias and residual adds into the
-   projection/MLP epilogues once the GEMM schedule is settled.
-4. **Precision/accumulation.** Test F16 accumulate or a narrower tensor-core
-   mode against the current F16-weight/F32-accumulate lane; gate on tokens.
-5. **Whole-model scheduling.** Fewer, larger chunks or a compact-IR emitter
+`docs/V12_GEMM_HARNESS.md` shows the small-M GEMMs are already at PyTorch fp16
+parity. The per-layer GEMM sum is ~0.538 ms; the layer is 1.318 ms, so the
+non-GEMM seam is ~0.780 ms. PyTorch's non-GEMM seam is ~0.274 ms.
+
+1. **Head/layout fusion — the next target.** Fuse per-head `SLICE` +
+   `ROTARY` + attention + `CONCAT` into a head-aware attention unit. The 56
+   tiny F32 attention matmuls, 28 slices, 56 RoPEs, 27 concats, and 28
+   softmaxes are the largest remaining share.
+2. **Epilogue fusion.** Fuse row-broadcast bias and residual adds into the
+   projection/MLP epilogues once attention is settled.
+3. **Precision/accumulation.** Only if attention fusion leaves a GEMM-bound
+   remainder. The current half-input/F32-accumulate path is already at parity.
+4. **Whole-model scheduling.** Fewer, larger chunks or a compact-IR emitter
    so the 28-layer graph does not OOM; measure pipe and startup cost.
-6. **T2 block alignment / seam.** Port the Whisper `MATMULB`/`MATMULAA`
+5. **T2 block alignment / seam.** Port the Whisper `MATMULB`/`MATMULAA`
    experiment only after the F16 lane is measured; the Whisper evidence says
    the seam, not the dot, is the tax.
+
+**P1 status: closed.** `cublasLt`, F16 accumulate, and a small-M kernel are not
+worth pursuing at these shapes; the GEMMs match `torch.mm` half.
 
 ### Non-clobber rule
 
