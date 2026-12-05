@@ -2,6 +2,8 @@ CONFIG threads 32
 CONFIG eps_ln 1e-6
 CONFIG eps_rms 1e-6
 CONFIG rope_base 1000000
+CONFIG serve_input X
+CONFIG serve_output OUT
 IN X AS F:[5,3584]
 IN LN1 AS F:[3584]
 IN LN2 AS F:[3584]

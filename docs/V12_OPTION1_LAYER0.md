@@ -51,9 +51,35 @@ layer output from `build_kv_prefill`.
 | correlation | **0.999999994** |
 | wall, cold files | 0.74 s |
 
-The 0.74 s includes reading/copying ~890 MB of weights from host to device. It
-is not the steady-state number and must not be compared to the 7 ms HF
-per-token latency yet.
+The 0.74 s includes reading/copying ~890 MB of weights from host to device.
+That is the cold path.
+
+### Resident serve path
+
+`CONFIG serve_input X` / `CONFIG serve_output OUT` keeps the weights resident.
+The emitted binary loads all layer weights once, then loops on stdin/stdout
+frames.
+
+| metric | value |
+|---|---|
+| frame (5 token rows) | **3.5709 ms** |
+| per token-row | **0.7142 ms** |
+| frames/s | 280.0 |
+| token-rows/s | 1400.2 |
+| output match vs cold run | **0.0 max abs** |
+
+PyTorch layer 0 on the same shape and GPU:
+
+| lane | 5 rows | per token-row |
+|---|---:|---:|
+| HF fp16 | **0.8119 ms** | 0.1624 ms |
+| HF fp32 | **1.5180 ms** | 0.3036 ms |
+| Jotnar Option 1 F32 | **3.5709 ms** | 0.7142 ms |
+
+Jotnar Option 1 is **4.40×** the HF fp16 layer and **2.35×** the HF fp32
+layer. This is one layer with the current unfused emission, not the full model.
+The next performance step is F16 compute and graph fusion; the target is within
+2× HF fp16 first, then parity.
 
 ## What this proves
 
@@ -61,12 +87,14 @@ per-token latency yet.
 - The CUDA emitter lowers the graph directly, including the non-MATMUL ops.
 - The emitted layer agrees with the exact T2 layer within T2 quantization.
 - T2 storage → F32 compute is a viable Option 1 path.
+- The resident serve path is **4.40×** HF fp16 and **2.35×** HF fp32 on one
+  layer, before fusion or F16 compute.
 
 ## Not proven
 
-- Steady-state performance. The emitted binary reloads weights per call; a
-  serve/resident mode is required.
 - A full 28-layer + head chain in Option 1.
+- F16 compute and fusion, which are required to close the remaining gap.
+- Steady-state 28-layer throughput; the 3.57 ms is one layer only.
 - A Jotnar certificate for the full large-layer payload. The current
   `jotnar_certify` payload path is JSON-sized; large-artifact certification
   needs the binary `certify_artifact` path.
