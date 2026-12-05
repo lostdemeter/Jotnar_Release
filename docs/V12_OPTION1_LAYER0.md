@@ -76,10 +76,38 @@ PyTorch layer 0 on the same shape and GPU:
 | HF fp32 | **1.5180 ms** | 0.3036 ms |
 | Jotnar Option 1 F32 | **3.5709 ms** | 0.7142 ms |
 
-Jotnar Option 1 is **4.40×** the HF fp16 layer and **2.35×** the HF fp32
+Jotnar Option 1 F32 is **4.40×** the HF fp16 layer and **2.35×** the HF fp32
 layer. This is one layer with the current unfused emission, not the full model.
-The next performance step is F16 compute and graph fusion; the target is within
-2× HF fp16 first, then parity.
+
+### F16-resident weights
+
+Added a real mixed lane opcode, `MATMUL_F16`:
+
+- weights are stored as `__half` on device (`CONFIG half_inputs ...`),
+- the matmul is `cublasGemmEx` with F16 inputs and **F32 accumulate**,
+- norms, residual adds, RoPE, softmax, and the output stay F32.
+
+The layer listing is `demos/qwen2-7b/layer0-f16.asm`. With `CONFIG nosync 1`,
+the graph removes per-op frame syncs and keeps one at the output.
+
+| lane | 5 rows | per token-row | vs HF fp16 | vs HF fp32 |
+|---|---:|---:|---:|---:|
+| Jotnar F32 | 3.5709 ms | 0.7142 ms | 4.40× | 2.35× |
+| Jotnar F16 weights, synced | 2.9462 ms | 0.5892 ms | 3.63× | 1.94× |
+| **Jotnar F16 weights, nosync** | **1.6098 ms** | **0.3220 ms** | **1.98×** | **1.06×** |
+| HF fp16 | 0.8119 ms | 0.1624 ms | 1.00× | — |
+| HF fp32 | 1.5180 ms | 0.3036 ms | — | 1.00× |
+
+Correctness of the F16/nosync lane against the exact T2 layer:
+
+| metric | value |
+|---|---|
+| max abs | **2.71e-3** |
+| mean abs | **5.31e-5** |
+| corr | **0.999999981** |
+| vs F32 Jotnar layer, max abs | 1.82e-3 |
+
+The one-layer F16 lane is now **1.06× HF fp32** and **1.98× HF fp16**.
 
 ## What this proves
 
@@ -87,25 +115,23 @@ The next performance step is F16 compute and graph fusion; the target is within
 - The CUDA emitter lowers the graph directly, including the non-MATMUL ops.
 - The emitted layer agrees with the exact T2 layer within T2 quantization.
 - T2 storage → F32 compute is a viable Option 1 path.
-- The resident serve path is **4.40×** HF fp16 and **2.35×** HF fp32 on one
-  layer, before fusion or F16 compute.
+- The F16-resident weight lane is **1.98×** HF fp16 and **1.06×** HF fp32 on
+  one layer, with `MATMUL_F16` as a Jotnar opcode and F32 accumulate.
+- `nosync` is a real Jotnar graph-level performance control, not a host hack.
 
 ## What is still missing
 
-- **F16 compute.** `--fp16` currently emits F32 `cublasSgemm` calls in this
-  graph; it does not lower the GEMMs to Hgemm. The F16 lane needs emitter work
-  before it can approach the HF fp16 layer.
-- **Fusion.** The graph launches 28 separate head paths, 27 `CONCAT`s, and
-  syncs per op. Fused attention and fewer frame boundaries are the next
-  structural win.
-- **A full 28-layer + head chain.** The 3.57 ms is layer 0 only.
-- **T2-on-GPU decode.** The current boundary decodes T2 to F32 on the host and
-  reads 890 MB/layer. A device-side T2→F16/F32 decode would cut the weight
-  bandwidth (the container is ~10.6 bits/param vs 32 bits for F32).
+- **Fusion.** The graph launches 28 separate head paths and 27 `CONCAT`s.
+  Fused attention and fewer frame boundaries are the next structural win.
+- **A full 28-layer + head chain.** The 1.61 ms is layer 0 only.
+- **T2-on-GPU decode.** The current boundary decodes T2 to F16/F32 on the host.
+  A device-side T2→F16/F32 decode would cut the weight bandwidth further
+  (the container is ~10.6 bits/param vs 16 bits for F16).
+- **Exact T2 GPU lane.** Option 2 remains separate.
 
-A TF32 override on the same F32 binary measured 3.49 ms/frame (2% faster) with
-max abs 1.85e-3 versus the exact path, so tensor-core math is not the current
-bottleneck; weight bandwidth and unfused launches are.
+A TF32 override on the F32 binary measured 3.49 ms/frame (2% faster) with
+max abs 1.85e-3 versus the exact path, so tensor-core math alone was not the
+bottleneck; weight bandwidth and per-op syncs were.
 
 ## Not proven
 

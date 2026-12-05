@@ -49,6 +49,8 @@ static cublasLtHandle_t g_lt = NULL;
 #endif
 static float *g_col = NULL;
 static size_t g_col_n = 0;
+static __half *g_half = NULL;
+static size_t g_half_n = 0;
 #ifdef JOTNAR_CUDNN
 static cudnnHandle_t g_cudnn = NULL;
 static float *g_cudnn_ws = NULL;
@@ -68,6 +70,14 @@ static int ensure_col(size_t n) {
   if (g_col) { cudaFree(g_col); g_col = NULL; g_col_n = 0; }
   if (cudaMalloc((void **)&g_col, n * sizeof(float)) != cudaSuccess) return 0;
   g_col_n = n;
+  return 1;
+}
+
+static int ensure_half(size_t n) {
+  if (n <= g_half_n) return 1;
+  if (g_half) { cudaFree(g_half); g_half = NULL; g_half_n = 0; }
+  if (cudaMalloc((void **)&g_half, n * sizeof(__half)) != cudaSuccess) return 0;
+  g_half_n = n;
   return 1;
 }
 
@@ -132,6 +142,9 @@ __global__ void k_argmax(const float *x, int64_t *o, int64_t rows, int64_t w) {
     for (int64_t j = 1; j < w; ++j) if (x[r * w + j] > bv) { bv = x[r * w + j]; best = j; }
     o[r] = best;
   }
+}
+__global__ void k_f32_to_half(const float *a, __half *o, int64_t n) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) o[i] = __float2half_rn(a[i]);
 }
 __global__ void k_matmul(const float *a, const float *b, float *o, int64_t m, int64_t k, int64_t n) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < m * n; i += blockDim.x * gridDim.x) {
@@ -955,6 +968,35 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 "k_argmax",
                 rows,
                 &format!("{}, {}, {}, {}", a(0), o, rows, w),
+            ))
+        }
+        "MATMUL_F16" => {
+            let ash = c.s(a(0))?.shape.clone();
+            let bsh = c.s(a(1))?.shape.clone();
+            if ash.len() != 2 || bsh.len() != 2 {
+                return Err(Error::unimplemented("CUDA MATMUL_F16 needs 2D operands"));
+            }
+            let (Some(m), Some(k), Some(n)) = (ash[0], ash[1], bsh[1]) else {
+                return Err(Error::unimplemented("CUDA MATMUL_F16 needs static shapes"));
+            };
+            if bsh[0] != Some(k) {
+                return Err(Error::asm("CUDA MATMUL_F16 inner dims mismatch"));
+            }
+            let half_inputs = c.config.get("half_inputs").unwrap_or("");
+            let half = half_inputs.split(',').map(str::trim).any(|x| x == a(1));
+            if !half {
+                return Err(Error::asm(format!(
+                    "CUDA MATMUL_F16 weight '{}' must be listed in CONFIG half_inputs",
+                    a(1)
+                )));
+            }
+            let ak = m * k;
+            Ok(format!(
+                "  if (!g_blas) {{ CB(cublasCreate(&g_blas)); }}\n  if (!ensure_half({ak})) return 7;\n  k_f32_to_half<<<{}, 256>>>({}, g_half, {ak});\n  CK(cudaGetLastError());\n  {{ float _alpha = 1.0f, _beta = 0.0f;\n    CB(cublasGemmEx(g_blas, CUBLAS_OP_N, CUBLAS_OP_N, {n}, {m}, {k}, &_alpha, {}, CUDA_R_16F, {n}, g_half, CUDA_R_16F, {k}, &_beta, {}, CUDA_R_32F, {n}, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT_TENSOR_OP));\n    CK(cudaGetLastError()); CK(cudaDeviceSynchronize()); }}",
+                grid_expr(&ak.to_string()),
+                a(0),
+                a(1),
+                o
             ))
         }
         "MATMUL" | "BATCH_MATMUL" => {
@@ -2100,8 +2142,9 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
     }
 }
 
-fn input_decl(name: &str, s: &StreamInfo, _ftype: &str) -> String {
+fn input_decl(name: &str, s: &StreamInfo, half: bool) -> String {
     match s.kind {
+        CKind::F if half => format!("  __half *h_{name} = 0, *{name} = 0;"),
         CKind::F => format!("  float *h_{name} = 0, *{name} = 0;"),
         CKind::I => format!("  int64_t *h_{name} = 0, *{name} = 0;"),
         CKind::T => String::new(),
@@ -2351,6 +2394,17 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
         }
     }
     let f16 = opts.use_fp16;
+    let half_inputs: HashSet<String> = bound
+        .config
+        .get("half_inputs")
+        .map(|s| {
+            s.split(',')
+                .map(str::trim)
+                .filter(|x| !x.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
     let arena_enabled = bound
         .config
         .get("cuda_arena")
@@ -2367,7 +2421,6 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     } else {
         None
     };
-    let ftype = if f16 { "__half" } else { "float" };
     let mut c = C {
         streams: streams.clone(),
         config: bound.config.clone(),
@@ -2396,7 +2449,11 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
         src.push_str("};\n");
     }
     for n in &in_names {
-        src.push_str(&input_decl(n, streams.get(n).unwrap(), ftype));
+        src.push_str(&input_decl(
+            n,
+            streams.get(n).unwrap(),
+            half_inputs.contains(n),
+        ));
         src.push('\n');
     }
     for o in &outputs {
@@ -2462,6 +2519,13 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
         let s = streams.get(n).unwrap();
         let es = elem_size(s.kind, f16);
         match s.kind {
+            CKind::F if half_inputs.contains(n) => {
+                src.push_str(&format!(
+                    "  {{ FILE *f = fopen(argv[argi++], \"rb\"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
+    h_{n} = (__half*)malloc(_fb); if (fread(h_{n},1,_fb,f)!=(size_t)_fb) return 2; fclose(f);
+    CK(cudaMalloc(&{n}, _fb)); CK(cudaMemcpy({n}, h_{n}, _fb, cudaMemcpyHostToDevice)); }}\n"
+                ));
+            }
             CKind::F if f16 => {
                 src.push_str(&format!(
                     "  {{ FILE *f = fopen(argv[argi++], \"rb\"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);

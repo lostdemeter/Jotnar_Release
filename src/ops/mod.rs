@@ -377,6 +377,13 @@ fn build_registry() -> Registry {
     // --- triples arithmetic / transformer ---
     add("MATMUL", 2, 1, sig(&["*", "*"], &["*"]), Some(op_matmul));
     add(
+        "MATMUL_F16",
+        2,
+        1,
+        sig(&["*", "*"], &["*"]),
+        Some(op_matmul),
+    );
+    add(
         "MATMUL_T",
         2,
         1,

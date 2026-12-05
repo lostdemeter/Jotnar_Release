@@ -796,7 +796,7 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                 }
                 streams.insert(o, StreamInfo::f(vec![Some(h), Some(w)]));
             }
-            "MATMUL" | "BATCH_MATMUL" => {
+            "MATMUL" | "MATMUL_F16" | "BATCH_MATMUL" => {
                 let x = get(&streams, a(0))?;
                 let y = get(&streams, a(1))?;
                 if !matches!(x.kind, CKind::F | CKind::T) || x.kind != y.kind {

@@ -387,6 +387,7 @@ fn real_main() -> Result<(), String> {
                 "shapes": shapes,
                 "argv": art.n_argv,
                 "warm_frame": art.warm_frame,
+                "half_inputs": art.config.get("half_inputs"),
                 "executable": exe.as_ref().and_then(|p| p.file_name())
                     .map(|x| x.to_string_lossy().into_owned())
                     .unwrap_or_default(),

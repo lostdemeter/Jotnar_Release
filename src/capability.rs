@@ -542,6 +542,8 @@ const L_F32_SLICE: &str = "CONFIG accept f32\nIN A AS F:[2,3]\nO = SLICE(A, 1, 0
 const L_F32_TRANSPOSE: &str = "CONFIG accept f32\nIN A AS F:[2,3]\nO = TRANSPOSE(A)\n";
 const L_F32_CONCAT: &str =
     "CONFIG accept f32\nIN A AS F:[2,2]\nIN B AS F:[2,2]\nO = CONCAT(A, B, 1)\n";
+const L_MATMUL_F16: &str =
+    "CONFIG accept f32\nCONFIG half_inputs B\nIN A AS F:HW\nIN B AS F:WK\nO = MATMUL_F16(A, B)\n";
 
 // ---------------------------------------------------------------------------
 // witness table
@@ -1232,6 +1234,16 @@ pub static WITNESSES: &[Witness] = &[
         },
     },
     Witness {
+        id: "e_matmul_f16_cuda",
+        listing: L_MATMUL_F16,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: matmul_build,
+            target: "cuda",
+            must_contain: &["float", "cublasGemmEx"],
+        },
+    },
+    Witness {
         id: "e_matmul_hip_f32",
         listing: L_MATMUL,
         outputs: &["O"],
@@ -1671,6 +1683,15 @@ pub fn slice_cells() -> Vec<Cell> {
             Some(id),
         );
     }
+    push(
+        "MATMUL_F16",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f16-weight GEMM with f32 accumulate",
+        Some("e_matmul_f16_cuda"),
+    );
     push(
         "MATMUL",
         Kind::F,
