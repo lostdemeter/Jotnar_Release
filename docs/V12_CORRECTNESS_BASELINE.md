@@ -15,6 +15,8 @@ Status: 2026-12-05. Correctness-first baseline; no performance optimization.
 | wall | **1015.73 s** |
 | prefill (5 tokens) | 132.1 s |
 | decode steps | 114.5–137.2 s/token |
+| hardware | AMD Ryzen 9 7950X3D, 32 threads, CPU non-FPU; no GPU |
+| T2Z1 T verify | **OK: 338 tensors, 7,071,135,232 params**, 225.16 s |
 
 This reproduces the handoff’s 4/4 prompt, 32/32 token result for the GGUF→T2
 chain (f32 KV). The handoff remains the 4-prompt record; this run re-baselines
@@ -63,6 +65,8 @@ python3 kv_generate_n_gguf_durable.py --prompt p1 --n 8 \
 ## Correctness boundaries
 
 - **Verified:** p1 8/8 against llama.cpp f32-KV; handoff’s 4/4, 32/32.
+- **Verified here:** `/home/balrog/models/t2z/qwen2-7b.l2.t2z` passes the
+  T2Z1 338-tensor verify against the gated cache.
 - **Verified in the handoff:** T L2 338/338 planes, S L2 339/339 source bits,
   S→T ALL EXACT, GGUF repack exact, GGUF→T2 max error 2.135e-7.
 - **Not verified here:** direct execution from `.t2z` (the chain uses the
