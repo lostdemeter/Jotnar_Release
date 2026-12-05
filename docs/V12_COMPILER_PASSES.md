@@ -129,8 +129,22 @@ Full model:
 | **+ fused attention** | **534** | **23.34** | **214.20** | **12095** |
 
 `--opt=3` reduces each 4-layer chunk from 1,292 to 76 instructions. The
-full-model prefill is **1.98×** faster than the unoptimized build and **1.08×**
-HF fp16 prefill (~21.6 ms), with the same top-5 tokens.
+full-model prefill is **1.98×** faster than the unoptimized build, with the
+same top-5 tokens.
+
+Same-session A/B, 5-token prefill **including the head**:
+
+| lane | ms | top-1 |
+|---|---:|---:|
+| HF fp16 `model(...)` | 23.869 | 12095 |
+| Jotnar full pipeline | **23.577** | **12095** |
+| ratio | **0.988** | same |
+
+The earlier 21.6 ms HF figure was the decoder stack without the head. With the
+head included, the Jotnar prefill is **1.2% faster** than HF fp16 on the same
+GPU and session.
+
+This is prefill/full-forward, not KV-cache decode.
 
 ## Optimization plan
 
