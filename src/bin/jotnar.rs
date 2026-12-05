@@ -15,7 +15,7 @@ fn usage() -> &'static str {
        jotnar emit-c <file.asm> --payload FILE --outputs a,b [--out FILE.c] [--stdlib DIR]\n\
        jotnar emit-rust <file.asm> --payload FILE --outputs a,b [--out FILE.rs] [--stdlib DIR] (needs rustc)\n\
        jotnar emit-step <file.asm> --payload FILE --outputs a,b [--out FILE.rs] [--stdlib DIR] (table-driven step, needs rustc)\n\
-       jotnar build  <file.asm> --payload FILE --outputs a,b [--workdir DIR] [--name NAME] [--stdlib DIR] [--shape-only] [--stage-out FILE] [--descriptor-only] [--opt 0..3] [--opt-report]\n\
+       jotnar build  <file.asm> --payload FILE --outputs a,b [--workdir DIR] [--name NAME] [--stdlib DIR] [--shape-only] [--stage-out FILE] [--descriptor-only] [--opt 0..2] [--opt-report]\n\
        jotnar repeat <file.asm> --payload FILE [--grow a,b] [--out FILE] [--stdlib DIR]\n\
        jotnar fusion <file.asm> --plan FILE --out FILE [--provenance FILE] [--stdlib DIR]\n\
        jotnar ops\n"
@@ -131,8 +131,10 @@ fn parse_args() -> Result<Args, String> {
             "--opt" => {
                 let s = it.next().ok_or("--opt needs a level")?;
                 a.opt = s.parse::<u8>().map_err(|e| format!("bad --opt: {e}"))?;
-                if a.opt > 3 {
-                    return Err("--opt must be 0..3".to_string());
+                if a.opt > 2 {
+                    return Err(
+                        "--opt must be 0..2 (3 is reserved for composite recognition)".to_string(),
+                    );
                 }
             }
             "--opt-report" => a.opt_report = true,
@@ -141,16 +143,16 @@ fn parse_args() -> Result<Args, String> {
                 a.opt = arg[2..3]
                     .parse::<u8>()
                     .map_err(|e| format!("bad {arg}: {e}"))?;
-                if a.opt > 3 {
-                    return Err(format!("{arg}: level must be 0..3"));
+                if a.opt > 2 {
+                    return Err(format!("{arg}: level must be 0..2"));
                 }
             }
             _ if arg.starts_with("--opt=") => {
                 a.opt = arg[6..]
                     .parse::<u8>()
                     .map_err(|e| format!("bad {arg}: {e}"))?;
-                if a.opt > 3 {
-                    return Err(format!("{arg}: level must be 0..3"));
+                if a.opt > 2 {
+                    return Err(format!("{arg}: level must be 0..2"));
                 }
             }
             "--stage-out" => {
