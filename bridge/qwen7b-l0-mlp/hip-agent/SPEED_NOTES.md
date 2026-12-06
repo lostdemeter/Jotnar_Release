@@ -35,26 +35,36 @@ Assembly check: the compiler already emits `v_fma_mix_f32` (the f16 multiply
 and f32 accumulate are fused; no separate `v_cvt_f32_f16`). So the conversion
 is **not** the cost.
 
-The GEMV moves 14 GB/token in 44 ms (~318 GB/s) versus CUDA's 18.4 ms
-(~761 GB/s). The FMA count (7 GMAC) is far below the hardware peak either way.
-The likely limits are wave quantization and latency across ~140 small serial
-kernels (5 GEMVs x 28 layers): the small matrices have 112-256 blocks on 96
-CUs, so each launch has a significant tail, and the layers cannot overlap.
+Standalone microbenchmark (`scripts/hip_gemv_bw.hip`, same kernel, one large
+matrix, 20 reps):
+
+| shape | bandwidth |
+|---|---:|
+| n=37888 (WGU, 271 MB) | **729 GB/s** |
+| n=152064 (head, 1.09 GB) | **889 GB/s** |
+| n=3584 (WO, 25.7 MB) | 168 GB/s |
+
+Raw 14 GB read loop: 919 GB/s.
+
+So the kernel **does** reach near-peak bandwidth on the large matrices. The
+decode's 14 GB / 44 ms (~318 GB/s) average is dragged down by the small
+matrices (WQKV 33 MB, WO 25.7 MB) and by ~140 serial per-layer launches: each
+small GEMV is launch/tail-limited, and the 28 layers cannot overlap.
 
 The AMD packed dot (`v_dot2c_f32_f16` / `amd_mixed_dot`) accumulates a pair of
 f16 products into **one** f32, so it cannot produce two independent output
-columns from adjacent columns without a transposed weight layout.
+columns without a transposed weight layout; and the large-shape bandwidth
+shows the row-major layout is already good.
 
 ## Next (not done)
 
-- **Fuse the per-layer GEMVs** (or run QKV and gate-up concurrently) to remove
-  wave tails and expose more parallelism. Most promising, but a real kernel/
-  scheduling change.
-- **Persistent / stream-K GEMV** so the small matrices fill all 96 CUs.
-- Transposed-weight dot2 is possible but not obviously better; the current
-  `v_fma_mix` path is already efficient per instruction.
-- The prefill attention (`QWEN_ATTN`) is naive but already near CUDA; leave it
-  unless the decode work changes the balance.
+- **Cooperative per-layer megakernel**: fuse the five GEMVs and the elementwise
+  ops of one layer with grid-wide syncs, so the small matrices are not separate
+  launches. This is the plausible path to the decode gap; it is a real kernel
+  project, not a tuning knob.
+- Fuse QKV + attention and WO + residual where the dependency allows.
+- Prefill is near parity (1.12-1.13x); leave it unless the decode work changes
+  the balance.
 
 ## Reverted experiments
 

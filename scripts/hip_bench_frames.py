@@ -39,6 +39,12 @@ def main():
             be._prefill_batched(ids)
         print('%s_ms %.2f (%d frames)' % (label, (time.time() - t0) / m * 1000, m))
     be.close()
+    if os.environ.get('SHOW_STDERR'):
+        err = be.p.stderr.read().decode(errors='replace')
+        lines = [l for l in err.splitlines() if l.startswith('FRAME')]
+        print('frame_lines', len(lines))
+        for l in lines[-3:]:
+            print(l)
 
 
 if __name__ == '__main__':
