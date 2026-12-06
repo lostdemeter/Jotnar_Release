@@ -23,11 +23,15 @@ def main():
     ap.add_argument("--io", default="")
     ap.add_argument("--tmax", type=int, default=4096)
     ap.add_argument("--prefill", default="")
+    ap.add_argument("--prefill-1024", default="")
+    ap.add_argument("--prefill-2048", default="")
     a = ap.parse_args()
 
     tok = AutoTokenizer.from_pretrained(SNAP, local_files_only=True)
     be = JotnarBackend(run=a.run or None, io=a.io or None, tmax=a.tmax, tok=tok,
-                       prefill=a.prefill or None)
+                       prefill=a.prefill or None,
+                       prefill_1024=a.prefill_1024 or None,
+                       prefill_2048=a.prefill_2048 or None)
     written = [False]
 
     def write_stats():

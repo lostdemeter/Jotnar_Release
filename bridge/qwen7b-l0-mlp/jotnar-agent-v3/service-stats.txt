@@ -1,0 +1,19 @@
+Two-tier resident service, full 16-task suite
+==============================================
+
+requests             73
+prompt tokens        72,942
+prefill frames       73
+decode frames        11,148
+prefill calls        73
+saved prefill frames 72,869
+prefill tiers        S=1024: 41 requests
+                     S=2048: 32 requests
+
+warmup               5.72 s
+tmax                 4096
+
+Direct greedy check through the S=1024 tier:
+  prefill TOK        12095 (expected)
+  prefill time       1.769 s
+  decode             8/8 tokens match

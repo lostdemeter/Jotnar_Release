@@ -128,11 +128,14 @@ The service now uses a fixed-S prefill graph instead of token-by-token prefill:
 - The decode artifact exports the 14 GB shared weights, `HEAD`, and the
   `KC/VC` buffers with `cudaIpcGetMemHandle`; the prefill artifact imports them
   with `cudaIpcOpenMemHandle` (`CONFIG ipc_export` / `ipc_import` / `ipc_share`).
-- The prefill graph is S=2048: merged weights, full causal `QWEN_ATTN`,
-  `KV_STORE`, `GATHER` the last hidden, head + `ARGMAX`.
-- `jotnar_agent_service.py --prefill runs/agent-prefill` starts the decode and
-  prefill once. Per request: prefill frame (`P_X,P_POS,P_MASK,P_IDX`) -> `TOK`
-  -> decode.
+- Two fixed prefill graphs are built and selected by prompt length: **S=1024**
+  for prompts <= 1024 tokens and **S=2048** for longer prompts. Each runs merged
+  weights, full causal `QWEN_ATTN`, `KV_STORE`, `GATHER` the last hidden, head +
+  `ARGMAX`.
+- `jotnar_agent_service.py --prefill-1024 runs/agent-prefill-1024
+  --prefill-2048 runs/agent-prefill` starts the decode and both prefill
+  processes once. Per request: one prefill frame (`P_X,P_POS,P_MASK,P_IDX`) ->
+  `TOK` -> decode.
 
 Two-task measurement through one resident decode + prefill service:
 
@@ -144,16 +147,18 @@ Two-task measurement through one resident decode + prefill service:
 **2/2 passed.** Prefill frames dropped from **4,396** to **8** for those two
 tasks; 4,621 prompt tokens reused by the batched pass.
 
-Full 16-task suite on this lane: **16/16 passed in 940.0 s** (15.7 min),
-**11.86 tok/s aggregate**, versus 2,685 s and 4.08 tok/s on the sequential
-lane: **2.86× faster**. Per-task walls are 39.0–104.7 s. The service made
-73 prefill requests, 73 prefill frames, 11,150 decode frames, and handled
-72,947 prompt tokens through the batched pass. Record:
-`bridge/qwen7b-l0-mlp/jotnar-agent-v2/`.
+Full 16-task suite with the single S=2048 tier (v2): **16/16 in 940.0 s**,
+11.86 tok/s. With the two-tier S=1024/S=2048 selection (v3): **16/16 in
+756.9 s**, **14.73 tok/s**, **1.24×** faster than v2 and **3.55×** faster than
+the sequential v1 lane. 41 requests used S=1024 and 32 used S=2048. The service
+made 73 prefill frames and 11,148 decode frames over 72,942 prompt tokens.
+Per-task walls: 21.2–100.2 s. Direct check through S=1024: prefill token 12095,
+decode 8/8, prefill 1.77 s (vs 6.15 s at S=2048). Records:
+`bridge/qwen7b-l0-mlp/jotnar-agent-v2/` and `.../jotnar-agent-v3/`.
 
-Limits: the prefill computes S=2048 regardless of prompt length (a S=1024
-artifact would be faster for short prompts); one prefill process serves one
-session at a time; the prefill and decode share the same GPU.
+Limits: two fixed prefill sizes, so prompts just over 1024 still pay the full
+S=2048 pass; one prefill process per tier, one session at a time; the prefill
+and decode share the same GPU.
 
 ## Known limits
 

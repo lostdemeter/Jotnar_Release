@@ -29,7 +29,7 @@ class JotnarBackend:
     is_jotnar = True
 
     def __init__(self, run=None, io=None, emb=None, tmax=None, tok=None,
-                 prefill=None):
+                 prefill=None, prefill_1024=None, prefill_2048=None):
         self.run = Path(run or os.environ.get("JOTNAR_RUN", DEFAULT_RUN))
         self.io = Path(io or os.environ.get("JOTNAR_IO", DEFAULT_IO))
         self.tmax = int(tmax or os.environ.get("JOTNAR_TMAX", "4096"))
@@ -59,29 +59,35 @@ class JotnarBackend:
         self.requests = 0
         self.prefill_calls = 0
         self.prefill_frames = 0
+        self.prefill_tiers = {}
         t0 = time.time()
         self._step(0, 0, 0)  # warm-up: weight load + graph capture
         self.warmup_s = time.time() - t0
-        self.prefill_run = Path(prefill) if prefill else (
-            Path(os.environ["JOTNAR_PREFILL"])
-            if os.environ.get("JOTNAR_PREFILL") else None)
-        self.prefill_s = int(os.environ.get("JOTNAR_PREFILL_S", "2048"))
-        self.prefill_p = None
-        if self.prefill_run is not None:
+        p2048 = prefill_2048 or prefill or os.environ.get("JOTNAR_PREFILL")
+        p1024 = prefill_1024 or os.environ.get("JOTNAR_PREFILL_1024")
+        io1024 = Path(os.environ.get(
+            "JOTNAR_PREFILL_IO_1024",
+            "/tmp/opencode/t2z_direct/prefill1024_io"))
+        io2048 = Path(os.environ.get("JOTNAR_PREFILL_IO_2048", str(self.io)))
+        specs = [(1024, p1024, io1024), (2048, p2048, io2048)]
+        self.prefills = {}
+        if any(d for _, d, _ in specs):
             ipc = Path(os.environ.get("JOTNAR_IPC",
                                       "/tmp/opencode/jobs/jotnar_ipc.txt"))
             for _ in range(600):
                 if ipc.exists() and ipc.stat().st_size > 0:
                     break
                 time.sleep(0.05)
-            self.prefill_man = json.load(
-                open(self.prefill_run / "model.manifest.json"))
-            if self.prefill_man["shapes"]["P_X"][0] != self.prefill_s:
-                raise RuntimeError(
-                    f"prefill S {self.prefill_man['shapes']['P_X']} != "
-                    f"{self.prefill_s}")
-            self.prefill_p = kv.start(
-                self.prefill_run / "model", self.prefill_man, self.io)
+            for S, d, pio in specs:
+                if not d:
+                    continue
+                run = Path(d)
+                man = json.load(open(run / "model.manifest.json"))
+                if man["shapes"]["P_X"][0] != S:
+                    raise RuntimeError(
+                        f"prefill S {man['shapes']['P_X']} != {S}")
+                self.prefills[S] = (
+                    kv.start(run / "model", man, pio), man, pio)
 
     def _step(self, token, pos, length):
         self.x[0] = self.emb[token]
@@ -115,7 +121,15 @@ class JotnarBackend:
         return last
 
     def _prefill_batched(self, ids):
-        S = self.prefill_s
+        choice = None
+        for S in sorted(self.prefills):
+            if len(ids) <= S:
+                choice = S
+                break
+        if choice is None:
+            choice = max(self.prefills)
+        p, _man, _pio = self.prefills[choice]
+        S = choice
         if len(ids) > S:
             ids = ids[:S]
         L = len(ids)
@@ -128,13 +142,14 @@ class JotnarBackend:
             mask[i, :i + 1] = 0.0
         idx = np.array([max(L - 1, 0)], dtype=np.int64)
         frame = x.tobytes() + pos.tobytes() + mask.tobytes() + idx.tobytes()
-        self.prefill_p.stdin.write(frame)
-        self.prefill_p.stdin.flush()
-        data = self.prefill_p.stdout.read(8)
+        p.stdin.write(frame)
+        p.stdin.flush()
+        data = p.stdout.read(8)
         if len(data) != 8:
             raise RuntimeError("short prefill TOK")
         self.prefill_calls += 1
         self.prefill_frames += 1
+        self.prefill_tiers[S] = self.prefill_tiers.get(S, 0) + 1
         return int(np.frombuffer(data, dtype=np.int64)[0])
 
     def generate_tokens(self, text, n, stops=None, tok=None):
@@ -144,7 +159,7 @@ class JotnarBackend:
             raise RuntimeError("JotnarBackend needs a tokenizer")
         stops = stops or []
         ids = self._encode(text, n)
-        if self.prefill_p is not None:
+        if self.prefills:
             last = self._prefill_batched(ids)
         else:
             last = self._prefill(ids)
@@ -185,20 +200,21 @@ class JotnarBackend:
             "prefill_frames": self.prefill_frames,
             "decode_frames": self.decode_frames,
             "prefill_calls": self.prefill_calls,
+            "prefill_tiers": self.prefill_tiers,
             "saved_prefill_frames": self.prompt_tokens - self.prefill_frames,
         }
 
     def close(self):
-        if self.prefill_p is not None:
+        for p, _man, _pio in self.prefills.values():
             try:
-                self.prefill_p.stdin.close()
+                p.stdin.close()
             except Exception:
                 pass
-            self.prefill_p.terminate()
+            p.terminate()
             try:
-                self.prefill_p.wait(timeout=10)
+                p.wait(timeout=10)
             except Exception:
-                self.prefill_p.kill()
+                p.kill()
         try:
             self.p.stdin.close()
         except Exception:

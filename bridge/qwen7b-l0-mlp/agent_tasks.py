@@ -227,9 +227,12 @@ def main():
         log = open("/tmp/opencode/jobs/jotnar_service.log", "w")
         svc = [sys.executable, SERVICE, "--socket", SOCKET, "--stats", STATS]
         repo = os.path.dirname(os.path.dirname(HERE))
-        prefill = os.path.join(repo, "runs", "agent-prefill")
-        if os.path.exists(os.path.join(prefill, "model")):
-            svc += ["--prefill", prefill]
+        p1024 = os.path.join(repo, "runs", "agent-prefill-1024")
+        p2048 = os.path.join(repo, "runs", "agent-prefill")
+        if os.path.exists(os.path.join(p1024, "model")):
+            svc += ["--prefill-1024", p1024]
+        if os.path.exists(os.path.join(p2048, "model")):
+            svc += ["--prefill-2048", p2048]
         service = subprocess.Popen(
             svc, cwd=HERE, stdout=subprocess.PIPE, stderr=log, text=True)
         ready = False

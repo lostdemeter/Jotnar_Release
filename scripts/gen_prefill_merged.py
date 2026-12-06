@@ -20,6 +20,8 @@ ASM = Path(os.environ.get('KV_ASM_OUT', str(DEMOS / 'prefill-model-merged-f16.as
 OUT = Path('/tmp/opencode/t2z_direct/prefill_merged')
 OUT.mkdir(parents=True, exist_ok=True)
 IO = Path('/tmp/opencode/t2z_direct/decode_merged_io')
+PIO = Path(os.environ.get('KV_PREFILL_IO', str(IO)))
+PIO.mkdir(parents=True, exist_ok=True)
 
 SHARE = [f'L{i}_{w}' for i in range(28) for w in ('WQKV', 'WGU', 'WO', 'WDOWN')]
 SHARE += [f'L{i}_{k}' for i in range(28) for k in ('KC', 'VC')]
@@ -87,10 +89,10 @@ streams['R'] = {'kind': 'F', 'shape': [3584]}
 streams['HEAD'] = {'kind': 'F', 'shape': [3584, 152064]}
 json.dump({'streams': streams}, open(OUT / 'shapes.json', 'w'))
 
-if not (IO / 'P_X.f32').exists():
+if not (PIO / 'P_X.f32').exists():
     import numpy as np
-    np.zeros((S, 3584), dtype=np.float32).tofile(IO / 'P_X.f32')
-    np.zeros(S, dtype=np.int64).tofile(IO / 'P_POS.f32')
-    np.zeros((S, S), dtype=np.float32).tofile(IO / 'P_MASK.f32')
-    np.zeros(1, dtype=np.int64).tofile(IO / 'P_IDX.f32')
+    np.zeros((S, 3584), dtype=np.float32).tofile(PIO / 'P_X.f32')
+    np.zeros(S, dtype=np.int64).tofile(PIO / 'P_POS.f32')
+    np.zeros((S, S), dtype=np.float32).tofile(PIO / 'P_MASK.f32')
+    np.zeros(1, dtype=np.int64).tofile(PIO / 'P_IDX.f32')
 print('generated', len(lines), 'lines, S', S, 'TMAX', TMAX)
