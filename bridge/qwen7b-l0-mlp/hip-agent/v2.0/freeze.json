@@ -1,0 +1,97 @@
+{
+ "version": "hip-agent-v2.0",
+ "tag": "qwen7b-agent-jotnar-hip-v2.0",
+ "date": "2026-12-06",
+ "code_state": "d69fa7e",
+ "previous": "hip-agent-v1.1",
+ "reference": "agent-v3.0 (CUDA)",
+ "feature": "cooperative QWEN_LAYER megakernel for the decode",
+ "host": {
+  "name": "mintsession2",
+  "address": "192.168.1.195",
+  "gpu": "Radeon RX 7900 XTX",
+  "arch": "gfx1100",
+  "rocm": "7.2.4",
+  "hipcc": "7.2",
+  "python": "3.12.3",
+  "rustc": "1.100.0"
+ },
+ "correctness": {
+  "task_suite": "16/16",
+  "prefill_token": 12095,
+  "decode_token": 13,
+  "subset_frames": 884,
+  "checks": "task outcomes and artifacts, not logits"
+ },
+ "performance": {
+  "total_s": 1123.2,
+  "aggregate_tok_per_s": 9.92,
+  "decode_frame_ms": 29.3,
+  "gen_s_sum": 1038.0,
+  "prefill_overhead_s": 85.2,
+  "v1_1_total_s": 1355.1,
+  "speedup_vs_v1_1": 1.21,
+  "cuda_v3_total_s": 756.9,
+  "cuda_v3_aggregate_tok_per_s": 14.73,
+  "cuda_v3_decode_frame_ms": 18.4,
+  "wall_ratio_vs_cuda": 1.48,
+  "decode_ratio_vs_cuda": 1.59,
+  "prefill_ratio_vs_cuda": 1.13,
+  "tier_split": {
+   "1024": 41,
+   "2048": 32
+  }
+ },
+ "service": {
+  "requests": 73,
+  "prompt_tokens": 72943,
+  "prefill_frames": 73,
+  "decode_frames": 11146,
+  "saved_prefill_frames": 72870
+ },
+ "artifacts": {
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.0/results.json": "9228f70ff5a871b57745afa94f3fbc32c72073ecb67314bcc580993be0ca6f67",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.0/README.md": "de39e136710bd06430e462a5af2a2dd1e50c8af620565c9a9fbc0509fea337e4",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.0/subset.json": "7a2ac84e2ebfdd1e0e7cb62cff1cad9fed78d6b5cd337999c3da6e35c5e40e30",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.0/service-stats.txt": "48e34d7255008c086e99807f15a98944a1f4df9ac38d7e0635ca9e60b04995a8",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.0/FREEZE.md": "5393492be9e903b89eeaa7b91547c39be5db0c1b71fb3119ccb980ec352895cc",
+  "bridge/qwen7b-l0-mlp/hip-agent/H3.md": "d380c6007be5c1af03e4f23541fc7fd0381e4443c61b04bd5c1423a4053a4dab",
+  "bridge/qwen7b-l0-mlp/hip-agent/AUDIT.md": "3af2491401b59a1a852434e8c49850e825d20e14cf1b5a987fb32a913304a3b7",
+  "bridge/qwen7b-l0-mlp/hip-agent/SPEED_NOTES.md": "2dff66b5ebff504da901da7cb161d8c0ee8db54c7cf0c14f010eeb56a6294173",
+  "src/codegen/hip.rs": "9335930826c4e0d07a7a3f7f529df37759fe8ee6b2c9972faece5a2090fb68ee",
+  "src/codegen/cuda.rs": "ec87423d02aa37cefbbba299a7173b2244c5dd5115ba2f0942cf4cbdffd13905",
+  "src/codegen/infer.rs": "9e207a43acb6e53863deccf49571fe360ff717b0faa5106bec673833e7b23c62",
+  "src/ops/mod.rs": "8a3fe439717c59316f8c2c79bc9ef6d837dd094f47cb574bcf0b721286682d9c",
+  "bridge/qwen7b-l0-mlp/jotnar_backend.py": "0fdecef6c37eef49643b79153616fb9f692208f75bce330cdf397c86a6e7340a",
+  "bridge/qwen7b-l0-mlp/jotnar_agent_service.py": "9ccd93df88ba1536b29aa542fad57157b27903f8a7d0505512ac5f76505d9517",
+  "bridge/qwen7b-l0-mlp/agent_tasks.py": "811fc6963a2c7d0c4140888bf4191edf17188f4ba80b1aae13d2236c10de649b",
+  "bridge/qwen7b-l0-mlp/agent_protocol.py": "c1db290ea02c4d9e15b39b427fd1551100bc302be3d1753423fbb51f40781130",
+  "scripts/kv_common.py": "1d5c81ea283dab45a4037d45556fdae73e49906986bde82859871169f672fcaf",
+  "scripts/gen_decode_merged.py": "2c65a75c2b6a69d232211ea89cccb741fc1a6345ccf545fd0f277007bb462354",
+  "scripts/gen_prefill_merged.py": "7eac1cf8c141c1a87e365955dc2dc343a04757c1229462a98f2a40d38071c119",
+  "scripts/hip_model_check.py": "2239dc8acab53aa2436622c0596ef4e2f86db64c5aba56261e2a42286916b441",
+  "scripts/hip_bench_frames.py": "c247c2f7b3c1ae2a82c789da48bdc387144a37634812ba9deb8b447fa6948ba0",
+  "scripts/hip_gemv_bw.hip": "81f7d91e0e7b525a1e6fa23e14c98a0d768817acda1c7eaa5e72c634963067dc",
+  "scripts/hip_serve_check.py": "d29a0f118db98267d11dad7dbd3dcc31b1f6453b86926ed89eec3761efd7dcaa",
+  "scripts/hip_build_agent.sh": "7118c7a957c1e7da7e4a6498604e54a75462223096a9cd9edd802ca666a202af",
+  "demos/qwen2-7b/decode-model-merged-f16-fused.asm": "a06c6a6b6f412a40bca41e1fe0f3f31f00e4b9f6df1d599469d9f9f9a35cd56a",
+  "demos/qwen2-7b/prefill-model-merged-f16.asm": "09ce51b2b996e9700a1711f148db9937df80ea795086089a807b667e634c012c",
+  "demos/qwen2-7b/prefill-model-merged-f16-s1024.asm": "9bd575d6d5c90f04a77601d1d797e4d95987ccac6583ceef47bffcbdbff88b64"
+ },
+ "open": [
+  "QWEN_LAYER has no interpreter form or capability witness.",
+  "KV append is an in-place side effect on the shared KC/VC.",
+  "Prefill is still the unfused op graph.",
+  "Qwen2-7B shapes are compile-time in the layer kernel."
+ ],
+ "boundaries": [
+  "Task outcomes and artifacts, not logits.",
+  "CUDA v3 is the reference; ROCm HF is not (3/16, NaN).",
+  "Megakernel is a prototype lowering until the interpreter/witness exists."
+ ],
+ "next": [
+  "Add the QWEN_LAYER interpreter and witness.",
+  "Consider fusing the prefill.",
+  "Tune the layer kernel's attention and GEMV split."
+ ]
+}
