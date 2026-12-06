@@ -90,29 +90,45 @@ both are on the per-thread stream, and the graph captures both (token-correct).
 
 ## 5. Hardware comparison
 
-Standalone kernel bandwidth (same source shape, 20 reps):
+### Corrected small-shape measurement
 
-| workload | CUDA 3090 Ti | HIP 7900 XTX | ratio |
+The first table used an 8-column kernel (`2048`-column tiles, split 8); for
+n=3584 that is only **16 blocks**, which under-fills both GPUs. The decode
+kernel is `k_gemv_h` (2 columns/thread, `512`-column tiles, split 16), i.e.
+112-144 blocks. Measured with the **actual decode geometry**:
+
+| decode shape (n, k, split) | CUDA 3090 Ti | HIP 7900 XTX | ratio |
 |---|---:|---:|---:|
+| QKV (4608, 3584, 16) | 823.5 GB/s | 1213.5 GB/s | HIP 1.47× (cache-hot) |
+| WO (3584, 3584, 16) | 785.3 GB/s | 942.2 GB/s | HIP 1.20× (cache-hot) |
+| WDOWN (3584, 18944, 16) | 858.7 GB/s | 803.2 GB/s | 0.94 |
+| WGU (37888, 3584, 2) | 919.5 GB/s | 848.8 GB/s | 0.92 |
+| HEAD (152064, 3584, 1) | 949.5 GB/s | 808.1 GB/s | 0.85 |
 | raw 14 GB read | 956.5 GB/s | 919.1 GB/s | 0.96 |
-| GEMV n=37888 (271 MB) | 864.8 GB/s | 728.9 GB/s | 0.84 |
-| GEMV n=152064 (1.09 GB) | 950.2 GB/s | 889.4 GB/s | 0.94 |
-| GEMV n=3584 (25.7 MB) | 336.0 GB/s | 168.2 GB/s | **0.50** |
+
+The 25-59 MB matrices fit in the 7900 XTX's **96 MB Infinity Cache**, so the
+repeated small-shape benchmark is cache-hot and exceeds the CUDA numbers. The
+3090 Ti has 6 MB L2, so its small shapes are DRAM-bound. In the real decode the
+14 GB working set evicts the Infinity Cache; the small matrices are read cold
+once per token. Their traffic is only ~1.6 GB of 14 GB (11%).
+
+The large, dominant matrices (WDOWN 136 MB, WGU 271 MB, head 1.09 GB) exceed
+both caches: HIP is 0.85-0.94× CUDA. **The GEMV memory path is comparable.**
 
 During a decode: mclk **1249 MHz (level 3)**, sclk ~3.0 GHz, **308 W**, perf
 level auto. The card is not downclocked.
 
 ### Interpretation
 
-- Raw bandwidth and the large GEMVs are close (0.84-0.96×).
-- The **small matrices** are 2× slower on HIP; they are launch/tail-limited on
-  both, and gfx1100 handles the short kernel less well.
-- The CUDA decode (18.4 ms) is **faster than the sum of its standalone kernel
-  bandwidths** would suggest; the HIP decode (46 ms) matches the sequential
-  sum. The difference is the **drain between dependent kernels**: 140 serial
-  GEMVs per token, each followed by a dependency, with no overlap.
-- This is a GPU/kernel-scheduling effect, not an emission, compiler, or seam
-  defect.
+- Raw bandwidth and every decode-shape GEMV are comparable (0.85-1.47×); the
+  small-shape 0.5× was a measurement-geometry artifact.
+- The decode reads 14 GB/token; at the measured 800-950 GB/s per large shape,
+  the GEMV traffic alone is ~17-18 ms. The HIP decode is 46 ms, so **~28 ms is
+  elementwise kernels, attention, and the drain between ~140 serial kernels**.
+- The CUDA decode (18.4 ms) is close to the memory bound; the HIP decode is
+  not. The difference is the dependency-chain drain, not the GEMV bandwidth.
+- This is a GPU/kernel-scheduling effect, not an emission, compiler, seam, or
+  small-shape-bandwidth defect.
 
 ## 6. Conclusion
 
@@ -125,10 +141,11 @@ level auto. The card is not downclocked.
    small-shape kernel efficiency plus the serial dependent-kernel drain on
    gfx1100.
 
-The only remaining lever for the decode gap is to **fuse the dependency chain**
-into a cooperative per-layer megakernel (grid-wide syncs), so the GPU does not
-drain between the five GEMVs and the elementwise ops. That is a real kernel
-project with a new monolithic op, not a tuning change.
+Because the GEMV path is already comparable, the entire decode gap is the
+chain. Fusing it into a cooperative per-layer megakernel (grid-wide syncs)
+could plausibly take the decode toward the ~17-20 ms memory bound, close to
+CUDA's 18.4 ms. That is a real kernel project with a new monolithic op, not a
+tuning change.
 
 Otherwise, **hip-agent-v1.1** remains the delivered result: 16/16 functional
 parity, 1355.1 s, 8.23 tok/s, 1.79× from CUDA.
