@@ -61,6 +61,11 @@ lines = ['CONFIG threads 32', 'CONFIG eps_ln 1e-6', 'CONFIG eps_rms 1e-6',
          'CONFIG rope_base 1000000', 'CONFIG nosync 1', 'CONFIG gemv 1', 'CONFIG graph 1']
 half = [f'L{i}_{w}' for i in range(28) for w in weights] + ['HEAD']
 lines.append('CONFIG half_inputs ' + ','.join(half))
+_share = [f'L{i}_{w}' for i in range(28) for w in ('WQKV','WGU','WO','WDOWN')]
+_share += [f'L{i}_{k}' for i in range(28) for k in ('KC','VC')]
+_share += ['HEAD']
+lines.append('CONFIG ipc_export /tmp/opencode/jobs/jotnar_ipc.txt')
+lines.append('CONFIG ipc_share ' + ','.join(_share))
 lines.append('CONFIG serve_inputs X,POS,LEN')
 lines.append('CONFIG serve_outputs TOK')
 lines.append('IN X AS F:[1,3584]')

@@ -1828,6 +1828,68 @@ pub fn op_kv_append(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
     Ok(vec![Value::F64(out)])
 }
 
+/// Add a row bias to a matrix: `ADD_BIAS(a, b)` with a [R,W] and b [1,W]
+/// or [W]. The CUDA path is one kernel; the interpreter broadcasts.
+pub fn op_add_bias(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
+    let a = arg_f64_array(args, 0, "ADD_BIAS")?;
+    let b = arg_f64_array(args, 1, "ADD_BIAS")?;
+    let ash = a.shape().to_vec();
+    let bsh = b.shape().to_vec();
+    if ash.len() != 2 {
+        return Err(Error::runtime(format!(
+            "ADD_BIAS: A must be 2D, got {ash:?}"
+        )));
+    }
+    let w = ash[1];
+    if !(bsh == vec![1, w] || bsh == vec![w]) {
+        return Err(Error::runtime(format!(
+            "ADD_BIAS: B shape {bsh:?} does not match width {w}"
+        )));
+    }
+    let rows = ash[0];
+    let af = flat(&a);
+    let bf = flat(&b);
+    let mut out = vec![0f64; rows * w];
+    for r in 0..rows {
+        for c in 0..w {
+            out[r * w + c] = af[r * w + c] + bf[c];
+        }
+    }
+    Ok(vec![Value::F64(from_flat(&ash, out)?)])
+}
+
+/// Store a block of rows into a K/V cache. `KV_STORE(cache, rows, start)`
+/// returns the cache with rows[start..start+rows.len()] replaced by `rows`.
+/// The CUDA emitter writes the same device buffer and aliases the output.
+pub fn op_kv_store(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
+    let cache = arg_f64_array(args, 0, "KV_STORE")?;
+    let rows = arg_f64_array(args, 1, "KV_STORE")?;
+    let start = arg_i64(args, 2, "KV_STORE", "start")?;
+    let cs = cache.shape().to_vec();
+    let rs = rows.shape().to_vec();
+    if cs.len() != 2 || rs.len() != 2 || cs[1] != rs[1] {
+        return Err(Error::runtime(format!(
+            "KV_STORE: cache {cs:?} / rows {rs:?} shape mismatch"
+        )));
+    }
+    let (tmax, w) = (cs[0], cs[1]);
+    let s = rs[0];
+    if start < 0 || start as usize + s > tmax {
+        return Err(Error::runtime(format!(
+            "KV_STORE: rows {start}..{} exceed cache {tmax}",
+            start as usize + s
+        )));
+    }
+    let mut out = cache.clone();
+    let rf = flat(&rows);
+    for r in 0..s {
+        for c in 0..w {
+            out[[start as usize + r, c]] = rf[r * w + c];
+        }
+    }
+    Ok(vec![Value::F64(out)])
+}
+
 /// One-token Qwen2 attention against a host-managed KV cache.
 ///
 /// `QWEN_ATTN_KV(qrot, knew, vnew, kcache, vcache, len, nh, nkv, dh)` uses

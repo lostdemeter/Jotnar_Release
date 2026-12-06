@@ -28,7 +28,8 @@ DEFAULT_EMB = Path("/tmp/opencode/gguf_embed_f32.npy")
 class JotnarBackend:
     is_jotnar = True
 
-    def __init__(self, run=None, io=None, emb=None, tmax=None, tok=None):
+    def __init__(self, run=None, io=None, emb=None, tmax=None, tok=None,
+                 prefill=None):
         self.run = Path(run or os.environ.get("JOTNAR_RUN", DEFAULT_RUN))
         self.io = Path(io or os.environ.get("JOTNAR_IO", DEFAULT_IO))
         self.tmax = int(tmax or os.environ.get("JOTNAR_TMAX", "4096"))
@@ -56,9 +57,31 @@ class JotnarBackend:
         self.decode_frames = 0
         self.prompt_tokens = 0
         self.requests = 0
+        self.prefill_calls = 0
+        self.prefill_frames = 0
         t0 = time.time()
         self._step(0, 0, 0)  # warm-up: weight load + graph capture
         self.warmup_s = time.time() - t0
+        self.prefill_run = Path(prefill) if prefill else (
+            Path(os.environ["JOTNAR_PREFILL"])
+            if os.environ.get("JOTNAR_PREFILL") else None)
+        self.prefill_s = int(os.environ.get("JOTNAR_PREFILL_S", "2048"))
+        self.prefill_p = None
+        if self.prefill_run is not None:
+            ipc = Path(os.environ.get("JOTNAR_IPC",
+                                      "/tmp/opencode/jobs/jotnar_ipc.txt"))
+            for _ in range(600):
+                if ipc.exists() and ipc.stat().st_size > 0:
+                    break
+                time.sleep(0.05)
+            self.prefill_man = json.load(
+                open(self.prefill_run / "model.manifest.json"))
+            if self.prefill_man["shapes"]["P_X"][0] != self.prefill_s:
+                raise RuntimeError(
+                    f"prefill S {self.prefill_man['shapes']['P_X']} != "
+                    f"{self.prefill_s}")
+            self.prefill_p = kv.start(
+                self.prefill_run / "model", self.prefill_man, self.io)
 
     def _step(self, token, pos, length):
         self.x[0] = self.emb[token]
@@ -91,6 +114,29 @@ class JotnarBackend:
         self.prev_ids = list(ids)
         return last
 
+    def _prefill_batched(self, ids):
+        S = self.prefill_s
+        if len(ids) > S:
+            ids = ids[:S]
+        L = len(ids)
+        x = np.zeros((S, 3584), dtype=np.float32)
+        if L:
+            x[:L] = self.emb[np.asarray(ids, dtype=np.int64)]
+        pos = np.arange(S, dtype=np.int64)
+        mask = np.full((S, S), -1e9, dtype=np.float32)
+        for i in range(L):
+            mask[i, :i + 1] = 0.0
+        idx = np.array([max(L - 1, 0)], dtype=np.int64)
+        frame = x.tobytes() + pos.tobytes() + mask.tobytes() + idx.tobytes()
+        self.prefill_p.stdin.write(frame)
+        self.prefill_p.stdin.flush()
+        data = self.prefill_p.stdout.read(8)
+        if len(data) != 8:
+            raise RuntimeError("short prefill TOK")
+        self.prefill_calls += 1
+        self.prefill_frames += 1
+        return int(np.frombuffer(data, dtype=np.int64)[0])
+
     def generate_tokens(self, text, n, stops=None, tok=None):
         if tok is not None:
             self.tok = tok
@@ -98,8 +144,12 @@ class JotnarBackend:
             raise RuntimeError("JotnarBackend needs a tokenizer")
         stops = stops or []
         ids = self._encode(text, n)
-        last = self._prefill(ids)
+        if self.prefill_p is not None:
+            last = self._prefill_batched(ids)
+        else:
+            last = self._prefill(ids)
         self.requests += 1
+        self.prompt_tokens += len(ids)
         if last is None:
             last = 0
         toks = []
@@ -134,10 +184,21 @@ class JotnarBackend:
             "prompt_tokens": self.prompt_tokens,
             "prefill_frames": self.prefill_frames,
             "decode_frames": self.decode_frames,
+            "prefill_calls": self.prefill_calls,
             "saved_prefill_frames": self.prompt_tokens - self.prefill_frames,
         }
 
     def close(self):
+        if self.prefill_p is not None:
+            try:
+                self.prefill_p.stdin.close()
+            except Exception:
+                pass
+            self.prefill_p.terminate()
+            try:
+                self.prefill_p.wait(timeout=10)
+            except Exception:
+                self.prefill_p.kill()
         try:
             self.p.stdin.close()
         except Exception:

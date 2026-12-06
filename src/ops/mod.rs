@@ -376,6 +376,20 @@ fn build_registry() -> Registry {
 
     // --- triples arithmetic / transformer ---
     add(
+        "ADD_BIAS",
+        2,
+        1,
+        sig(&["$A", "F:*"], &["$A"]),
+        Some(op_add_bias),
+    );
+    add(
+        "KV_STORE",
+        3,
+        1,
+        sig(&["$A", "$B", "*"], &["$A"]),
+        Some(op_kv_store),
+    );
+    add(
         "KV_APPEND",
         3,
         1,

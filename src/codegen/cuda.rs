@@ -875,6 +875,16 @@ __global__ void k_kv_append(float *cache, const float *row, const int64_t *lenp,
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < width; i += blockDim.x * gridDim.x)
     cache[r * width + i] = row[i];
 }
+__global__ void k_add_bias(const float *a, const float *b, float *o, int64_t rows, int64_t w) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < rows * w; i += blockDim.x * gridDim.x)
+    o[i] = a[i] + b[i % w];
+}
+__global__ void k_kv_store(float *cache, const float *rows, int64_t start, int64_t s, int64_t w) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < s * w; i += blockDim.x * gridDim.x) {
+    int64_t r = i / w, c = i % w;
+    cache[(start + r) * w + c] = rows[i];
+  }
+}
 // Fused multi-head self-attention: out = softmax(scale * Q K^T) V.
 // One block per (head, 32-query tile); one warp per query. For each key tile,
 // each lane owns one key, so the online softmax needs one warp max/sum per
@@ -1070,6 +1080,15 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
         "GELU" => {
             let n = c.n(o)?;
             Ok(one("k_gelu", n, &format!("{}, {}, {}", a(0), o, n)))
+        }
+        "ADD_BIAS" => {
+            let rows = c.rows(a(0))?;
+            let w = c.w(a(0))?;
+            Ok(one(
+                "k_add_bias",
+                rows * w,
+                &format!("{}, {}, {}, {}, {}", a(0), a(1), o, rows, w),
+            ))
         }
         "ADD" | "SUB" | "MUL" | "DIV" | "SILU" => {
             let n = c.n(o)?;
@@ -2266,6 +2285,26 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 grid_expr(&w.to_string())
             ))
         }
+        "KV_STORE" => {
+            let (cache, rows, startp) = (a(0), a(1), a(2));
+            let csh = c.s(cache)?.shape.clone();
+            let rsh = c.s(rows)?.shape.clone();
+            if csh.len() != 2 || rsh.len() != 2 || csh[1] != rsh[1] {
+                return Err(Error::asm("CUDA KV_STORE: shape mismatch"));
+            }
+            let start = startp
+                .parse::<i64>()
+                .map_err(|_| Error::asm("CUDA KV_STORE: start must be a literal"))?;
+            let s = rsh[0].ok_or_else(|| Error::unimplemented("CUDA KV_STORE: dynamic rows"))?;
+            let w = rsh[1].ok_or_else(|| Error::unimplemented("CUDA KV_STORE: dynamic width"))?;
+            if start < 0 {
+                return Err(Error::asm("CUDA KV_STORE: negative start"));
+            }
+            Ok(format!(
+                "  {o} = {cache};\n  k_kv_store<<<{}, 256>>>({cache}, {rows}, {start}, {s}, {w});\n  CK(cudaGetLastError());",
+                grid_expr(&(s * w).to_string())
+            ))
+        }
         "QWEN_ATTN_KV" => {
             let (q, kn, vn, kc, vc, lenp) = (a(0), a(1), a(2), a(3), a(4), a(5));
             let nh = a(6)
@@ -2735,6 +2774,27 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
                 .collect()
         })
         .unwrap_or_default();
+    let ipc_share_vec: Vec<String> = bound
+        .config
+        .get("ipc_share")
+        .map(|s| {
+            s.split(',')
+                .map(str::trim)
+                .filter(|x| !x.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    let ipc_share: HashSet<String> = ipc_share_vec.iter().cloned().collect();
+    let ipc_export = bound.config.get("ipc_export").map(str::to_string);
+    let ipc_import = bound.config.get("ipc_import").map(str::to_string);
+    for n in &ipc_share_vec {
+        if !in_names.contains(n) {
+            return Err(Error::asm(format!(
+                "CUDA ipc_share '{n}' must be an IN stream"
+            )));
+        }
+    }
     let graph_enabled = bound
         .config
         .get("graph")
@@ -2882,7 +2942,7 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     let alias_outs: HashSet<String> = bound
         .instrs
         .iter()
-        .filter(|i| i.mn == "KV_APPEND")
+        .filter(|i| i.mn == "KV_APPEND" || i.mn == "KV_STORE")
         .flat_map(|i| i.outs.iter().cloned())
         .collect();
     let mut inter: Vec<String> = Vec::new();
@@ -2933,7 +2993,31 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     src.push_str(&format!(
         "  if ((__serve && argc != {serve_argc}) || (!__serve && argc != {normal_argc})) return 9;\n"
     ));
+    if let Some(path) = &ipc_import {
+        src.push_str(&format!(
+            "  {{ FILE *__ipc = fopen(\"{}\", \"r\"); if (!__ipc) return 11;\n",
+            path
+        ));
+        for n in &ipc_share_vec {
+            let s = streams.get(n).unwrap();
+            let ty = if half_inputs.contains(n) {
+                "__half*"
+            } else if s.kind == CKind::I {
+                "int64_t*"
+            } else {
+                "float*"
+            };
+            src.push_str(&format!(
+                "    {{ char __nm[256]; unsigned long long __bytes; char __hex[512]; if (fscanf(__ipc, \"%255s %llu %511s\", __nm, &__bytes, __hex) != 3) return 11; cudaIpcMemHandle_t __h; for (int __i=0;__i<(int)sizeof(__h);++__i) {{ unsigned int __b=0; if (sscanf(__hex+2*__i, \"%2x\", &__b)!=1) return 11; ((unsigned char*)&__h)[__i]=(unsigned char)__b; }} void *__p=0; CK(cudaIpcOpenMemHandle(&__p, __h, cudaIpcMemLazyEnablePeerAccess)); {n} = ({ty})__p; }}\n"
+            ));
+        }
+        src.push_str("    fclose(__ipc); }\n");
+    }
     for n in &in_names {
+        if ipc_import.is_some() && ipc_share.contains(n) {
+            src.push_str("  argi++;\n");
+            continue;
+        }
         let s = streams.get(n).unwrap();
         let es = elem_size(s.kind, f16);
         match s.kind {
@@ -2970,6 +3054,24 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
             CKind::T => {}
         }
         let _ = es;
+    }
+    if let Some(path) = &ipc_export {
+        src.push_str(&format!(
+            "  {{ FILE *__ipc = fopen(\"{}\", \"w\"); if (!__ipc) return 10;\n",
+            path
+        ));
+        for n in &ipc_share_vec {
+            let s = streams.get(n).unwrap();
+            let bytes = if half_inputs.contains(n) {
+                s.elems().unwrap() * 2
+            } else {
+                s.elems().unwrap() * elem_size(s.kind, f16)
+            };
+            src.push_str(&format!(
+                "    {{ cudaIpcMemHandle_t __h; CK(cudaIpcGetMemHandle(&__h, (void*){n})); fprintf(__ipc, \"{n} {bytes} \"); for (size_t __i=0;__i<sizeof(__h);++__i) fprintf(__ipc, \"%02x\", ((unsigned char*)&__h)[__i]); fprintf(__ipc, \"\\n\"); }}\n"
+            ));
+        }
+        src.push_str("    fclose(__ipc); }\n");
     }
     if let Some(plan) = &arena {
         src.push_str(&format!(

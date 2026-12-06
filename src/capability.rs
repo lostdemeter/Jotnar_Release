@@ -274,6 +274,18 @@ fn t2_argmax_build() -> Feeds {
 fn matmul_build() -> Feeds {
     feed_f(&[("A", &[2, 3], &MM_A), ("B", &[3, 2], &MM_B)])
 }
+fn add_bias_build() -> Feeds {
+    feed_f(&[
+        ("A", &[2, 3], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
+        ("B", &[1, 3], &[10.0, 20.0, 30.0]),
+    ])
+}
+fn kv_store_build() -> Feeds {
+    feed_f(&[
+        ("C", &[4, 2], &[0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0]),
+        ("R", &[2, 2], &[9.0, 8.0, 7.0, 6.0]),
+    ])
+}
 fn kv_append_build() -> Feeds {
     let mut f = feed_f(&[
         ("C", &[4, 2], &[0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0]),
@@ -581,6 +593,10 @@ const L_F32_CONV: &str =
     "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = CONV2D(X, W, B, 1, 0)\n";
 const L_F32_DECONV: &str =
     "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = DECONV2D(X, W, B, 1, 0)\n";
+const L_ADD_BIAS: &str =
+    "CONFIG accept f32\nIN A AS F:[2,3]\nIN B AS F:[1,3]\nO = ADD_BIAS(A, B)\n";
+const L_KV_STORE: &str =
+    "CONFIG accept f32\nIN C AS F:[4,2]\nIN R AS F:[2,2]\nO = KV_STORE(C, R, 1)\n";
 const L_KV_APPEND: &str =
     "CONFIG accept f32\nIN C AS F:[4,2]\nIN R AS F:[1,2]\nIN L AS I:[1]\nO = KV_APPEND(C, R, L)\n";
 const L_QWEN_ATTN_KV: &str =
@@ -1192,6 +1208,26 @@ pub static WITNESSES: &[Witness] = &[
         },
     },
     Witness {
+        id: "e_add_bias_cuda_f32",
+        listing: L_ADD_BIAS,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: add_bias_build,
+            target: "cuda",
+            must_contain: &["float", "k_add_bias"],
+        },
+    },
+    Witness {
+        id: "e_kv_store_cuda_f32",
+        listing: L_KV_STORE,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: kv_store_build,
+            target: "cuda",
+            must_contain: &["float", "k_kv_store"],
+        },
+    },
+    Witness {
         id: "e_kv_append_cuda_f32",
         listing: L_KV_APPEND,
         outputs: &["O"],
@@ -1768,6 +1804,24 @@ pub fn slice_cells() -> Vec<Cell> {
         Status::Supported,
         "CUDA f32 lowering exists",
         Some("e_matmul_cuda_f32"),
+    );
+    push(
+        "ADD_BIAS",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f32 row-bias add",
+        Some("e_add_bias_cuda_f32"),
+    );
+    push(
+        "KV_STORE",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f32 block KV cache store",
+        Some("e_kv_store_cuda_f32"),
     );
     push(
         "KV_APPEND",

@@ -225,9 +225,13 @@ def main():
         except FileNotFoundError:
             pass
         log = open("/tmp/opencode/jobs/jotnar_service.log", "w")
+        svc = [sys.executable, SERVICE, "--socket", SOCKET, "--stats", STATS]
+        repo = os.path.dirname(os.path.dirname(HERE))
+        prefill = os.path.join(repo, "runs", "agent-prefill")
+        if os.path.exists(os.path.join(prefill, "model")):
+            svc += ["--prefill", prefill]
         service = subprocess.Popen(
-            [sys.executable, SERVICE, "--socket", SOCKET, "--stats", STATS],
-            cwd=HERE, stdout=subprocess.PIPE, stderr=log, text=True)
+            svc, cwd=HERE, stdout=subprocess.PIPE, stderr=log, text=True)
         ready = False
         deadline = time.time() + 180
         while time.time() < deadline:

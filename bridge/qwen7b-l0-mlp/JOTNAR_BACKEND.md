@@ -119,14 +119,43 @@ prompts and the planner puts the variable `GOAL` near the top; the stable
 instructions/tool tips come after it. The next real win is the batched prefill,
 not more prefix reuse.
 
+## Batched prefill (CUDA IPC)
+
+The service now uses a fixed-S prefill graph instead of token-by-token prefill:
+
+- `KV_STORE` writes a block of K/V rows into the shared cache; `ADD_BIAS`
+  handles the QKV bias at m=S.
+- The decode artifact exports the 14 GB shared weights, `HEAD`, and the
+  `KC/VC` buffers with `cudaIpcGetMemHandle`; the prefill artifact imports them
+  with `cudaIpcOpenMemHandle` (`CONFIG ipc_export` / `ipc_import` / `ipc_share`).
+- The prefill graph is S=2048: merged weights, full causal `QWEN_ATTN`,
+  `KV_STORE`, `GATHER` the last hidden, head + `ARGMAX`.
+- `jotnar_agent_service.py --prefill runs/agent-prefill` starts the decode and
+  prefill once. Per request: prefill frame (`P_X,P_POS,P_MASK,P_IDX`) -> `TOK`
+  -> decode.
+
+Two-task measurement through one resident decode + prefill service:
+
+| task | per-task HF lane | service + sequential prefill | service + batched prefill |
+|---|---:|---:|---:|
+| calc_explain | 74.3 s | 64.9 s | **41.1 s** |
+| remember_recall | 80.1 s | 71.1 s | **39.0 s** |
+
+**2/2 passed.** Prefill frames dropped from **4,396** to **8** for those two
+tasks; 4,621 prompt tokens reused by the batched pass. The full 16-task suite
+on this lane is running.
+
+Limits: the prefill computes S=2048 regardless of prompt length (a S=1024
+artifact would be faster for short prompts); one prefill process serves one
+session at a time; the prefill and decode share the same GPU.
+
 ## Known limits
 
 - **Per-task warm start.** `agent_tasks.py` spawns a new `prompt_loop.py` per
   task, so each task pays the ~13 s weight load. A resident service across
   tasks would remove it.
-- **Sequential prefill is O(prompt length).** Agent planner prompts are long
-  and are re-prefilled for each call; this dominates the wall time. The
-  batched/unified prefill path is the fix.
+- **Prefill is batched in the service** (S=2048, IPC-shared weights). The
+  standalone `JotnarBackend` fallback still uses sequential prefill.
 - **Attention slope.** The one-warp KV attention grows with context; a tiled
   GQA / FlashAttention kernel and F16 KV are the next exact performance work.
 - **TMAX=4096**, prompt truncation at 2048, single session per process. The
@@ -139,5 +168,7 @@ not more prefix reuse.
 
 - `jotnar_backend.py` — the backend and client.
 - `jotnar_agent_service.py` — the resident service.
+- `scripts/gen_prefill_merged.py` — the S=2048 prefill graph generator.
+- `demos/qwen2-7b/prefill-model-merged-f16.asm` — the committed prefill graph.
 - `prompt_loop.py` — `QWEN_BACKEND=jotnar` switch.
 - `agent_tasks.py` — `--only` selector for practical subsets.

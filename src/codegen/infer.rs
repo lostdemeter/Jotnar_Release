@@ -807,6 +807,51 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                 }
                 streams.insert(o, StreamInfo::f(vec![Some(h), Some(w)]));
             }
+            "ADD_BIAS" => {
+                let av = get(&streams, a(0))?;
+                let bv = get(&streams, a(1))?;
+                if av.kind != CKind::F || av.shape.len() != 2 {
+                    return Err(Error::asm(format!("{where_}: ADD_BIAS A must be 2D F")));
+                }
+                let w = av.shape[1];
+                if bv.kind != CKind::F || (bv.shape != vec![Some(1), w] && bv.shape != vec![w]) {
+                    return Err(Error::asm(format!(
+                        "{where_}: ADD_BIAS B {:?} does not match width {w:?}",
+                        bv.shape
+                    )));
+                }
+                streams.insert(o, av.clone());
+            }
+            "KV_STORE" => {
+                let cache = get(&streams, a(0))?;
+                let rows = get(&streams, a(1))?;
+                if cache.kind != CKind::F || cache.shape.len() != 2 {
+                    return Err(Error::asm(format!("{where_}: KV_STORE cache must be 2D F")));
+                }
+                let w = cache.shape[1];
+                if rows.kind != CKind::F || rows.shape.len() != 2 || rows.shape[1] != w {
+                    return Err(Error::asm(format!(
+                        "{where_}: KV_STORE rows {:?} do not match width {w:?}",
+                        rows.shape
+                    )));
+                }
+                if let Some(start) =
+                    rows.shape[0].and_then(|_| int_lit(a(2), &format!("{where_} start")).ok())
+                {
+                    let s = rows.shape[0].unwrap() as i64;
+                    if start < 0 {
+                        return Err(Error::asm(format!("{where_}: KV_STORE start < 0")));
+                    }
+                    if let Some(t) = cache.shape[0] {
+                        if start + s > t as i64 {
+                            return Err(Error::asm(format!(
+                                "{where_}: KV_STORE rows exceed cache"
+                            )));
+                        }
+                    }
+                }
+                streams.insert(o, cache.clone());
+            }
             "KV_APPEND" => {
                 let cache = get(&streams, a(0))?;
                 let row = get(&streams, a(1))?;
