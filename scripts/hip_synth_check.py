@@ -35,6 +35,22 @@ O = ADD_BIAS(Y, B)
         ],
     ),
     dict(
+        name='matmul_gemv',
+        asm='''CONFIG accept f32
+CONFIG half_inputs W
+CONFIG gemv 1
+IN X AS F:[1,32]
+IN W AS F:[32,6]
+O = MATMUL_F16(X, W)
+''',
+        inputs=[
+            ('X', 'F', [1, 32], [float(i + 1) for i in range(32)], None),
+            ('W', 'F', [32, 6],
+             [float((i * 7 + j) % 5) for i in range(32) for j in range(6)],
+             'f16'),
+        ],
+    ),
+    dict(
         name='kv_append',
         asm='''CONFIG accept f32
 IN C AS F:[8,4]

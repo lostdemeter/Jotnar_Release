@@ -37,6 +37,7 @@ const HIP_RUNTIME: &str = r#"
 static hipblasHandle_t g_blas = 0;
 static __half *g_half = 0;
 static int64_t g_half_cap = 0;
+static float *g_gemv_part = 0;
 static int ensure_half(int64_t n) {
   if (n <= g_half_cap) return 1;
   if (g_half) { hipFree(g_half); g_half = 0; g_half_cap = 0; }
@@ -435,6 +436,42 @@ __global__ void k_gather3(const float *t, const int64_t *ii, const int64_t *jj, 
 __global__ void k_f32_to_half(const float *a, __half *o, int64_t n) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) o[i] = __float2half_rn(a[i]);
 }
+// m=1 half-weight GEMV: one thread owns two output columns, split-K with a
+// deterministic reduction. B is row-major [k,n]; A is a half activation.
+__global__ void k_gemv_h(const float *A, const __half *B, float *C, float *P,
+                         int64_t k, int64_t n, int64_t split) {
+  extern __shared__ __half As[];
+  int64_t slice = blockIdx.y;
+  int64_t k0 = slice * (k / split);
+  int64_t k1 = (slice == split - 1) ? k : (slice + 1) * (k / split);
+  int64_t span = k1 - k0;
+  for (int64_t i = threadIdx.x; i < span; i += blockDim.x) As[i] = __float2half_rn(A[k0 + i]);
+  __syncthreads();
+  int64_t j0 = (blockIdx.x * blockDim.x + threadIdx.x) * 2;
+  if (j0 >= n) return;
+  float2 acc = make_float2(0.0f, 0.0f);
+  for (int64_t i = 0; i < span; ++i) {
+    __half2 bh = *(__half2 *)(B + (k0 + i) * n + j0);
+    float2 bf = __half22float2(bh);
+    float a = __half2float(As[i]);
+    acc.x += a * bf.x;
+    acc.y += a * bf.y;
+  }
+  if (split == 1) {
+    C[j0] = acc.x;
+    if (j0 + 1 < n) C[j0 + 1] = acc.y;
+  } else {
+    P[slice * n + j0] = acc.x;
+    if (j0 + 1 < n) P[slice * n + j0 + 1] = acc.y;
+  }
+}
+__global__ void k_gemv_reduce(const float *P, float *C, int64_t n, int64_t split) {
+  int64_t j = blockIdx.x * blockDim.x + threadIdx.x;
+  if (j >= n) return;
+  float s = 0.0f;
+  for (int64_t i = 0; i < split; ++i) s += P[i * n + j];
+  C[j] = s;
+}
 __global__ void k_add_bias(const float *a, const float *b, float *o, int64_t rows, int64_t w) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < rows * w; i += blockDim.x * gridDim.x)
     o[i] = a[i] + b[i % w];
@@ -653,6 +690,49 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                     "HIP MATMUL_F16 weight '{}' must be listed in CONFIG half_inputs",
                     a(1)
                 )));
+            }
+            let gemv = c
+                .config
+                .get("gemv")
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false);
+            if gemv && m == 1 {
+                let split: usize = if n >= 65536 {
+                    1
+                } else if n >= 16384 {
+                    2
+                } else {
+                    16
+                };
+                let span = (k + split - 1) / split;
+                let gx = (n + 511) / 512;
+                let primary = launch_s(
+                    "k_gemv_h",
+                    &format!("{gx}, {split}"),
+                    "256",
+                    &format!("{span} * sizeof(__half)"),
+                    &format!(
+                        "{}, {}, {}, g_gemv_part, {}, {}, {}",
+                        a(0),
+                        a(1),
+                        o,
+                        k,
+                        n,
+                        split
+                    ),
+                );
+                let reduce = if split > 1 {
+                    launch_s(
+                        "k_gemv_reduce",
+                        &((n + 255) / 256).to_string(),
+                        "256",
+                        "0",
+                        &format!("g_gemv_part, {}, {}, {}", o, n, split),
+                    )
+                } else {
+                    String::new()
+                };
+                return Ok(format!("{primary}\n{reduce}"));
             }
             let ak = m * k;
             Ok(format!(
@@ -1342,6 +1422,37 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
     let source_outputs = opts.outputs.clone();
     let in_names: Vec<String> = bound.inputs.iter().map(|d| d.name.clone()).collect();
     let f16 = opts.use_fp16;
+    let gemv_enabled = bound
+        .config
+        .get("gemv")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    let mut gemv_part_n = 0usize;
+    if gemv_enabled {
+        for ins in &bound.instrs {
+            if ins.mn != "MATMUL_F16" {
+                continue;
+            }
+            let (Some(a0), Some(a1)) = (ins.args.first(), ins.args.get(1)) else {
+                continue;
+            };
+            let (Some(ash), Some(bsh)) = (streams.get(a0), streams.get(a1)) else {
+                continue;
+            };
+            if ash.shape.len() != 2 || bsh.shape.len() != 2 || ash.shape[0] != Some(1) {
+                continue;
+            }
+            let n = bsh.shape[1].unwrap_or(0);
+            let split = if n >= 65536 {
+                1
+            } else if n >= 16384 {
+                2
+            } else {
+                16
+            };
+            gemv_part_n = gemv_part_n.max(split * n);
+        }
+    }
     let warm_frame = bound
         .config
         .get("warm_frame")
@@ -1605,6 +1716,12 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
         src.push_str("    fclose(__ipc); }\n");
     }
 
+    if gemv_part_n > 0 {
+        src.push_str(&format!(
+            "  CK(hipMalloc(&g_gemv_part, {} * sizeof(float)));\n",
+            gemv_part_n
+        ));
+    }
     if let Some(plan) = &arena {
         src.push_str(&format!(
             "  CK(hipMalloc((void **)&g_hip_arena, {}));\n",
