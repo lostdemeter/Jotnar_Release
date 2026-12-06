@@ -5,7 +5,7 @@
 //! launch + sync per op. It is a correctness spike, not a tuned ROCm backend,
 //! and it deliberately mirrors the CUDA opcode set. T streams are refused.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::error::{Error, Result};
 use crate::payload::Feeds;
@@ -25,6 +25,24 @@ const HIP_RUNTIME: &str = r#"
 
 #define CK(x) do { hipError_t _e = (x); if (_e != hipSuccess) { \
   fprintf(stderr, "HIP: %s\n", hipGetErrorString(_e)); return 4; } } while (0)
+
+#define CB(x) do { hipblasStatus_t _s = (x); if (_s != HIPBLAS_STATUS_SUCCESS) { \
+  fprintf(stderr, "HIPBLAS: %d\n", (int)_s); return 5; } } while (0)
+
+#ifndef __shfl_down_sync
+#define __shfl_down_sync(mask, var, delta) __shfl_down((var), (delta))
+#endif
+
+static hipblasHandle_t g_blas = 0;
+static __half *g_half = 0;
+static int64_t g_half_cap = 0;
+static int ensure_half(int64_t n) {
+  if (n <= g_half_cap) return 1;
+  if (g_half) { hipFree(g_half); g_half = 0; g_half_cap = 0; }
+  if (hipMalloc((void **)&g_half, (size_t)n * sizeof(__half)) != hipSuccess) return 0;
+  g_half_cap = n;
+  return 1;
+}
 
 __global__ void k_add(const float *a, const float *b, float *o, int64_t n) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) o[i] = a[i] + b[i];
@@ -413,11 +431,112 @@ __global__ void k_gather3(const float *t, const int64_t *ii, const int64_t *jj, 
     int64_t r = i / w, c = i % w; o[i] = t[(ii[r] * v2 + jj[r]) * w + c];
   }
 }
+__global__ void k_f32_to_half(const float *a, __half *o, int64_t n) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) o[i] = __float2half_rn(a[i]);
+}
+__global__ void k_add_bias(const float *a, const float *b, float *o, int64_t rows, int64_t w) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < rows * w; i += blockDim.x * gridDim.x)
+    o[i] = a[i] + b[i % w];
+}
+__global__ void k_kv_append(float *cache, const float *row, const int64_t *lenp, int64_t width) {
+  int64_t r = lenp[0];
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < width; i += blockDim.x * gridDim.x)
+    cache[r * width + i] = row[i];
+}
+__global__ void k_kv_store(float *cache, const float *rows, int64_t start, int64_t s, int64_t w) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < s * w; i += blockDim.x * gridDim.x) {
+    int64_t r = i / w, c = i % w;
+    cache[(start + r) * w + c] = rows[i];
+  }
+}
+__global__ void k_qwen_attn(const float *q, const float *k, const float *v,
+                            const float *mask, float *o,
+                            int64_t rows, int64_t nh, int64_t nkv,
+                            int64_t dh, int64_t S) {
+  extern __shared__ float sh[];
+  float *qs = sh;
+  float *ks = qs + dh;
+  float *red = ks + dh;
+  float *sc = red + dh;
+  int64_t per = nh / nkv;
+  int64_t idx = blockIdx.x;
+  if (idx >= nh * rows) return;
+  int64_t h = idx / rows, r = idx % rows;
+  int64_t g = h / per;
+  int64_t d = threadIdx.x;
+  if (d < dh) qs[d] = q[r * nh * dh + h * dh + d];
+  __syncthreads();
+  for (int64_t t = 0; t < S; ++t) {
+    float kd = (d < dh) ? k[t * nkv * dh + g * dh + d] : 0.0f;
+    red[d] = (d < dh) ? qs[d] * kd : 0.0f;
+    __syncthreads();
+    for (int64_t st = blockDim.x / 2; st > 0; st >>= 1) {
+      if (d < st) red[d] += red[d + st];
+      __syncthreads();
+    }
+    if (d == 0) sc[t] = red[0] + mask[r * S + t];
+    __syncthreads();
+  }
+  if (d == 0) {
+    float mx = -3.402823466e+38f;
+    for (int64_t t = 0; t < S; ++t) mx = fmaxf(mx, sc[t]);
+    float se = 0.0f;
+    for (int64_t t = 0; t < S; ++t) { sc[t] = expf(sc[t] - mx); se += sc[t]; }
+    for (int64_t t = 0; t < S; ++t) sc[t] /= se;
+  }
+  __syncthreads();
+  float acc = 0.0f;
+  for (int64_t t = 0; t < S; ++t) acc += sc[t] * v[t * nkv * dh + g * dh + d];
+  o[r * nh * dh + h * dh + d] = acc;
+}
+__global__ void k_qwen_attn_kv(const float *q, const float *kn, const float *vn,
+                               const float *kc, const float *vc,
+                               const int64_t *lenp, float *o,
+                               int64_t nh, int64_t nkv, int64_t dh,
+                               int64_t tmax) {
+  extern __shared__ float sc[];
+  int64_t per = nh / nkv;
+  int64_t h = blockIdx.x;
+  int64_t g = h / per;
+  int lane = threadIdx.x & 31;
+  int64_t L = lenp[0];
+  if (L < 0 || L >= tmax) return;
+  int64_t n = L + 1;
+  for (int64_t t = 0; t < n; ++t) {
+    const float *kt = (t < L) ? (kc + t * nkv * dh + g * dh) : (kn + g * dh);
+    float v = 0.0f;
+    for (int64_t i = lane; i < dh; i += 32) v += q[h * dh + i] * kt[i];
+    for (int off = 16; off > 0; off >>= 1) v += __shfl_down_sync(0xffffffffu, v, off);
+    if (lane == 0) sc[t] = v;
+  }
+  __syncwarp();
+  if (lane == 0) {
+    float mx = -3.402823466e+38f;
+    for (int64_t t = 0; t < n; ++t) mx = fmaxf(mx, sc[t]);
+    float se = 0.0f;
+    for (int64_t t = 0; t < n; ++t) { sc[t] = expf(sc[t] - mx); se += sc[t]; }
+    for (int64_t t = 0; t < n; ++t) sc[t] /= se;
+  }
+  __syncwarp();
+  for (int64_t i = lane; i < dh; i += 32) {
+    float acc = 0.0f;
+    for (int64_t t = 0; t < L; ++t) acc += sc[t] * vc[t * nkv * dh + g * dh + i];
+    acc += sc[L] * vn[g * dh + i];
+    o[h * dh + i] = acc;
+  }
+}
+
 "#;
 
 fn launch(kernel: &str, grid: &str, block: &str, args: &str) -> String {
     format!(
         "  hipLaunchKernelGGL({kernel}, dim3({grid}), dim3({block}), 0, 0, {args});\n  CK(hipGetLastError());\n  CK(hipDeviceSynchronize());"
+    )
+}
+
+fn launch_s(kernel: &str, grid: &str, block: &str, shmem: &str, args: &str) -> String {
+    format!(
+        "  hipLaunchKernelGGL({kernel}, dim3({grid}), dim3({block}), {shmem}, 0, {args});\n  CK(hipGetLastError());\n  CK(hipDeviceSynchronize());"
     )
 }
 
@@ -428,6 +547,7 @@ fn grid_expr(n: &str) -> String {
 struct C {
     streams: HashMap<String, StreamInfo>,
     config: crate::ir::Config,
+    half: HashSet<String>,
 }
 
 impl C {
@@ -463,6 +583,15 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
         launch(kernel, &grid_expr(&n.to_string()), "256", args)
     };
     match mn {
+        "ADD_BIAS" => {
+            let rows = c.rows(a(0))?;
+            let w = c.w(a(0))?;
+            Ok(one(
+                "k_add_bias",
+                rows * w,
+                &format!("{}, {}, {}, {}, {}", a(0), a(1), o, rows, w),
+            ))
+        }
         "ADD" | "SUB" | "MUL" | "DIV" | "SILU" => {
             let n = c.n(o)?;
             let k = match mn {
@@ -504,6 +633,33 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 "k_argmax",
                 rows,
                 &format!("{}, {}, {}, {}", a(0), o, rows, w),
+            ))
+        }
+        "MATMUL_F16" => {
+            let ash = c.s(a(0))?.shape.clone();
+            let bsh = c.s(a(1))?.shape.clone();
+            if ash.len() != 2 || bsh.len() != 2 {
+                return Err(Error::unimplemented("HIP MATMUL_F16 needs 2D operands"));
+            }
+            let (Some(m), Some(k), Some(n)) = (ash[0], ash[1], bsh[1]) else {
+                return Err(Error::unimplemented("HIP MATMUL_F16 needs static shapes"));
+            };
+            if bsh[0] != Some(k) {
+                return Err(Error::asm("HIP MATMUL_F16 inner dims mismatch"));
+            }
+            if !c.half.contains(a(1)) {
+                return Err(Error::asm(format!(
+                    "HIP MATMUL_F16 weight '{}' must be listed in CONFIG half_inputs",
+                    a(1)
+                )));
+            }
+            let ak = m * k;
+            Ok(format!(
+                "  if (!g_blas) {{ CB(hipblasCreate(&g_blas)); }}\n  if (!ensure_half({ak})) return 7;\n  k_f32_to_half<<<{}, 256>>>({}, g_half, {ak});\n  CK(hipGetLastError());\n  {{ float _alpha = 1.0f, _beta = 0.0f;\n    CB(hipblasGemmEx(g_blas, HIPBLAS_OP_N, HIPBLAS_OP_N, {n}, {m}, {k}, &_alpha, {}, HIPBLAS_R_16F, {n}, g_half, HIPBLAS_R_16F, {k}, &_beta, {}, HIPBLAS_R_32F, {n}, HIPBLAS_COMPUTE_32F, HIPBLAS_GEMM_DEFAULT));\n    CK(hipGetLastError()); CK(hipDeviceSynchronize()); }}",
+                grid_expr(&ak.to_string()),
+                a(0),
+                a(1),
+                o
             ))
         }
         "MATMUL" | "BATCH_MATMUL" => {
@@ -991,12 +1147,154 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 ),
             ))
         }
+        "KV_APPEND" => {
+            let (cache, row, lenp) = (a(0), a(1), a(2));
+            let csh = c.s(cache)?.shape.clone();
+            let rsh = c.s(row)?.shape.clone();
+            if csh.len() != 2 {
+                return Err(Error::asm("HIP KV_APPEND: cache must be 2D"));
+            }
+            let w = csh[1].ok_or_else(|| Error::unimplemented("HIP KV_APPEND: dynamic width"))?;
+            if rsh != vec![Some(1), Some(w)] && rsh != vec![Some(w)] {
+                return Err(Error::asm("HIP KV_APPEND: row width mismatch"));
+            }
+            Ok(format!(
+                "  {o} = {cache};\n  k_kv_append<<<{}, 256>>>({cache}, {row}, {lenp}, {w});\n  CK(hipGetLastError());",
+                grid_expr(&w.to_string())
+            ))
+        }
+        "KV_STORE" => {
+            let (cache, rows, startp) = (a(0), a(1), a(2));
+            let csh = c.s(cache)?.shape.clone();
+            let rsh = c.s(rows)?.shape.clone();
+            if csh.len() != 2 || rsh.len() != 2 || csh[1] != rsh[1] {
+                return Err(Error::asm("HIP KV_STORE: shape mismatch"));
+            }
+            let start = startp
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP KV_STORE: start must be a literal"))?;
+            let s = rsh[0].ok_or_else(|| Error::unimplemented("HIP KV_STORE: dynamic rows"))?;
+            let w = rsh[1].ok_or_else(|| Error::unimplemented("HIP KV_STORE: dynamic width"))?;
+            if start < 0 {
+                return Err(Error::asm("HIP KV_STORE: negative start"));
+            }
+            Ok(format!(
+                "  {o} = {cache};\n  k_kv_store<<<{}, 256>>>({cache}, {rows}, {start}, {s}, {w});\n  CK(hipGetLastError());",
+                grid_expr(&(s * w).to_string())
+            ))
+        }
+        "QWEN_ATTN_KV" => {
+            let (q, kn, vn, kc, vc, lenp) = (a(0), a(1), a(2), a(3), a(4), a(5));
+            let nh = a(6)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP QWEN_ATTN_KV nh"))?;
+            let nkv = a(7)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP QWEN_ATTN_KV nkv"))?;
+            let dh = a(8)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP QWEN_ATTN_KV dh"))?;
+            if nh <= 0 || nkv <= 0 || dh <= 0 || nh % nkv != 0 || !(dh as u64).is_power_of_two() {
+                return Err(Error::asm("HIP QWEN_ATTN_KV: bad nh/nkv/dh"));
+            }
+            let qsh = c.s(q)?.shape.clone();
+            let ksh = c.s(kn)?.shape.clone();
+            let vsh = c.s(vn)?.shape.clone();
+            let kcsh = c.s(kc)?.shape.clone();
+            let vcsh = c.s(vc)?.shape.clone();
+            let lsh = c.s(lenp)?.shape.clone();
+            if qsh.len() != 2
+                || qsh[0] != Some(1)
+                || qsh[1] != Some((nh * dh) as usize)
+                || ksh.len() != 2
+                || ksh[0] != Some(1)
+                || ksh[1] != Some((nkv * dh) as usize)
+                || vsh != ksh
+                || kcsh.len() != 2
+                || kcsh[1] != Some((nkv * dh) as usize)
+                || vcsh != kcsh
+                || lsh != vec![Some(1)]
+            {
+                return Err(Error::asm("HIP QWEN_ATTN_KV: shape mismatch"));
+            }
+            let tmax = kcsh[0]
+                .ok_or_else(|| Error::unimplemented("HIP QWEN_ATTN_KV: dynamic TMAX"))?
+                as i64;
+            if tmax <= 0 {
+                return Err(Error::asm("HIP QWEN_ATTN_KV: empty cache"));
+            }
+            let shmem = format!("({tmax}*sizeof(float))");
+            Ok(launch_s(
+                "k_qwen_attn_kv",
+                &nh.to_string(),
+                "32",
+                &shmem,
+                &format!(
+                    "{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}",
+                    q, kn, vn, kc, vc, lenp, o, nh, nkv, dh, tmax
+                ),
+            ))
+        }
+        "QWEN_ATTN" => {
+            let (q, k, v, mask) = (a(0), a(1), a(2), a(3));
+            let nh = a(4)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP QWEN_ATTN nh"))?;
+            let nkv = a(5)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP QWEN_ATTN nkv"))?;
+            let dh = a(6)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP QWEN_ATTN dh"))?;
+            let sv = a(7)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP QWEN_ATTN S"))?;
+            if nh <= 0 || nkv <= 0 || dh <= 0 || sv <= 0 || nh % nkv != 0 {
+                return Err(Error::asm("HIP QWEN_ATTN: bad nh/nkv/dh/S"));
+            }
+            let qsh = c.s(q)?.shape.clone();
+            let ksh = c.s(k)?.shape.clone();
+            let vsh = c.s(v)?.shape.clone();
+            let msh = c.s(mask)?.shape.clone();
+            let (Some(rows), Some(qw)) = (
+                qsh.first().copied().flatten(),
+                qsh.get(1).copied().flatten(),
+            ) else {
+                return Err(Error::unimplemented("HIP QWEN_ATTN: dynamic Q shape"));
+            };
+            if qsh.len() != 2 || ksh.len() != 2 || vsh.len() != 2 || msh.len() != 2 {
+                return Err(Error::unimplemented("HIP QWEN_ATTN needs 2D Q/K/V/MASK"));
+            }
+            if rows != sv as usize
+                || qw != (nh * dh) as usize
+                || ksh[0] != Some(sv as usize)
+                || ksh[1] != Some((nkv * dh) as usize)
+                || vsh != ksh
+                || msh[0] != Some(sv as usize)
+                || msh[1] != Some(sv as usize)
+            {
+                return Err(Error::asm("HIP QWEN_ATTN: shape mismatch"));
+            }
+            let grid = (rows as i64) * nh;
+            let shmem = format!("((3*{dh}+{sv})*sizeof(float))");
+            Ok(launch_s(
+                "k_qwen_attn",
+                &grid.to_string(),
+                &dh.to_string(),
+                &shmem,
+                &format!(
+                    "{}, {}, {}, {}, {}, {}, {}, {}, {}, {}",
+                    q, k, v, mask, o, rows, nh, nkv, dh, sv
+                ),
+            ))
+        }
         other => Err(Error::unimplemented(format!("hip: no pattern for {other}"))),
     }
 }
 
-fn input_decl(name: &str, s: &StreamInfo, _ftype: &str) -> String {
+fn input_decl(name: &str, s: &StreamInfo, half: bool) -> String {
     match s.kind {
+        CKind::F if half => format!("  __half *{name} = 0;"),
         CKind::F => format!("  float *h_{name} = 0, *{name} = 0;"),
         CKind::I => format!("  int64_t *h_{name} = 0, *{name} = 0;"),
         CKind::T => String::new(),
@@ -1067,17 +1365,33 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
             }
         }
     }
+    let half_streams: HashSet<String> = bound
+        .config
+        .get("half_inputs")
+        .map(|v| {
+            v.split(',')
+                .map(str::trim)
+                .filter(|x| !x.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
     let ftype = if f16 { "__half" } else { "float" };
     let mut c = C {
         streams: streams.clone(),
         config: bound.config.clone(),
+        half: half_streams.clone(),
     };
 
     let mut src = String::new();
     src.push_str(HIP_RUNTIME);
     src.push('\n');
     for n in &in_names {
-        src.push_str(&input_decl(n, streams.get(n).unwrap(), ftype));
+        src.push_str(&input_decl(
+            n,
+            streams.get(n).unwrap(),
+            half_streams.contains(n),
+        ));
         src.push('\n');
     }
     for o in &outputs {
@@ -1149,6 +1463,13 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
         let s = streams.get(n).unwrap();
         let es = elem_size(s.kind, f16);
         match s.kind {
+            CKind::F if half_streams.contains(n) => {
+                src.push_str(&format!(
+                    "  {{ FILE *f = fopen(argv[{idx}], \"rb\"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
+    __half *hb = (__half*)malloc(_fb); if (fread(hb,1,_fb,f)!=(size_t)_fb) return 2; fclose(f);
+    CK(hipMalloc(&{n}, _fb)); CK(hipMemcpy({n}, hb, _fb, hipMemcpyHostToDevice)); free(hb); }}\n"
+                ));
+            }
             CKind::F if f16 => {
                 src.push_str(&format!(
                     "  {{ FILE *f = fopen(argv[{idx}], \"rb\"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
@@ -1333,7 +1654,12 @@ pub fn build_hip(
             cmd.arg(format!("--offload-arch={}", arch.trim()));
         }
     }
-    let out = cmd.arg(&src).arg("-o").arg(&exe).output()?;
+    let out = cmd
+        .arg(&src)
+        .arg("-o")
+        .arg(&exe)
+        .arg("-lhipblas")
+        .output()?;
     if !out.status.success() {
         return Err(Error::asm(format!(
             "HIP build failed ({}):\n{}",
