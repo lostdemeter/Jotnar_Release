@@ -1,0 +1,148 @@
+{
+ "version": "v12.5",
+ "test": "1024-step decode longevity",
+ "date": "2026-12-06",
+ "runs": [
+  {
+   "gen": 1024,
+   "tmax": 1029,
+   "tokens": 1025,
+   "prefix_match": 1025,
+   "full_match": true,
+   "first_divergence": null,
+   "total_s": 41.248,
+   "mean_ms": 39.961,
+   "tok_per_s": 24.825,
+   "buckets": [
+    {
+     "start": 5,
+     "mean_ms": 117.268,
+     "min_ms": 17.116,
+     "max_ms": 12677.714
+    },
+    {
+     "start": 133,
+     "mean_ms": 21.457,
+     "min_ms": 19.655,
+     "max_ms": 24.534
+    },
+    {
+     "start": 261,
+     "mean_ms": 23.868,
+     "min_ms": 22.251,
+     "max_ms": 26.482
+    },
+    {
+     "start": 389,
+     "mean_ms": 26.393,
+     "min_ms": 24.846,
+     "max_ms": 28.868
+    },
+    {
+     "start": 517,
+     "mean_ms": 28.882,
+     "min_ms": 27.438,
+     "max_ms": 30.205
+    },
+    {
+     "start": 645,
+     "mean_ms": 31.335,
+     "min_ms": 30.042,
+     "max_ms": 32.601
+    },
+    {
+     "start": 773,
+     "mean_ms": 33.941,
+     "min_ms": 32.636,
+     "max_ms": 35.201
+    },
+    {
+     "start": 901,
+     "mean_ms": 36.542,
+     "min_ms": 35.255,
+     "max_ms": 38.268
+    }
+   ],
+   "rss_start_kb": 14251448,
+   "rss_end_kb": 14251448,
+   "gpu_start_mib": 14090,
+   "gpu_end_mib": 14090,
+   "gpu_state_start": "52, 2010 MHz, 10251 MHz, 122.71 W",
+   "gpu_state_end": "54, 2010 MHz, 10251 MHz, 156.23 W"
+  },
+  {
+   "gen": 1024,
+   "tmax": 1029,
+   "tokens": 1025,
+   "prefix_match": 1025,
+   "full_match": true,
+   "first_divergence": null,
+   "total_s": 41.238,
+   "mean_ms": 40.003,
+   "tok_per_s": 24.832,
+   "buckets": [
+    {
+     "start": 5,
+     "mean_ms": 118.4,
+     "min_ms": 17.122,
+     "max_ms": 12822.58
+    },
+    {
+     "start": 133,
+     "mean_ms": 21.162,
+     "min_ms": 19.623,
+     "max_ms": 48.381
+    },
+    {
+     "start": 261,
+     "mean_ms": 23.517,
+     "min_ms": 22.224,
+     "max_ms": 24.784
+    },
+    {
+     "start": 389,
+     "mean_ms": 26.345,
+     "min_ms": 24.812,
+     "max_ms": 52.084
+    },
+    {
+     "start": 517,
+     "mean_ms": 28.75,
+     "min_ms": 27.438,
+     "max_ms": 30.028
+    },
+    {
+     "start": 645,
+     "mean_ms": 31.35,
+     "min_ms": 30.071,
+     "max_ms": 32.631
+    },
+    {
+     "start": 773,
+     "mean_ms": 33.955,
+     "min_ms": 32.652,
+     "max_ms": 35.224
+    },
+    {
+     "start": 901,
+     "mean_ms": 36.547,
+     "min_ms": 35.263,
+     "max_ms": 37.822
+    }
+   ],
+   "rss_start_kb": 14251548,
+   "rss_end_kb": 14251548,
+   "gpu_start_mib": 14090,
+   "gpu_end_mib": 14090,
+   "gpu_state_start": "51, 1950 MHz, 10251 MHz, 122.80 W",
+   "gpu_state_end": "57, 2010 MHz, 10251 MHz, 159.89 W"
+  }
+ ],
+ "notes": [
+  "Both runs produced 1025/1025 tokens matching the HF fp16 reference.",
+  "Host RSS and device memory are flat across 1024 steps.",
+  "GPU clocks stable; temperature 51-57 C.",
+  "Per-step time grows with context (21-37 ms) because KV attention is O(L); this is not a leak or thermal drift.",
+  "The first step includes the one-time 14 GB weight load (~12.7 s)."
+ ]
+}

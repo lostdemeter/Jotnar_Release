@@ -88,6 +88,36 @@ With the GEMV enabled, `MATMUL_F16` reads the F32 activation directly and
 converts in shared memory. The 113 `k_f32_to_half` kernels from v12.4 are
 gone entirely.
 
+## Longevity (1,024 steps)
+
+Two independent 1,024-step runs on the same prompt, TMAX=1029:
+
+| run | tokens | match | total | mean | host RSS start/end | GPU MiB start/end |
+|---|---:|---:|---:|---:|---|---|
+| 1 | 1025 | **1025/1025** | 41.248 s | 39.96 ms | 14,251,448 / 14,251,448 KB | 14,090 / 14,090 |
+| 2 | 1025 | **1025/1025** | 41.238 s | 40.00 ms | 14,251,548 / 14,251,548 KB | 14,090 / 14,090 |
+
+Both runs produce identical tokens. Host RSS and device memory are flat.
+GPU clocks stay at 1950–2010 MHz SM / 10251 MHz memory; temperature moves
+51–57 °C. No crashes or CUDA errors.
+
+Per-step time grows smoothly with context because the KV attention is O(L):
+
+| context | mean ms/token |
+|---|---:|
+| 133–260 | 21.2 |
+| 261–388 | 23.5 |
+| 389–516 | 26.3 |
+| 517–644 | 28.8 |
+| 645–772 | 31.4 |
+| 773–900 | 34.0 |
+| 901–1024 | 36.5 |
+
+The first step carries the one-time ~12.7 s weight load; excluding it, the
+mean is the context-dependent 21–37 ms. This is the known long-context
+attention cost, not a leak or thermal drift. Record:
+`baselines/v12.5/longevity_1024.json`.
+
 ## Remaining gap
 
 The 90% whole-frame target (15.59 ms) would require the non-GEMM work to be
