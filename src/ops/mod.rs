@@ -376,6 +376,13 @@ fn build_registry() -> Registry {
 
     // --- triples arithmetic / transformer ---
     add(
+        "QWEN_ATTN_KV",
+        9,
+        1,
+        sig(&["*", "*", "*", "*", "*", "*", "*", "*", "*"], &["*"]),
+        Some(op_qwen_attn_kv),
+    );
+    add(
         "QWEN_ATTN",
         8,
         1,

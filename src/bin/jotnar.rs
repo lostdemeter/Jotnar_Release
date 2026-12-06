@@ -446,6 +446,8 @@ fn real_main() -> Result<(), String> {
                 "serve": {
                     "input": art.config.get("serve_input"),
                     "output": art.config.get("serve_output"),
+                    "inputs": art.config.get("serve_inputs"),
+                    "outputs": art.config.get("serve_outputs"),
                     "shm": art.config.get("serve_shm")
                         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
                         .unwrap_or(false),

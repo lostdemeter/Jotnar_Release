@@ -1400,6 +1400,7 @@ pub fn op_slice(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
         Value::I64(a) => Ok(vec![Value::I64(slice_axis(a, axis, start, end)?)]),
         Value::U8(a) => Ok(vec![Value::U8(slice_axis(a, axis, start, end)?)]),
         Value::Bool(a) => Ok(vec![Value::Bool(slice_axis(a, axis, start, end)?)]),
+        Value::Shape(..) => Err(Error::runtime("SLICE: input is shape-only")),
         Value::None => Err(Error::runtime("SLICE: input is None")),
     }
 }
@@ -1791,6 +1792,93 @@ pub fn op_qwen_attn(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
         }
     }
     Ok(vec![Value::F64(from_flat(&[s, nh * dh], out)?)])
+}
+
+/// One-token Qwen2 attention against a host-managed KV cache.
+///
+/// `QWEN_ATTN_KV(qrot, knew, vnew, kcache, vcache, len, nh, nkv, dh)` uses
+/// `len` past keys from the cache plus the new key at index `len`. The host
+/// appends `knew`/`vnew` after the call. Cache rows at or beyond `len` are
+/// ignored.
+pub fn op_qwen_attn_kv(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
+    let q = arg_f64_array(args, 0, "QWEN_ATTN_KV")?;
+    let kn = arg_f64_array(args, 1, "QWEN_ATTN_KV")?;
+    let vn = arg_f64_array(args, 2, "QWEN_ATTN_KV")?;
+    let kc = arg_f64_array(args, 3, "QWEN_ATTN_KV")?;
+    let vc = arg_f64_array(args, 4, "QWEN_ATTN_KV")?;
+    let lenv = arg_i64_array(args, 5, "QWEN_ATTN_KV")?;
+    let len = *lenv
+        .iter()
+        .next()
+        .ok_or_else(|| Error::runtime("QWEN_ATTN_KV: empty LEN"))?;
+    let nh = arg_i64(args, 6, "QWEN_ATTN_KV", "nh")? as usize;
+    let nkv = arg_i64(args, 7, "QWEN_ATTN_KV", "nkv")? as usize;
+    let dh = arg_i64(args, 8, "QWEN_ATTN_KV", "dh")? as usize;
+    if nh == 0 || nkv == 0 || dh == 0 || !nh.is_multiple_of(nkv) {
+        return Err(Error::runtime(format!(
+            "QWEN_ATTN_KV: bad nh={nh} nkv={nkv} dh={dh}"
+        )));
+    }
+    let tmax = kc.shape()[0];
+    if q.shape() != [1, nh * dh]
+        || kn.shape() != [1, nkv * dh]
+        || vn.shape() != [1, nkv * dh]
+        || kc.shape() != [tmax, nkv * dh]
+        || vc.shape() != [tmax, nkv * dh]
+    {
+        return Err(Error::runtime(format!(
+            "QWEN_ATTN_KV: shape mismatch q{:?} kn{:?} vn{:?} kc{:?} vc{:?}",
+            q.shape(),
+            kn.shape(),
+            vn.shape(),
+            kc.shape(),
+            vc.shape()
+        )));
+    }
+    if len < 0 || len as usize >= tmax {
+        return Err(Error::runtime(format!(
+            "QWEN_ATTN_KV: len {len} must be in 0..{tmax}"
+        )));
+    }
+    let len = len as usize;
+    let per = nh / nkv;
+    let qf = flat(&q);
+    let knf = flat(&kn);
+    let vnf = flat(&vn);
+    let kcf = flat(&kc);
+    let vcf = flat(&vc);
+    let mut out = vec![0f64; nh * dh];
+    let mut scores = vec![0f64; len + 1];
+    for h in 0..nh {
+        let g = h / per;
+        for t in 0..len {
+            let mut acc = 0.0;
+            for d in 0..dh {
+                acc += qf[h * dh + d] * kcf[t * nkv * dh + g * dh + d];
+            }
+            scores[t] = acc;
+        }
+        let mut acc = 0.0;
+        for d in 0..dh {
+            acc += qf[h * dh + d] * knf[g * dh + d];
+        }
+        scores[len] = acc;
+        let mx = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let mut se = 0.0;
+        for s in scores.iter_mut() {
+            *s = (*s - mx).exp();
+            se += *s;
+        }
+        for d in 0..dh {
+            let mut a = 0.0;
+            for t in 0..len {
+                a += (scores[t] / se) * vcf[t * nkv * dh + g * dh + d];
+            }
+            a += (scores[len] / se) * vnf[g * dh + d];
+            out[h * dh + d] = a;
+        }
+    }
+    Ok(vec![Value::F64(from_flat(&[1, nh * dh], out)?)])
 }
 
 pub fn op_self_attn(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {

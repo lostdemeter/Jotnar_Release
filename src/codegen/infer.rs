@@ -97,6 +97,17 @@ fn sh(v: &Value) -> Result<StreamInfo> {
         Value::I64(a) => Ok(StreamInfo::i(a.shape().iter().map(|d| Some(*d)).collect())),
         Value::U8(a) => Ok(StreamInfo::i(a.shape().iter().map(|d| Some(*d)).collect())),
         Value::Bool(a) => Ok(StreamInfo::i(a.shape().iter().map(|d| Some(*d)).collect())),
+        Value::Shape(k, shape) => {
+            let dims = shape.iter().map(|d| Some(*d)).collect();
+            match k {
+                crate::value::Kind::F => Ok(StreamInfo::f(dims)),
+                crate::value::Kind::T => Ok(StreamInfo::t(dims)),
+                crate::value::Kind::I | crate::value::Kind::U8 => Ok(StreamInfo::i(dims)),
+                crate::value::Kind::Unknown => {
+                    Err(Error::asm("C backend: sample stream kind is unknown"))
+                }
+            }
+        }
         Value::None => Err(Error::asm("C backend: sample stream is None")),
     }
 }
@@ -795,6 +806,15 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                     )));
                 }
                 streams.insert(o, StreamInfo::f(vec![Some(h), Some(w)]));
+            }
+            "QWEN_ATTN_KV" => {
+                let q = get(&streams, a(0))?;
+                if q.shape.len() != 2 || q.shape[0] != Some(1) {
+                    return Err(Error::asm(format!(
+                        "{where_}: QWEN_ATTN_KV needs Q [1,width]"
+                    )));
+                }
+                streams.insert(o, StreamInfo::f(q.shape.clone()));
             }
             "QWEN_ATTN" => {
                 let q = get(&streams, a(0))?;

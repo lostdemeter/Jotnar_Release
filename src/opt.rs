@@ -170,6 +170,7 @@ fn is_pure(mn: &str) -> bool {
             | "SWIGLU"
             | "SELF_ATTN"
             | "QWEN_ATTN"
+            | "QWEN_ATTN_KV"
             | "ATTN"
             | "LINEAR_ATTN"
             | "CONCAT"

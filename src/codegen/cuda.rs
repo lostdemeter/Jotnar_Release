@@ -137,11 +137,31 @@ __global__ void k_gather(const float *t, const int64_t *ids, float *o, int64_t r
   }
 }
 __global__ void k_argmax(const float *x, int64_t *o, int64_t rows, int64_t w) {
-  for (int64_t r = blockIdx.x * blockDim.x + threadIdx.x; r < rows; r += blockDim.x * gridDim.x) {
-    int64_t best = 0; float bv = x[r * w];
-    for (int64_t j = 1; j < w; ++j) if (x[r * w + j] > bv) { bv = x[r * w + j]; best = j; }
-    o[r] = best;
+  extern __shared__ unsigned char __am_smem[];
+  float *sv = (float *)__am_smem;
+  int64_t *si = (int64_t *)(sv + blockDim.x);
+  int64_t r = blockIdx.x;
+  if (r >= rows) return;
+  int tid = threadIdx.x;
+  float bv = (tid == 0) ? x[r * w] : -3.402823466e+38f;
+  int64_t bi = 0;
+  for (int64_t j = tid; j < w; j += blockDim.x) {
+    float v = x[r * w + j];
+    if (v > bv) { bv = v; bi = j; }
   }
+  sv[tid] = bv; si[tid] = bi;
+  __syncthreads();
+  for (int s = blockDim.x / 2; s > 0; s >>= 1) {
+    if (tid < s) {
+      float ov = sv[tid + s];
+      int64_t oi = si[tid + s];
+      if (ov > sv[tid] || (ov == sv[tid] && oi < si[tid])) {
+        sv[tid] = ov; si[tid] = oi;
+      }
+    }
+    __syncthreads();
+  }
+  if (tid == 0) o[r] = si[0];
 }
 __global__ void k_f32_to_half(const float *a, __half *o, int64_t n) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) o[i] = __float2half_rn(a[i]);
@@ -774,6 +794,56 @@ __global__ void k_qwen_attn(const float *q, const float *k, const float *v,
   for (int64_t t = 0; t < S; ++t) acc += sc[t] * v[t * nkv * dh + g * dh + d];
   o[r * nh * dh + h * dh + d] = acc;
 }
+__global__ void k_qwen_attn_kv(const float *q, const float *kn, const float *vn,
+                               const float *kc, const float *vc,
+                               const int64_t *lenp, float *o,
+                               int64_t nh, int64_t nkv, int64_t dh,
+                               int64_t tmax) {
+  extern __shared__ float sh[];
+  float *qs = sh;
+  float *red = qs + dh;
+  float *sc = red + dh;
+  int64_t per = nh / nkv;
+  int64_t h = blockIdx.x;
+  int64_t g = h / per;
+  int64_t d = threadIdx.x;
+  int64_t L = lenp[0];
+  if (L < 0 || L >= tmax) return;
+  qs[d] = q[h * dh + d];
+  __syncthreads();
+  for (int64_t t = 0; t < L; ++t) {
+    float kd = kc[t * nkv * dh + g * dh + d];
+    red[d] = qs[d] * kd;
+    __syncthreads();
+    for (int64_t st = blockDim.x / 2; st > 0; st >>= 1) {
+      if (d < st) red[d] += red[d + st];
+      __syncthreads();
+    }
+    if (d == 0) sc[t] = red[0];
+    __syncthreads();
+  }
+  float kd = kn[g * dh + d];
+  red[d] = qs[d] * kd;
+  __syncthreads();
+  for (int64_t st = blockDim.x / 2; st > 0; st >>= 1) {
+    if (d < st) red[d] += red[d + st];
+    __syncthreads();
+  }
+  if (d == 0) sc[L] = red[0];
+  __syncthreads();
+  if (d == 0) {
+    float mx = -3.402823466e+38f;
+    for (int64_t t = 0; t <= L; ++t) mx = fmaxf(mx, sc[t]);
+    float se = 0.0f;
+    for (int64_t t = 0; t <= L; ++t) { sc[t] = expf(sc[t] - mx); se += sc[t]; }
+    for (int64_t t = 0; t <= L; ++t) sc[t] /= se;
+  }
+  __syncthreads();
+  float acc = 0.0f;
+  for (int64_t t = 0; t < L; ++t) acc += sc[t] * vc[t * nkv * dh + g * dh + d];
+  acc += sc[L] * vn[g * dh + d];
+  o[h * dh + d] = acc;
+}
 // Fused multi-head self-attention: out = softmax(scale * Q K^T) V.
 // One block per (head, 32-query tile); one warp per query. For each key tile,
 // each lane owns one key, so the online softmax needs one warp max/sum per
@@ -1004,10 +1074,9 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
         "ARGMAX" => {
             let rows = c.rows(a(0))?;
             let w = c.w(a(0))?;
-            Ok(one(
-                "k_argmax",
-                rows,
-                &format!("{}, {}, {}, {}", a(0), o, rows, w),
+            Ok(format!(
+                "  k_argmax<<<{}, 256, (256*sizeof(float)+256*sizeof(int64_t))>>>({}, {}, {}, {});\n  CK(cudaGetLastError());",
+                rows, a(0), o, rows, w
             ))
         }
         "MATMUL_F16" => {
@@ -2108,6 +2177,52 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             }
             Ok(body)
         }
+        "QWEN_ATTN_KV" => {
+            let (q, kn, vn, kc, vc, lenp) = (a(0), a(1), a(2), a(3), a(4), a(5));
+            let nh = a(6)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("CUDA QWEN_ATTN_KV nh"))?;
+            let nkv = a(7)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("CUDA QWEN_ATTN_KV nkv"))?;
+            let dh = a(8)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("CUDA QWEN_ATTN_KV dh"))?;
+            if nh <= 0 || nkv <= 0 || dh <= 0 || nh % nkv != 0 || !(dh as u64).is_power_of_two() {
+                return Err(Error::asm("CUDA QWEN_ATTN_KV: bad nh/nkv/dh"));
+            }
+            let qsh = c.s(q)?.shape.clone();
+            let ksh = c.s(kn)?.shape.clone();
+            let vsh = c.s(vn)?.shape.clone();
+            let kcsh = c.s(kc)?.shape.clone();
+            let vcsh = c.s(vc)?.shape.clone();
+            let lsh = c.s(lenp)?.shape.clone();
+            if qsh.len() != 2
+                || qsh[0] != Some(1)
+                || qsh[1] != Some((nh * dh) as usize)
+                || ksh.len() != 2
+                || ksh[0] != Some(1)
+                || ksh[1] != Some((nkv * dh) as usize)
+                || vsh != ksh
+                || kcsh.len() != 2
+                || kcsh[1] != Some((nkv * dh) as usize)
+                || vcsh != kcsh
+                || lsh != vec![Some(1)]
+            {
+                return Err(Error::asm("CUDA QWEN_ATTN_KV: shape mismatch"));
+            }
+            let tmax = kcsh[0]
+                .ok_or_else(|| Error::unimplemented("CUDA QWEN_ATTN_KV: dynamic TMAX"))?
+                as i64;
+            if tmax <= 0 {
+                return Err(Error::asm("CUDA QWEN_ATTN_KV: empty cache"));
+            }
+            let shmem = format!("((2*{dh}+{tmax}+1)*sizeof(float))");
+            Ok(format!(
+                "  k_qwen_attn_kv<<<{}, {}, {}>>>({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {});\n  CK(cudaGetLastError());\n  CK(cudaDeviceSynchronize());",
+                nh, dh, shmem, q, kn, vn, kc, vc, lenp, o, nh, nkv, dh, tmax
+            ))
+        }
         "QWEN_ATTN" => {
             let (q, k, v, mask) = (a(0), a(1), a(2), a(3));
             let nh = a(4)
@@ -2399,32 +2514,71 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     let in_names: Vec<String> = bound.inputs.iter().map(|d| d.name.clone()).collect();
     let serve_in = bound.config.get("serve_input").map(str::to_string);
     let serve_out = bound.config.get("serve_output").map(str::to_string);
-    if serve_in.is_some() != serve_out.is_some() {
+    let multi_in = bound.config.get("serve_inputs").map(str::to_string);
+    let multi_out = bound.config.get("serve_outputs").map(str::to_string);
+    if serve_in.is_some() && multi_in.is_some() {
         return Err(Error::asm(
-            "CUDA serve mode needs both CONFIG serve_input and CONFIG serve_output",
+            "CUDA use serve_input/serve_output or serve_inputs/serve_outputs, not both",
         ));
     }
-    if let Some(n) = &serve_in {
+    if serve_out.is_some() && multi_out.is_some() {
+        return Err(Error::asm(
+            "CUDA use serve_input/serve_output or serve_inputs/serve_outputs, not both",
+        ));
+    }
+    let split = |s: &str| -> Vec<String> {
+        s.split(',')
+            .map(str::trim)
+            .filter(|x| !x.is_empty())
+            .map(str::to_string)
+            .collect()
+    };
+    let serve_in_list: Vec<String> = if let Some(list) = &multi_in {
+        split(list)
+    } else if let Some(n) = &serve_in {
+        vec![n.clone()]
+    } else {
+        Vec::new()
+    };
+    let serve_out_list: Vec<String> = if let Some(list) = &multi_out {
+        split(list)
+    } else if let Some(n) = &serve_out {
+        vec![n.clone()]
+    } else {
+        Vec::new()
+    };
+    if serve_in_list.is_empty() != serve_out_list.is_empty() {
+        return Err(Error::asm(
+            "CUDA serve mode needs both input and output declarations",
+        ));
+    }
+    for n in &serve_in_list {
         if !in_names.contains(n) {
-            return Err(Error::asm("CUDA serve_input must be an IN stream"));
+            return Err(Error::asm(format!(
+                "CUDA serve input '{n}' must be an IN stream"
+            )));
         }
         let s = streams.get(n).unwrap();
-        if s.kind != CKind::F || opts.use_fp16 {
+        if s.kind == CKind::T || opts.use_fp16 {
             return Err(Error::unimplemented(
-                "CUDA serve_input currently needs F32 (not fp16)",
+                "CUDA serve inputs must be F32 or I64 (not T/fp16)",
             ));
         }
     }
-    if let Some(n) = &serve_out {
+    for n in &serve_out_list {
         if !outputs.contains(n) {
-            return Err(Error::asm("CUDA serve_output must be an output"));
+            return Err(Error::asm(format!(
+                "CUDA serve output '{n}' must be an output"
+            )));
         }
         let s = streams.get(n).unwrap();
-        if s.kind != CKind::F {
-            return Err(Error::unimplemented("CUDA serve_output must be F32"));
+        if s.kind == CKind::T {
+            return Err(Error::unimplemented(
+                "CUDA serve outputs must be F32 or I64",
+            ));
         }
     }
-    let serve = serve_in.is_some();
+    let serve = !serve_in_list.is_empty();
     let profile = bound
         .config
         .get("profile")
@@ -2745,59 +2899,47 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     }
 
     if serve {
-        let si = serve_in.as_deref().unwrap();
-        let so = serve_out.as_deref().unwrap();
-        let n_in = streams.get(si).unwrap().elems().unwrap();
-        let n_out = streams.get(so).unwrap().elems().unwrap();
-        let pipe = format!(
-            "  {{ float *__hin = (float*)malloc({n_in} * sizeof(float));\n\
-             \x20 float *__hout = (float*)malloc({n_out} * sizeof(float));\n\
-             \x20 while (fread(__hin, sizeof(float), {n_in}, stdin) == {n_in}) {{\n\
-             \x20   CK(cudaMemcpy({si}, __hin, {n_in} * sizeof(float), cudaMemcpyHostToDevice));\n\
-             {ops}\
-             \x20   CK(cudaDeviceSynchronize());\n\
-             \x20   CK(cudaMemcpy(__hout, {so}, {n_out} * sizeof(float), cudaMemcpyDeviceToHost));\n\
-             \x20   fwrite(__hout, sizeof(float), {n_out}, stdout); fflush(stdout);\n\
-             \x20 }}\n\
-             \x20 free(__hin); free(__hout); }}\n"
-        );
-        let shm = c
-            .config
-            .get("serve_shm")
-            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-            .unwrap_or(false);
-        if !shm {
-            src.push_str(&pipe);
-        } else {
-            // Optional shared-memory frame protocol. The worker maps the two
-            // files and sends one-byte ready tokens; the artifact keeps the
-            // pipe only for the token handshake.
-            let shm_loop = format!(
-                "  {{ const char *__shm_in = getenv(\"JOTNAR_SHM_IN\");\n\
-                 \x20 const char *__shm_out = getenv(\"JOTNAR_SHM_OUT\");\n\
-                 \x20 if (__shm_in && __shm_out) {{\n\
-                 \x20   int __sfi = open(__shm_in, O_RDWR);\n\
-                 \x20   int __sfo = open(__shm_out, O_RDWR);\n\
-                 \x20   if (__sfi < 0 || __sfo < 0) {{ fprintf(stderr, \"SHM open failed\\n\"); return 4; }}\n\
-                 \x20   void *__smi = mmap(NULL, (size_t){n_in} * sizeof(float), PROT_READ | PROT_WRITE, MAP_SHARED, __sfi, 0);\n\
-                 \x20   void *__smo = mmap(NULL, (size_t){n_out} * sizeof(float), PROT_READ | PROT_WRITE, MAP_SHARED, __sfo, 0);\n\
-                 \x20   if (__smi == MAP_FAILED || __smo == MAP_FAILED) {{ fprintf(stderr, \"SHM mmap failed\\n\"); return 4; }}\n\
-                 \x20   unsigned char __tok = 1;\n\
-                 \x20   while (read(0, &__tok, 1) == 1) {{\n\
-                 \x20     CK(cudaMemcpy({si}, __smi, {n_in} * sizeof(float), cudaMemcpyHostToDevice));\n\
-                 {ops}\
-                 \x20     CK(cudaDeviceSynchronize());\n\
-                 \x20     CK(cudaMemcpy(__smo, {so}, {n_out} * sizeof(float), cudaMemcpyDeviceToHost));\n\
-                 \x20     if (write(1, &__tok, 1) != 1) break;\n\
-                 \x20   }}\n\
-                 \x20   munmap(__smi, (size_t){n_in} * sizeof(float)); munmap(__smo, (size_t){n_out} * sizeof(float));\n\
-                 \x20   close(__sfi); close(__sfo); return 0;\n\
-                 \x20 }}\n\
-                 \x20 {pipe}\n\
-                 \x20 }}\n"
-            );
-            src.push_str(&shm_loop);
+        let mut pipe = String::from("  {\n");
+        for (i, n) in serve_in_list.iter().enumerate() {
+            let st = streams.get(n).unwrap();
+            let bytes = st.elems().unwrap() * elem_size(st.kind, false);
+            pipe.push_str(&format!(
+                "    unsigned char *__in{i} = (unsigned char*)malloc({bytes});\n"
+            ));
         }
+        for (i, n) in serve_out_list.iter().enumerate() {
+            let st = streams.get(n).unwrap();
+            let bytes = st.elems().unwrap() * elem_size(st.kind, false);
+            pipe.push_str(&format!(
+                "    unsigned char *__out{i} = (unsigned char*)malloc({bytes});\n"
+            ));
+        }
+        pipe.push_str("    int __ok = 1;\n    while (__ok) {\n");
+        for (i, n) in serve_in_list.iter().enumerate() {
+            let st = streams.get(n).unwrap();
+            let bytes = st.elems().unwrap() * elem_size(st.kind, false);
+            pipe.push_str(&format!(
+                "      if (fread(__in{i}, 1, {bytes}, stdin) != {bytes}) {{ __ok = 0; break; }}\n      CK(cudaMemcpy({n}, __in{i}, {bytes}, cudaMemcpyHostToDevice));\n"
+            ));
+        }
+        pipe.push_str(&ops);
+        pipe.push_str("      CK(cudaDeviceSynchronize());\n");
+        for (i, n) in serve_out_list.iter().enumerate() {
+            let st = streams.get(n).unwrap();
+            let bytes = st.elems().unwrap() * elem_size(st.kind, false);
+            pipe.push_str(&format!(
+                "      CK(cudaMemcpy(__out{i}, {n}, {bytes}, cudaMemcpyDeviceToHost));\n      fwrite(__out{i}, 1, {bytes}, stdout);\n"
+            ));
+        }
+        pipe.push_str("      fflush(stdout);\n    }\n");
+        for i in 0..serve_in_list.len() {
+            pipe.push_str(&format!("    free(__in{i});\n"));
+        }
+        for i in 0..serve_out_list.len() {
+            pipe.push_str(&format!("    free(__out{i});\n"));
+        }
+        pipe.push_str("  }\n");
+        src.push_str(&pipe);
     } else {
         src.push_str(&ops);
         src.push_str("  CK(cudaDeviceSynchronize());\n");

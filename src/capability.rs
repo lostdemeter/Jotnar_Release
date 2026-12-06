@@ -184,6 +184,7 @@ fn nums(v: &Value) -> Result<Vec<f64>, String> {
         Value::I64(a) => Ok(a.iter().map(|x| *x as f64).collect()),
         Value::U8(a) => Ok(a.iter().map(|x| *x as f64).collect()),
         Value::Bool(a) => Ok(a.iter().map(|x| if *x { 1.0 } else { 0.0 }).collect()),
+        Value::Shape(..) => Err("stream is shape-only".into()),
         Value::None => Err("stream is None".into()),
     }
 }
@@ -272,6 +273,20 @@ fn t2_argmax_build() -> Feeds {
 }
 fn matmul_build() -> Feeds {
     feed_f(&[("A", &[2, 3], &MM_A), ("B", &[3, 2], &MM_B)])
+}
+fn qwen_attn_kv_build() -> Feeds {
+    let mut f = feed_f(&[
+        ("Q", &[1, 4], &[1.0, 0.0, 0.5, 0.5]),
+        ("KN", &[1, 2], &[1.0, 0.0]),
+        ("VN", &[1, 2], &[0.5, 0.25]),
+        ("KC", &[3, 2], &[1.0, 0.0, 0.0, 1.0, 0.5, 0.5]),
+        ("VC", &[3, 2], &[0.5, 0.25, 0.75, 0.125, 0.25, 0.75]),
+    ]);
+    f.insert(
+        "LEN".into(),
+        Value::I64(ArrayD::from_shape_vec(IxDyn(&[1]), vec![2i64]).unwrap()),
+    );
+    f
 }
 fn qwen_attn_build() -> Feeds {
     feed_f(&[
@@ -555,6 +570,8 @@ const L_F32_CONV: &str =
     "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = CONV2D(X, W, B, 1, 0)\n";
 const L_F32_DECONV: &str =
     "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = DECONV2D(X, W, B, 1, 0)\n";
+const L_QWEN_ATTN_KV: &str =
+    "CONFIG accept f32\nIN Q AS F:[1,4]\nIN KN AS F:[1,2]\nIN VN AS F:[1,2]\nIN KC AS F:[3,2]\nIN VC AS F:[3,2]\nIN LEN AS I:[1]\nO = QWEN_ATTN_KV(Q, KN, VN, KC, VC, LEN, 2, 1, 2)\n";
 const L_QWEN_ATTN: &str =
     "CONFIG accept f32\nIN Q AS F:[2,4]\nIN K AS F:[2,2]\nIN V AS F:[2,2]\nIN M AS F:[2,2]\nO = QWEN_ATTN(Q, K, V, M, 2, 1, 2, 2)\n";
 const L_F32_ROPE: &str =
@@ -1162,6 +1179,16 @@ pub static WITNESSES: &[Witness] = &[
         },
     },
     Witness {
+        id: "e_qwen_attn_kv_cuda_f32",
+        listing: L_QWEN_ATTN_KV,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: qwen_attn_kv_build,
+            target: "cuda",
+            must_contain: &["float", "k_qwen_attn_kv"],
+        },
+    },
+    Witness {
         id: "e_qwen_attn_cuda_f32",
         listing: L_QWEN_ATTN,
         outputs: &["O"],
@@ -1718,6 +1745,15 @@ pub fn slice_cells() -> Vec<Cell> {
         Status::Supported,
         "CUDA f32 lowering exists",
         Some("e_matmul_cuda_f32"),
+    );
+    push(
+        "QWEN_ATTN_KV",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f32 fused Qwen2 KV attention",
+        Some("e_qwen_attn_kv_cuda_f32"),
     );
     push(
         "QWEN_ATTN",

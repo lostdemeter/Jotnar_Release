@@ -167,7 +167,7 @@ pub fn has_float(bound: &BoundProgram, sample: Option<&crate::payload::Feeds>) -
     sample
         .map(|f| {
             f.values()
-                .any(|v| matches!(v, Value::F64(_) | Value::F32(_)))
+                .any(|v| matches!(v, Value::F64(_) | Value::F32(_) | Value::Shape(crate::value::Kind::F, _)))
         })
         .unwrap_or(false)
 }
