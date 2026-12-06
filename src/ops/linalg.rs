@@ -1794,6 +1794,40 @@ pub fn op_qwen_attn(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
     Ok(vec![Value::F64(from_flat(&[s, nh * dh], out)?)])
 }
 
+/// Append one row to a K/V cache. `KV_APPEND(cache, row, len)` returns the
+/// cache with row `len` replaced by `row`. The CUDA emitter writes the same
+/// device buffer and aliases the output, so the row persists across frames.
+pub fn op_kv_append(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
+    let cache = arg_f64_array(args, 0, "KV_APPEND")?;
+    let row = arg_f64_array(args, 1, "KV_APPEND")?;
+    let lenv = arg_i64_array(args, 2, "KV_APPEND")?;
+    let len = *lenv
+        .first()
+        .ok_or_else(|| Error::runtime("KV_APPEND: empty LEN"))?;
+    let cs = cache.shape().to_vec();
+    if cs.len() != 2 {
+        return Err(Error::runtime("KV_APPEND: cache must be 2D"));
+    }
+    let (tmax, w) = (cs[0], cs[1]);
+    let rs = row.shape().to_vec();
+    if rs != vec![1, w] && rs != vec![w] {
+        return Err(Error::runtime(format!(
+            "KV_APPEND: row shape {rs:?} does not match width {w}"
+        )));
+    }
+    if len < 0 || len as usize >= tmax {
+        return Err(Error::runtime(format!(
+            "KV_APPEND: len {len} must be in 0..{tmax}"
+        )));
+    }
+    let mut out = cache.clone();
+    let rf = flat(&row);
+    for i in 0..w {
+        out[[len as usize, i]] = rf[i];
+    }
+    Ok(vec![Value::F64(out)])
+}
+
 /// One-token Qwen2 attention against a host-managed KV cache.
 ///
 /// `QWEN_ATTN_KV(qrot, knew, vnew, kcache, vcache, len, nh, nkv, dh)` uses

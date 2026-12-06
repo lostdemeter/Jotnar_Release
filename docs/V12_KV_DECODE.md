@@ -4,12 +4,15 @@ Status: 2026-12-06. Correct KV-cache decode at parity with HF fp16.
 
 ## Runtime shape
 
-- `QWEN_ATTN_KV` — one-token Qwen2 GQA attention over a host-managed K/V cache.
+- `QWEN_ATTN_KV` — one-token Qwen2 GQA attention over a device-resident K/V
+  cache (host-managed in the non-persistent variant).
 - Multi-stream serve — `serve_inputs` / `serve_outputs` read and write several
   raw frames per iteration.
 - Prefill chunks export per-layer rotated K (`KROT`) and V.
 - Decode is one resident 28-layer Jotnar process with the LM head and `ARGMAX`
-  fused into the same graph, so a token costs one frame and returns one token id.
+  fused into the same graph, so a token returns one token id.
+- `KV_APPEND` keeps K/V resident on device: each layer appends its new row in
+  place, so the host sends only `X`, `POS`, and `LEN` and reads only `TOK`.
 
 ## Correctness
 
@@ -52,6 +55,10 @@ Isolated Jotnar frame times (steady, one process):
 | 28 layers + fused head + GPU argmax | 19.34 |
 | end-to-end per token incl. host | 19.48–19.69 |
 
+With persistent device KV the frame shrinks from 1.37 MB to 14 KB and the
+end-to-end rate improves again: **19.05 ms/token (52.5 tok/s)** at short
+context and **20.01 ms/token (50.0 tok/s)** at 129 tokens.
+
 The first token costs ~5.6 s because the single process loads ~14 GB of weights.
 A two-process 14+14 split reaches the same steady state and loads weights in
 parallel (~3.3 s first token); it is the better shape if startup latency matters.
@@ -82,6 +89,9 @@ no elements are allocated. The same build now peaks at **383 MB RSS** and takes
   ~3.5 ms; the fused path now costs ~1.1 ms including the head GEMM.
 - `MATMUL_F16` converts each activation once at its producer instead of once
   per GEMM. The 28-layer token drops from 196 `k_f32_to_half` launches to 113.
+- `KV_APPEND` mutates the persistent device cache in place and aliases its
+  output to the cache buffer; the graph emits 56 appends per token (one K and
+  one V per layer).
 - Fused head graph: `demos/qwen2-7b/decode-model-head-f16.asm`.
 
 ## Long-context verification
@@ -95,33 +105,25 @@ prefix match: 129/129
 full match: true
 ```
 
-Throughput, however, degrades with the context length because the host still
-ships the whole KV cache every frame:
+Both cache paths produce the same 129 tokens. Persistent device KV removes the
+full-cache frame and restores long-context throughput:
 
-| context | Jotnar ms/token | Jotnar tok/s | HF ms/token |
-|---|---:|---:|---:|
-| 7 steps, TMAX=12 | 19.5 | 51.3 | 19.9 |
-| TMAX=133, LEN=5 | 23.8 | 42.1 | — |
-| 128 steps, LEN=128 | 25.6 | 39.1 | 20.1 |
+| path | ms/token | tok/s |
+|---|---:|---:|
+| host-managed full cache | 25.6 | 39.1 |
+| persistent device KV | **20.01** | **50.0** |
+| HF fp16 reference | 20.06 | 49.9 |
 
-The fixed cost is the frame: 56 planes of `TMAX×512` floats is 15.25 MB at
-TMAX=133 vs 1.37 MB at TMAX=12, and that alone adds ~4.4 ms even before the
-context grows. The remaining ~1.8 ms is the serial-per-key KV attention at
-L=128. HF is nearly flat (19.85 → 20.06 ms) because its cache stays on device.
-
-## Long-context next step
-
-Persistent device KV removes the frame cost entirely: keep `KC`/`VC` resident,
-append the new K/V row inside the process, and have the host send only
-`X`, `POS`, and `LEN` (14 KB) and read only `TOK` (8 B). Combined with a
-warp-parallel KV attention kernel, the 128-step path should return to the
-~20–21 ms band.
+The host-managed path sends 56 planes of `TMAX×512` floats (15.25 MB at
+TMAX=133) every token; the persistent path sends 14 KB and appends K/V on
+device. The remaining long-context cost is the serial-per-key KV attention
+kernel, which is the next target.
 
 ## Next levers
 
-1. **Persistent device KV** — the host still ships the full 12×512 cache for all
-   28 layers (1.37 MB) every token. Keeping K/V resident and sending only the
-   new rows would cut host traffic to ~112 KB.
+1. **KV attention kernel** — `k_qwen_attn_kv` reduces across the head dimension
+   once per key with a block-wide sync. A warp-parallel online-softmax kernel
+   should remove most of the remaining long-context cost.
 2. **QKV / gate-up fusion** — one GEMM per group instead of three and two.
 3. **T2 storage** — 9.4 GB instead of 14 GB, and the block-aligned
    `MATMULB`/`MATMULAA` seam.

@@ -807,6 +807,23 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                 }
                 streams.insert(o, StreamInfo::f(vec![Some(h), Some(w)]));
             }
+            "KV_APPEND" => {
+                let cache = get(&streams, a(0))?;
+                let row = get(&streams, a(1))?;
+                if cache.kind != CKind::F || cache.shape.len() != 2 {
+                    return Err(Error::asm(format!(
+                        "{where_}: KV_APPEND cache must be 2D F"
+                    )));
+                }
+                let w = cache.shape[1];
+                if row.shape != vec![Some(1), w] && row.shape != vec![w] {
+                    return Err(Error::asm(format!(
+                        "{where_}: KV_APPEND row shape {:?} does not match width {w:?}",
+                        row.shape
+                    )));
+                }
+                streams.insert(o, cache.clone());
+            }
             "QWEN_ATTN_KV" => {
                 let q = get(&streams, a(0))?;
                 if q.shape.len() != 2 || q.shape[0] != Some(1) {

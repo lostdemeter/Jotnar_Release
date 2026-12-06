@@ -274,6 +274,17 @@ fn t2_argmax_build() -> Feeds {
 fn matmul_build() -> Feeds {
     feed_f(&[("A", &[2, 3], &MM_A), ("B", &[3, 2], &MM_B)])
 }
+fn kv_append_build() -> Feeds {
+    let mut f = feed_f(&[
+        ("C", &[4, 2], &[0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0]),
+        ("R", &[1, 2], &[9.0, 8.0]),
+    ]);
+    f.insert(
+        "L".into(),
+        Value::I64(ArrayD::from_shape_vec(IxDyn(&[1]), vec![2i64]).unwrap()),
+    );
+    f
+}
 fn qwen_attn_kv_build() -> Feeds {
     let mut f = feed_f(&[
         ("Q", &[1, 4], &[1.0, 0.0, 0.5, 0.5]),
@@ -570,6 +581,8 @@ const L_F32_CONV: &str =
     "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = CONV2D(X, W, B, 1, 0)\n";
 const L_F32_DECONV: &str =
     "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = DECONV2D(X, W, B, 1, 0)\n";
+const L_KV_APPEND: &str =
+    "CONFIG accept f32\nIN C AS F:[4,2]\nIN R AS F:[1,2]\nIN L AS I:[1]\nO = KV_APPEND(C, R, L)\n";
 const L_QWEN_ATTN_KV: &str =
     "CONFIG accept f32\nIN Q AS F:[1,4]\nIN KN AS F:[1,2]\nIN VN AS F:[1,2]\nIN KC AS F:[3,2]\nIN VC AS F:[3,2]\nIN LEN AS I:[1]\nO = QWEN_ATTN_KV(Q, KN, VN, KC, VC, LEN, 2, 1, 2)\n";
 const L_QWEN_ATTN: &str =
@@ -1179,6 +1192,16 @@ pub static WITNESSES: &[Witness] = &[
         },
     },
     Witness {
+        id: "e_kv_append_cuda_f32",
+        listing: L_KV_APPEND,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: kv_append_build,
+            target: "cuda",
+            must_contain: &["float", "k_kv_append"],
+        },
+    },
+    Witness {
         id: "e_qwen_attn_kv_cuda_f32",
         listing: L_QWEN_ATTN_KV,
         outputs: &["O"],
@@ -1745,6 +1768,15 @@ pub fn slice_cells() -> Vec<Cell> {
         Status::Supported,
         "CUDA f32 lowering exists",
         Some("e_matmul_cuda_f32"),
+    );
+    push(
+        "KV_APPEND",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f32 in-place KV cache append",
+        Some("e_kv_append_cuda_f32"),
     );
     push(
         "QWEN_ATTN_KV",

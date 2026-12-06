@@ -376,6 +376,13 @@ fn build_registry() -> Registry {
 
     // --- triples arithmetic / transformer ---
     add(
+        "KV_APPEND",
+        3,
+        1,
+        sig(&["$A", "$B", "*"], &["$A"]),
+        Some(op_kv_append),
+    );
+    add(
         "QWEN_ATTN_KV",
         9,
         1,

@@ -844,6 +844,11 @@ __global__ void k_qwen_attn_kv(const float *q, const float *kn, const float *vn,
   acc += sc[L] * vn[g * dh + d];
   o[h * dh + d] = acc;
 }
+__global__ void k_kv_append(float *cache, const float *row, const int64_t *lenp, int64_t width) {
+  int64_t r = lenp[0];
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < width; i += blockDim.x * gridDim.x)
+    cache[r * width + i] = row[i];
+}
 // Fused multi-head self-attention: out = softmax(scale * Q K^T) V.
 // One block per (head, 32-query tile); one warp per query. For each key tile,
 // each lane owns one key, so the online softmax needs one warp max/sum per
@@ -2188,6 +2193,22 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             }
             Ok(body)
         }
+        "KV_APPEND" => {
+            let (cache, row, lenp) = (a(0), a(1), a(2));
+            let csh = c.s(cache)?.shape.clone();
+            let rsh = c.s(row)?.shape.clone();
+            if csh.len() != 2 {
+                return Err(Error::asm("CUDA KV_APPEND: cache must be 2D"));
+            }
+            let w = csh[1].ok_or_else(|| Error::unimplemented("CUDA KV_APPEND: dynamic width"))?;
+            if rsh != vec![Some(1), Some(w)] && rsh != vec![Some(w)] {
+                return Err(Error::asm("CUDA KV_APPEND: row width mismatch"));
+            }
+            Ok(format!(
+                "  {o} = {cache};\n  k_kv_append<<<{}, 256>>>({cache}, {row}, {lenp}, {w});\n  CK(cudaGetLastError());",
+                grid_expr(&w.to_string())
+            ))
+        }
         "QWEN_ATTN_KV" => {
             let (q, kn, vn, kc, vc, lenp) = (a(0), a(1), a(2), a(3), a(4), a(5));
             let nh = a(6)
@@ -2749,6 +2770,12 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
             CKind::T => {}
         }
     }
+    let alias_outs: HashSet<String> = bound
+        .instrs
+        .iter()
+        .filter(|i| i.mn == "KV_APPEND")
+        .flat_map(|i| i.outs.iter().cloned())
+        .collect();
     let mut inter: Vec<String> = Vec::new();
     for ins in &bound.instrs {
         for x in &ins.outs {
@@ -2842,6 +2869,9 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
         ));
     }
     for x in &inter {
+        if alias_outs.contains(x) {
+            continue;
+        }
         let s = streams.get(x).unwrap();
         let n = s.elems().unwrap();
         if let Some(plan) = &arena {
@@ -2872,7 +2902,7 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
         let _ = bytes;
     }
     for o in &outputs {
-        if in_names.contains(o) {
+        if in_names.contains(o) || alias_outs.contains(o) {
             continue;
         }
         let s = streams.get(o).unwrap();
