@@ -56,6 +56,17 @@ f16 products into **one** f32, so it cannot produce two independent output
 columns without a transposed weight layout; and the large-shape bandwidth
 shows the row-major layout is already good.
 
+## Fused epilogue experiment (neutral)
+
+Added `MATMUL_F16_BIAS` and `MATMUL_F16_RESIDUAL`, regenerated the decode to
+use them (84 fewer small kernels: QKV bias, WO residual, WDOWN residual).
+Token parity held (12095 -> 13), but decode was **46.27 ms vs 46.4 ms**:
+neutral. The removed elementwise kernels were not the cost.
+
+The cost is the ~140 serial GEMV kernels and the dependency drain between
+them: a small GEMV is launch/tail-limited, and the next layer cannot start
+until the previous finishes. The fused epilogues are reverted.
+
 ## Next (not done)
 
 - **Cooperative per-layer megakernel**: fuse the five GEMVs and the elementwise
