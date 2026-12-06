@@ -959,6 +959,22 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                     },
                 );
             }
+            "QWEN_LAYER" => {
+                let x = get(&streams, a(0))?;
+                let kc = get(&streams, a(8))?;
+                let vc = get(&streams, a(9))?;
+                if x.kind != CKind::F || x.shape != vec![Some(1), Some(3584)] {
+                    return Err(Error::asm(format!(
+                        "{where_}: QWEN_LAYER X must be F:[1,3584]"
+                    )));
+                }
+                if kc.shape.len() != 2 || kc.shape[1] != Some(512) || vc.shape != kc.shape {
+                    return Err(Error::asm(format!(
+                        "{where_}: QWEN_LAYER KC/VC must be [T,512]"
+                    )));
+                }
+                streams.insert(o, StreamInfo::f(vec![Some(1), Some(3584)]));
+            }
             "MATMUL_BIAS" => {
                 let x = get(&streams, a(0))?;
                 let y = get(&streams, a(1))?;

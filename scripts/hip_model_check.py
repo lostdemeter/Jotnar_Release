@@ -69,8 +69,9 @@ def strip_io(path, out):
     return out
 
 
-PREFILL_ASM = strip_io(BASE / 'prefill.asm', BASE / 'prefill_noipc.asm')
-DECODE_ASM = strip_io(BASE / 'decode.asm', BASE / 'decode_noipc.asm')
+PREFILL_ASM = strip_io(Path(os.environ.get('HIP_PREFILL_ASM', BASE / 'prefill.asm')), BASE / 'prefill_noipc.asm')
+DECODE_ASM = strip_io(Path(os.environ.get('HIP_DECODE_ASM', BASE / 'decode.asm')), BASE / 'decode_noipc.asm')
+DECODE_SHAPES = Path(os.environ.get('HIP_DECODE_SHAPES', BASE / 'decode_shapes.json'))
 
 print('== build prefill ==', flush=True)
 p_outs = ['P_TOK'] + [f'L{i}_{k}' for i in range(28) for k in ('KCS', 'VCS')]
@@ -90,7 +91,7 @@ print('prefill inputs', len(p_in), 'outputs', len(p_out), flush=True)
 run(BUILD / 'prefill/prefill', p_in, p_out, 'prefill')
 
 print('== build decode ==', flush=True)
-d_man = json.load(open(build(DECODE_ASM, BASE / 'decode_shapes.json',
+d_man = json.load(open(build(DECODE_ASM, DECODE_SHAPES,
                              ['TOK'], BUILD / 'decode', 'decode')))
 d_in = []
 for n in d_man['inputs']:

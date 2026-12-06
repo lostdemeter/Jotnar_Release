@@ -38,6 +38,8 @@ static hipblasHandle_t g_blas = 0;
 static __half *g_half = 0;
 static int64_t g_half_cap = 0;
 static float *g_gemv_part = 0;
+static float *g_layer_ws = 0;
+static int g_layer_grid = 0;
 static hipGraph_t g_graph = 0;
 static hipGraphExec_t g_exec = 0;
 static int g_graph_ready = 0;
@@ -565,6 +567,208 @@ __global__ void k_qwen_attn_kv(const float *q, const float *kn, const float *vn,
     acc += sc[L] * vn[g * dh + i];
     o[h * dh + i] = acc;
   }
+}
+
+"#;
+
+const LAYER_RUNTIME: &str = r#"
+#include <hip/hip_cooperative_groups.h>
+namespace cg = cooperative_groups;
+
+#define QH 3584
+#define QKVW 512
+#define QI 18944
+#define QNH 28
+#define QNKV 4
+#define QDH 128
+#define QTMAX 4096
+#define QNQKV 4608
+#define QNGU 37888
+
+__device__ __forceinline__ void d_rmsnorm(const float *x, const float *w,
+                                          float *o, int n, float eps) {
+  __shared__ float red[32];
+  float ss = 0.0f;
+  for (int i = threadIdx.x; i < n; i += blockDim.x) ss += x[i] * x[i];
+  for (int off = 16; off > 0; off >>= 1)
+    ss += __shfl_down_sync(0xffffffffu, ss, off);
+  if ((threadIdx.x & 31) == 0) red[threadIdx.x >> 5] = ss;
+  __syncthreads();
+  if (threadIdx.x < 8) {
+    float v = red[threadIdx.x];
+    for (int off = 4; off > 0; off >>= 1)
+      v += __shfl_down_sync(0xffu, v, off);
+    if (threadIdx.x == 0) red[0] = v;
+  }
+  __syncthreads();
+  float scale = rsqrtf(red[0] / (float)n + eps);
+  for (int i = threadIdx.x; i < n; i += blockDim.x)
+    o[i] = x[i] * scale * w[i];
+}
+
+__device__ __forceinline__ void d_rope(const float *x, const int64_t *pos,
+                                       float *o, int nh, int dh, float base) {
+  int total = nh * (dh / 2);
+  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < total;
+       i += blockDim.x * gridDim.x) {
+    int h = i / (dh / 2), p = i % (dh / 2);
+    float ang = (float)pos[0] * powf(base, -2.0f * (float)p / (float)dh);
+    float sn = sinf(ang), cs = cosf(ang);
+    int i0 = h * dh + 2 * p, i1 = i0 + 1;
+    float a = x[i0], b = x[i1];
+    o[i0] = a * cs - b * sn;
+    o[i1] = a * sn + b * cs;
+  }
+}
+
+__device__ __forceinline__ void d_kv_append(float *cache, const float *row,
+                                            const int64_t *lenp, int width) {
+  int64_t r = lenp[0];
+  for (int i = threadIdx.x; i < width; i += blockDim.x)
+    cache[r * width + i] = row[i];
+}
+
+__device__ __forceinline__ void d_add(const float *a, const float *b, float *o,
+                                      int n) {
+  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n;
+       i += blockDim.x * gridDim.x)
+    o[i] = a[i] + b[i];
+}
+
+__device__ __forceinline__ void d_swiglu(const float *x, float *o, int inter) {
+  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < inter;
+       i += blockDim.x * gridDim.x) {
+    float up = x[i], g = x[inter + i];
+    o[i] = (g / (1.0f + expf(-g))) * up;
+  }
+}
+
+__device__ __forceinline__ void d_gemv_part(const float *A, const __half *B,
+                                            float *P, int k, int n, int split,
+                                            __half *As) {
+  int tiles = (n + 511) / 512;
+  int work = tiles * split;
+  for (int w = blockIdx.x; w < work; w += gridDim.x) {
+    int tile = w % tiles, slice = w / tiles;
+    int k0 = slice * (k / split);
+    int k1 = (slice == split - 1) ? k : (slice + 1) * (k / split);
+    int span = k1 - k0;
+    for (int i = threadIdx.x; i < span; i += blockDim.x)
+      As[i] = __float2half_rn(A[k0 + i]);
+    __syncthreads();
+    int j0 = tile * 512 + threadIdx.x * 2;
+    if (j0 < n) {
+      float2 acc = make_float2(0.0f, 0.0f);
+      for (int i = 0; i < span; ++i) {
+        __half2 bh = *(__half2 *)(B + (k0 + i) * n + j0);
+        float2 bf = __half22float2(bh);
+        float a = __half2float(As[i]);
+        acc.x += a * bf.x;
+        acc.y += a * bf.y;
+      }
+      P[slice * n + j0] = acc.x;
+      if (j0 + 1 < n) P[slice * n + j0 + 1] = acc.y;
+    }
+    __syncthreads();
+  }
+}
+
+__device__ __forceinline__ void d_gemv_reduce(const float *P, const float *bias,
+                                              float *O, int n, int split) {
+  for (int j = blockIdx.x * blockDim.x + threadIdx.x; j < n;
+       j += blockDim.x * gridDim.x) {
+    float s = 0.0f;
+    for (int i = 0; i < split; ++i) s += P[i * n + j];
+    O[j] = s + (bias ? bias[j] : 0.0f);
+  }
+}
+
+__device__ __forceinline__ void d_attn_kv(const float *q, const float *kn,
+                                          const float *vn, const float *kc,
+                                          const float *vc, const int64_t *lenp,
+                                          float *o, float *sc) {
+  if (threadIdx.x >= 32) return;
+  int h = blockIdx.x;
+  int g = h / (QNH / QNKV);
+  int lane = threadIdx.x & 31;
+  int64_t L = lenp[0];
+  if (L < 0 || L >= QTMAX) return;
+  int64_t n = L + 1;
+  for (int64_t t = 0; t < n; ++t) {
+    const float *kt = (t < L) ? (kc + t * QNKV * QDH + g * QDH) : (kn + g * QDH);
+    float v = 0.0f;
+    for (int i = lane; i < QDH; i += 32) v += q[h * QDH + i] * kt[i];
+    for (int off = 16; off > 0; off >>= 1)
+      v += __shfl_down_sync(0xffffffffu, v, off);
+    if (lane == 0) sc[t] = v;
+  }
+  __syncwarp();
+  if (lane == 0) {
+    float mx = -3.402823466e+38f;
+    for (int64_t t = 0; t < n; ++t) mx = fmaxf(mx, sc[t]);
+    float se = 0.0f;
+    for (int64_t t = 0; t < n; ++t) {
+      sc[t] = expf(sc[t] - mx);
+      se += sc[t];
+    }
+    for (int64_t t = 0; t < n; ++t) sc[t] /= se;
+  }
+  __syncwarp();
+  for (int i = lane; i < QDH; i += 32) {
+    float acc = 0.0f;
+    for (int64_t t = 0; t < L; ++t)
+      acc += sc[t] * vc[t * QNKV * QDH + g * QDH + i];
+    acc += sc[L] * vn[g * QDH + i];
+    o[h * QDH + i] = acc;
+  }
+}
+
+extern "C" __global__ void k_qwen_layer(
+    const float *X, const float *LN1, const float *LN2, const __half *WQKV,
+    const float *BQKV, const __half *WO, const __half *WGU,
+    const __half *WDOWN, float *KC, float *VC, const int64_t *POS,
+    const int64_t *LEN, float *OUT, float *WS) {
+  extern __shared__ float smem[];
+  cg::grid_group g = cg::this_grid();
+  float *N1 = WS, *QKVv = WS + 3584, *QROT = WS + 8192, *KNEW = WS + 11776,
+        *A = WS + 12800, *O = WS + 16384, *RES = WS + 19968,
+        *N2 = WS + 23552, *GU = WS + 27136, *M = WS + 65024,
+        *D = WS + 83968, *PART = WS + 87552;
+  float *VN = QKVv + 4096;
+  if (blockIdx.x == 0) d_rmsnorm(X, LN1, N1, QH, 1e-6f);
+  g.sync();
+  d_gemv_part(N1, WQKV, PART, QH, QNQKV, 16, (__half *)smem);
+  g.sync();
+  d_gemv_reduce(PART, BQKV, QKVv, QNQKV, 16);
+  g.sync();
+  d_rope(QKVv, POS, QROT, QNH, QDH, 1000000.0f);
+  d_rope(QKVv + 3584, POS, KNEW, QNKV, QDH, 1000000.0f);
+  if (blockIdx.x == 0) {
+    d_kv_append(KC, KNEW, LEN, QKVW);
+    d_kv_append(VC, VN, LEN, QKVW);
+  }
+  g.sync();
+  if (blockIdx.x < QNH) d_attn_kv(QROT, KNEW, VN, KC, VC, LEN, A, smem);
+  g.sync();
+  d_gemv_part(A, WO, PART, QH, QH, 16, (__half *)smem);
+  g.sync();
+  d_gemv_reduce(PART, 0, O, QH, 16);
+  g.sync();
+  d_add(X, O, RES, QH);
+  g.sync();
+  if (blockIdx.x == 0) d_rmsnorm(RES, LN2, N2, QH, 1e-6f);
+  g.sync();
+  d_gemv_part(N2, WGU, PART, QH, QNGU, 2, (__half *)smem);
+  g.sync();
+  d_gemv_reduce(PART, 0, GU, QNGU, 2);
+  g.sync();
+  d_swiglu(GU, M, QI);
+  g.sync();
+  d_gemv_part(M, WDOWN, PART, QI, QH, 16, (__half *)smem);
+  g.sync();
+  d_gemv_reduce(PART, 0, D, QH, 16);
+  g.sync();
+  d_add(RES, D, OUT, QH);
 }
 
 "#;
@@ -1372,6 +1576,16 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 ),
             ))
         }
+        "QWEN_LAYER" => {
+            let mut p = String::new();
+            for i in 0..12 {
+                p.push_str(&format!("&{}, ", a(i)));
+            }
+            p.push_str(&format!("&{}, &g_layer_ws", o));
+            Ok(format!(
+                "  {{ void *__la[] = {{{p}}};\n  CK(hipLaunchCooperativeKernel((void*)k_qwen_layer, dim3(g_layer_grid), dim3(256), __la, 16384, 0));\n  CK(hipDeviceSynchronize()); }}"
+            ))
+        }
         other => Err(Error::unimplemented(format!("hip: no pattern for {other}"))),
     }
 }
@@ -1424,6 +1638,7 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
     let source_inputs: Vec<String> = bound.inputs.iter().map(|d| d.name.clone()).collect();
     let source_outputs = opts.outputs.clone();
     let in_names: Vec<String> = bound.inputs.iter().map(|d| d.name.clone()).collect();
+    let has_layer = bound.instrs.iter().any(|i| i.mn == "QWEN_LAYER");
     let f16 = opts.use_fp16;
     let gemv_enabled = bound
         .config
@@ -1595,6 +1810,9 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
 
     let mut src = String::new();
     src.push_str(HIP_RUNTIME);
+    if has_layer {
+        src.push_str(LAYER_RUNTIME);
+    }
     src.push('\n');
     for n in &in_names {
         src.push_str(&input_decl(
@@ -1739,6 +1957,10 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
             "  CK(hipMalloc(&g_gemv_part, {} * sizeof(float)));\n",
             gemv_part_n
         ));
+    }
+    if has_layer {
+        src.push_str("  CK(hipMalloc(&g_layer_ws, 163328 * sizeof(float)));\n");
+        src.push_str("  { int __mb=0; hipOccupancyMaxActiveBlocksPerMultiprocessor(&__mb, k_qwen_layer, 256, 16384); int __dev; hipGetDevice(&__dev); hipDeviceProp_t __p; hipGetDeviceProperties(&__p, __dev); g_layer_grid = __mb * __p.multiProcessorCount; if (g_layer_grid > 384) g_layer_grid = 384; if (g_layer_grid < 32) g_layer_grid = 32; }\n");
     }
     if let Some(plan) = &arena {
         src.push_str(&format!(

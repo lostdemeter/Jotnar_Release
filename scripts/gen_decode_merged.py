@@ -43,7 +43,15 @@ weights = ['WQKV', 'WO', 'WGU', 'WDOWN']
 layer_inputs = ['LN1', 'LN2', 'WQKV', 'BQKV', 'WO', 'WGU', 'WDOWN']
 
 
+FUSED = os.environ.get("KV_FUSED_LAYER") == "1"
+
+
 def layer_lines(i, inp, out_name):
+    if FUSED:
+        outs = "OUT" if out_name == "OUT" else f"L{i}_OUT"
+        return [f"{outs} = QWEN_LAYER({inp}, L{i}_LN1, L{i}_LN2, L{i}_WQKV, "
+                f"L{i}_BQKV, L{i}_WO, L{i}_WGU, L{i}_WDOWN, L{i}_KC, "
+                f"L{i}_VC, POS, LEN)"]
     out = []
     for line in body:
         s = re.sub(r'\bX\b', inp, line)
@@ -58,7 +66,7 @@ def layer_lines(i, inp, out_name):
 
 
 lines = ['CONFIG threads 32', 'CONFIG eps_ln 1e-6', 'CONFIG eps_rms 1e-6',
-         'CONFIG rope_base 1000000', 'CONFIG nosync 1', 'CONFIG gemv 1', 'CONFIG graph 1']
+         'CONFIG rope_base 1000000', 'CONFIG nosync 1', 'CONFIG gemv 1', 'CONFIG graph 0' if FUSED else 'CONFIG graph 1']
 half = [f'L{i}_{w}' for i in range(28) for w in weights] + ['HEAD']
 lines.append('CONFIG half_inputs ' + ','.join(half))
 _share = [f'L{i}_{w}' for i in range(28) for w in ('WQKV','WGU','WO','WDOWN')]
