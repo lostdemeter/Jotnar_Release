@@ -17,7 +17,9 @@ BASE = Path('/tmp/opencode/t2z_direct/model_f16_io')
 S5 = Path('/tmp/opencode/t2z_direct/model_f16_io_s5')
 PREFILL = Path('/tmp/opencode/t2z_direct/prefill_out')
 DECODE = Path('/tmp/opencode/t2z_direct/decode_io')
-EMB = np.load('/tmp/opencode/gguf_embed_f32.npy', mmap_mode='r')
+EMB = np.load(os.environ.get('JOTNAR_EMB',
+                           '/tmp/opencode/gguf_embed_f32.npy'),
+              mmap_mode='r')
 PROMPT_IDS = [785, 6722, 315, 9625, 374]
 REF = [12095, 13, 1084, 374, 279, 1429, 94451, 3283]
 TMAX = int(os.environ.get('KV_TMAX', '12'))

@@ -2503,17 +2503,17 @@ fn elem_size(k: CKind, f16: bool) -> usize {
 /// overwritten from stdin); instruction outputs, including graph outputs, live
 /// in the pool.
 #[derive(Clone, Copy)]
-struct ArenaSlot {
-    off: usize,
-    kind: CKind,
+pub(crate) struct ArenaSlot {
+    pub(crate) off: usize,
+    pub(crate) kind: CKind,
 }
 
-struct ArenaPlan {
-    pool_bytes: usize,
-    slots: HashMap<String, ArenaSlot>,
+pub(crate) struct ArenaPlan {
+    pub(crate) pool_bytes: usize,
+    pub(crate) slots: HashMap<String, ArenaSlot>,
 }
 
-fn plan_cuda_arena(
+pub(crate) fn plan_cuda_arena(
     bound: &crate::ir::BoundProgram,
     streams: &HashMap<String, StreamInfo>,
     in_names: &[String],

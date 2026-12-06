@@ -62,9 +62,19 @@ def run(exe, inputs, outputs, tag):
         raise SystemExit(f'{tag} run failed rc={r.returncode}')
 
 
+def strip_io(path, out):
+    lines = [l for l in path.read_text().splitlines()
+             if not (l.startswith('CONFIG ipc_') or l.startswith('CONFIG serve_'))]
+    out.write_text('\n'.join(lines) + '\n')
+    return out
+
+
+PREFILL_ASM = strip_io(BASE / 'prefill.asm', BASE / 'prefill_noipc.asm')
+DECODE_ASM = strip_io(BASE / 'decode.asm', BASE / 'decode_noipc.asm')
+
 print('== build prefill ==', flush=True)
 p_outs = ['P_TOK'] + [f'L{i}_{k}' for i in range(28) for k in ('KCS', 'VCS')]
-p_man = json.load(open(build(BASE / 'prefill.asm', BASE / 'prefill_shapes.json',
+p_man = json.load(open(build(PREFILL_ASM, BASE / 'prefill_shapes.json',
                              p_outs, BUILD / 'prefill', 'prefill')))
 p_in = [io_path(n) for n in p_man['inputs']]
 p_out = []
@@ -80,7 +90,7 @@ print('prefill inputs', len(p_in), 'outputs', len(p_out), flush=True)
 run(BUILD / 'prefill/prefill', p_in, p_out, 'prefill')
 
 print('== build decode ==', flush=True)
-d_man = json.load(open(build(BASE / 'decode.asm', BASE / 'decode_shapes.json',
+d_man = json.load(open(build(DECODE_ASM, BASE / 'decode_shapes.json',
                              ['TOK'], BUILD / 'decode', 'decode')))
 d_in = []
 for n in d_man['inputs']:

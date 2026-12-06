@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 use crate::error::{Error, Result};
 use crate::payload::Feeds;
 
+use super::cuda::plan_cuda_arena;
 use super::infer::{infer_shapes, CKind, StreamInfo};
 use super::{sanitize_cnames, warm, Artifact, CompileOptions};
 
@@ -1383,6 +1384,86 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
         half: half_streams.clone(),
     };
 
+    let serve_inputs_cfg = bound.config.get("serve_inputs").map(str::to_string);
+    let serve_input_cfg = bound.config.get("serve_input").map(str::to_string);
+    let serve_outputs_cfg = bound.config.get("serve_outputs").map(str::to_string);
+    let serve_output_cfg = bound.config.get("serve_output").map(str::to_string);
+    if serve_inputs_cfg.is_some() && serve_input_cfg.is_some() {
+        return Err(Error::asm("HIP use serve_input or serve_inputs, not both"));
+    }
+    let split_list = |s: &str| -> Vec<String> {
+        s.split(',')
+            .map(str::trim)
+            .filter(|x| !x.is_empty())
+            .map(str::to_string)
+            .collect()
+    };
+    let serve_in_list = serve_inputs_cfg
+        .or(serve_input_cfg)
+        .as_deref()
+        .map(split_list)
+        .unwrap_or_default();
+    let serve_out_list = serve_outputs_cfg
+        .or(serve_output_cfg)
+        .as_deref()
+        .map(split_list)
+        .unwrap_or_default();
+    let serve = !serve_in_list.is_empty();
+    for n in serve_in_list.iter().chain(serve_out_list.iter()) {
+        if !streams.contains_key(n) {
+            return Err(Error::asm(format!(
+                "HIP serve stream '{n}' is not a stream"
+            )));
+        }
+    }
+    let ipc_share_vec: Vec<String> = bound
+        .config
+        .get("ipc_share")
+        .map(split_list)
+        .unwrap_or_default();
+    for n in &ipc_share_vec {
+        if !in_names.contains(n) {
+            return Err(Error::asm(format!(
+                "HIP ipc_share '{n}' must be an IN stream"
+            )));
+        }
+    }
+    let ipc_share: HashSet<String> = ipc_share_vec.iter().cloned().collect();
+    let ipc_export = bound.config.get("ipc_export").map(str::to_string);
+    let ipc_import = bound.config.get("ipc_import").map(str::to_string);
+    let nosync = bound
+        .config
+        .get("nosync")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    let arena_enabled = bound
+        .config
+        .get("cuda_arena")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false)
+        || std::env::var("JOTNAR_ARENA").ok().as_deref() == Some("1");
+    if warm_frame && arena_enabled {
+        return Err(Error::unimplemented(
+            "HIP warm_frame does not support cuda_arena yet",
+        ));
+    }
+    if warm_frame && serve {
+        return Err(Error::unimplemented(
+            "HIP warm_frame does not support serve yet",
+        ));
+    }
+    let arena = if arena_enabled {
+        plan_cuda_arena(&bound, &streams, &in_names, &outputs, f16)
+    } else {
+        None
+    };
+    let alias_outs: HashSet<String> = bound
+        .instrs
+        .iter()
+        .filter(|i| i.mn == "KV_APPEND" || i.mn == "KV_STORE")
+        .flat_map(|i| i.outs.iter().cloned())
+        .collect();
+
     let mut src = String::new();
     src.push_str(HIP_RUNTIME);
     src.push('\n');
@@ -1422,18 +1503,175 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
         }
     }
 
-    // argv count
-    let mut n_argv = 0usize;
-    for _n in &in_names {
-        n_argv += 1;
+    let n_argv = in_names.len() + outputs.len();
+    let serve_argc = 2 + in_names.len();
+    let normal_argc = n_argv + 1;
+    if warm_frame {
+        src.push_str("int warm_main(int argc, char **argv);\n");
+    }
+    src.push_str("\nint main(int argc, char **argv) {\n");
+    if warm_frame {
+        src.push_str(
+            "  if (argc >= 2 && strcmp(argv[1], \"--warm-frame\") == 0) return warm_main(argc, argv);\n",
+        );
+    }
+    src.push_str("  bool __serve = argc >= 2 && strcmp(argv[1], \"--serve\") == 0;\n");
+    src.push_str("  int argi = __serve ? 2 : 1;\n");
+    if arena.is_some() {
+        src.push_str("  char *g_hip_arena = NULL;\n");
+    }
+    src.push_str(&format!(
+        "  if ((__serve && argc != {serve_argc}) || (!__serve && argc != {normal_argc})) return 9;\n"
+    ));
+
+    if let Some(path) = &ipc_import {
+        src.push_str(&format!(
+            "  {{ FILE *__ipc = fopen(\"{}\", \"r\"); if (!__ipc) return 11;\n",
+            path
+        ));
+        for n in &ipc_share_vec {
+            let s = streams.get(n).unwrap();
+            let ty = if half_streams.contains(n) {
+                "__half*"
+            } else if s.kind == CKind::I {
+                "int64_t*"
+            } else {
+                "float*"
+            };
+            src.push_str(&format!(
+                "    {{ char __nm[256]; unsigned long long __bytes; char __hex[512]; if (fscanf(__ipc, \"%255s %llu %511s\", __nm, &__bytes, __hex) != 3) return 11; hipIpcMemHandle_t __h; for (int __i=0;__i<(int)sizeof(__h);++__i) {{ unsigned int __b=0; if (sscanf(__hex+2*__i, \"%2x\", &__b)!=1) return 11; ((unsigned char*)&__h)[__i]=(unsigned char)__b; }} void *__p=0; CK(hipIpcOpenMemHandle(&__p, __h, hipIpcMemLazyEnablePeerAccess)); {n} = ({ty})__p; }}\n"
+            ));
+        }
+        src.push_str("    fclose(__ipc); }\n");
+    }
+
+    for n in &in_names {
+        if ipc_import.is_some() && ipc_share.contains(n) {
+            src.push_str("  argi++;\n");
+            continue;
+        }
+        let s = streams.get(n).unwrap();
+        match s.kind {
+            CKind::F if half_streams.contains(n) => {
+                src.push_str(&format!(
+                    "  {{ FILE *f = fopen(argv[argi++], \"rb\"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
+    __half *hb = (__half*)malloc(_fb); if (fread(hb,1,_fb,f)!=(size_t)_fb) return 2; fclose(f);
+    CK(hipMalloc(&{n}, _fb)); CK(hipMemcpy({n}, hb, _fb, hipMemcpyHostToDevice)); free(hb); }}\n"
+                ));
+            }
+            CKind::F if f16 => {
+                src.push_str(&format!(
+                    "  {{ FILE *f = fopen(argv[argi++], \"rb\"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
+    __half *hb = (__half*)malloc(_fb); if (fread(hb,1,_fb,f)!=(size_t)_fb) return 2; fclose(f);
+    long N = _fb / sizeof(__half); float *hf = (float*)malloc(N*4);
+    for (long i=0;i<N;i++) hf[i] = __half2float(hb[i]);
+    free(hb); CK(hipMalloc(&{n}, N*4)); CK(hipMemcpy({n}, hf, N*4, hipMemcpyHostToDevice)); free(hf); }}\n"
+                ));
+            }
+            CKind::F => {
+                src.push_str(&format!(
+                    "  {{ FILE *f = fopen(argv[argi++], \"rb\"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
+    h_{n} = (float*)malloc(_fb); if (fread(h_{n},1,_fb,f)!=(size_t)_fb) return 2; fclose(f);
+    CK(hipMalloc(&{n}, _fb)); CK(hipMemcpy({n}, h_{n}, _fb, hipMemcpyHostToDevice)); }}\n"
+                ));
+            }
+            CKind::I => {
+                src.push_str(&format!(
+                    "  {{ FILE *f = fopen(argv[argi++], \"rb\"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
+    h_{n} = (int64_t*)malloc(_fb); if (fread(h_{n},1,_fb,f)!=(size_t)_fb) return 2; fclose(f);
+    CK(hipMalloc(&{n}, _fb)); CK(hipMemcpy({n}, h_{n}, _fb, hipMemcpyHostToDevice)); }}\n"
+                ));
+            }
+            CKind::T => {}
+        }
+    }
+
+    if let Some(path) = &ipc_export {
+        src.push_str(&format!(
+            "  {{ FILE *__ipc = fopen(\"{}\", \"w\"); if (!__ipc) return 10;\n",
+            path
+        ));
+        for n in &ipc_share_vec {
+            let s = streams.get(n).unwrap();
+            let bytes = if half_streams.contains(n) {
+                s.elems().unwrap() * 2
+            } else {
+                s.elems().unwrap() * elem_size(s.kind, f16)
+            };
+            src.push_str(&format!(
+                "    {{ hipIpcMemHandle_t __h; CK(hipIpcGetMemHandle(&__h, (void*){n})); fprintf(__ipc, \"{n} {bytes} \"); for (size_t __i=0;__i<sizeof(__h);++__i) fprintf(__ipc, \"%02x\", ((unsigned char*)&__h)[__i]); fprintf(__ipc, \"\\n\"); }}\n"
+            ));
+        }
+        src.push_str("    fclose(__ipc); }\n");
+    }
+
+    if let Some(plan) = &arena {
+        src.push_str(&format!(
+            "  CK(hipMalloc((void **)&g_hip_arena, {}));\n",
+            plan.pool_bytes
+        ));
+    }
+    for x in &inter {
+        if alias_outs.contains(x) {
+            continue;
+        }
+        let s = streams.get(x).unwrap();
+        let n = s.elems().unwrap();
+        if let Some(plan) = &arena {
+            if let Some(slot) = plan.slots.get(x) {
+                match slot.kind {
+                    CKind::F => {
+                        src.push_str(&format!("  {x} = (float *)(g_hip_arena + {});\n", slot.off))
+                    }
+                    CKind::I => src.push_str(&format!(
+                        "  {x} = (int64_t *)(g_hip_arena + {});\n",
+                        slot.off
+                    )),
+                    CKind::T => {}
+                }
+                continue;
+            }
+        }
+        match s.kind {
+            CKind::F => src.push_str(&format!("  CK(hipMalloc(&{x}, {} * sizeof(float)));\n", n)),
+            CKind::I => src.push_str(&format!(
+                "  CK(hipMalloc(&{x}, {} * sizeof(int64_t)));\n",
+                n
+            )),
+            CKind::T => {}
+        }
     }
     for o in &outputs {
-        n_argv += if streams.get(o).unwrap().kind == CKind::I {
-            1
-        } else {
-            1
-        };
+        if in_names.contains(o) || alias_outs.contains(o) {
+            continue;
+        }
+        let s = streams.get(o).unwrap();
+        let n = s.elems().unwrap();
+        if let Some(plan) = &arena {
+            if let Some(slot) = plan.slots.get(o) {
+                match slot.kind {
+                    CKind::F => {
+                        src.push_str(&format!("  {o} = (float *)(g_hip_arena + {});\n", slot.off))
+                    }
+                    CKind::I => src.push_str(&format!(
+                        "  {o} = (int64_t *)(g_hip_arena + {});\n",
+                        slot.off
+                    )),
+                    CKind::T => {}
+                }
+                continue;
+            }
+        }
+        match s.kind {
+            CKind::F => src.push_str(&format!("  CK(hipMalloc(&{o}, {} * sizeof(float)));\n", n)),
+            CKind::I => src.push_str(&format!(
+                "  CK(hipMalloc(&{o}, {} * sizeof(int64_t)));\n",
+                n
+            )),
+            CKind::T => {}
+        }
     }
+
     let mut ops = String::new();
     for ins in &bound.instrs {
         match ins.mn.as_str() {
@@ -1448,106 +1686,74 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
             }
         }
     }
-    if warm_frame {
-        src.push_str("int warm_main(int argc, char **argv);\n");
-    }
-    src.push_str("\nint main(int argc, char **argv) {\n");
-    if warm_frame {
-        src.push_str(
-            "  if (argc >= 2 && strcmp(argv[1], \"--warm-frame\") == 0) return warm_main(argc, argv);\n",
-        );
-    }
-    src.push_str(&format!("  if (argc != {}) return 9;\n", n_argv + 1));
-    let mut idx = 1usize;
-    for n in &in_names {
-        let s = streams.get(n).unwrap();
-        let es = elem_size(s.kind, f16);
-        match s.kind {
-            CKind::F if half_streams.contains(n) => {
-                src.push_str(&format!(
-                    "  {{ FILE *f = fopen(argv[{idx}], \"rb\"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
-    __half *hb = (__half*)malloc(_fb); if (fread(hb,1,_fb,f)!=(size_t)_fb) return 2; fclose(f);
-    CK(hipMalloc(&{n}, _fb)); CK(hipMemcpy({n}, hb, _fb, hipMemcpyHostToDevice)); free(hb); }}\n"
-                ));
-            }
-            CKind::F if f16 => {
-                src.push_str(&format!(
-                    "  {{ FILE *f = fopen(argv[{idx}], \"rb\"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
-    __half *hb = (__half*)malloc(_fb); if (fread(hb,1,_fb,f)!=(size_t)_fb) return 2; fclose(f);
-    long N = _fb / sizeof(__half); float *hf = (float*)malloc(N*4);
-    for (long i=0;i<N;i++) hf[i] = __half2float(hb[i]);
-    free(hb); CK(hipMalloc(&{n}, N*4)); CK(hipMemcpy({n}, hf, N*4, hipMemcpyHostToDevice)); free(hf); }}\n"
-                ));
-            }
-            CKind::F => {
-                src.push_str(&format!(
-                    "  {{ FILE *f = fopen(argv[{idx}], \"rb\"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
-    h_{n} = (float*)malloc(_fb); if (fread(h_{n},1,_fb,f)!=(size_t)_fb) return 2; fclose(f);
-    CK(hipMalloc(&{n}, _fb)); CK(hipMemcpy({n}, h_{n}, _fb, hipMemcpyHostToDevice)); }}\n"
-                ));
-            }
-            CKind::I => {
-                src.push_str(&format!(
-                    "  {{ FILE *f = fopen(argv[{idx}], \"rb\"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
-    h_{n} = (int64_t*)malloc(_fb); if (fread(h_{n},1,_fb,f)!=(size_t)_fb) return 2; fclose(f);
-    CK(hipMalloc(&{n}, _fb)); CK(hipMemcpy({n}, h_{n}, _fb, hipMemcpyHostToDevice)); }}\n"
-                ));
-            }
-            CKind::T => {}
-        }
-        let _ = es;
-        idx += 1;
-    }
-    for x in &inter {
-        let s = streams.get(x).unwrap();
-        let n = s.elems().unwrap();
-        let bytes = n * elem_size(s.kind, false);
-        match s.kind {
-            CKind::F => src.push_str(&format!("  CK(hipMalloc(&{x}, {} * sizeof(float)));\n", n)),
-            CKind::I => src.push_str(&format!(
-                "  CK(hipMalloc(&{x}, {} * sizeof(int64_t)));\n",
-                n
-            )),
-            CKind::T => {}
-        }
-        let _ = bytes;
-    }
-    for o in &outputs {
-        if in_names.contains(o) {
-            continue;
-        }
-        let s = streams.get(o).unwrap();
-        let n = s.elems().unwrap();
-        match s.kind {
-            CKind::F => src.push_str(&format!("  CK(hipMalloc(&{o}, {} * sizeof(float)));\n", n)),
-            CKind::I => src.push_str(&format!(
-                "  CK(hipMalloc(&{o}, {} * sizeof(int64_t)));\n",
-                n
-            )),
-            CKind::T => {}
-        }
+    if nosync {
+        ops = ops.replace("CK(hipDeviceSynchronize());", "");
     }
 
-    src.push_str(&ops);
-    for o in &outputs {
-        let s = streams.get(o).unwrap();
-        let n = s.elems().unwrap();
-        match s.kind {
-            CKind::F => {
-                src.push_str(&format!(
-                    "  {{ float *ho = (float*)malloc({} * sizeof(float)); CK(hipMemcpy(ho, {o}, {} * sizeof(float), hipMemcpyDeviceToHost));
-    FILE *f = fopen(argv[{idx}], \"wb\"); if (!f) return 3; fwrite(ho, sizeof(float), {n}, f); fclose(f); free(ho); }}\n", n, n
-                ));
-            }
-            CKind::I => {
-                src.push_str(&format!(
-                    "  {{ h_{o} = (int64_t*)malloc({} * sizeof(int64_t)); CK(hipMemcpy(h_{o}, {o}, {} * sizeof(int64_t), hipMemcpyDeviceToHost));
-    FILE *f = fopen(argv[{idx}], \"wb\"); if (!f) return 3; fwrite(h_{o}, sizeof(int64_t), {n}, f); fclose(f); free(h_{o}); }}\n", n, n
-                ));
-            }
-            CKind::T => {}
+    if serve {
+        let mut pipe = String::from("  {\n");
+        for (i, n) in serve_in_list.iter().enumerate() {
+            let st = streams.get(n).unwrap();
+            let bytes = st.elems().unwrap() * elem_size(st.kind, false);
+            pipe.push_str(&format!(
+                "    unsigned char *__in{i} = (unsigned char*)malloc({bytes});\n"
+            ));
         }
-        idx += 1;
+        for (i, n) in serve_out_list.iter().enumerate() {
+            let st = streams.get(n).unwrap();
+            let bytes = st.elems().unwrap() * elem_size(st.kind, false);
+            pipe.push_str(&format!(
+                "    unsigned char *__out{i} = (unsigned char*)malloc({bytes});\n"
+            ));
+        }
+        pipe.push_str("    int __ok = 1;\n    while (__ok) {\n");
+        for (i, n) in serve_in_list.iter().enumerate() {
+            let st = streams.get(n).unwrap();
+            let bytes = st.elems().unwrap() * elem_size(st.kind, false);
+            pipe.push_str(&format!(
+                "      if (fread(__in{i}, 1, {bytes}, stdin) != {bytes}) {{ __ok = 0; break; }}\n      CK(hipMemcpy({n}, __in{i}, {bytes}, hipMemcpyHostToDevice));\n"
+            ));
+        }
+        pipe.push_str(&ops);
+        pipe.push_str("      CK(hipDeviceSynchronize());\n");
+        for (i, n) in serve_out_list.iter().enumerate() {
+            let st = streams.get(n).unwrap();
+            let bytes = st.elems().unwrap() * elem_size(st.kind, false);
+            pipe.push_str(&format!(
+                "      CK(hipMemcpy(__out{i}, {n}, {bytes}, hipMemcpyDeviceToHost));\n      fwrite(__out{i}, 1, {bytes}, stdout);\n"
+            ));
+        }
+        pipe.push_str("      fflush(stdout);\n    }\n");
+        for i in 0..serve_in_list.len() {
+            pipe.push_str(&format!("    free(__in{i});\n"));
+        }
+        for i in 0..serve_out_list.len() {
+            pipe.push_str(&format!("    free(__out{i});\n"));
+        }
+        pipe.push_str("  }\n");
+        src.push_str(&pipe);
+    } else {
+        src.push_str(&ops);
+        src.push_str("  CK(hipDeviceSynchronize());\n");
+        for o in &outputs {
+            let s = streams.get(o).unwrap();
+            let n = s.elems().unwrap();
+            match s.kind {
+                CKind::F => {
+                    src.push_str(&format!(
+                        "  {{ float *ho = (float*)malloc({} * sizeof(float)); CK(hipMemcpy(ho, {o}, {} * sizeof(float), hipMemcpyDeviceToHost));
+    FILE *f = fopen(argv[argi++], \"wb\"); if (!f) return 3; fwrite(ho, sizeof(float), {n}, f); fclose(f); free(ho); }}\n", n, n
+                    ));
+                }
+                CKind::I => {
+                    src.push_str(&format!(
+                        "  {{ h_{o} = (int64_t*)malloc({} * sizeof(int64_t)); CK(hipMemcpy(h_{o}, {o}, {} * sizeof(int64_t), hipMemcpyDeviceToHost));
+    FILE *f = fopen(argv[argi++], \"wb\"); if (!f) return 3; fwrite(h_{o}, sizeof(int64_t), {n}, f); fclose(f); free(h_{o}); }}\n", n, n
+                    ));
+                }
+                CKind::T => {}
+            }
+        }
     }
     src.push_str("  return 0;\n}\n");
 
