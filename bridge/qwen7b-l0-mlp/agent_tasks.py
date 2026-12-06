@@ -7,6 +7,7 @@ Each task gets a fresh memory file and plot directory. The suite verifies:
   - the expected keyword appears in the transcript,
   - a remembered fact is in the memory file (when specified).
 """
+import argparse
 import glob
 import json
 import os
@@ -203,8 +204,15 @@ def run_task(task):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", default="",
+                    help="comma-separated task names (default: all)")
+    ap.add_argument("--out", default="", help="results.json path")
+    a = ap.parse_args()
     os.makedirs(ROOT, exist_ok=True)
-    results = [run_task(t) for t in TASKS]
+    names = [x.strip() for x in a.only.split(",") if x.strip()]
+    tasks = [t for t in TASKS if not names or t["name"] in names]
+    results = [run_task(t) for t in tasks]
     print(f"| task | pass | pngs | checks | tokens | wall s |")
     print("|---|---|---:|---|---:|---:|")
     for r in results:
@@ -214,7 +222,7 @@ def main():
               f"{len(r['pngs'])} | {checks} | "
               f"{r['tokens'] if r['tokens'] is not None else '-'} | "
               f"{r['wall_s']} |")
-    out_path = os.path.join(ROOT, "results.json")
+    out_path = a.out or os.path.join(ROOT, "results.json")
     json.dump(results, open(out_path, "w"), indent=1)
     print(f"\n{sum(r['passed'] for r in results)}/{len(results)} passed; "
           f"wrote {out_path}")

@@ -36,6 +36,7 @@ from agent_protocol import (MemoryStore, actor_prompt, auto_verify_check,
                             tool_specs)
 
 
+JOTNAR = os.environ.get("QWEN_BACKEND", "hf").lower() == "jotnar"
 STOPS = ["\nassistant", "\nHuman:", "\nUser:", "\nSystem:", "\n###"]
 
 
@@ -48,6 +49,8 @@ def clean_text(tok, toks, stops=STOPS):
 
 
 def generate_stream(model, W, bias, tok, text, n, stream=True, stops=STOPS):
+    if getattr(model, "is_jotnar", False):
+        return model.generate_stream(tok, text, n, stream=stream, stops=stops)
     enc = tok(text, return_tensors="pt", truncation=True, max_length=2048)
     ids = enc["input_ids"].cuda()
     mask = torch.ones_like(ids)
@@ -180,13 +183,23 @@ def main():
         raise SystemExit("empty queue (or pass --goal for agent mode)")
 
     tok = AutoTokenizer.from_pretrained(SNAP, local_files_only=True)
-    model = AutoModelForCausalLM.from_pretrained(
-        SNAP, dtype=torch.float16, device_map="cuda", local_files_only=True)
-    model.eval()
-    W = model.lm_head.weight.detach().float()
-    bias = (model.lm_head.bias.detach().float()
-            if model.lm_head.bias is not None else None)
-    saved = install(model, "fp32_resid")
+    if JOTNAR:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from jotnar_backend import JotnarBackend
+        model = JotnarBackend()
+        W = None
+        bias = None
+        saved = []
+        print(f"[jotnar] warm-up {model.warmup_s:.2f}s, "
+              f"TMAX={model.tmax}", flush=True)
+    else:
+        model = AutoModelForCausalLM.from_pretrained(
+            SNAP, dtype=torch.float16, device_map="cuda", local_files_only=True)
+        model.eval()
+        W = model.lm_head.weight.detach().float()
+        bias = (model.lm_head.bias.detach().float()
+                if model.lm_head.bias is not None else None)
+        saved = install(model, "fp32_resid")
     stream = not a.no_stream
     total_tokens, t_start = 0, time.time()
     try:
@@ -571,6 +584,8 @@ def main():
     except KeyboardInterrupt:
         print("\n[stopped]")
     finally:
+        if getattr(model, "is_jotnar", False):
+            model.close()
         restore(saved)
     dt = time.time() - t_start
     print(f"\n{total_tokens} tokens in {dt:.1f}s "

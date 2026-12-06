@@ -1,0 +1,94 @@
+# Jotnar backend for the Qwen agent harness
+
+Status: 2026-12-06. Experimental lane; the HF lane remains the default.
+
+## What this is
+
+The v12.5.1 Jotnar runtime (merged QKV/gate-up, m=1 GEMV, CUDA graph,
+persistent KV) fitted underneath the existing Qwen agent harness. The host
+still owns tokenization, orchestration, and tooling; the model processing runs
+in the resident Jotnar process.
+
+`QWEN_BACKEND=jotnar` switches `prompt_loop.py` from the HF fp16/fp32-residual
+lane to `jotnar_backend.JotnarBackend`. The agent protocol, memory, tools,
+workspace, sandbox, and task checks are unchanged.
+
+## Surface
+
+`JotnarBackend.generate_stream(tok, text, n, stream, stops)` matches the
+existing `prompt_loop.generate_stream` contract:
+
+- tokenize with the HF Qwen2 tokenizer;
+- feed prompt embeddings one token at a time with `POS`/`LEN` (sequential
+  prefill into the resident KV cache);
+- greedy decode from the last prompt token;
+- return the generated token ids and stream the decoded text.
+
+The runtime process is started once per `prompt_loop.py` invocation and kept
+alive for all planner/actor/reflect calls in that task. A warm-up frame pays
+the 14 GB weight load and captures the CUDA graph.
+
+## Build the runtime
+
+```sh
+KV_TMAX=4096 python3 scripts/gen_merged_weights.py
+KV_TMAX=4096 KV_ASM_OUT=/tmp/opencode/t2z_direct/decode_merged/agent.asm \
+  python3 scripts/gen_decode_merged.py
+./target/debug/jotnar build /tmp/opencode/t2z_direct/decode_merged/agent.asm \
+  --payload /tmp/opencode/t2z_direct/decode_merged/shapes.json \
+  --outputs TOK --target cuda --shape-only --opt=2 \
+  --workdir runs/agent-jotnar --name model
+```
+
+The backend expects `runs/agent-jotnar`, `decode_merged_io`, and the
+`gguf_embed_f32.npy` table (all external to the repo).
+
+## Run
+
+```sh
+QWEN_BACKEND=jotnar python3 bridge/qwen7b-l0-mlp/agent_tasks.py \
+  --only calc_explain,remember_recall,workspace_notes,workspace_python,plot_explain
+```
+
+The HF control is the same command with `QWEN_BACKEND` unset.
+
+## Results
+
+Direct generation: `The capital of France is` → **8/8** tokens
+(`12095 13 1084 374 279 1429 94451 3283`). Warm-up 13.0 s; the 5 prefill +
+8 decode frames take 0.286 s.
+
+Representative agent subset:
+
+| task | pass | tokens | wall s |
+|---|---|---:|---:|
+| plot_explain | PASS | 804 | 139.3 |
+| calc_explain | PASS | 484 | 74.3 |
+| remember_recall | PASS | 400 | 80.1 |
+| workspace_notes | PASS | 488 | 137.0 |
+| workspace_python | PASS | 781 | 150.3 |
+
+**5/5 passed**, including PNG generation, memory recall, bwrap workspace
+notes, and sandboxed Python. The remaining 11 tasks are run separately.
+
+## Known limits
+
+- **Per-task warm start.** `agent_tasks.py` spawns a new `prompt_loop.py` per
+  task, so each task pays the ~13 s weight load. A resident service across
+  tasks would remove it.
+- **Sequential prefill is O(prompt length).** Agent planner prompts are long
+  and are re-prefilled for each call; this dominates the wall time. The
+  batched/unified prefill path is the fix.
+- **Attention slope.** The one-warp KV attention grows with context; a tiled
+  GQA / FlashAttention kernel and F16 KV are the next exact performance work.
+- **TMAX=4096**, prompt truncation at 2048, single session per process. The
+  agent harness is single-threaded, so one process is sufficient for the suite.
+- **Throughput in the agent harness is 7–10 tok/s overall**, not the 53 tok/s
+  pure decode: the harness re-prefills long prompts per planner/actor call.
+  The pure decode number remains the v12.5.1 result.
+
+## Files
+
+- `jotnar_backend.py` — the backend.
+- `prompt_loop.py` — `QWEN_BACKEND=jotnar` switch.
+- `agent_tasks.py` — `--only` selector for practical subsets.
