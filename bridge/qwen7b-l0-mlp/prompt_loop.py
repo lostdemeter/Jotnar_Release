@@ -185,13 +185,19 @@ def main():
     tok = AutoTokenizer.from_pretrained(SNAP, local_files_only=True)
     if JOTNAR:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        from jotnar_backend import JotnarBackend
-        model = JotnarBackend()
+        socket_path = os.environ.get("JOTNAR_SOCKET", "")
+        if socket_path:
+            from jotnar_backend import JotnarClient
+            model = JotnarClient(socket_path)
+            print(f"[jotnar] service {socket_path}", flush=True)
+        else:
+            from jotnar_backend import JotnarBackend
+            model = JotnarBackend()
+            print(f"[jotnar] warm-up {model.warmup_s:.2f}s, "
+                  f"TMAX={model.tmax}", flush=True)
         W = None
         bias = None
         saved = []
-        print(f"[jotnar] warm-up {model.warmup_s:.2f}s, "
-              f"TMAX={model.tmax}", flush=True)
     else:
         model = AutoModelForCausalLM.from_pretrained(
             SNAP, dtype=torch.float16, device_map="cuda", local_files_only=True)

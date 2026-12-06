@@ -9,6 +9,7 @@ Each task gets a fresh memory file and plot directory. The suite verifies:
 """
 import argparse
 import glob
+import select
 import json
 import os
 import re
@@ -19,7 +20,10 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "prompt_loop.py")
+SERVICE = os.path.join(HERE, "jotnar_agent_service.py")
 ROOT = "/tmp/opencode/jobs/task_suite"
+SOCKET = "/tmp/opencode/jobs/jotnar_agent.sock"
+STATS = "/tmp/opencode/jobs/jotnar_agent_stats.json"
 
 TASKS = [
     dict(name="plot_explain",
@@ -212,7 +216,47 @@ def main():
     os.makedirs(ROOT, exist_ok=True)
     names = [x.strip() for x in a.only.split(",") if x.strip()]
     tasks = [t for t in TASKS if not names or t["name"] in names]
-    results = [run_task(t) for t in tasks]
+    service = None
+    if (os.environ.get("QWEN_BACKEND", "").lower() == "jotnar"
+            and not os.environ.get("JOTNAR_SOCKET")):
+        os.makedirs(os.path.dirname(SOCKET), exist_ok=True)
+        try:
+            os.unlink(SOCKET)
+        except FileNotFoundError:
+            pass
+        log = open("/tmp/opencode/jobs/jotnar_service.log", "w")
+        service = subprocess.Popen(
+            [sys.executable, SERVICE, "--socket", SOCKET, "--stats", STATS],
+            cwd=HERE, stdout=subprocess.PIPE, stderr=log, text=True)
+        ready = False
+        deadline = time.time() + 180
+        while time.time() < deadline:
+            r, _, _ = select.select([service.stdout], [], [], 1)
+            if r:
+                line = service.stdout.readline().strip()
+                if line:
+                    print(line, flush=True)
+                if line.startswith("READY"):
+                    ready = True
+                    break
+            if service.poll() is not None:
+                break
+        if not ready:
+            service.terminate()
+            raise SystemExit("jotnar service failed; see "
+                             "/tmp/opencode/jobs/jotnar_service.log")
+        os.environ["JOTNAR_SOCKET"] = SOCKET
+    try:
+        results = [run_task(t) for t in tasks]
+    finally:
+        if service is not None:
+            service.terminate()
+            try:
+                service.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                service.kill()
+            if os.path.exists(STATS):
+                print("service stats", open(STATS).read())
     print(f"| task | pass | pngs | checks | tokens | wall s |")
     print("|---|---|---:|---|---:|---:|")
     for r in results:

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Jotnar v12.5 persistent decode backend for the Qwen agent harness.
+"""Jotnar v12.5 persistent decode backend and service client.
 
-Implements the same text -> greedy token contract as prompt_loop.generate_stream,
-but the model processing runs in the resident merged/GEMV/graph Jotnar process.
-The host only tokenizes, feeds embeddings/positions/lengths, and reads token ids.
+The backend keeps the merged/GEMV/graph runtime resident, reuses the KV prefix
+between requests, and implements the same text -> greedy token contract as
+prompt_loop.generate_stream. The client talks to jotnar_agent_service.py so a
+suite of agent tasks shares one warm model process.
 """
 import json
 import os
+import socket
 import sys
 import time
 from pathlib import Path
@@ -26,7 +28,7 @@ DEFAULT_EMB = Path("/tmp/opencode/gguf_embed_f32.npy")
 class JotnarBackend:
     is_jotnar = True
 
-    def __init__(self, run=None, io=None, emb=None, tmax=None):
+    def __init__(self, run=None, io=None, emb=None, tmax=None, tok=None):
         self.run = Path(run or os.environ.get("JOTNAR_RUN", DEFAULT_RUN))
         self.io = Path(io or os.environ.get("JOTNAR_IO", DEFAULT_IO))
         self.tmax = int(tmax or os.environ.get("JOTNAR_TMAX", "4096"))
@@ -48,6 +50,12 @@ class JotnarBackend:
         self.pos = np.ndarray((1,), dtype=np.int64, buffer=self.frame, offset=3584 * 4)
         self.ln = np.ndarray((1,), dtype=np.int64, buffer=self.frame,
                              offset=3584 * 4 + 8)
+        self.tok = tok
+        self.prev_ids = []
+        self.prefill_frames = 0
+        self.decode_frames = 0
+        self.prompt_tokens = 0
+        self.requests = 0
         t0 = time.time()
         self._step(0, 0, 0)  # warm-up: weight load + graph capture
         self.warmup_s = time.time() - t0
@@ -63,38 +71,71 @@ class JotnarBackend:
             raise RuntimeError("short TOK")
         return int(np.frombuffer(data, dtype=np.int64)[0])
 
-    def generate_stream(self, tok, text, n, stream=True, stops=None):
-        stops = stops or []
+    def _encode(self, text, n):
         max_prompt = min(2048, self.tmax - n - 1)
-        enc = tok(text, return_tensors="pt", truncation=True, max_length=max_prompt)
-        ids = enc["input_ids"][0].tolist()
+        enc = self.tok(text, return_tensors="pt", truncation=True,
+                       max_length=max_prompt)
+        return enc["input_ids"][0].tolist()
+
+    def _prefill(self, ids):
+        prev = self.prev_ids
+        lcp = 0
+        while lcp < len(prev) and lcp < len(ids) and prev[lcp] == ids[lcp]:
+            lcp += 1
+        start = min(lcp, len(ids) - 1) if ids else 0
         last = None
-        for i, t in enumerate(ids):
-            last = self._step(t, i, i)
+        for i in range(start, len(ids)):
+            last = self._step(ids[i], i, i)
+        self.prefill_frames += max(0, len(ids) - start)
+        self.prompt_tokens += len(ids)
+        self.prev_ids = list(ids)
+        return last
+
+    def generate_tokens(self, text, n, stops=None, tok=None):
+        if tok is not None:
+            self.tok = tok
+        if self.tok is None:
+            raise RuntimeError("JotnarBackend needs a tokenizer")
+        stops = stops or []
+        ids = self._encode(text, n)
+        last = self._prefill(ids)
+        self.requests += 1
         if last is None:
             last = 0
         toks = []
-        prev = ""
         for k in range(n):
             nxt = last
             toks.append(nxt)
-            now = tok.decode(toks, skip_special_tokens=True)
+            self.decode_frames += 1
+            now = self.tok.decode(toks, skip_special_tokens=True)
             hit = next((s for s in stops if s in now), None)
             if hit:
-                if stream:
-                    cut = now.find(hit)
-                    print(now[len(prev):cut], end="", flush=True)
                 break
-            if stream:
-                print(now[len(prev):], end="", flush=True)
-                prev = now
             if k == n - 1:
                 break
             pos = len(ids) + k
             last = self._step(nxt, pos, pos)
+        return toks
+
+    def generate_stream(self, tok, text, n, stream=True, stops=None):
+        toks = self.generate_tokens(text, n, stops=stops, tok=tok)
         if stream:
+            prev = ""
+            for i in range(len(toks)):
+                now = tok.decode(toks[:i + 1], skip_special_tokens=True)
+                print(now[len(prev):], end="", flush=True)
+                prev = now
             print()
         return toks
+
+    def stats(self):
+        return {
+            "requests": self.requests,
+            "prompt_tokens": self.prompt_tokens,
+            "prefill_frames": self.prefill_frames,
+            "decode_frames": self.decode_frames,
+            "saved_prefill_frames": self.prompt_tokens - self.prefill_frames,
+        }
 
     def close(self):
         try:
@@ -106,3 +147,48 @@ class JotnarBackend:
             self.p.wait(timeout=10)
         except Exception:
             self.p.kill()
+
+
+class JotnarClient:
+    is_jotnar = True
+
+    def __init__(self, path=None):
+        self.path = path or os.environ.get("JOTNAR_SOCKET")
+        if not self.path:
+            raise RuntimeError("JOTNAR_SOCKET is not set")
+        self.warmup_s = 0.0
+        self.tmax = int(os.environ.get("JOTNAR_TMAX", "4096"))
+
+    def _request(self, req):
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.connect(self.path)
+        s.sendall((json.dumps(req) + "\n").encode())
+        data = b""
+        while not data.endswith(b"\n"):
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            data += chunk
+        s.close()
+        r = json.loads(data.decode())
+        if "error" in r:
+            raise RuntimeError(r["error"])
+        return r
+
+    def generate_tokens(self, text, n, stops=None, tok=None):
+        r = self._request({"prompt": text, "n": n, "stops": stops or []})
+        return r["tokens"]
+
+    def generate_stream(self, tok, text, n, stream=True, stops=None):
+        toks = self.generate_tokens(text, n, stops=stops, tok=tok)
+        if stream:
+            prev = ""
+            for i in range(len(toks)):
+                now = tok.decode(toks[:i + 1], skip_special_tokens=True)
+                print(now[len(prev):], end="", flush=True)
+                prev = now
+            print()
+        return toks
+
+    def close(self):
+        pass

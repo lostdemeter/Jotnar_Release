@@ -91,6 +91,34 @@ Aggregate: **10,955 tokens / 2,685 s / 4.08 tok/s** including per-task
 warm-up and planner re-prefill. Record:
 `bridge/qwen7b-l0-mlp/jotnar-agent-v1/`.
 
+## Resident service and prefix cache
+
+`jotnar_agent_service.py` holds one warm backend and serves `generate` requests
+over a Unix socket. `agent_tasks.py` starts it once, sets `JOTNAR_SOCKET`, and
+all task subprocesses use `JotnarClient`. The per-task 13 s weight load becomes
+one service warm-up (5.5 s on a warm disk).
+
+The backend also reuses the longest common prefix with the previous request.
+Measured on two tasks through one service:
+
+```text
+requests           8
+prompt tokens      4629
+prefill frames     4396
+decode frames      884
+saved prefill      233  (5%)
+```
+
+| task | per-task backend | resident service |
+|---|---:|---:|
+| calc_explain | 74.3 s | **64.9 s** |
+| remember_recall | 80.1 s | **71.1 s** |
+
+The prefix cache is only 5% because the agent alternates planner/actor/cycle
+prompts and the planner puts the variable `GOAL` near the top; the stable
+instructions/tool tips come after it. The next real win is the batched prefill,
+not more prefix reuse.
+
 ## Known limits
 
 - **Per-task warm start.** `agent_tasks.py` spawns a new `prompt_loop.py` per
@@ -109,6 +137,7 @@ warm-up and planner re-prefill. Record:
 
 ## Files
 
-- `jotnar_backend.py` — the backend.
+- `jotnar_backend.py` — the backend and client.
+- `jotnar_agent_service.py` — the resident service.
 - `prompt_loop.py` — `QWEN_BACKEND=jotnar` switch.
 - `agent_tasks.py` — `--only` selector for practical subsets.
