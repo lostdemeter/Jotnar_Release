@@ -945,6 +945,9 @@ fn grid_expr(n: &str) -> String {
 struct C {
     streams: HashMap<String, StreamInfo>,
     config: crate::ir::Config,
+    /// LHS activations converted to F16 once at their producer, keyed by
+    /// stream name, valued by the generated `__half *` buffer name.
+    half_lhs: HashMap<String, String>,
 }
 
 impl C {
@@ -1100,13 +1103,21 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 )));
             }
             let ak = m * k;
-            Ok(format!(
-                "  if (!g_blas) {{ CB(cublasCreate(&g_blas)); }}\n  if (!ensure_half({ak})) return 7;\n  k_f32_to_half<<<{}, 256>>>({}, g_half, {ak});\n  CK(cudaGetLastError());\n  {{ float _alpha = 1.0f, _beta = 0.0f;\n    CB(cublasGemmEx(g_blas, CUBLAS_OP_N, CUBLAS_OP_N, {n}, {m}, {k}, &_alpha, {}, CUDA_R_16F, {n}, g_half, CUDA_R_16F, {k}, &_beta, {}, CUDA_R_32F, {n}, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT_TENSOR_OP));\n    CK(cudaGetLastError()); CK(cudaDeviceSynchronize()); }}",
-                grid_expr(&ak.to_string()),
-                a(0),
-                a(1),
-                o
-            ))
+            if let Some(buf) = c.half_lhs.get(a(0)) {
+                Ok(format!(
+                    "  if (!g_blas) {{ CB(cublasCreate(&g_blas)); }}\n  {{ float _alpha = 1.0f, _beta = 0.0f;\n    CB(cublasGemmEx(g_blas, CUBLAS_OP_N, CUBLAS_OP_N, {n}, {m}, {k}, &_alpha, {}, CUDA_R_16F, {n}, {buf}, CUDA_R_16F, {k}, &_beta, {}, CUDA_R_32F, {n}, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT_TENSOR_OP));\n    CK(cudaGetLastError()); CK(cudaDeviceSynchronize()); }}",
+                    a(1),
+                    o
+                ))
+            } else {
+                Ok(format!(
+                    "  if (!g_blas) {{ CB(cublasCreate(&g_blas)); }}\n  if (!ensure_half({ak})) return 7;\n  k_f32_to_half<<<{}, 256>>>({}, g_half, {ak});\n  CK(cudaGetLastError());\n  {{ float _alpha = 1.0f, _beta = 0.0f;\n    CB(cublasGemmEx(g_blas, CUBLAS_OP_N, CUBLAS_OP_N, {n}, {m}, {k}, &_alpha, {}, CUDA_R_16F, {n}, g_half, CUDA_R_16F, {k}, &_beta, {}, CUDA_R_32F, {n}, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT_TENSOR_OP));\n    CK(cudaGetLastError()); CK(cudaDeviceSynchronize()); }}",
+                    grid_expr(&ak.to_string()),
+                    a(0),
+                    a(1),
+                    o
+                ))
+            }
         }
         "MATMUL" | "BATCH_MATMUL" => {
             let ash = c.s(a(0))?.shape.clone();
@@ -2665,10 +2676,40 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     let mut c = C {
         streams: streams.clone(),
         config: bound.config.clone(),
+        half_lhs: if warm_frame {
+            HashMap::new()
+        } else {
+            let mut assigns: HashMap<&str, usize> = HashMap::new();
+            for i in &bound.instrs {
+                for o in &i.outs {
+                    *assigns.entry(o.as_str()).or_default() += 1;
+                }
+            }
+            let mut m = HashMap::new();
+            for ins in &bound.instrs {
+                if ins.mn != "MATMUL_F16" {
+                    continue;
+                }
+                if let Some(lhs) = ins.args.first() {
+                    let single_def = assigns.get(lhs.as_str()) == Some(&1);
+                    if !in_names.contains(lhs)
+                        && single_def
+                        && !half_inputs.iter().any(|h| h == lhs)
+                    {
+                        m.entry(lhs.clone()).or_insert_with(|| format!("g_h_{lhs}"));
+                    }
+                }
+            }
+            m
+        },
     };
 
     let mut src = String::new();
     src.push_str(CU_RUNTIME);
+    src.push('\n');
+    for buf in c.half_lhs.values() {
+        src.push_str(&format!("static __half *{buf} = NULL;\n"));
+    }
     src.push('\n');
     if profile {
         src.push_str("#include <time.h>\n");
@@ -2861,6 +2902,13 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
             CKind::T => {}
         }
     }
+    for (lhs, buf) in &c.half_lhs {
+        let n = streams.get(lhs).unwrap().elems().unwrap();
+        src.push_str(&format!(
+            "  CK(cudaMalloc((void **)&{buf}, {} * sizeof(__half)));\n",
+            n
+        ));
+    }
 
     let mut ops = String::new();
     for ins in &bound.instrs {
@@ -2886,6 +2934,18 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
                 } else {
                     ops.push_str(&body);
                     ops.push('\n');
+                }
+                for o in &ins.outs {
+                    if let Some(buf) = c.half_lhs.get(o) {
+                        let n = streams.get(o).unwrap().elems().unwrap();
+                        ops.push_str(&format!(
+                            "  k_f32_to_half<<<{}, 256>>>({}, {}, {});\n  CK(cudaGetLastError());\n",
+                            grid_expr(&n.to_string()),
+                            o,
+                            buf,
+                            n
+                        ));
+                    }
                 }
             }
         }
