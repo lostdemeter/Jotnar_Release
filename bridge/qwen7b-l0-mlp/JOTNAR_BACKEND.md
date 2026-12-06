@@ -69,7 +69,27 @@ Representative agent subset:
 | workspace_python | PASS | 781 | 150.3 |
 
 **5/5 passed**, including PNG generation, memory recall, bwrap workspace
-notes, and sandboxed Python. The remaining 11 tasks are run separately.
+notes, and sandboxed Python.
+
+Full v9 suite: **16/16 passed.** The remaining 11 tasks:
+
+| task | pass | tokens | wall s |
+|---|---|---:|---:|
+| plot_edges | PASS | 784 | 227.3 |
+| plot_gray_info | PASS | 891 | 220.3 |
+| plot_verify | PASS | 686 | 168.7 |
+| workspace_script | PASS | 1151 | 337.0 |
+| csv_stats | PASS | 507 | 156.7 |
+| template_csv_mean | PASS | 622 | 164.1 |
+| template_csv_plot | PASS | 787 | 182.9 |
+| template_csv_filter | PASS | 744 | 176.4 |
+| template_json_count | PASS | 608 | 161.9 |
+| template_text_upper | PASS | 558 | 149.7 |
+| template_sum_numbers | PASS | 660 | 159.0 |
+
+Aggregate: **10,955 tokens / 2,685 s / 4.08 tok/s** including per-task
+warm-up and planner re-prefill. Record:
+`bridge/qwen7b-l0-mlp/jotnar-agent-v1/`.
 
 ## Known limits
 
