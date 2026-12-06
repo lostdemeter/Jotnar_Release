@@ -38,6 +38,9 @@ static hipblasHandle_t g_blas = 0;
 static __half *g_half = 0;
 static int64_t g_half_cap = 0;
 static float *g_gemv_part = 0;
+static hipGraph_t g_graph = 0;
+static hipGraphExec_t g_exec = 0;
+static int g_graph_ready = 0;
 static int ensure_half(int64_t n) {
   if (n <= g_half_cap) return 1;
   if (g_half) { hipFree(g_half); g_half = 0; g_half_cap = 0; }
@@ -1427,6 +1430,16 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
         .get("gemv")
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
+    let graph_enabled = bound
+        .config
+        .get("graph")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    if graph_enabled && !gemv_enabled {
+        return Err(Error::unimplemented(
+            "HIP graph mode currently needs CONFIG gemv 1",
+        ));
+    }
     let mut gemv_part_n = 0usize;
     if gemv_enabled {
         for ins in &bound.instrs {
@@ -1547,6 +1560,11 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
         .get("nosync")
         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
+    if graph_enabled && !nosync {
+        return Err(Error::unimplemented(
+            "HIP graph mode currently needs CONFIG nosync 1",
+        ));
+    }
     let arena_enabled = bound
         .config
         .get("cuda_arena")
@@ -1831,7 +1849,17 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
                 "      if (fread(__in{i}, 1, {bytes}, stdin) != {bytes}) {{ __ok = 0; break; }}\n      CK(hipMemcpy({n}, __in{i}, {bytes}, hipMemcpyHostToDevice));\n"
             ));
         }
-        pipe.push_str(&ops);
+        if graph_enabled {
+            pipe.push_str("      if (!g_graph_ready) {\n");
+            pipe.push_str("        CK(hipStreamBeginCapture(hipStreamPerThread, hipStreamCaptureModeGlobal));\n");
+            pipe.push_str(&ops);
+            pipe.push_str("        CK(hipStreamEndCapture(hipStreamPerThread, &g_graph));\n");
+            pipe.push_str("        CK(hipGraphInstantiate(&g_exec, g_graph, 0, 0, 0));\n");
+            pipe.push_str("        g_graph_ready = 1;\n      }\n");
+            pipe.push_str("      CK(hipGraphLaunch(g_exec, hipStreamPerThread));\n");
+        } else {
+            pipe.push_str(&ops);
+        }
         pipe.push_str("      CK(hipDeviceSynchronize());\n");
         for (i, n) in serve_out_list.iter().enumerate() {
             let st = streams.get(n).unwrap();
@@ -1969,7 +1997,7 @@ pub fn build_hip(
         )));
     }
     let mut cmd = std::process::Command::new(&hipcc);
-    cmd.args(["-O2", "-std=c++14"]);
+    cmd.args(["-O2", "-std=c++14", "-fgpu-default-stream=per-thread"]);
     // Auto-detection is the default. Set HIP_ARCH (e.g. gfx1100) to pin the
     // offload target when the machine has more than one visible GPU.
     if let Ok(arch) = std::env::var("HIP_ARCH") {
