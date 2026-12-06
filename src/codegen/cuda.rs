@@ -834,6 +834,48 @@ __global__ void k_qwen_attn(const float *q, const float *k, const float *v,
   for (int64_t t = 0; t < S; ++t) acc += sc[t] * v[t * nkv * dh + g * dh + d];
   o[r * nh * dh + h * dh + d] = acc;
 }
+__global__ void k_qwen_attn_flash(const float *q, const float *k, const float *v,
+                                  const float *mask, float *o,
+                                  int64_t rows, int64_t nh, int64_t nkv,
+                                  int64_t dh, int64_t S) {
+  if (dh != 128) return;
+  int warp = threadIdx.x >> 5;
+  int lane = threadIdx.x & 31;
+  int64_t h = blockIdx.x % nh;
+  int64_t tile = blockIdx.x / nh;
+  int64_t r = tile * 8 + warp;
+  if (r >= rows) return;
+  int64_t g = h / (nh / nkv);
+  float qv[4], ov[4];
+  #pragma unroll
+  for (int i = 0; i < 4; ++i) {
+    qv[i] = q[r * nh * dh + h * dh + lane + 32 * i];
+    ov[i] = 0.0f;
+  }
+  float m = -3.402823466e+38f, l = 0.0f;
+  for (int64_t t = 0; t < S; ++t) {
+    const float *kt = k + t * nkv * dh + g * dh;
+    float s = 0.0f;
+    #pragma unroll
+    for (int i = 0; i < 4; ++i) s += qv[i] * kt[lane + 32 * i];
+    for (int off = 16; off > 0; off >>= 1)
+      s += __shfl_down_sync(0xffffffffu, s, off);
+    s = __shfl_sync(0xffffffffu, s, 0) + mask[r * S + t];
+    float mn = fmaxf(m, s);
+    float alpha = expf(m - mn);
+    float e = expf(s - mn);
+    l = l * alpha + e;
+    const float *vt = v + t * nkv * dh + g * dh;
+    #pragma unroll
+    for (int i = 0; i < 4; ++i)
+      ov[i] = ov[i] * alpha + e * vt[lane + 32 * i];
+    m = mn;
+  }
+  float inv = 1.0f / l;
+  #pragma unroll
+  for (int i = 0; i < 4; ++i)
+    o[r * nh * dh + h * dh + lane + 32 * i] = ov[i] * inv;
+}
 __global__ void k_qwen_attn_kv(const float *q, const float *kn, const float *vn,
                                const float *kc, const float *vc,
                                const int64_t *lenp, float *o,
@@ -2390,6 +2432,13 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 || msh[1] != Some(s as usize)
             {
                 return Err(Error::asm("CUDA QWEN_ATTN: shape mismatch"));
+            }
+            if dh == 128 {
+                let grid = format!("(({rows} + 7) / 8) * {nh}");
+                return Ok(format!(
+                    "  k_qwen_attn_flash<<<{}, 256>>>({}, {}, {}, {}, {}, {}, {}, {}, {}, {});\n  CK(cudaGetLastError());\n  CK(cudaDeviceSynchronize());",
+                    grid, q, k, v, mask, o, rows, nh, nkv, dh, s
+                ));
             }
             let grid = (rows as i64) * nh;
             let shmem = format!("((3*{dh}+{s})*sizeof(float))");
