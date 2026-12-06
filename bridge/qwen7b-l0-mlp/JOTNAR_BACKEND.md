@@ -142,8 +142,14 @@ Two-task measurement through one resident decode + prefill service:
 | remember_recall | 80.1 s | 71.1 s | **39.0 s** |
 
 **2/2 passed.** Prefill frames dropped from **4,396** to **8** for those two
-tasks; 4,621 prompt tokens reused by the batched pass. The full 16-task suite
-on this lane is running.
+tasks; 4,621 prompt tokens reused by the batched pass.
+
+Full 16-task suite on this lane: **16/16 passed in 940.0 s** (15.7 min),
+**11.86 tok/s aggregate**, versus 2,685 s and 4.08 tok/s on the sequential
+lane: **2.86× faster**. Per-task walls are 39.0–104.7 s. The service made
+73 prefill requests, 73 prefill frames, 11,150 decode frames, and handled
+72,947 prompt tokens through the batched pass. Record:
+`bridge/qwen7b-l0-mlp/jotnar-agent-v2/`.
 
 Limits: the prefill computes S=2048 regardless of prompt length (a S=1024
 artifact would be faster for short prompts); one prefill process serves one
@@ -151,18 +157,19 @@ session at a time; the prefill and decode share the same GPU.
 
 ## Known limits
 
-- **Per-task warm start.** `agent_tasks.py` spawns a new `prompt_loop.py` per
-  task, so each task pays the ~13 s weight load. A resident service across
-  tasks would remove it.
+- **One service warm start.** `agent_tasks.py` starts one decode+prefill
+  service (~5.7 s); task subprocesses are clients. The per-task weight load is
+  gone.
 - **Prefill is batched in the service** (S=2048, IPC-shared weights). The
   standalone `JotnarBackend` fallback still uses sequential prefill.
 - **Attention slope.** The one-warp KV attention grows with context; a tiled
   GQA / FlashAttention kernel and F16 KV are the next exact performance work.
 - **TMAX=4096**, prompt truncation at 2048, single session per process. The
   agent harness is single-threaded, so one process is sufficient for the suite.
-- **Throughput in the agent harness is 7–10 tok/s overall**, not the 53 tok/s
-  pure decode: the harness re-prefills long prompts per planner/actor call.
-  The pure decode number remains the v12.5.1 result.
+- **Throughput in the agent harness is 11.86 tok/s aggregate** with the
+  batched service, versus 4.08 tok/s sequential. The pure decode remains
+  53 tok/s; the remaining gap is the fixed-S prefill (S=2048) and one request
+  per prefill.
 
 ## Files
 
