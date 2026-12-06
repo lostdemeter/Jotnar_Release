@@ -556,7 +556,8 @@ def _bwrap_cmd(root, inside_cwd, argv):
     home_local = os.path.expanduser("~/.local")
     if os.path.exists(home_local):
         cmd += ["--ro-bind", home_local, home_local]
-    for p in ("/etc/ld.so.cache", "/etc/fonts"):
+    for p in ("/etc/ld.so.cache", "/etc/fonts", "/etc/alternatives",
+              "/etc/matplotlibrc"):
         if os.path.exists(p):
             cmd += ["--ro-bind", p, p]
     cmd += ["--tmpfs", "/tmp", "--proc", "/proc", "--dev", "/dev"]
