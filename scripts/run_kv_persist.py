@@ -53,7 +53,8 @@ try:
 except Exception:
     p.kill()
 
-hf = json.load(open('/tmp/opencode/t2z_direct/hf_long_ref.json'))['tokens']
+ref_path = Path(os.environ.get('KV_REF', ROOT / 'baselines/v12.4/hf_fp16_129.json'))
+hf = json.load(open(ref_path))['tokens'] if ref_path.exists() else []
 match = 0
 for a, b in zip(hf, tokens):
     if a != b:
@@ -62,9 +63,10 @@ for a, b in zip(hf, tokens):
 print(json.dumps({
     'gen': GEN,
     'tokens': tokens,
-    'hf_prefix_match': match,
-    'hf_full_match': hf == tokens,
-    'first_divergence': None if match == len(tokens) else match,
+    'reference': str(ref_path) if hf else None,
+    'hf_prefix_match': match if hf else None,
+    'hf_full_match': (hf == tokens) if hf else None,
+    'first_divergence': (None if match == len(tokens) else match) if hf else None,
     'first_ms': round(dts[0] * 1000, 3),
     'steady_ms_per_token': round(sum(dts[1:]) / len(dts[1:]) * 1000, 3),
     'tok_per_s': round(1000 / (sum(dts[1:]) / len(dts[1:]) * 1000), 3),

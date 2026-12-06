@@ -15,6 +15,7 @@ ROOT = kv.ROOT
 DEMOS = ROOT / 'demos/qwen2-7b'
 BASE = kv.BASE
 TMAX = kv.TMAX
+ASM = Path(os.environ.get('KV_ASM_OUT', str(DEMOS / 'decode-model-head-persist-f16.asm')))
 OUT = Path('/tmp/opencode/t2z_direct/decode_persist')
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -80,7 +81,7 @@ for i in range(28):
     lines += layer_lines(i, inp, out_name)
 lines += ['NORM = RMSNORM(OUT, R)', 'LOGITS = MATMUL_F16(NORM, HEAD)',
           'TOK = ARGMAX(LOGITS, 1)']
-(DEMOS / 'decode-model-head-persist-f16.asm').write_text('\n'.join(lines) + '\n')
+ASM.write_text('\n'.join(lines) + '\n')
 
 streams = {'X': {'kind': 'F', 'shape': [1, 3584]}}
 for i in range(28):
