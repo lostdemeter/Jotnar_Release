@@ -6,6 +6,7 @@ transformer layers, the LM head, and `ARGMAX`. This script only builds the
 persistent frame, feeds token ids, and reads the token id back.
 """
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -17,6 +18,7 @@ import kv_common as kv
 
 ROOT = kv.ROOT
 IO = Path('/tmp/opencode/t2z_direct/decode_model_head_io')
+GEN = int(os.environ.get('KV_GEN', '7'))
 
 
 def frame_layout(ins):
@@ -60,7 +62,7 @@ def main():
     tokens = [token1]
     last = token1
     dts = []
-    for T in range(5, 12):
+    for T in range(5, 5 + GEN):
         t0 = time.time()
         views['X'][0] = kv.EMB[last]
         views['POS'][0] = T

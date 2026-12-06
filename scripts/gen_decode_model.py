@@ -19,6 +19,7 @@ import kv_common as kv
 ROOT = kv.ROOT
 DEMOS = ROOT / 'demos/qwen2-7b'
 BASE = kv.BASE
+TMAX = kv.TMAX
 OUT = Path('/tmp/opencode/t2z_direct/decode_model_head')
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -80,8 +81,8 @@ lines.append('IN X AS F:[1,3584]')
 for i in range(28):
     for n in layer_inputs:
         lines.append(f'IN L{i}_{n} AS {input_meta[n]}')
-    lines.append(f'IN L{i}_KC AS F:[12,512]')
-    lines.append(f'IN L{i}_VC AS F:[12,512]')
+    lines.append(f'IN L{i}_KC AS F:[{TMAX},512]')
+    lines.append(f'IN L{i}_VC AS F:[{TMAX},512]')
 lines += ['IN POS AS I:[1]', 'IN LEN AS I:[1]']
 lines += ['IN R AS F:[3584]', 'IN HEAD AS F:[3584,152064]']
 for i in range(28):
@@ -98,8 +99,8 @@ for i in range(28):
         lay = input_meta[n]
         dims = [int(x) for x in lay.split(':[')[1].split(']')[0].split(',')]
         streams[f'L{i}_{n}'] = {'kind': 'F', 'shape': dims}
-    streams[f'L{i}_KC'] = {'kind': 'F', 'shape': [12, 512]}
-    streams[f'L{i}_VC'] = {'kind': 'F', 'shape': [12, 512]}
+    streams[f'L{i}_KC'] = {'kind': 'F', 'shape': [TMAX, 512]}
+    streams[f'L{i}_VC'] = {'kind': 'F', 'shape': [TMAX, 512]}
 streams['POS'] = {'kind': 'I', 'shape': [1]}
 streams['LEN'] = {'kind': 'I', 'shape': [1]}
 streams['R'] = {'kind': 'F', 'shape': [3584]}
@@ -120,8 +121,8 @@ for i in range(28):
     for n, w in (('BQ', 3584), ('BK', 512), ('BV', 512)):
         a = np.fromfile(BASE / f'L{i}_{n}.f32', dtype=np.float32).reshape(5, w)
         a[0:1].astype(np.float32).tofile(io / f'L{i}_{n}.f32')
-    np.zeros((12, 512), dtype=np.float32).tofile(io / f'L{i}_KC.f32')
-    np.zeros((12, 512), dtype=np.float32).tofile(io / f'L{i}_VC.f32')
+    np.zeros((TMAX, 512), dtype=np.float32).tofile(io / f'L{i}_KC.f32')
+    np.zeros((TMAX, 512), dtype=np.float32).tofile(io / f'L{i}_VC.f32')
 for n, ext in (('R', 'f32'), ('HEAD', 'f16')):
     dst = io / f'{n}.{ext}'
     if not dst.exists():

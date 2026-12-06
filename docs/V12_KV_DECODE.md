@@ -84,6 +84,39 @@ no elements are allocated. The same build now peaks at **383 MB RSS** and takes
   per GEMM. The 28-layer token drops from 196 `k_f32_to_half` launches to 113.
 - Fused head graph: `demos/qwen2-7b/decode-model-head-f16.asm`.
 
+## Long-context verification
+
+Same prompt, 128 decode steps (`KV_TMAX=133`, `KV_GEN=128`). The output is not a
+repetition loop: 56 unique tokens across 129 positions.
+
+```text
+tokens: 129
+prefix match: 129/129
+full match: true
+```
+
+Throughput, however, degrades with the context length because the host still
+ships the whole KV cache every frame:
+
+| context | Jotnar ms/token | Jotnar tok/s | HF ms/token |
+|---|---:|---:|---:|
+| 7 steps, TMAX=12 | 19.5 | 51.3 | 19.9 |
+| TMAX=133, LEN=5 | 23.8 | 42.1 | — |
+| 128 steps, LEN=128 | 25.6 | 39.1 | 20.1 |
+
+The fixed cost is the frame: 56 planes of `TMAX×512` floats is 15.25 MB at
+TMAX=133 vs 1.37 MB at TMAX=12, and that alone adds ~4.4 ms even before the
+context grows. The remaining ~1.8 ms is the serial-per-key KV attention at
+L=128. HF is nearly flat (19.85 → 20.06 ms) because its cache stays on device.
+
+## Long-context next step
+
+Persistent device KV removes the frame cost entirely: keep `KC`/`VC` resident,
+append the new K/V row inside the process, and have the host send only
+`X`, `POS`, and `LEN` (14 KB) and read only `TOK` (8 B). Combined with a
+warp-parallel KV attention kernel, the 128-step path should return to the
+~20–21 ms band.
+
 ## Next levers
 
 1. **Persistent device KV** — the host still ships the full 12×512 cache for all

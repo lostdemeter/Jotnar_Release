@@ -5,6 +5,7 @@ Host-only: prefill runs the committed Jotnar chunks, then decode frames are
 assembled and measured. No model arithmetic lives here.
 """
 import json
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -19,7 +20,7 @@ DECODE = Path('/tmp/opencode/t2z_direct/decode_io')
 EMB = np.load('/tmp/opencode/gguf_embed_f32.npy', mmap_mode='r')
 PROMPT_IDS = [785, 6722, 315, 9625, 374]
 REF = [12095, 13, 1084, 374, 279, 1429, 94451, 3283]
-TMAX = 12
+TMAX = int(os.environ.get('KV_TMAX', '12'))
 F16 = ('WQ', 'WK', 'WV', 'WO', 'WGATE', 'WUP', 'WDOWN', 'HEAD')
 
 
