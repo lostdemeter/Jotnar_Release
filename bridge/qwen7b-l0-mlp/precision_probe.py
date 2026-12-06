@@ -152,7 +152,8 @@ def main():
     drift = json.load(open("/tmp/opencode/jobs/drift/drift128.json"))
     tok = AutoTokenizer.from_pretrained(SNAP, local_files_only=True)
     model = AutoModelForCausalLM.from_pretrained(
-        SNAP, dtype=torch.float16, device_map="cuda", local_files_only=True)
+        SNAP, dtype=torch.float16, device_map="cuda", local_files_only=True,
+        attn_implementation=os.environ.get("QWEN_ATTN_IMPL", "sdpa"))
     model.eval()
     model._probe_tok = tok
     W32 = model.lm_head.weight.detach().float()

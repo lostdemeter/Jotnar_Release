@@ -200,7 +200,9 @@ def main():
         saved = []
     else:
         model = AutoModelForCausalLM.from_pretrained(
-            SNAP, dtype=torch.float16, device_map="cuda", local_files_only=True)
+            SNAP, dtype=torch.float16, device_map="cuda",
+            local_files_only=True,
+            attn_implementation=os.environ.get("QWEN_ATTN_IMPL", "sdpa"))
         model.eval()
         W = model.lm_head.weight.detach().float()
         bias = (model.lm_head.bias.detach().float()
@@ -365,6 +367,8 @@ def main():
                                                specs, memory_brief,
                                                last_artifact=get_last_artifact())
                     planner_prompt_chars = len(planner_p)
+                    if os.environ.get("QWEN_DUMP_PROMPT"):
+                        open(os.environ["QWEN_DUMP_PROMPT"], "w").write(planner_p)
                     ptoks = generate_stream(
                         model, W, bias, tok, planner_p,
                         a.planner_tokens, stream=False)
