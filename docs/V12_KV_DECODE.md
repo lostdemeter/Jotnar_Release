@@ -56,8 +56,8 @@ Isolated Jotnar frame times (steady, one process):
 | end-to-end per token incl. host | 19.48–19.69 |
 
 With persistent device KV the frame shrinks from 1.37 MB to 14 KB and the
-end-to-end rate improves again: **19.05 ms/token (52.5 tok/s)** at short
-context and **20.01 ms/token (50.0 tok/s)** at 129 tokens.
+end-to-end rate improves again: **18.73 ms/token (53.4 tok/s)** at short
+context and **19.98 ms/token (50.0 tok/s)** at 129 tokens.
 
 The first token costs ~5.6 s because the single process loads ~14 GB of weights.
 A two-process 14+14 split reaches the same steady state and loads weights in
@@ -92,6 +92,8 @@ no elements are allocated. The same build now peaks at **383 MB RSS** and takes
 - `KV_APPEND` mutates the persistent device cache in place and aliases its
   output to the cache buffer; the graph emits 56 appends per token (one K and
   one V per layer).
+- `k_qwen_attn_kv` now runs one warp per head: warp-shuffle dot products, no
+  per-key block synchronization, and a warp-local softmax.
 - Fused head graph: `demos/qwen2-7b/decode-model-head-f16.asm`.
 
 ## Long-context verification
@@ -111,20 +113,18 @@ full-cache frame and restores long-context throughput:
 | path | ms/token | tok/s |
 |---|---:|---:|
 | host-managed full cache | 25.6 | 39.1 |
-| persistent device KV | **20.01** | **50.0** |
+| persistent device KV | **19.98** | **50.0** |
 | HF fp16 reference | 20.06 | 49.9 |
 
 The host-managed path sends 56 planes of `TMAX×512` floats (15.25 MB at
 TMAX=133) every token; the persistent path sends 14 KB and appends K/V on
-device. The remaining long-context cost is the serial-per-key KV attention
-kernel, which is the next target.
+device. The one-warp-per-head KV attention replaced the per-key block
+reduction (it is neutral at L=128 and slightly faster at short context); the
+remaining ~1.2 ms between L=5 and L=128 is small.
 
 ## Next levers
 
-1. **KV attention kernel** — `k_qwen_attn_kv` reduces across the head dimension
-   once per key with a block-wide sync. A warp-parallel online-softmax kernel
-   should remove most of the remaining long-context cost.
-2. **QKV / gate-up fusion** — one GEMM per group instead of three and two.
-3. **T2 storage** — 9.4 GB instead of 14 GB, and the block-aligned
+1. **QKV / gate-up fusion** — one GEMM per group instead of three and two.
+2. **T2 storage** — 9.4 GB instead of 14 GB, and the block-aligned
    `MATMULB`/`MATMULAA` seam.
-4. **Option 2 exact lane** — exact T2 GPU kernels remain the separate lane.
+3. **Option 2 exact lane** — exact T2 GPU kernels remain the separate lane.

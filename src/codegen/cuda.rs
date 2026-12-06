@@ -799,50 +799,36 @@ __global__ void k_qwen_attn_kv(const float *q, const float *kn, const float *vn,
                                const int64_t *lenp, float *o,
                                int64_t nh, int64_t nkv, int64_t dh,
                                int64_t tmax) {
-  extern __shared__ float sh[];
-  float *qs = sh;
-  float *red = qs + dh;
-  float *sc = red + dh;
+  extern __shared__ float sc[];
   int64_t per = nh / nkv;
   int64_t h = blockIdx.x;
   int64_t g = h / per;
-  int64_t d = threadIdx.x;
+  int lane = threadIdx.x & 31;
   int64_t L = lenp[0];
   if (L < 0 || L >= tmax) return;
-  qs[d] = q[h * dh + d];
-  __syncthreads();
-  for (int64_t t = 0; t < L; ++t) {
-    float kd = kc[t * nkv * dh + g * dh + d];
-    red[d] = qs[d] * kd;
-    __syncthreads();
-    for (int64_t st = blockDim.x / 2; st > 0; st >>= 1) {
-      if (d < st) red[d] += red[d + st];
-      __syncthreads();
-    }
-    if (d == 0) sc[t] = red[0];
-    __syncthreads();
+  int64_t n = L + 1;
+  for (int64_t t = 0; t < n; ++t) {
+    const float *kt = (t < L) ? (kc + t * nkv * dh + g * dh) : (kn + g * dh);
+    float v = 0.0f;
+    for (int64_t i = lane; i < dh; i += 32) v += q[h * dh + i] * kt[i];
+    for (int off = 16; off > 0; off >>= 1) v += __shfl_down_sync(0xffffffffu, v, off);
+    if (lane == 0) sc[t] = v;
   }
-  float kd = kn[g * dh + d];
-  red[d] = qs[d] * kd;
-  __syncthreads();
-  for (int64_t st = blockDim.x / 2; st > 0; st >>= 1) {
-    if (d < st) red[d] += red[d + st];
-    __syncthreads();
-  }
-  if (d == 0) sc[L] = red[0];
-  __syncthreads();
-  if (d == 0) {
+  __syncwarp();
+  if (lane == 0) {
     float mx = -3.402823466e+38f;
-    for (int64_t t = 0; t <= L; ++t) mx = fmaxf(mx, sc[t]);
+    for (int64_t t = 0; t < n; ++t) mx = fmaxf(mx, sc[t]);
     float se = 0.0f;
-    for (int64_t t = 0; t <= L; ++t) { sc[t] = expf(sc[t] - mx); se += sc[t]; }
-    for (int64_t t = 0; t <= L; ++t) sc[t] /= se;
+    for (int64_t t = 0; t < n; ++t) { sc[t] = expf(sc[t] - mx); se += sc[t]; }
+    for (int64_t t = 0; t < n; ++t) sc[t] /= se;
   }
-  __syncthreads();
-  float acc = 0.0f;
-  for (int64_t t = 0; t < L; ++t) acc += sc[t] * vc[t * nkv * dh + g * dh + d];
-  acc += sc[L] * vn[g * dh + d];
-  o[h * dh + d] = acc;
+  __syncwarp();
+  for (int64_t i = lane; i < dh; i += 32) {
+    float acc = 0.0f;
+    for (int64_t t = 0; t < L; ++t) acc += sc[t] * vc[t * nkv * dh + g * dh + i];
+    acc += sc[L] * vn[g * dh + i];
+    o[h * dh + i] = acc;
+  }
 }
 __global__ void k_kv_append(float *cache, const float *row, const int64_t *lenp, int64_t width) {
   int64_t r = lenp[0];
@@ -2249,10 +2235,10 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             if tmax <= 0 {
                 return Err(Error::asm("CUDA QWEN_ATTN_KV: empty cache"));
             }
-            let shmem = format!("((2*{dh}+{tmax}+1)*sizeof(float))");
+            let shmem = format!("({tmax}*sizeof(float))");
             Ok(format!(
                 "  k_qwen_attn_kv<<<{}, {}, {}>>>({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {});\n  CK(cudaGetLastError());\n  CK(cudaDeviceSynchronize());",
-                nh, dh, shmem, q, kn, vn, kc, vc, lenp, o, nh, nkv, dh, tmax
+                nh, 32, shmem, q, kn, vn, kc, vc, lenp, o, nh, nkv, dh, tmax
             ))
         }
         "QWEN_ATTN" => {
