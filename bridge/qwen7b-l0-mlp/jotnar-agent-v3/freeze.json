@@ -1,0 +1,91 @@
+{
+ "version": "agent-v3.0",
+ "tag": "qwen7b-agent-jotnar-v3.0",
+ "date": "2026-12-06",
+ "code_state": "aad8dd5",
+ "previous": "agent-v2.0",
+ "runtime": "qwen7b-geometric-v12.5.1",
+ "feature": "two-tier prefill (S=1024 / S=2048) over CUDA IPC shared weights",
+ "model": {
+  "name": "Qwen2-7B-Instruct",
+  "hf_snapshot": "f2826a00ceef68f0f2b946d945ecc0477ce4450c",
+  "container": "/home/balrog/models/t2z/qwen2-7b.l2.t2z",
+  "container_sha256": "09c778850a789a1bf8604eff230411d6fe4567e1280f1ee9177b8f8f7d92f102"
+ },
+ "environment": {
+  "gpu": "NVIDIA GeForce RTX 3090 Ti",
+  "vram_mib": 24564,
+  "driver": "595.99.02",
+  "cuda": "13.4",
+  "torch": "2.14.1+cu130",
+  "rustc": "1.99.1",
+  "cargo": "1.99.1"
+ },
+ "correctness": {
+  "task_suite": "16/16",
+  "direct_generation_1024": "8/8",
+  "direct_prefill_token": 12095,
+  "v12_5_1_longevity": "1025/1025 over 1024 steps, two runs",
+  "checks": "task outcomes and artifacts, not logits"
+ },
+ "performance": {
+  "total_s": 756.9,
+  "aggregate_tok_per_s": 14.73,
+  "per_task_wall_s": "21.2-100.2",
+  "v2_total_s": 940.0,
+  "v2_aggregate_tok_per_s": 11.86,
+  "v1_total_s": 2685.0,
+  "v1_aggregate_tok_per_s": 4.08,
+  "speedup_vs_v2": 1.24,
+  "speedup_vs_v1": 3.55,
+  "service_warmup_s": 5.72,
+  "tmax": 4096,
+  "prefill_tiers": [
+   1024,
+   2048
+  ],
+  "prefill_time_s": {
+   "1024": 1.769,
+   "2048": 6.145
+  }
+ },
+ "service": {
+  "requests": 73,
+  "prompt_tokens": 72942,
+  "prefill_frames": 73,
+  "decode_frames": 11148,
+  "saved_prefill_frames": 72869,
+  "tier_split": {
+   "1024": 41,
+   "2048": 32
+  }
+ },
+ "artifacts": {
+  "bridge/qwen7b-l0-mlp/jotnar-agent-v3/results.json": "fd809a371590e093a6ef1e3402fcd993eb9023d36aca9bbb2c8e787a128ddf1c",
+  "bridge/qwen7b-l0-mlp/jotnar-agent-v3/README.md": "dbd6f803a013cbf8266b0a1c0adc40668adce670c7d0d337904cd5997b9df494",
+  "bridge/qwen7b-l0-mlp/jotnar-agent-v3/subset.json": "06aef8b8da880fc2c4b0eaccf4eb82a9a9f86dcc8fac583c48e26a359644df69",
+  "bridge/qwen7b-l0-mlp/jotnar-agent-v3/service-stats.txt": "383815b5a6b61682491e33bde3a151fae9e54364d61d0a80e67854db1e004954",
+  "bridge/qwen7b-l0-mlp/jotnar-agent-v3/FREEZE.md": "b99784ff2e5d60eb7de396bd6e9638b7ff7bc4195ac882cb9679499b9db6d045",
+  "bridge/qwen7b-l0-mlp/JOTNAR_BACKEND.md": "5195437674df1cfc658b01ab8e041cbabdabb3050ceed99d6f061cad27cf40b3",
+  "bridge/qwen7b-l0-mlp/jotnar_backend.py": "0fdecef6c37eef49643b79153616fb9f692208f75bce330cdf397c86a6e7340a",
+  "bridge/qwen7b-l0-mlp/jotnar_agent_service.py": "9ccd93df88ba1536b29aa542fad57157b27903f8a7d0505512ac5f76505d9517",
+  "bridge/qwen7b-l0-mlp/agent_tasks.py": "811fc6963a2c7d0c4140888bf4191edf17188f4ba80b1aae13d2236c10de649b",
+  "scripts/gen_prefill_merged.py": "7eac1cf8c141c1a87e365955dc2dc343a04757c1229462a98f2a40d38071c119",
+  "scripts/gen_decode_merged.py": "517563a605d493513b044d734d69b635160d16062083e66af38f04b85f0214a0",
+  "demos/qwen2-7b/prefill-model-merged-f16.asm": "09ce51b2b996e9700a1711f148db9937df80ea795086089a807b667e634c012c",
+  "demos/qwen2-7b/prefill-model-merged-f16-s1024.asm": "9bd575d6d5c90f04a77601d1d797e4d95987ccac6583ceef47bffcbdbff88b64"
+ },
+ "boundaries": [
+  "Task outcomes and artifacts, not logits.",
+  "One prompt sequence per task; single-session service.",
+  "Two fixed prefill sizes; prompts over 2048 truncated.",
+  "HF v9 remains the default lane; this lane is explicit.",
+  "Batch-agent baseline, not interactive latency.",
+  "Long-context decode still has the O(L) attention slope."
+ ],
+ "next": [
+  "Deploy to mintsession2 (192.168.1.195); establish the HF baseline.",
+  "Port the Qwen lane to --target hip; add MATMUL_F16, KV_STORE, KV_APPEND, QWEN_ATTN, QWEN_ATTN_KV, ADD_BIAS, half_inputs, gemv, arena, IPC.",
+  "Freeze HIP milestones toward HF parity."
+ ]
+}
