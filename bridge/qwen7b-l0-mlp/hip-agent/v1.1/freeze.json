@@ -1,0 +1,89 @@
+{
+ "version": "hip-agent-v1.1",
+ "tag": "qwen7b-agent-jotnar-hip-v1.1",
+ "date": "2026-12-06",
+ "code_state": "53ad169",
+ "previous": "hip-agent-v1.0",
+ "reference": "agent-v3.0 (CUDA)",
+ "feature": "m=1 GEMV and hipGraph capture on the HIP lane",
+ "host": {
+  "name": "mintsession2",
+  "address": "192.168.1.195",
+  "gpu": "Radeon RX 7900 XTX",
+  "arch": "gfx1100",
+  "rocm": "7.2.4",
+  "hipcc": "7.2",
+  "torch": "2.5.1+rocm6.2",
+  "python": "3.12.3",
+  "rustc": "1.100.0"
+ },
+ "correctness": {
+  "task_suite": "16/16",
+  "prefill_token": 12095,
+  "decode_token": 13,
+  "synthetic_ops": "all pass, including m=1 GEMV",
+  "checks": "task outcomes and artifacts, not logits",
+  "hf_reference": "unusable on ROCm: 3/16, prompt-specific NaN"
+ },
+ "performance": {
+  "total_s": 1355.1,
+  "aggregate_tok_per_s": 8.23,
+  "gen_s_sum": 1269.9,
+  "prefill_overhead_s": 85.2,
+  "cuda_v3_total_s": 756.9,
+  "cuda_v3_aggregate_tok_per_s": 14.73,
+  "cuda_v3_gen_s": 711.1,
+  "wall_ratio_vs_cuda": 1.79,
+  "gen_ratio_vs_cuda": 1.79,
+  "prefill_ratio_vs_cuda": 1.86,
+  "v1_0_total_s": 1610.6,
+  "speedup_vs_v1_0": 1.19,
+  "service_warmup_s": 13.1,
+  "tmax": 4096,
+  "prefill_tiers": [
+   1024,
+   2048
+  ],
+  "tier_split": {
+   "1024": 41,
+   "2048": 32
+  }
+ },
+ "service": {
+  "requests": 73,
+  "prompt_tokens": 72942,
+  "prefill_frames": 73,
+  "decode_frames": 11153,
+  "saved_prefill_frames": 72869
+ },
+ "artifacts": {
+  "bridge/qwen7b-l0-mlp/hip-agent/v1.1/results.json": "9e4be534033ec53b900100619c5cb3fa14145a889a59a038f1c31e07680a601b",
+  "bridge/qwen7b-l0-mlp/hip-agent/v1.1/README.md": "c368872f8b274cdc8e6f4e092aabc1e67af79ad2123f9ec0d4544aec69a7106a",
+  "bridge/qwen7b-l0-mlp/hip-agent/v1.1/subset.json": "3f94a824f41885a84822119d17589b4b0d835b281a4cf1f15c4a411c826a2d51",
+  "bridge/qwen7b-l0-mlp/hip-agent/v1.1/service-stats.txt": "d82b131285c4295252cacb4efb98973e20e7e0e98b2be9c7b9c8a9e3c91998c3",
+  "bridge/qwen7b-l0-mlp/hip-agent/v1.1/FREEZE.md": "c6377b80391d68b852522d1b33221063b18ccf5a38fcebe1b4ff82393b01413a",
+  "src/codegen/hip.rs": "2806785264fdbfd3d9d82a4b52ae3a35c25420d10b50b4d48407df0646b487b6",
+  "src/codegen/cuda.rs": "ec87423d02aa37cefbbba299a7173b2244c5dd5115ba2f0942cf4cbdffd13905",
+  "bridge/qwen7b-l0-mlp/jotnar_backend.py": "0fdecef6c37eef49643b79153616fb9f692208f75bce330cdf397c86a6e7340a",
+  "bridge/qwen7b-l0-mlp/jotnar_agent_service.py": "9ccd93df88ba1536b29aa542fad57157b27903f8a7d0505512ac5f76505d9517",
+  "bridge/qwen7b-l0-mlp/agent_tasks.py": "811fc6963a2c7d0c4140888bf4191edf17188f4ba80b1aae13d2236c10de649b",
+  "bridge/qwen7b-l0-mlp/agent_protocol.py": "c1db290ea02c4d9e15b39b427fd1551100bc302be3d1753423fbb51f40781130",
+  "scripts/kv_common.py": "1d5c81ea283dab45a4037d45556fdae73e49906986bde82859871169f672fcaf",
+  "scripts/hip_model_check.py": "39432c98d3bcdff5d49bfe258144d8f0b0acf1d1d0068e364e9b33a7da4bcb38",
+  "scripts/hip_synth_check.py": "160d80151e9b2a43d4d7fb960cf682930223c56cce86e4dc25d8205f9e630f6b",
+  "scripts/gen_prefill_merged.py": "7eac1cf8c141c1a87e365955dc2dc343a04757c1229462a98f2a40d38071c119",
+  "scripts/gen_decode_merged.py": "517563a605d493513b044d734d69b635160d16062083e66af38f04b85f0214a0"
+ },
+ "boundaries": [
+  "Task outcomes and artifacts, not logits.",
+  "One prompt sequence per task.",
+  "CUDA v3 is the reference; ROCm HF is not (3/16, NaN).",
+  "Speed parity not reached: 1.79x gap, evenly split.",
+  "Gap is kernel-level, not host-seam."
+ ],
+ "next": [
+  "Decode attention tiling/vectorization for gfx1100.",
+  "Prefill GEMM tuning (hipblas/rocBLAS or a custom tiled f16 GEMM).",
+  "Re-freeze when the gap narrows."
+ ]
+}
