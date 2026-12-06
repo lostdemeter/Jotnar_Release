@@ -1,0 +1,15 @@
+HIP speed baseline (GEMV + graph), full 16-task suite
+=====================================================
+
+requests             73
+prompt tokens        72,942
+prefill frames       73
+decode frames        11,153
+prefill calls        73
+saved prefill frames 72,869
+prefill tiers        S=1024: 41 requests
+                     S=2048: 32 requests
+warmup               13.1 s
+tmax                 4096
+
+All 16 tasks passed. Graph capture is active on the decode.
