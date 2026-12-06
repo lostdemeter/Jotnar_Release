@@ -286,6 +286,25 @@ fn kv_store_build() -> Feeds {
         ("R", &[2, 2], &[9.0, 8.0, 7.0, 6.0]),
     ])
 }
+fn qwen_layer_build() -> Feeds {
+    let mut f = Feeds::new();
+    let ff = |shape: &[usize]| Value::Shape(crate::value::Kind::F, shape.to_vec());
+    let ii = |shape: &[usize]| Value::Shape(crate::value::Kind::I, shape.to_vec());
+    f.insert("X".into(), ff(&[1, 3584]));
+    f.insert("LN1".into(), ff(&[3584]));
+    f.insert("LN2".into(), ff(&[3584]));
+    f.insert("WQKV".into(), ff(&[3584, 4608]));
+    f.insert("BQKV".into(), ff(&[1, 4608]));
+    f.insert("WO".into(), ff(&[3584, 3584]));
+    f.insert("WGU".into(), ff(&[3584, 37888]));
+    f.insert("WDOWN".into(), ff(&[18944, 3584]));
+    f.insert("KC".into(), ff(&[4096, 512]));
+    f.insert("VC".into(), ff(&[4096, 512]));
+    f.insert("POS".into(), ii(&[1]));
+    f.insert("LEN".into(), ii(&[1]));
+    f
+}
+
 fn kv_append_build() -> Feeds {
     let mut f = feed_f(&[
         ("C", &[4, 2], &[0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0]),
@@ -597,6 +616,16 @@ const L_ADD_BIAS: &str =
     "CONFIG accept f32\nIN A AS F:[2,3]\nIN B AS F:[1,3]\nO = ADD_BIAS(A, B)\n";
 const L_KV_STORE: &str =
     "CONFIG accept f32\nIN C AS F:[4,2]\nIN R AS F:[2,2]\nO = KV_STORE(C, R, 1)\n";
+const L_QWEN_LAYER: &str = "CONFIG accept f32\n\
+     CONFIG half_inputs WQKV,WO,WGU,WDOWN\n\
+     CONFIG eps_rms 1e-6\n\
+     CONFIG rope_base 1000000\n\
+     IN X AS F:[1,3584]\nIN LN1 AS F:[3584]\nIN LN2 AS F:[3584]\n\
+     IN WQKV AS F:[3584,4608]\nIN BQKV AS F:[1,4608]\n\
+     IN WO AS F:[3584,3584]\nIN WGU AS F:[3584,37888]\n\
+     IN WDOWN AS F:[18944,3584]\nIN KC AS F:[4096,512]\n\
+     IN VC AS F:[4096,512]\nIN POS AS I:[1]\nIN LEN AS I:[1]\n\
+     O = QWEN_LAYER(X, LN1, LN2, WQKV, BQKV, WO, WGU, WDOWN, KC, VC, POS, LEN)\n";
 const L_KV_APPEND: &str =
     "CONFIG accept f32\nIN C AS F:[4,2]\nIN R AS F:[1,2]\nIN L AS I:[1]\nO = KV_APPEND(C, R, L)\n";
 const L_QWEN_ATTN_KV: &str =
@@ -1228,6 +1257,16 @@ pub static WITNESSES: &[Witness] = &[
         },
     },
     Witness {
+        id: "e_qwen_layer_hip_f32",
+        listing: L_QWEN_LAYER,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: qwen_layer_build,
+            target: "hip",
+            must_contain: &["float", "k_qwen_layer", "hipLaunchCooperativeKernel"],
+        },
+    },
+    Witness {
         id: "e_kv_append_cuda_f32",
         listing: L_KV_APPEND,
         outputs: &["O"],
@@ -1822,6 +1861,15 @@ pub fn slice_cells() -> Vec<Cell> {
         Status::Supported,
         "CUDA f32 block KV cache store",
         Some("e_kv_store_cuda_f32"),
+    );
+    push(
+        "QWEN_LAYER",
+        Kind::F,
+        Width::F32,
+        "hip",
+        Status::Supported,
+        "HIP cooperative decoder layer",
+        Some("e_qwen_layer_hip_f32"),
     );
     push(
         "KV_APPEND",

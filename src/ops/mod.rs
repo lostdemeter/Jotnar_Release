@@ -418,7 +418,13 @@ fn build_registry() -> Registry {
         sig(&["*", "*"], &["*"]),
         Some(op_matmul),
     );
-    add("QWEN_LAYER", 12, 1, sig(&["*"; 12], &["*"]), None);
+    add(
+        "QWEN_LAYER",
+        12,
+        1,
+        sig(&["*"; 12], &["*"]),
+        Some(op_qwen_layer),
+    );
     add(
         "MATMUL_T",
         2,
