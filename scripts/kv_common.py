@@ -21,7 +21,7 @@ EMB = np.load('/tmp/opencode/gguf_embed_f32.npy', mmap_mode='r')
 PROMPT_IDS = [785, 6722, 315, 9625, 374]
 REF = [12095, 13, 1084, 374, 279, 1429, 94451, 3283]
 TMAX = int(os.environ.get('KV_TMAX', '12'))
-F16 = ('WQ', 'WK', 'WV', 'WO', 'WGATE', 'WUP', 'WDOWN', 'HEAD')
+F16 = ('WQ', 'WK', 'WV', 'WO', 'WGATE', 'WUP', 'WDOWN', 'WQKV', 'WGU', 'HEAD')
 
 
 def path_s5(name):

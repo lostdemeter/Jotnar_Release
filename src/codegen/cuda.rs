@@ -51,6 +51,10 @@ static float *g_col = NULL;
 static size_t g_col_n = 0;
 static __half *g_half = NULL;
 static size_t g_half_n = 0;
+static float *g_gemv_part = NULL;
+static cudaGraph_t g_graph = NULL;
+static cudaGraphExec_t g_exec = NULL;
+static int g_graph_ready = 0;
 #ifdef JOTNAR_CUDNN
 static cudnnHandle_t g_cudnn = NULL;
 static float *g_cudnn_ws = NULL;
@@ -165,6 +169,42 @@ __global__ void k_argmax(const float *x, int64_t *o, int64_t rows, int64_t w) {
 }
 __global__ void k_f32_to_half(const float *a, __half *o, int64_t n) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) o[i] = __float2half_rn(a[i]);
+}
+// m=1 half-weight GEMV: one thread owns two output columns, split-K with a
+// deterministic reduction. B is row-major [k,n]; A is a half activation.
+__global__ void k_gemv_h(const float *A, const __half *B, float *C, float *P,
+                         int64_t k, int64_t n, int64_t split) {
+  extern __shared__ __half As[];
+  int64_t slice = blockIdx.y;
+  int64_t k0 = slice * (k / split);
+  int64_t k1 = (slice == split - 1) ? k : (slice + 1) * (k / split);
+  int64_t span = k1 - k0;
+  for (int64_t i = threadIdx.x; i < span; i += blockDim.x) As[i] = __float2half_rn(A[k0 + i]);
+  __syncthreads();
+  int64_t j0 = (blockIdx.x * blockDim.x + threadIdx.x) * 2;
+  if (j0 >= n) return;
+  float2 acc = make_float2(0.0f, 0.0f);
+  for (int64_t i = 0; i < span; ++i) {
+    __half2 bh = *(__half2 *)(B + (k0 + i) * n + j0);
+    float2 bf = __half22float2(bh);
+    float a = __half2float(As[i]);
+    acc.x += a * bf.x;
+    acc.y += a * bf.y;
+  }
+  if (split == 1) {
+    C[j0] = acc.x;
+    if (j0 + 1 < n) C[j0 + 1] = acc.y;
+  } else {
+    P[slice * n + j0] = acc.x;
+    if (j0 + 1 < n) P[slice * n + j0 + 1] = acc.y;
+  }
+}
+__global__ void k_gemv_reduce(const float *P, float *C, int64_t n, int64_t split) {
+  int64_t j = blockIdx.x * blockDim.x + threadIdx.x;
+  if (j >= n) return;
+  float s = 0.0f;
+  for (int64_t i = 0; i < split; ++i) s += P[i * n + j];
+  C[j] = s;
 }
 __global__ void k_matmul(const float *a, const float *b, float *o, int64_t m, int64_t k, int64_t n) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < m * n; i += blockDim.x * gridDim.x) {
@@ -1094,6 +1134,37 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 )));
             }
             let ak = m * k;
+            let gemv = c
+                .config
+                .get("gemv")
+                .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+                .unwrap_or(false);
+            if gemv && m == 1 {
+                let split: usize = if n >= 65536 {
+                    1
+                } else if n >= 16384 {
+                    2
+                } else {
+                    16
+                };
+                let span = (k + split - 1) / split;
+                let gx = (n + 511) / 512;
+                let reduce = if split > 1 {
+                    format!(
+                        "  k_gemv_reduce<<<{}, 256>>>(g_gemv_part, {}, {}, {});\n  CK(cudaGetLastError());",
+                        (n + 255) / 256,
+                        o,
+                        n,
+                        split
+                    )
+                } else {
+                    String::new()
+                };
+                return Ok(format!(
+                    "  k_gemv_h<<<dim3({}, {}), 256, {} * sizeof(__half)>>>({}, {}, {}, g_gemv_part, {}, {}, {});\n  CK(cudaGetLastError());\n{}",
+                    gx, split, span, a(0), a(1), o, k, n, split, reduce
+                ));
+            }
             if let Some(buf) = c.half_lhs.get(a(0)) {
                 Ok(format!(
                     "  if (!g_blas) {{ CB(cublasCreate(&g_blas)); }}\n  {{ float _alpha = 1.0f, _beta = 0.0f;\n    CB(cublasGemmEx(g_blas, CUBLAS_OP_N, CUBLAS_OP_N, {n}, {m}, {k}, &_alpha, {}, CUDA_R_16F, {n}, {buf}, CUDA_R_16F, {k}, &_beta, {}, CUDA_R_32F, {n}, CUBLAS_COMPUTE_32F, CUBLAS_GEMM_DEFAULT_TENSOR_OP));\n    CK(cudaGetLastError()); CK(cudaDeviceSynchronize()); }}",
@@ -2664,6 +2735,55 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
                 .collect()
         })
         .unwrap_or_default();
+    let graph_enabled = bound
+        .config
+        .get("graph")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    if graph_enabled && profile {
+        return Err(Error::unimplemented(
+            "CUDA graph mode does not support CONFIG profile",
+        ));
+    }
+    if graph_enabled && warm_frame {
+        return Err(Error::unimplemented(
+            "CUDA graph mode does not support warm_frame",
+        ));
+    }
+    let gemv_enabled = bound
+        .config
+        .get("gemv")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    let gemv_part_n = if gemv_enabled {
+        let mut mx = 0usize;
+        for ins in &bound.instrs {
+            if ins.mn != "MATMUL_F16" {
+                continue;
+            }
+            let (Some(a0), Some(a1)) = (ins.args.first(), ins.args.get(1)) else {
+                continue;
+            };
+            let (Some(ash), Some(bsh)) = (streams.get(a0), streams.get(a1)) else {
+                continue;
+            };
+            if ash.shape.len() != 2 || bsh.shape.len() != 2 || ash.shape[0] != Some(1) {
+                continue;
+            }
+            let Some(n) = bsh.shape[1] else { continue };
+            let split = if n >= 65536 {
+                1
+            } else if n >= 16384 {
+                2
+            } else {
+                16
+            };
+            mx = mx.max(split * n);
+        }
+        mx
+    } else {
+        0
+    };
     let arena_enabled = bound
         .config
         .get("cuda_arena")
@@ -2683,7 +2803,7 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     let mut c = C {
         streams: streams.clone(),
         config: bound.config.clone(),
-        half_lhs: if warm_frame {
+        half_lhs: if warm_frame || gemv_enabled {
             HashMap::new()
         } else {
             let mut assigns: HashMap<&str, usize> = HashMap::new();
@@ -2714,6 +2834,9 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
     let mut src = String::new();
     src.push_str(CU_RUNTIME);
     src.push('\n');
+    if graph_enabled {
+        src.push_str("// JOTNAR_GRAPH\n");
+    }
     for buf in c.half_lhs.values() {
         src.push_str(&format!("static __half *{buf} = NULL;\n"));
     }
@@ -2926,6 +3049,12 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
         ));
     }
 
+    if gemv_part_n > 0 {
+        src.push_str(&format!(
+            "  CK(cudaMalloc(&g_gemv_part, {} * sizeof(float)));\n",
+            gemv_part_n
+        ));
+    }
     let mut ops = String::new();
     for ins in &bound.instrs {
         match ins.mn.as_str() {
@@ -2998,7 +3127,18 @@ pub fn compile_cuda(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<
                 "      if (fread(__in{i}, 1, {bytes}, stdin) != {bytes}) {{ __ok = 0; break; }}\n      CK(cudaMemcpy({n}, __in{i}, {bytes}, cudaMemcpyHostToDevice));\n"
             ));
         }
-        pipe.push_str(&ops);
+        if graph_enabled {
+            if !gemv_enabled {
+                return Err(Error::unimplemented(
+                    "CUDA graph mode currently needs CONFIG gemv 1",
+                ));
+            }
+            pipe.push_str("    if (!g_graph_ready) {\n      CK(cudaStreamBeginCapture(cudaStreamPerThread, cudaStreamCaptureModeGlobal));\n");
+            pipe.push_str(&ops);
+            pipe.push_str("      CK(cudaStreamEndCapture(0, &g_graph));\n      CK(cudaGraphInstantiate(&g_exec, g_graph, 0));\n      g_graph_ready = 1;\n    }\n    CK(cudaGraphLaunch(g_exec, cudaStreamPerThread));\n");
+        } else {
+            pipe.push_str(&ops);
+        }
         pipe.push_str("      CK(cudaDeviceSynchronize());\n");
         for (i, n) in serve_out_list.iter().enumerate() {
             let st = streams.get(n).unwrap();
@@ -3196,6 +3336,9 @@ pub fn build_cu(source: &str, workdir: &std::path::Path, name: &str) -> Result<s
         }
     }
     cmd.args(["-O2", "-std=c++14", "-Xcompiler", "-O2"]);
+    if source.contains("JOTNAR_GRAPH") {
+        cmd.args(["--default-stream", "per-thread"]);
+    }
     cmd.args(cuda_arch_args());
     cmd.arg(&src)
         .arg("-o")
