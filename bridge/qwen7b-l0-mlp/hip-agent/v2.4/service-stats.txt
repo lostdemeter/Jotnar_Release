@@ -1,0 +1,20 @@
+HIP f16-GEMM + f16-KV + tuned-GEMV service, full 16-task suite
+==============================================================
+
+requests             72
+prompt tokens        72,706
+prefill frames       72
+decode frames        11,067
+prefill calls        72
+saved prefill frames 72,634
+prefill tiers        S=1024: 40 requests
+                     S=2048: 32 requests
+tmax                 4096
+
+All 16 tasks passed. Prefill uses f16-output GEMMs (gemm_f16_out) and flash
+attention; decode uses the cooperative QWEN_LAYER with f16 KV and the
+per-shape GEMV (2-wide for WQKV/WO, 8-wide for WGU/WDOWN/HEAD).
+
+The suite generated 11,067 tokens vs 11,152 in v2.3: the f16 KV rounding and
+the new split-K reduction order change a few greedy continuations, so the
+stop strings fire at slightly different points. Task outcomes are unchanged.

@@ -471,6 +471,48 @@ __global__ void k_gemv_h(const float *A, const __half *B, float *C, float *P,
     if (j0 + 1 < n) P[slice * n + j0 + 1] = acc.y;
   }
 }
+__global__ void k_gemv_h8(const float *A, const __half *B, float *C, float *P,
+                          int64_t k, int64_t n, int64_t split) {
+  extern __shared__ __half As[];
+  int64_t slice = blockIdx.y;
+  int64_t k0 = slice * (k / split);
+  int64_t k1 = (slice == split - 1) ? k : (slice + 1) * (k / split);
+  int64_t span = k1 - k0;
+  for (int64_t i = threadIdx.x; i < span; i += blockDim.x)
+    As[i] = __float2half_rn(A[k0 + i]);
+  __syncthreads();
+  int64_t j0 = (blockIdx.x * blockDim.x + threadIdx.x) * 8;
+  if (j0 >= n) return;
+  float acc[8];
+  #pragma unroll
+  for (int q = 0; q < 8; ++q) acc[q] = 0.0f;
+  if (((n & 7) == 0) && j0 + 8 <= n) {
+    for (int64_t i = 0; i < span; ++i) {
+      uint4 raw = *(const uint4 *)(B + (k0 + i) * n + j0);
+      __half2 b0 = *(__half2 *)&raw.x, b1 = *(__half2 *)&raw.y,
+              b2 = *(__half2 *)&raw.z, b3 = *(__half2 *)&raw.w;
+      float2 f0 = __half22float2(b0), f1 = __half22float2(b1),
+             f2 = __half22float2(b2), f3 = __half22float2(b3);
+      float a = __half2float(As[i]);
+      acc[0] += a * f0.x; acc[1] += a * f0.y;
+      acc[2] += a * f1.x; acc[3] += a * f1.y;
+      acc[4] += a * f2.x; acc[5] += a * f2.y;
+      acc[6] += a * f3.x; acc[7] += a * f3.y;
+    }
+  } else {
+    for (int64_t i = 0; i < span; ++i) {
+      float a = __half2float(As[i]);
+      for (int q = 0; q < 8 && j0 + q < n; ++q)
+        acc[q] += a * __half2float(B[(k0 + i) * n + j0 + q]);
+    }
+  }
+  #pragma unroll
+  for (int q = 0; q < 8; ++q) {
+    if (j0 + q >= n) break;
+    if (split == 1) C[j0 + q] = acc[q];
+    else P[slice * n + j0 + q] = acc[q];
+  }
+}
 __global__ void k_gemv_reduce(const float *P, float *C, int64_t n, int64_t split) {
   int64_t j = blockIdx.x * blockDim.x + threadIdx.x;
   if (j >= n) return;
@@ -495,6 +537,17 @@ __global__ void k_kv_store(float *cache, const float *rows, int64_t start, int64
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < s * w; i += blockDim.x * gridDim.x) {
     int64_t r = i / w, c = i % w;
     cache[(start + r) * w + c] = rows[i];
+  }
+}
+__global__ void k_kv_append_h(__half *cache, const float *row, const int64_t *lenp, int64_t width) {
+  int64_t r = lenp[0];
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < width; i += blockDim.x * gridDim.x)
+    cache[r * width + i] = __float2half_rn(row[i]);
+}
+__global__ void k_kv_store_h(__half *cache, const float *rows, int64_t start, int64_t s, int64_t w) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < s * w; i += blockDim.x * gridDim.x) {
+    int64_t r = i / w, c = i % w;
+    cache[(start + r) * w + c] = __float2half_rn(rows[i]);
   }
 }
 __global__ void k_qwen_attn(const float *q, const float *k, const float *v,
@@ -579,8 +632,13 @@ __global__ void k_qwen_attn_flash(const float *q, const float *k, const float *v
   for (int i = 0; i < 4; ++i)
     o[r * nh * dh + h * dh + lane + 32 * i] = ov[i] * inv;
 }
-__device__ __forceinline__ void d_gqa_attn(const float *q, const float *kn,
-    const float *vn, const float *kc, const float *vc, const int64_t *lenp,
+__device__ __forceinline__ float kv_ld(float x) { return x; }
+__device__ __forceinline__ float kv_ld(__half x) { return __half2float(x); }
+__device__ __forceinline__ void kv_st(float *p, float v) { *p = v; }
+__device__ __forceinline__ void kv_st(__half *p, float v) { *p = __float2half_rn(v); }
+template <typename KT>
+__device__ __forceinline__ void d_gqa_attn_t(const float *q, const float *kn,
+    const float *vn, const KT *kc, const KT *vc, const int64_t *lenp,
     float *o, int64_t nh, int64_t nkv, int64_t dh, int64_t tmax, float *kvsh) {
   int g = blockIdx.x;
   int per = (int)(nh / nkv);
@@ -598,11 +656,13 @@ __device__ __forceinline__ void d_gqa_attn(const float *q, const float *kn,
   }
   float m = -3.402823466e+38f, l = 0.0f;
   for (int64_t t = 0; t <= L; ++t) {
-    const float *kr = (t < L) ? (kc + t * nkv * dh + g * dh) : (kn + g * dh);
-    const float *vr = (t < L) ? (vc + t * nkv * dh + g * dh) : (vn + g * dh);
     int tid = threadIdx.x;
-    if (tid < dh) kvsh[tid] = kr[tid];
-    else if (tid < 2 * dh) kvsh[tid] = vr[tid - dh];
+    if (tid < dh) {
+      kvsh[tid] = (t < L) ? kv_ld(kc[t * nkv * dh + g * dh + tid]) : kn[g * dh + tid];
+    } else if (tid < 2 * dh) {
+      int e = tid - dh;
+      kvsh[tid] = (t < L) ? kv_ld(vc[t * nkv * dh + g * dh + e]) : vn[g * dh + e];
+    }
     __syncthreads();
     if (use) {
       float s = 0.0f;
@@ -629,11 +689,22 @@ __device__ __forceinline__ void d_gqa_attn(const float *q, const float *kn,
       o[h * dh + lane + 32 * i] = ov[i] * inv;
   }
 }
+__device__ __forceinline__ void d_gqa_attn(const float *q, const float *kn,
+    const float *vn, const float *kc, const float *vc, const int64_t *lenp,
+    float *o, int64_t nh, int64_t nkv, int64_t dh, int64_t tmax, float *kvsh) {
+  d_gqa_attn_t<float>(q, kn, vn, kc, vc, lenp, o, nh, nkv, dh, tmax, kvsh);
+}
 __global__ void k_qwen_attn_kv_gqa(const float *q, const float *kn, const float *vn,
     const float *kc, const float *vc, const int64_t *lenp, float *o,
     int64_t nh, int64_t nkv, int64_t dh, int64_t tmax) {
   __shared__ float kvsh[256];
-  d_gqa_attn(q, kn, vn, kc, vc, lenp, o, nh, nkv, dh, tmax, kvsh);
+  d_gqa_attn_t<float>(q, kn, vn, kc, vc, lenp, o, nh, nkv, dh, tmax, kvsh);
+}
+__global__ void k_qwen_attn_kv_gqa_h(const float *q, const float *kn, const float *vn,
+    const __half *kc, const __half *vc, const int64_t *lenp, float *o,
+    int64_t nh, int64_t nkv, int64_t dh, int64_t tmax) {
+  __shared__ float kvsh[256];
+  d_gqa_attn_t<__half>(q, kn, vn, kc, vc, lenp, o, nh, nkv, dh, tmax, kvsh);
 }
 __global__ void k_qwen_attn_kv(const float *q, const float *kn, const float *vn,
                                const float *kc, const float *vc,
@@ -724,11 +795,12 @@ __device__ __forceinline__ void d_rope(const float *x, const int64_t *pos,
   }
 }
 
-__device__ __forceinline__ void d_kv_append(float *cache, const float *row,
-                                            const int64_t *lenp, int width) {
+template <typename KT>
+__device__ __forceinline__ void d_kv_append_t(KT *cache, const float *row,
+                                              const int64_t *lenp, int width) {
   int64_t r = lenp[0];
   for (int i = threadIdx.x; i < width; i += blockDim.x)
-    cache[r * width + i] = row[i];
+    kv_st(cache + r * width + i, row[i]);
 }
 
 __device__ __forceinline__ void d_add(const float *a, const float *b, float *o,
@@ -746,9 +818,60 @@ __device__ __forceinline__ void d_swiglu(const float *x, float *o, int inter) {
   }
 }
 
-__device__ __forceinline__ void d_gemv_part(const float *A, const __half *B,
-                                            float *P, int k, int n, int split,
-                                            __half *As) {
+__device__ __forceinline__ void d_gemv_part8(const float *A, const __half *B,
+                                             float *P, int k, int n, int split,
+                                             __half *As) {
+  // gfx1100: one thread owns eight output columns and reads a 16-byte uint4
+  // (eight __half) per k-row. Wider loads raise DRAM efficiency; split is
+  // chosen per GEMM so tiles*split still fills the CUs (see call sites).
+  int tiles = (n + 2047) / 2048;
+  int work = tiles * split;
+  for (int w = blockIdx.x; w < work; w += gridDim.x) {
+    int tile = w % tiles, slice = w / tiles;
+    int k0 = slice * (k / split);
+    int k1 = (slice == split - 1) ? k : (slice + 1) * (k / split);
+    int span = k1 - k0;
+    for (int i = threadIdx.x; i < span; i += blockDim.x)
+      As[i] = __float2half_rn(A[k0 + i]);
+    __syncthreads();
+    int j0 = tile * 2048 + threadIdx.x * 8;
+    if (j0 < n) {
+      float acc[8];
+      #pragma unroll
+      for (int q = 0; q < 8; ++q) acc[q] = 0.0f;
+      if (((n & 7) == 0) && j0 + 8 <= n) {
+        for (int i = 0; i < span; ++i) {
+          uint4 raw = *(const uint4 *)(B + (k0 + i) * n + j0);
+          __half2 b0 = *(__half2 *)&raw.x, b1 = *(__half2 *)&raw.y,
+                  b2 = *(__half2 *)&raw.z, b3 = *(__half2 *)&raw.w;
+          float2 f0 = __half22float2(b0), f1 = __half22float2(b1),
+                 f2 = __half22float2(b2), f3 = __half22float2(b3);
+          float a = __half2float(As[i]);
+          acc[0] += a * f0.x; acc[1] += a * f0.y;
+          acc[2] += a * f1.x; acc[3] += a * f1.y;
+          acc[4] += a * f2.x; acc[5] += a * f2.y;
+          acc[6] += a * f3.x; acc[7] += a * f3.y;
+        }
+      } else {
+        for (int i = 0; i < span; ++i) {
+          float a = __half2float(As[i]);
+          for (int q = 0; q < 8 && j0 + q < n; ++q)
+            acc[q] += a * __half2float(B[(k0 + i) * n + j0 + q]);
+        }
+      }
+      #pragma unroll
+      for (int q = 0; q < 8; ++q)
+        if (j0 + q < n) P[slice * n + j0 + q] = acc[q];
+    }
+    __syncthreads();
+  }
+}
+
+__device__ __forceinline__ void d_gemv_part2(const float *A, const __half *B,
+                                             float *P, int k, int n, int split,
+                                             __half *As) {
+  // Narrow tiles give small-n GEMMs more blocks; gfx1100 prefers this for
+  // n=3584/4608, where 16-byte loads starve the CUs.
   int tiles = (n + 511) / 512;
   int work = tiles * split;
   for (int w = blockIdx.x; w < work; w += gridDim.x) {
@@ -826,12 +949,12 @@ __device__ __forceinline__ void d_attn_kv(const float *q, const float *kn,
   }
 }
 
-extern "C" __global__ void k_qwen_layer(
+template <typename KT>
+__device__ void qwen_layer_body(
     const float *X, const float *LN1, const float *LN2, const __half *WQKV,
     const float *BQKV, const __half *WO, const __half *WGU,
-    const __half *WDOWN, float *KC, float *VC, const int64_t *POS,
-    const int64_t *LEN, float *OUT, float *WS) {
-  extern __shared__ float smem[];
+    const __half *WDOWN, KT *KC, KT *VC, const int64_t *POS,
+    const int64_t *LEN, float *OUT, float *WS, float *smem) {
   cg::grid_group g = cg::this_grid();
   float *N1 = WS, *QKVv = WS + 3584, *QROT = WS + 8192, *KNEW = WS + 11776,
         *A = WS + 12800, *O = WS + 16384, *RES = WS + 19968,
@@ -840,39 +963,59 @@ extern "C" __global__ void k_qwen_layer(
   float *VN = QKVv + 4096;
   if (blockIdx.x == 0) d_rmsnorm(X, LN1, N1, QH, 1e-6f);
   g.sync();
-  d_gemv_part(N1, WQKV, PART, QH, QNQKV, 16, (__half *)smem);
+  d_gemv_part2(N1, WQKV, PART, QH, QNQKV, 32, (__half *)smem);
   g.sync();
-  d_gemv_reduce(PART, BQKV, QKVv, QNQKV, 16);
+  d_gemv_reduce(PART, BQKV, QKVv, QNQKV, 32);
   g.sync();
   d_rope(QKVv, POS, QROT, QNH, QDH, 1000000.0f);
   d_rope(QKVv + 3584, POS, KNEW, QNKV, QDH, 1000000.0f);
   if (blockIdx.x == 0) {
-    d_kv_append(KC, KNEW, LEN, QKVW);
-    d_kv_append(VC, VN, LEN, QKVW);
+    d_kv_append_t<KT>(KC, KNEW, LEN, QKVW);
+    d_kv_append_t<KT>(VC, VN, LEN, QKVW);
   }
   g.sync();
   if (blockIdx.x < QNKV)
-    d_gqa_attn(QROT, KNEW, VN, KC, VC, LEN, A, QNH, QNKV, QDH, QTMAX, smem);
+    d_gqa_attn_t<KT>(QROT, KNEW, VN, KC, VC, LEN, A, QNH, QNKV, QDH, QTMAX, smem);
   g.sync();
-  d_gemv_part(A, WO, PART, QH, QH, 16, (__half *)smem);
+  d_gemv_part2(A, WO, PART, QH, QH, 32, (__half *)smem);
   g.sync();
-  d_gemv_reduce(PART, 0, O, QH, 16);
+  d_gemv_reduce(PART, 0, O, QH, 32);
   g.sync();
   d_add(X, O, RES, QH);
   g.sync();
   if (blockIdx.x == 0) d_rmsnorm(RES, LN2, N2, QH, 1e-6f);
   g.sync();
-  d_gemv_part(N2, WGU, PART, QH, QNGU, 2, (__half *)smem);
+  d_gemv_part8(N2, WGU, PART, QH, QNGU, 8, (__half *)smem);
   g.sync();
-  d_gemv_reduce(PART, 0, GU, QNGU, 2);
+  d_gemv_reduce(PART, 0, GU, QNGU, 8);
   g.sync();
   d_swiglu(GU, M, QI);
   g.sync();
-  d_gemv_part(M, WDOWN, PART, QI, QH, 16, (__half *)smem);
+  d_gemv_part8(M, WDOWN, PART, QI, QH, 48, (__half *)smem);
   g.sync();
-  d_gemv_reduce(PART, 0, D, QH, 16);
+  d_gemv_reduce(PART, 0, D, QH, 48);
   g.sync();
   d_add(RES, D, OUT, QH);
+}
+
+extern "C" __global__ void k_qwen_layer_f32(
+    const float *X, const float *LN1, const float *LN2, const __half *WQKV,
+    const float *BQKV, const __half *WO, const __half *WGU,
+    const __half *WDOWN, float *KC, float *VC, const int64_t *POS,
+    const int64_t *LEN, float *OUT, float *WS) {
+  extern __shared__ float smem[];
+  qwen_layer_body<float>(X, LN1, LN2, WQKV, BQKV, WO, WGU, WDOWN,
+                         KC, VC, POS, LEN, OUT, WS, smem);
+}
+
+extern "C" __global__ void k_qwen_layer_f16(
+    const float *X, const float *LN1, const float *LN2, const __half *WQKV,
+    const float *BQKV, const __half *WO, const __half *WGU,
+    const __half *WDOWN, __half *KC, __half *VC, const int64_t *POS,
+    const int64_t *LEN, float *OUT, float *WS) {
+  extern __shared__ float smem[];
+  qwen_layer_body<__half>(X, LN1, LN2, WQKV, BQKV, WO, WGU, WDOWN,
+                          KC, VC, POS, LEN, OUT, WS, smem);
 }
 
 "#;
@@ -1010,16 +1153,16 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 .unwrap_or(false);
             if gemv && m == 1 {
                 let split: usize = if n >= 65536 {
-                    1
-                } else if n >= 16384 {
                     2
+                } else if n >= 16384 {
+                    4
                 } else {
-                    16
+                    32
                 };
                 let span = (k + split - 1) / split;
-                let gx = (n + 511) / 512;
+                let gx = ((n + 2047) / 2048).max(1);
                 let primary = launch_s(
-                    "k_gemv_h",
+                    "k_gemv_h8",
                     &format!("{gx}, {split}"),
                     "256",
                     &format!("{span} * sizeof(__half)"),
@@ -1568,8 +1711,13 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             if rsh != vec![Some(1), Some(w)] && rsh != vec![Some(w)] {
                 return Err(Error::asm("HIP KV_APPEND: row width mismatch"));
             }
+            let kname = if c.half.contains(cache) {
+                "k_kv_append_h"
+            } else {
+                "k_kv_append"
+            };
             Ok(format!(
-                "  {o} = {cache};\n  k_kv_append<<<{}, 256>>>({cache}, {row}, {lenp}, {w});\n  CK(hipGetLastError());",
+                "  {o} = {cache};\n  {kname}<<<{}, 256>>>({cache}, {row}, {lenp}, {w});\n  CK(hipGetLastError());",
                 grid_expr(&w.to_string())
             ))
         }
@@ -1588,8 +1736,13 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             if start < 0 {
                 return Err(Error::asm("HIP KV_STORE: negative start"));
             }
+            let kname = if c.half.contains(cache) {
+                "k_kv_store_h"
+            } else {
+                "k_kv_store"
+            };
             Ok(format!(
-                "  {o} = {cache};\n  k_kv_store<<<{}, 256>>>({cache}, {rows}, {start}, {s}, {w});\n  CK(hipGetLastError());",
+                "  {o} = {cache};\n  {kname}<<<{}, 256>>>({cache}, {rows}, {start}, {s}, {w});\n  CK(hipGetLastError());",
                 grid_expr(&(s * w).to_string())
             ))
         }
@@ -1633,9 +1786,18 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             if tmax <= 0 {
                 return Err(Error::asm("HIP QWEN_ATTN_KV: empty cache"));
             }
+            let kv_half = c.half.contains(kc);
+            if kv_half && !c.half.contains(vc) {
+                return Err(Error::asm("HIP QWEN_ATTN_KV: KC/VC dtype mismatch"));
+            }
             if dh == 128 {
+                let kname = if kv_half {
+                    "k_qwen_attn_kv_gqa_h"
+                } else {
+                    "k_qwen_attn_kv_gqa"
+                };
                 return Ok(launch_s(
-                    "k_qwen_attn_kv_gqa",
+                    kname,
                     &nkv.to_string(),
                     "256",
                     "0",
@@ -1643,6 +1805,11 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                         "{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}",
                         q, kn, vn, kc, vc, lenp, o, nh, nkv, dh, tmax
                     ),
+                ));
+            }
+            if kv_half {
+                return Err(Error::unimplemented(
+                    "HIP QWEN_ATTN_KV: f16 cache needs dh == 128",
                 ));
             }
             let shmem = format!("({tmax}*sizeof(float))");
@@ -1729,8 +1896,13 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 p.push_str(&format!("&{}, ", a(i)));
             }
             p.push_str(&format!("&{}, &g_layer_ws", o));
+            let kname = if c.half.contains(a(8)) {
+                "k_qwen_layer_f16"
+            } else {
+                "k_qwen_layer_f32"
+            };
             Ok(format!(
-                "  {{ void *__la[] = {{{p}}};\n  CK(hipLaunchCooperativeKernel((void*)k_qwen_layer, dim3(g_layer_grid), dim3(256), __la, 16384, 0));\n  CK(hipDeviceSynchronize()); }}"
+                "  {{ void *__la[] = {{{p}}};\n  CK(hipLaunchCooperativeKernel((void*){kname}, dim3(g_layer_grid), dim3(256), __la, 16384, 0));\n  CK(hipDeviceSynchronize()); }}"
             ))
         }
         other => Err(Error::unimplemented(format!("hip: no pattern for {other}"))),
@@ -1819,11 +1991,11 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
             }
             let n = bsh.shape[1].unwrap_or(0);
             let split = if n >= 65536 {
-                1
-            } else if n >= 16384 {
                 2
+            } else if n >= 16384 {
+                4
             } else {
-                16
+                32
             };
             gemv_part_n = gemv_part_n.max(split * n);
         }
@@ -1852,7 +2024,7 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
             }
         }
     }
-    let half_streams: HashSet<String> = bound
+    let mut half_streams: HashSet<String> = bound
         .config
         .get("half_inputs")
         .map(|v| {
@@ -1863,6 +2035,19 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
                 .collect()
         })
         .unwrap_or_default();
+    // KV_STORE / KV_APPEND return the cache they write, so an aliased output
+    // inherits the cache dtype.
+    for ins in &bound.instrs {
+        if ins.mn != "KV_STORE" && ins.mn != "KV_APPEND" {
+            continue;
+        }
+        let (Some(o), Some(cache)) = (ins.outs.first(), ins.args.first()) else {
+            continue;
+        };
+        if half_streams.contains(cache) {
+            half_streams.insert(o.clone());
+        }
+    }
     let gemm_f16_out = bound
         .config
         .get("gemm_f16_out")
@@ -1888,7 +2073,19 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
             gemm_half_n = gemm_half_n.max(m * n);
         }
     }
-    let ftype = if f16 { "__half" } else { "float" };
+    let layer_kernel = bound
+        .instrs
+        .iter()
+        .find(|i| i.mn == "QWEN_LAYER")
+        .and_then(|i| i.args.get(8))
+        .map(|a| {
+            if half_streams.contains(a) {
+                "k_qwen_layer_f16"
+            } else {
+                "k_qwen_layer_f32"
+            }
+        })
+        .unwrap_or("k_qwen_layer_f32");
     let mut c = C {
         streams: streams.clone(),
         config: bound.config.clone(),
@@ -2001,6 +2198,7 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
         }
         let s = streams.get(o).unwrap();
         match s.kind {
+            CKind::F if half_streams.contains(o) => src.push_str(&format!("__half *{o} = 0;\n")),
             CKind::F => src.push_str(&format!("float *{o} = 0;\n")),
             CKind::I => src.push_str(&format!("int64_t *{o} = 0; int64_t *h_{o} = 0;\n")),
             CKind::T => {}
@@ -2017,6 +2215,9 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
     for x in &inter {
         let s = streams.get(x).unwrap();
         match s.kind {
+            CKind::F if half_streams.contains(x) => {
+                src.push_str(&format!("__half *{x} = 0;\n"))
+            }
             CKind::F => src.push_str(&format!("float *{x} = 0;\n")),
             CKind::I => src.push_str(&format!("int64_t *{x} = 0;\n")),
             CKind::T => {}
@@ -2138,8 +2339,8 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
         ));
     }
     if has_layer {
-        src.push_str("  CK(hipMalloc(&g_layer_ws, 163328 * sizeof(float)));\n");
-        src.push_str("  { int __mb=0; hipOccupancyMaxActiveBlocksPerMultiprocessor(&__mb, k_qwen_layer, 256, 16384); int __dev; hipGetDevice(&__dev); hipDeviceProp_t __p; hipGetDeviceProperties(&__p, __dev); g_layer_grid = __mb * __p.multiProcessorCount; if (g_layer_grid > 384) g_layer_grid = 384; if (g_layer_grid < 32) g_layer_grid = 32; }\n");
+        src.push_str("  CK(hipMalloc(&g_layer_ws, 390656 * sizeof(float)));\n");
+        src.push_str(&format!("  {{ int __mb=0; hipOccupancyMaxActiveBlocksPerMultiprocessor(&__mb, {layer_kernel}, 256, 16384); int __dev; hipGetDevice(&__dev); hipDeviceProp_t __p; hipGetDeviceProperties(&__p, __dev); g_layer_grid = __mb * __p.multiProcessorCount; if (g_layer_grid > 384) g_layer_grid = 384; if (g_layer_grid < 32) g_layer_grid = 32; }}\n"));
     }
     if let Some(plan) = &arena {
         src.push_str(&format!(
@@ -2156,6 +2357,10 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
         if let Some(plan) = &arena {
             if let Some(slot) = plan.slots.get(x) {
                 match slot.kind {
+                    CKind::F if half_streams.contains(x) => src.push_str(&format!(
+                        "  {x} = (__half *)(g_hip_arena + {});\n",
+                        slot.off
+                    )),
                     CKind::F => {
                         src.push_str(&format!("  {x} = (float *)(g_hip_arena + {});\n", slot.off))
                     }
@@ -2169,6 +2374,10 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
             }
         }
         match s.kind {
+            CKind::F if half_streams.contains(x) => src.push_str(&format!(
+                "  CK(hipMalloc((void **)&{x}, {} * sizeof(__half)));\n",
+                n
+            )),
             CKind::F => src.push_str(&format!("  CK(hipMalloc(&{x}, {} * sizeof(float)));\n", n)),
             CKind::I => src.push_str(&format!(
                 "  CK(hipMalloc(&{x}, {} * sizeof(int64_t)));\n",
@@ -2199,6 +2408,10 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
             }
         }
         match s.kind {
+            CKind::F if half_streams.contains(o) => src.push_str(&format!(
+                "  CK(hipMalloc((void **)&{o}, {} * sizeof(__half)));\n",
+                n
+            )),
             CKind::F => src.push_str(&format!("  CK(hipMalloc(&{o}, {} * sizeof(float)));\n", n)),
             CKind::I => src.push_str(&format!(
                 "  CK(hipMalloc(&{o}, {} * sizeof(int64_t)));\n",
@@ -2230,14 +2443,14 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
         let mut pipe = String::from("  {\n");
         for (i, n) in serve_in_list.iter().enumerate() {
             let st = streams.get(n).unwrap();
-            let bytes = st.elems().unwrap() * elem_size(st.kind, false);
+            let bytes = st.elems().unwrap() * elem_size(st.kind, half_streams.contains(n));
             pipe.push_str(&format!(
                 "    unsigned char *__in{i} = (unsigned char*)malloc({bytes});\n"
             ));
         }
         for (i, n) in serve_out_list.iter().enumerate() {
             let st = streams.get(n).unwrap();
-            let bytes = st.elems().unwrap() * elem_size(st.kind, false);
+            let bytes = st.elems().unwrap() * elem_size(st.kind, half_streams.contains(n));
             pipe.push_str(&format!(
                 "    unsigned char *__out{i} = (unsigned char*)malloc({bytes});\n"
             ));
@@ -2245,7 +2458,7 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
         pipe.push_str("    int __ok = 1;\n    while (__ok) {\n");
         for (i, n) in serve_in_list.iter().enumerate() {
             let st = streams.get(n).unwrap();
-            let bytes = st.elems().unwrap() * elem_size(st.kind, false);
+            let bytes = st.elems().unwrap() * elem_size(st.kind, half_streams.contains(n));
             pipe.push_str(&format!(
                 "      if (fread(__in{i}, 1, {bytes}, stdin) != {bytes}) {{ __ok = 0; break; }}\n      CK(hipMemcpy({n}, __in{i}, {bytes}, hipMemcpyHostToDevice));\n"
             ));
@@ -2264,7 +2477,7 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
         pipe.push_str("      CK(hipDeviceSynchronize());\n");
         for (i, n) in serve_out_list.iter().enumerate() {
             let st = streams.get(n).unwrap();
-            let bytes = st.elems().unwrap() * elem_size(st.kind, false);
+            let bytes = st.elems().unwrap() * elem_size(st.kind, half_streams.contains(n));
             pipe.push_str(&format!(
                 "      CK(hipMemcpy(__out{i}, {n}, {bytes}, hipMemcpyDeviceToHost));\n      fwrite(__out{i}, 1, {bytes}, stdout);\n"
             ));
@@ -2285,6 +2498,12 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
             let s = streams.get(o).unwrap();
             let n = s.elems().unwrap();
             match s.kind {
+                CKind::F if half_streams.contains(o) => {
+                    src.push_str(&format!(
+                        "  {{ __half *ho = (__half*)malloc({} * sizeof(__half)); CK(hipMemcpy(ho, {o}, {} * sizeof(__half), hipMemcpyDeviceToHost));
+    FILE *f = fopen(argv[argi++], \"wb\"); if (!f) return 3; fwrite(ho, sizeof(__half), {n}, f); fclose(f); free(ho); }}\n", n, n
+                    ));
+                }
                 CKind::F => {
                     src.push_str(&format!(
                         "  {{ float *ho = (float*)malloc({} * sizeof(float)); CK(hipMemcpy(ho, {o}, {} * sizeof(float), hipMemcpyDeviceToHost));

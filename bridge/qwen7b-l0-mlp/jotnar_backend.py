@@ -39,12 +39,16 @@ class JotnarBackend:
         if self.man["shapes"]["L0_KC"][0] != self.tmax:
             raise RuntimeError(
                 f"runtime TMAX {self.man['shapes']['L0_KC']} != {self.tmax}")
-        need = self.tmax * 512 * 4
+        half = {x for x in (self.man.get("half_inputs") or "").split(",") if x}
+        self.kv_f16 = "L0_KC" in half
+        kv_dtype = np.float16 if self.kv_f16 else np.float32
+        kv_ext = "f16" if self.kv_f16 else "f32"
+        need = self.tmax * 512 * np.dtype(kv_dtype).itemsize
         for i in range(28):
             for n in ("KC", "VC"):
-                p = self.io / f"L{i}_{n}.f32"
+                p = self.io / f"L{i}_{n}.{kv_ext}"
                 if not p.exists() or p.stat().st_size != need:
-                    np.zeros((self.tmax, 512), dtype=np.float32).tofile(p)
+                    np.zeros((self.tmax, 512), dtype=kv_dtype).tofile(p)
         self.p = kv.start(self.run / "model", self.man, self.io)
         self.frame = bytearray(3584 * 4 + 8 + 8)
         self.x = np.ndarray((1, 3584), dtype=np.float32, buffer=self.frame, offset=0)

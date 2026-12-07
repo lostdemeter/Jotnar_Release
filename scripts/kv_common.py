@@ -38,12 +38,16 @@ def path_s5(name):
     return S5 / f'{name}.{ext}'
 
 
-def path_decode(io, name):
-    if name in ('X', 'KC', 'VC'):
-        return io / f'{name}.f32'
+def path_decode(io, name, half=()):
+    if name == 'X':
+        return io / 'X.f32'
     if name in ('POS', 'LEN'):
         return io / f'{name}.i64'
     base = name.split('_', 1)[1] if name.startswith('L') and '_' in name else name
+    if name in half or f'L0_{base}' in half:
+        return io / f'{name}.f16'
+    if base in ('KC', 'VC'):
+        return io / f'{name}.f32'
     ext = 'f16' if base in F16 else 'f32'
     return io / f'{name}.{ext}'
 
@@ -87,7 +91,8 @@ def prefill():
 
 
 def start(exe, man, io):
-    args = [str(exe), '--serve'] + [str(path_decode(io, n)) for n in man['inputs']]
+    half = {x for x in (man.get('half_inputs') or '').split(',') if x}
+    args = [str(exe), '--serve'] + [str(path_decode(io, n, half)) for n in man['inputs']]
     return subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE)
 

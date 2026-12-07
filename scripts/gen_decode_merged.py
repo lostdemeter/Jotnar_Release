@@ -68,6 +68,8 @@ def layer_lines(i, inp, out_name):
 lines = ['CONFIG threads 32', 'CONFIG eps_ln 1e-6', 'CONFIG eps_rms 1e-6',
          'CONFIG rope_base 1000000', 'CONFIG nosync 1', 'CONFIG gemv 1', 'CONFIG graph 0' if FUSED else 'CONFIG graph 1']
 half = [f'L{i}_{w}' for i in range(28) for w in weights] + ['HEAD']
+if os.environ.get('KV_F16') == '1':
+    half += [f'L{i}_{k}' for i in range(28) for k in ('KC', 'VC')]
 lines.append('CONFIG half_inputs ' + ','.join(half))
 _share = [f'L{i}_{w}' for i in range(28) for w in ('WQKV','WGU','WO','WDOWN')]
 _share += [f'L{i}_{k}' for i in range(28) for k in ('KC','VC')]

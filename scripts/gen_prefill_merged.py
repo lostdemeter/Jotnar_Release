@@ -27,6 +27,8 @@ SHARE = [f'L{i}_{w}' for i in range(28) for w in ('WQKV', 'WGU', 'WO', 'WDOWN')]
 SHARE += [f'L{i}_{k}' for i in range(28) for k in ('KC', 'VC')]
 SHARE += ['HEAD']
 HALF = [f'L{i}_{w}' for i in range(28) for w in ('WQKV', 'WGU', 'WO', 'WDOWN')] + ['HEAD']
+if os.environ.get('KV_F16') == '1':
+    HALF += [f'L{i}_{k}' for i in range(28) for k in ('KC', 'VC')]
 
 lines = ['CONFIG threads 32', 'CONFIG eps_ln 1e-6', 'CONFIG eps_rms 1e-6',
          'CONFIG rope_base 1000000', 'CONFIG nosync 1', 'CONFIG cuda_arena 1',

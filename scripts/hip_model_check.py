@@ -21,6 +21,7 @@ INP = BASE / 'inputs'
 OUT = BASE / 'out'
 BUILD = BASE / 'build'
 F16 = {'WQ', 'WK', 'WV', 'WO', 'WGATE', 'WUP', 'WDOWN', 'WQKV', 'WGU', 'HEAD'}
+KV_F16 = os.environ.get('JOTNAR_KV_F16') == '1'
 ENV = {**os.environ, 'HIP_ARCH': 'gfx1100'}
 
 OUT.mkdir(parents=True, exist_ok=True)
@@ -37,6 +38,8 @@ def io_path(name):
         ext = 'i64' if name in ('P_POS', 'P_IDX') else 'f32'
         return INP / f'{name}.{ext}'
     base = name.split('_', 1)[1] if name.startswith('L') and '_' in name else name
+    if base in ('KC', 'VC') and KV_F16:
+        return IO / f'{name}.f16'
     ext = 'f16' if base in F16 else 'f32'
     return IO / f'{name}.{ext}'
 
@@ -73,6 +76,14 @@ PREFILL_ASM = strip_io(Path(os.environ.get('HIP_PREFILL_ASM', BASE / 'prefill.as
 DECODE_ASM = strip_io(Path(os.environ.get('HIP_DECODE_ASM', BASE / 'decode.asm')), BASE / 'decode_noipc.asm')
 DECODE_SHAPES = Path(os.environ.get('HIP_DECODE_SHAPES', BASE / 'decode_shapes.json'))
 
+if KV_F16:
+    tmax = json.load(open(DECODE_SHAPES))['streams']['L0_KC']['shape'][0]
+    for i in range(28):
+        for n in ('KC', 'VC'):
+            p = IO / f'L{i}_{n}.f16'
+            if not p.exists() or p.stat().st_size != tmax * 512 * 2:
+                np.zeros((tmax, 512), dtype=np.float16).tofile(p)
+
 print('== build prefill ==', flush=True)
 p_outs = ['P_TOK'] + [f'L{i}_{k}' for i in range(28) for k in ('KCS', 'VCS')]
 p_man = json.load(open(build(PREFILL_ASM, BASE / 'prefill_shapes.json',
@@ -83,7 +94,8 @@ for n in p_outs:
     if n == 'P_TOK':
         p_out.append(OUT / 'P_TOK.i64')
     else:
-        p_out.append(OUT / f'{n}.f32')
+        ext = 'f16' if KV_F16 else 'f32'
+        p_out.append(OUT / f'{n}.{ext}')
 missing = [str(p) for p in p_in if not p.exists()]
 if missing:
     raise SystemExit(f'missing inputs: {missing[:6]} ({len(missing)})')
@@ -95,10 +107,11 @@ d_man = json.load(open(build(DECODE_ASM, DECODE_SHAPES,
                              ['TOK'], BUILD / 'decode', 'decode')))
 d_in = []
 for n in d_man['inputs']:
+    ext = 'f16' if KV_F16 else 'f32'
     if n.endswith('_KC'):
-        d_in.append(OUT / (n[:-2] + 'KCS.f32'))
+        d_in.append(OUT / (n[:-2] + f'KCS.{ext}'))
     elif n.endswith('_VC'):
-        d_in.append(OUT / (n[:-2] + 'VCS.f32'))
+        d_in.append(OUT / (n[:-2] + f'VCS.{ext}'))
     else:
         d_in.append(io_path(n))
 missing = [str(p) for p in d_in if not p.exists()]

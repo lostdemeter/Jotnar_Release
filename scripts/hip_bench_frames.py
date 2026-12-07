@@ -26,6 +26,16 @@ def main():
     dec = (time.time() - t0) / n
     print('decode_ms %.2f (%d frames)' % (dec * 1000, n))
 
+    ctx = int(os.environ.get('DECODE_CONTEXT', '0'))
+    if ctx > 0:
+        for _ in range(3):
+            be._step(0, ctx, ctx)
+        t0 = time.time()
+        for _ in range(n):
+            be._step(0, ctx, ctx)
+        print('decode_ctx%d_ms %.2f (%d frames)'
+              % (ctx, (time.time() - t0) / n * 1000, n))
+
     short = [785, 6722, 315, 9625, 374]
     long_ids = [0] * 1500
     for label, ids in (('prefill1024', short), ('prefill2048', long_ids)):
