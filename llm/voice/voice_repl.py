@@ -66,7 +66,7 @@ def audio_setup(sink, src):
     _run(["pactl", "set-sink-mute", sink, "0"])
     _run(["pactl", "set-sink-volume", sink, "85%"])
     _run(["pactl", "set-source-mute", src, "0"])
-    _run(["pactl", "set-source-volume", src, "120%"])
+    _run(["pactl", "set-source-volume", src, "100%"])
     _run(["pactl", "set-default-sink", sink])
     _run(["pactl", "set-default-source", src])
 
