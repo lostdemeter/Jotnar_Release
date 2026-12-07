@@ -168,12 +168,17 @@ class JotnarBackend:
         if last is None:
             last = 0
         toks = []
+        tail = ""
         for k in range(n):
             nxt = last
             toks.append(nxt)
             self.decode_frames += 1
-            now = self.tok.decode(toks, skip_special_tokens=True)
-            hit = next((s for s in stops if s in now), None)
+            if stops:
+                piece = self.tok.decode([nxt], skip_special_tokens=True)
+                tail = (tail + piece)[-64:]
+                hit = next((s for s in stops if s in tail), None)
+            else:
+                hit = None
             if hit:
                 break
             if k == n - 1:
@@ -185,11 +190,7 @@ class JotnarBackend:
     def generate_stream(self, tok, text, n, stream=True, stops=None):
         toks = self.generate_tokens(text, n, stops=stops, tok=tok)
         if stream:
-            prev = ""
-            for i in range(len(toks)):
-                now = tok.decode(toks[:i + 1], skip_special_tokens=True)
-                print(now[len(prev):], end="", flush=True)
-                prev = now
+            print(tok.decode(toks, skip_special_tokens=True), end="", flush=True)
             print()
         return toks
 
@@ -259,11 +260,7 @@ class JotnarClient:
     def generate_stream(self, tok, text, n, stream=True, stops=None):
         toks = self.generate_tokens(text, n, stops=stops, tok=tok)
         if stream:
-            prev = ""
-            for i in range(len(toks)):
-                now = tok.decode(toks[:i + 1], skip_special_tokens=True)
-                print(now[len(prev):], end="", flush=True)
-                prev = now
+            print(tok.decode(toks, skip_special_tokens=True), end="", flush=True)
             print()
         return toks
 
