@@ -19,12 +19,19 @@ import json
 import os
 import random
 import re
+import struct
 import subprocess
 import sys
 import time
+import wave
 from pathlib import Path
 
 import numpy as np
+
+try:
+    import pvporcupine
+except ImportError:
+    pvporcupine = None
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "llm" / "runtime"))
@@ -34,6 +41,11 @@ USB = "Generic_Wireless_Gaming_Headset_20210726905921-00"
 DEFAULT_SINK = f"alsa_output.usb-{USB}.iec958-stereo"
 DEFAULT_SRC = f"alsa_input.usb-{USB}.mono-fallback.6"
 DEFAULT_VOICE = Path.home() / ".local/share/piper/en_US-lessac-medium.onnx"
+
+CONFIG_DIR = Path.home() / ".config" / "jotnar"
+PORCUPINE_ENV = CONFIG_DIR / "porcupine.env"
+PORCUPINE_PPN = CONFIG_DIR / "hey_jotnar.ppn"
+CHIME_WAV = "/tmp/jotnar_chime.wav"
 
 SYSTEM = (
     "You are Jotnar, a voice assistant running locally on a Linux host with a "
@@ -180,6 +192,75 @@ def audio_setup(sink, src):
     _run(["pactl", "set-source-volume", src, "100%"])
     _run(["pactl", "set-default-sink", sink])
     _run(["pactl", "set-default-source", src])
+
+
+def load_access_key():
+    key = os.environ.get("PICOVOICE_ACCESS_KEY", "").strip()
+    if key:
+        return key
+    try:
+        for line in PORCUPINE_ENV.read_text().splitlines():
+            line = line.strip()
+            if line.startswith("PICOVOICE_ACCESS_KEY="):
+                return line.split("=", 1)[1].strip().strip('"').strip("'")
+    except Exception:
+        pass
+    return ""
+
+
+def ensure_ppn(key):
+    ppn = Path(os.environ.get("JOTNAR_PORCUPINE_PPN",
+                              str(PORCUPINE_PPN))).expanduser().resolve()
+    if ppn.exists():
+        return ppn
+    ppn.parent.mkdir(parents=True, exist_ok=True)
+    print(f"training wake word 'Hey Jotnar' -> {ppn}", flush=True)
+    pvporcupine.train_wake_word_from_phrase(
+        access_key=key, output_path=str(ppn), language="en",
+        phrase="Hey Jotnar")
+    print("wake word model ready", flush=True)
+    return ppn
+
+
+def make_chime(path=CHIME_WAV):
+    sr = 22050
+    n = int(sr * 0.12)
+    t = np.arange(n, dtype=np.float32) / sr
+    a = 0.18 * np.sin(2 * np.pi * 880.0 * t) * np.hanning(n)
+    pcm = (a * 32767).astype(np.int16)
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(pcm.tobytes())
+    return path
+
+
+def play_chime():
+    if os.path.exists(CHIME_WAV):
+        _run(["paplay", f"--device={SINK}", CHIME_WAV])
+
+
+def wait_for_wake(porcupine):
+    frame_len = porcupine.frame_length
+    cmd = ["arecord", "-D", "default", "-q", "-f", "S16_LE",
+           "-r", str(porcupine.sample_rate), "-c", "1", "-t", "raw", "-"]
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL)
+    try:
+        while True:
+            data = p.stdout.read(frame_len * 2)
+            if len(data) < frame_len * 2:
+                return False
+            pcm = struct.unpack_from(f"<{frame_len}h", data)
+            if porcupine.process(pcm) >= 0:
+                return True
+    finally:
+        p.terminate()
+        try:
+            p.wait(timeout=2)
+        except Exception:
+            p.kill()
 
 
 def speak(text, sinks=None):
@@ -454,6 +535,9 @@ def main():
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument("--n", type=int, default=128)
     ap.add_argument("--test-text", default="")
+    ap.add_argument("--no-wake", action="store_true")
+    ap.add_argument("--sensitivity", type=float, default=0.5)
+    ap.add_argument("--ppn", default="")
     args = ap.parse_args()
 
     SINK, SRC = args.sink, args.source
@@ -487,34 +571,88 @@ def main():
     stt = WhisperModel(args.whisper, device="cpu", compute_type="int8",
                        cpu_threads=args.threads)
 
+    use_wake = False
+    porcupine = None
+    if not args.no_wake and pvporcupine is not None:
+        key = load_access_key()
+        if not key:
+            print("wake: no PICOVOICE_ACCESS_KEY in env or "
+                  f"{PORCUPINE_ENV}; using prompt mode", flush=True)
+        else:
+            try:
+                if args.ppn:
+                    os.environ["JOTNAR_PORCUPINE_PPN"] = args.ppn
+                ppn = ensure_ppn(key)
+                porcupine = pvporcupine.create(
+                    access_key=key, keyword_paths=[str(ppn)],
+                    sensitivities=[args.sensitivity])
+                make_chime()
+                use_wake = True
+                print(f"wake word ready: {ppn}", flush=True)
+            except Exception as e:
+                print("wake init failed:", e, flush=True)
+                porcupine = None
+
     if args.test_text:
         spoken, raw = ask(args.test_text)
         print("RAW:", raw, flush=True)
         print("SPOKEN:", spoken, flush=True)
         speak(spoken)
+        if porcupine is not None:
+            porcupine.delete()
         backend.close()
         return
 
-    speak("Jotnar voice agent ready. Speak after the prompt, pause when you "
-          "are done, and I will answer. You can also tell me to switch or "
-          "add audio outputs. Say goodbye to stop.")
-    while True:
-        speak("I'm listening.")
-        time.sleep(0.35)
-        audio = record_until_silence()
-        if audio is None:
-            speak("I did not hear anything. Try again.")
-            continue
-        text = transcribe(audio)
-        print("USER:", text, flush=True)
-        if not text:
-            continue
-        if re.search(r"\b(goodbye|good bye|stop|exit|quit)\b", text.lower()):
-            speak("Goodbye.")
-            break
-        spoken, raw = ask(text)
-        print("AGENT:", spoken, flush=True)
-        speak(spoken)
+    if use_wake:
+        speak("Jotnar voice agent ready. Say Hey Jotnar to begin.")
+        while True:
+            try:
+                if not wait_for_wake(porcupine):
+                    continue
+            except Exception as e:
+                print("wake read error:", e, flush=True)
+                time.sleep(0.5)
+                continue
+            play_chime()
+            audio = record_until_silence()
+            if audio is None:
+                continue
+            text = transcribe(audio)
+            print("USER:", text, flush=True)
+            if not text:
+                continue
+            if re.search(r"\b(goodbye|good bye|stop|exit|quit)\b", text.lower()):
+                speak("Goodbye.")
+                break
+            spoken, raw = ask(text)
+            print("AGENT:", spoken, flush=True)
+            speak(spoken)
+            try:
+                porcupine.reset()
+            except Exception:
+                pass
+        porcupine.delete()
+    else:
+        speak("Jotnar voice agent ready. Speak after the prompt, pause when "
+              "you are done, and I will answer. You can also tell me to "
+              "switch or add audio outputs. Say goodbye to stop.")
+        while True:
+            speak("I'm listening.")
+            time.sleep(0.35)
+            audio = record_until_silence()
+            if audio is None:
+                speak("I did not hear anything. Try again.")
+                continue
+            text = transcribe(audio)
+            print("USER:", text, flush=True)
+            if not text:
+                continue
+            if re.search(r"\b(goodbye|good bye|stop|exit|quit)\b", text.lower()):
+                speak("Goodbye.")
+                break
+            spoken, raw = ask(text)
+            print("AGENT:", spoken, flush=True)
+            speak(spoken)
     backend.close()
 
 
