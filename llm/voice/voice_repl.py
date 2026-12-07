@@ -536,6 +536,10 @@ def transcribe(audio):
 def clean_for_speech(t):
     t = re.sub(r"CALL\s*\{.*", " ", t, flags=re.S)
     t = re.sub(r"TOOL_RESULT\s*\{.*", " ", t, flags=re.S)
+    t = re.sub(r"^\s*PLAN\s*RESULT.*?[\"']?say[\"']?\s*:\s*", " ", t,
+               flags=re.I | re.S)
+    t = re.sub(r"^\s*PLAN\s*RESULT\s*", " ", t, flags=re.I)
+    t = re.sub(r"^[\s\"']+", "", t)
     t = re.sub(r"```.*?```", " ", t, flags=re.S)
     t = re.sub(r"`[^`]*`", " ", t)
     t = re.sub(r"https?://\S+", " ", t)
@@ -582,7 +586,11 @@ def ask(text):
                   json.dumps(result)[:400], flush=True)
             msgs.append({"role": "assistant", "content": raw})
             msgs.append({"role": "user",
-                         "content": "PLAN_RESULT " + json.dumps(result)})
+                         "content": ("The host finished every plan step. "
+                                     "Results: " + json.dumps(result) +
+                                     "\nNow reply to the user in one to three "
+                                     "short, natural spoken sentences. Do not "
+                                     "repeat the JSON or say 'PLAN RESULT'.")})
             continue
         result = dispatch(call)
         print("TOOL:", json.dumps(call), "->",
