@@ -714,39 +714,27 @@ __device__ __forceinline__ void d_gqa_attn_t(const float *q, const float *kn,
     }
     __syncthreads();
     if (use) {
-      float sj[QKV_TILE], ej[QKV_TILE];
+      // Serial online softmax, exactly as the one-token version: the tile only
+      // changes where the K/V values are staged, not the arithmetic order.
       #pragma unroll
       for (int j = 0; j < QKV_TILE; ++j) {
+        if (j >= nt) break;
         const float *ks = kvsh + j * 2 * dh;
         float s = 0.0f;
         #pragma unroll
         for (int i = 0; i < 4; ++i) s += qv[i] * ks[lane + 32 * i];
         for (int off = 16; off > 0; off >>= 1)
           s += __shfl_down_sync(0xffffffffffffffffULL, s, off);
-        sj[j] = (j < nt) ? __shfl_sync(0xffffffffffffffffULL, s, 0)
-                         : -3.402823466e+38f;
-      }
-      float mx = m;
-      #pragma unroll
-      for (int j = 0; j < QKV_TILE; ++j) mx = fmaxf(mx, sj[j]);
-      float alpha = exp2f((m - mx) * 1.4426950408889634f);
-      float lsum = 0.0f;
-      #pragma unroll
-      for (int j = 0; j < QKV_TILE; ++j) {
-        ej[j] = exp2f((sj[j] - mx) * 1.4426950408889634f);
-        lsum += ej[j];
-      }
-      l = l * alpha + lsum;
-      #pragma unroll
-      for (int i = 0; i < 4; ++i) ov[i] *= alpha;
-      #pragma unroll
-      for (int j = 0; j < QKV_TILE; ++j) {
-        const float *ks = kvsh + j * 2 * dh;
+        s = __shfl_sync(0xffffffffffffffffULL, s, 0);
+        float mn = fmaxf(m, s);
+        float alpha = expf(m - mn);
+        float e = expf(s - mn);
+        l = l * alpha + e;
         #pragma unroll
         for (int i = 0; i < 4; ++i)
-          ov[i] += ej[j] * ks[dh + lane + 32 * i];
+          ov[i] = ov[i] * alpha + e * ks[dh + lane + 32 * i];
+        m = mn;
       }
-      m = mx;
     }
     __syncthreads();
   }

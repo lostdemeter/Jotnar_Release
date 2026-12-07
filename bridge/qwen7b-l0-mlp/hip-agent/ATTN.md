@@ -63,3 +63,28 @@ agreement class; it is not bit-identical to v2.4. Task outcomes validate it.
 - The ~9 ms compute chain at L=2000: a cross-warp dot or a wider vector dot
   would be the next step if more is needed.
 - The decode base is now the larger share: ~24.9 ms at L=0, ~570 GB/s GEMV.
+
+## v2.5.1: the bit-identical variant
+
+The 16-byte load is value-preserving; the block softmax and `exp2f` were the
+only source of the new rounding class. v2.5.1 keeps the eight-token `uint4`
+load but restores the serial per-token update with `expf`:
+
+```c
+for j < nt:
+  s = dot(q, k_j); mn = max(m, s);
+  alpha = expf(m - mn); e = expf(s - mn);
+  l = l*alpha + e;
+  ov = ov*alpha + e*v_j;
+  m = mn;
+```
+
+That is the v2.4 arithmetic in the same token order; the tile only changes
+where K/V are staged. So the attention output is **bit-identical to v2.4**.
+
+- L=2000: 52.7 ms (v2.4) → **38.2 ms** (v2.5.1) vs 37.0 ms (v2.5 block).
+  The serial update costs ~1.2 ms at L=2000 and removes the new class.
+- Verified: rebuilt the v2.4 decoder from the tag and ran a 40-token prompt
+  with 24 greedy tokens on both; the token IDs are identical
+  (`v2.5.1/identity.txt`).
+- Suite: 16/16, 507.4 s / 21.88 tok/s, 1.053× from CUDA v3.2.
