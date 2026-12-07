@@ -61,6 +61,12 @@ class JotnarBackend:
         self.prof = {"decode_s": 0.0, "prefill_s": 0.0, "decode_n": 0,
                      "prefill_n": 0, "len_sum": 0, "len_max": 0,
                      "prompt_sum": 0}
+        ipc_path = Path(os.environ.get(
+            "JOTNAR_IPC", "/tmp/opencode/jobs/jotnar_ipc.txt"))
+        try:
+            ipc_path.unlink()
+        except FileNotFoundError:
+            pass
         self.p = kv.start(self.run / "model", self.man, self.io)
         self.frame = bytearray(3584 * 4 + 8 + 8)
         self.x = np.ndarray((1, 3584), dtype=np.float32, buffer=self.frame, offset=0)

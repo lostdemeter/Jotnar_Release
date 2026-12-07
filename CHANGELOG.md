@@ -18,6 +18,12 @@
 - `llm/tools/setup_model.py`: detect/download, convert, build, and run.
 - Model data is kept outside the repository (`~/.cache/jotnar/llm`).
 
+### Validation
+
+- Fresh work dir: 28 layers converted, three CUDA artifacts built, full v9
+  suite 16/16 in 441.5 s / 25.11 tok/s (CUDA RTX 3090 Ti), 0.917x the frozen
+  CUDA v3.2 wall.
+
 ### Core
 
 - Merged onto the current release (CONCAT axis 0, fixed-point scale tags,

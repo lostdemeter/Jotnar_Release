@@ -105,9 +105,24 @@ files against an existing runtime cache.
 `transformers`, `tokenizers`). The HF reference lane additionally needs
 `torch`.
 
+## Pipeline test
+
+From a fresh work dir on the local HF snapshot (2026-12-07):
+
+- 28 layers converted; `WQ` exact, the rest within 1 f16 ULP of the old T2
+  cache.
+- Three CUDA artifacts built from the release `jotnar`.
+- `calc_explain`: **PASS** (484 tokens, 14.5 s).
+- Full suite: **16/16, 441.5 s, 25.11 tok/s** (11,088 tokens). Generate
+  437.6 s; prefill 51.6 s; decode 381.6 s at 34.6 ms/token (avg context
+  1,158). Wall is **0.917×** the frozen CUDA v3.2 (481.7 s); model generation
+  is the same (437.6 vs 436.7).
+
+See `validation/README.md`.
+
 ## Next
 
-- Run the no-cache download -> convert -> build -> harness pipeline on a clean
-  host (the local run uses the existing HF snapshot).
-- Repeat the full 16-task suite from a freshly converted work directory.
-- Tag the release `v3.0.0` and push the `llm-v3` branch.
+- Exercise the `--download` path on a clean host (the validation used the
+  local HF snapshot).
+- Run the release HIP lane from a fresh work dir on ROCm.
+- Push `llm-v3` and tag `v3.0.0`.
