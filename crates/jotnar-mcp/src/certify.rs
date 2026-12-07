@@ -428,6 +428,7 @@ pub(crate) fn zero_report(v: &Value, m_bits: i64) -> Option<ZeroReport> {
             }
         }
         Value::None => return None,
+        Value::Shape(_, _) => return None,
     }
     Some(ZeroReport {
         total,
@@ -504,6 +505,7 @@ pub(crate) fn max_abs_report(v: &Value, m_bits: i64, bound: f64) -> Option<AbsRe
             }
         }
         Value::None => return None,
+        Value::Shape(_, _) => return None,
     }
     Some(AbsReport {
         total,
@@ -692,6 +694,7 @@ fn min_abs_value(v: &Value, m_bits: i64) -> Option<f64> {
             }
         }
         Value::None => return None,
+        Value::Shape(_, _) => return None,
     }
     if min.is_finite() && min > 0.0 {
         Some(min)
@@ -744,6 +747,7 @@ pub(crate) fn max_abs_value(v: &Value, m_bits: i64) -> Option<f64> {
             }
         }
         Value::None => return None,
+        Value::Shape(_, _) => return None,
     }
     Some(max)
 }
