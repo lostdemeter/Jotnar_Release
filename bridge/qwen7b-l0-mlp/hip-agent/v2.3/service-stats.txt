@@ -1,0 +1,16 @@
+HIP f16-GEMM service, full 16-task suite
+========================================
+
+requests             73
+prompt tokens        72,947
+prefill frames       73
+decode frames        11,152
+prefill calls        73
+saved prefill frames 72,874
+prefill tiers        S=1024: 41 requests
+                     S=2048: 32 requests
+warmup               13.1 s
+tmax                 4096
+
+All 16 tasks passed. Prefill uses f16-output GEMMs (gemm_f16_out) and the
+flash attention; decode uses the cooperative QWEN_LAYER with GQA attention.
