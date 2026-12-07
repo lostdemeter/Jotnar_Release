@@ -203,6 +203,25 @@ These are not additional numbered language exhibits:
 |---|---|
 | [JotnarOS node OS](showcase/node-os/) | bootable Linux node; model-blind async jobs; emitted system modules; multi-node scheduling |
 
+## Qwen2-7B as a Jotnar graph
+
+The same compiler emits a full Qwen2-7B-Instruct runtime: fused decode, flash
+prefill, f16 weights and KV, and a resident agent harness. The model
+processing is Jotnar; the host only tokenizes, pipes frames, and measures.
+
+| lane | GPU | suite | wall | tok/s |
+|---|---|---|---:|---:|
+| HIP `qwen7b-agent-jotnar-hip-v2.6` | RX 7900 XTX | 16/16 | 430.4 s | 25.91 |
+| CUDA `qwen7b-agent-jotnar-v3.2` | RTX 3090 Ti | 16/16 | 481.7 s | 23.15 |
+
+Quickstart: [`llm/README.md`](llm/README.md). `llm/tools/setup_model.py`
+detects or downloads a safetensors/GGUF source, converts it to the runtime
+streams, builds the listings, and runs a task. Model data stays in
+`~/.cache/jotnar/llm`; nothing large is committed.
+
+The v11 llama.cpp Rust agent remains in
+[`crates/jotnar-agent-rs`](crates/jotnar-agent-rs).
+
 ## Start here
 
 | if you want to… | go here |

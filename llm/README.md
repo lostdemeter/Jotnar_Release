@@ -66,18 +66,37 @@ quantization error (e.g. `WDOWN` 0.024), not a layout error.
 
 ## Layout
 
-The merge currently keeps the harness under `bridge/qwen7b-l0-mlp/` and the
-generators under `scripts/`. The curated move is:
-
 ```text
 llm/runtime/   backend, service, prompt loop, agent tasks, protocol, paths
 llm/gen/       decode/prefill/merged generators, kv_common
 llm/bench/     frame + GEMV benches, model check, build script
 llm/tools/     convert_model.py, setup_model.py
-llm/listings/  canonical decode/prefill/H1 listings
-llm/freezes/   HIP v1.0-v2.6 and CUDA v1-v3.2 records
+llm/listings/  canonical v2.6 decode/prefill/H1 listings
+llm/freezes/   HIP v1.0-v2.6, CUDA v1-v3.2, v11 agent records
 llm/docs/      AUDIT, GEMM16, GEMV, ATTN, PROFILE, JOTNAR_BACKEND
 ```
+
+## Quickstart
+
+```sh
+python -m venv .venv
+.venv/bin/pip install -r llm/requirements.txt
+cargo build --release -p jotnar
+
+# CUDA (or --target hip on ROCm):
+.venv/bin/python llm/tools/setup_model.py \
+  --work ~/.cache/jotnar/llm --target cuda
+
+# HIP, downloading the f16 safetensors if the cache is empty:
+.venv/bin/python llm/tools/setup_model.py \
+  --work ~/.cache/jotnar/llm --target hip --download
+```
+
+`setup_model.py` detects the HF snapshot (or a GGUF), converts it, generates
+the decode/prefill listings, builds the artifacts, and runs `calc_explain`
+through the resident service. Use `--no-convert`, `--no-build`, or `--no-test`
+to stop after a step. `--verify-ref <cache>` compares the converted per-layer
+files against an existing runtime cache.
 
 ## Requirements
 
@@ -88,9 +107,7 @@ llm/docs/      AUDIT, GEMM16, GEMV, ATTN, PROFILE, JOTNAR_BACKEND
 
 ## Next
 
-1. Move the canonical runtime/gen/bench/docs into this tree and make all paths
-   honor `JOTNAR_LLM_WORK` + `JOTNAR_REPO`.
-2. `llm/tools/setup_model.py`: detect the model, download if missing,
-   convert, build, and run the H1 + task smoke.
-3. Test the full download → convert → load → harness → output pipeline with no
-   pre-existing cache.
+- Run the no-cache download -> convert -> build -> harness pipeline on a clean
+  host (the local run uses the existing HF snapshot).
+- Repeat the full 16-task suite from a freshly converted work directory.
+- Tag the release `v3.0.0` and push the `llm-v3` branch.

@@ -30,6 +30,8 @@ directory.
 """
 import argparse
 import json
+import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -182,7 +184,7 @@ def write_layer(out, i, d):
         arr.tofile(out / f"L{i}_{name}.{ext}")
 
 
-def write_merged(out, i, d, tmax):
+def write_merged(out, i, d, tmax, per):
     wqkv = np.concatenate([d["WQ"], d["WK"], d["WV"]], axis=1)
     wgu = np.concatenate([d["WUP"], d["WGATE"]], axis=1)
     bqkv = np.concatenate([d["BQ"][0], d["BK"][0], d["BV"][0]]).reshape(1, -1)
@@ -191,6 +193,17 @@ def write_merged(out, i, d, tmax):
     bqkv.astype(np.float32).tofile(out / f"L{i}_BQKV.f32")
     np.zeros((tmax, KV), dtype=np.float16).tofile(out / f"L{i}_KC.f16")
     np.zeros((tmax, KV), dtype=np.float16).tofile(out / f"L{i}_VC.f16")
+    # The decode/prefill listings read these unmerged per-layer streams.
+    for name, ext in (("WO", "f16"), ("WDOWN", "f16"),
+                      ("LN1", "f32"), ("LN2", "f32")):
+        src = per / f"L{i}_{name}.{ext}"
+        dst = out / f"L{i}_{name}.{ext}"
+        if dst.exists() or dst.is_symlink():
+            dst.unlink()
+        try:
+            dst.symlink_to(os.path.relpath(src, dst.parent))
+        except OSError:
+            shutil.copyfile(src, dst)
 
 
 def verify(ref, got_dir, layers, head=False):
@@ -267,7 +280,7 @@ def main():
         d = convert_layer(src, i, getters)
         write_layer(per, i, d)
         if not a.no_merge:
-            write_merged(dec, i, d, a.tmax)
+            write_merged(dec, i, d, a.tmax, per)
         print(f"layer {i} ok", flush=True)
 
     hn = head_names(src)

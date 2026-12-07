@@ -1,0 +1,29 @@
+# Changelog
+
+## 3.0.0 — 2026-12-07
+
+### LLM lane (Jotnar-native)
+
+- Qwen2-7B-Instruct as a Jotnar graph: `MATMUL_F16`, `QWEN_ATTN` (flash
+  prefill), `QWEN_ATTN_KV` (GQA decode), `KV_STORE/KV_APPEND`, `ADD_BIAS`,
+  `QWEN_LAYER` (cooperative fused decode), `RMSNORM`, `ROPE`, `SLICE`,
+  `GATHER`, `SWIGLU`, `ARGMAX`.
+- CUDA and HIP backends. HIP v2.6 on the RX 7900 XTX: 16/16, 430.4 s,
+  25.91 tok/s. CUDA v3.2 on the RTX 3090 Ti: 16/16, 481.7 s, 23.15 tok/s.
+- f16-output GEMM, f16 KV, per-shape GEMV, tiled/vectorized attention, and a
+  resident service + agent harness.
+- `llm/tools/convert_model.py`: sharded safetensors or GGUF to the runtime
+  stream layout, including the interleaved-RoPE Q/K transform, the attention
+  scale, and merged WQKV/WGU/BQKV.
+- `llm/tools/setup_model.py`: detect/download, convert, build, and run.
+- Model data is kept outside the repository (`~/.cache/jotnar/llm`).
+
+### Core
+
+- Merged onto the current release (CONCAT axis 0, fixed-point scale tags,
+  the new payload representation).
+- 122 library tests pass.
+
+### Lanes
+
+- The v11 llama.cpp Rust agent remains at `crates/jotnar-agent-rs`.
