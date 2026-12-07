@@ -876,6 +876,62 @@ __global__ void k_qwen_attn_flash(const float *q, const float *k, const float *v
   for (int i = 0; i < 4; ++i)
     o[r * nh * dh + h * dh + lane + 32 * i] = ov[i] * inv;
 }
+__device__ __forceinline__ void d_gqa_attn_cu(const float *q, const float *kn,
+    const float *vn, const float *kc, const float *vc, const int64_t *lenp,
+    float *o, int64_t nh, int64_t nkv, int64_t dh, int64_t tmax, float *kvsh) {
+  int g = blockIdx.x;
+  int per = (int)(nh / nkv);
+  int warp = threadIdx.x >> 5;
+  int lane = threadIdx.x & 31;
+  int64_t L = lenp[0];
+  if (L < 0 || L >= tmax) return;
+  int h = g * per + warp;
+  int use = (warp < per && h < nh);
+  float qv[4], ov[4];
+  #pragma unroll
+  for (int i = 0; i < 4; ++i) {
+    qv[i] = use ? q[h * dh + lane + 32 * i] : 0.0f;
+    ov[i] = 0.0f;
+  }
+  float m = -3.402823466e+38f, l = 0.0f;
+  for (int64_t t = 0; t <= L; ++t) {
+    const float *kr = (t < L) ? (kc + t * nkv * dh + g * dh) : (kn + g * dh);
+    const float *vr = (t < L) ? (vc + t * nkv * dh + g * dh) : (vn + g * dh);
+    int tid = threadIdx.x;
+    if (tid < dh) kvsh[tid] = kr[tid];
+    else if (tid < 2 * dh) kvsh[tid] = vr[tid - dh];
+    __syncthreads();
+    if (use) {
+      float s = 0.0f;
+      #pragma unroll
+      for (int i = 0; i < 4; ++i) s += qv[i] * kvsh[lane + 32 * i];
+      for (int off = 16; off > 0; off >>= 1)
+        s += __shfl_down_sync(0xffffffffu, s, off);
+      s = __shfl_sync(0xffffffffu, s, 0);
+      float mn = fmaxf(m, s);
+      float alpha = expf(m - mn);
+      float e = expf(s - mn);
+      l = l * alpha + e;
+      #pragma unroll
+      for (int i = 0; i < 4; ++i)
+        ov[i] = ov[i] * alpha + e * kvsh[dh + lane + 32 * i];
+      m = mn;
+    }
+    __syncthreads();
+  }
+  if (use) {
+    float inv = 1.0f / l;
+    #pragma unroll
+    for (int i = 0; i < 4; ++i)
+      o[h * dh + lane + 32 * i] = ov[i] * inv;
+  }
+}
+__global__ void k_qwen_attn_kv_gqa(const float *q, const float *kn, const float *vn,
+    const float *kc, const float *vc, const int64_t *lenp, float *o,
+    int64_t nh, int64_t nkv, int64_t dh, int64_t tmax) {
+  __shared__ float kvsh[256];
+  d_gqa_attn_cu(q, kn, vn, kc, vc, lenp, o, nh, nkv, dh, tmax, kvsh);
+}
 __global__ void k_qwen_attn_kv(const float *q, const float *kn, const float *vn,
                                const float *kc, const float *vc,
                                const int64_t *lenp, float *o,
@@ -2386,6 +2442,12 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 as i64;
             if tmax <= 0 {
                 return Err(Error::asm("CUDA QWEN_ATTN_KV: empty cache"));
+            }
+            if dh == 128 {
+                return Ok(format!(
+                    "  k_qwen_attn_kv_gqa<<<{}, 256>>>({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {});\n  CK(cudaGetLastError());\n  CK(cudaDeviceSynchronize());",
+                    nkv, q, kn, vn, kc, vc, lenp, o, nh, nkv, dh, tmax
+                ));
             }
             let shmem = format!("({tmax}*sizeof(float))");
             Ok(format!(
