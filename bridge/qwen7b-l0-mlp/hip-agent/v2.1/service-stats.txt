@@ -1,0 +1,16 @@
+HIP flash-prefill service, full 16-task suite
+=============================================
+
+requests             73
+prompt tokens        72,943
+prefill frames       73
+decode frames        11,148
+prefill calls        73
+saved prefill frames 72,870
+prefill tiers        S=1024: 41 requests
+                     S=2048: 32 requests
+warmup               13.1 s
+tmax                 4096
+
+All 16 tasks passed. Decode uses the cooperative QWEN_LAYER kernel;
+prefill uses the flash-style QWEN_ATTN.
