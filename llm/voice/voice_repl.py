@@ -17,6 +17,7 @@ host code is only audio, tokenization, tool dispatch, and orchestration.
 import argparse
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -44,11 +45,20 @@ SYSTEM = (
     "add_output {\"id\": \"...\"} (also play there); clear_outputs {}; "
     "set_volume {\"id\": \"...\", \"percent\": 0-150}; "
     "test_output {\"id\": \"...\"}; list_inputs {}; "
-    "set_input {\"id\": \"...\"}. "
+    "set_input {\"id\": \"...\"}; "
+    "roll_dice {\"count\": 3, \"sides\": 6}. "
     "Use add_output when the user says 'as well' or 'also'; use set_output "
     "when the user says 'switch'. The id can be a natural name such as "
-    "'line out', 'speaker', 'headset', or 'hdmi'. The host returns "
-    "TOOL_RESULT <json>; then answer in one to three short, natural spoken "
+    "'line out', 'speaker', 'headset', or 'hdmi'. "
+    "If the user asks for more than one thing, first output a plan:\n"
+    'CALL {"name": "plan", "args": {"steps": [{"say": "..."}, '
+    '{"tool": "roll_dice", "args": {"count": 3}}]}}\n'
+    "Use 'say' for anything that is just speech (a greeting, a wish, an "
+    "explanation). Use 'tool' only for the listed tools. The host executes "
+    "every step and returns PLAN_RESULT; then give the final spoken answer. "
+    "Only the listed tools exist; never invent a tool. Never claim a step is "
+    "done unless the host result says it is. The host returns TOOL_RESULT or "
+    "PLAN_RESULT <json>; then answer in one to three short, natural spoken "
     "sentences. Never read out code, paths, URLs, JSON, tables, or long "
     "lists. Do not use markdown."
 )
@@ -235,6 +245,11 @@ def dispatch(call):
             pct = max(0, min(150, int(a.get("percent", 100))))
             _run(["pactl", "set-sink-volume", sid, f"{pct}%"])
             return {"ok": True, "id": sid, "percent": pct}
+        if name == "roll_dice":
+            count = max(1, min(20, int(a.get("count", 1))))
+            sides = max(2, min(100, int(a.get("sides", 6))))
+            rolls = [random.randint(1, sides) for _ in range(count)]
+            return {"ok": True, "rolls": rolls, "sides": sides}
         if name == "test_output":
             sid = resolve_sink(a.get("id") or "") or SINK
             if not sid:
@@ -288,7 +303,37 @@ def parse_call(text):
     return None
 
 
-def record_until_silence(max_s=15.0, silence_s=0.9, thresh=0.008):
+def looks_compound(text):
+    low = (text or "").lower()
+    return bool(re.search(
+        r"\b(and then|then|also|after that|as well as|first|second|finally)\b",
+        low)) or low.count(",") >= 2
+
+
+def run_plan(steps):
+    out = []
+    for step in (steps or [])[:8]:
+        if isinstance(step, str):
+            out.append({"say": step})
+            continue
+        if not isinstance(step, dict):
+            out.append({"error": "bad step"})
+            continue
+        if "say" in step:
+            out.append({"say": str(step["say"])})
+        elif "tool" in step:
+            name = str(step.get("tool") or "")
+            if name == "plan":
+                out.append({"error": "nested plan"})
+                continue
+            res = dispatch({"name": name, "args": step.get("args") or {}})
+            out.append({"tool": name, "result": res})
+        else:
+            out.append({"error": "step has no say/tool"})
+    return out
+
+
+def record_until_silence(max_s=15.0, silence_s=1.2, thresh=0.008):
     cmd = ["arecord", "-D", "default", "-q", "-f", "S16_LE", "-r", "16000",
            "-c", "1", "-t", "raw", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE,
@@ -353,8 +398,12 @@ def clean_for_speech(t):
 
 def ask(text):
     global history
+    user_content = text
+    if looks_compound(text):
+        user_content += ("\n\n[Host: this request has multiple parts. "
+                         "Emit a plan first; do not answer yet.]")
     msgs = ([{"role": "system", "content": SYSTEM}] + history
-            + [{"role": "user", "content": text}])
+            + [{"role": "user", "content": user_content}])
     raw = ""
     for _ in range(4):
         while True:
@@ -371,6 +420,15 @@ def ask(text):
         call = parse_call(raw)
         if not call:
             break
+        if call.get("name") == "plan":
+            steps = (call.get("args") or {}).get("steps") or []
+            result = run_plan(steps)
+            print("PLAN:", json.dumps(steps)[:400], "->",
+                  json.dumps(result)[:400], flush=True)
+            msgs.append({"role": "assistant", "content": raw})
+            msgs.append({"role": "user",
+                         "content": "PLAN_RESULT " + json.dumps(result)})
+            continue
         result = dispatch(call)
         print("TOOL:", json.dumps(call), "->",
               json.dumps(result)[:300], flush=True)
