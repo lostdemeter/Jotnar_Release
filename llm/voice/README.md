@@ -5,7 +5,7 @@ Push-to-talk voice front-end for the Jotnar-native Qwen2-7B runtime.
 ## Signal path
 
 ```text
-USB PTT headset (QZRSKJ USB Composite Device)
+USB gaming headset (Generic Wireless Gaming Headset)
   mic -> arecord -D default   (PipeWire ALSA default, 16 kHz mono s16)
       -> faster-whisper base.en (CPU int8)
       -> JotnarBackend         (Qwen2 chat template; stop_ids = eos)
@@ -15,18 +15,17 @@ USB PTT headset (QZRSKJ USB Composite Device)
   speaker
 ```
 
-The PTT button gates the microphone in **hardware**; it does not emit a HID
-key. The loop speaks "I'm listening", starts `arecord`, and ends the utterance
-on ~0.7 s of silence when the button is released. The hardware gate also keeps
-the TTS out of the mic.
+The headset mic is live whenever it is not muted in hardware; there is no HID
+PTT key. The loop speaks "I'm listening", starts `arecord`, and ends the
+utterance on ~0.9 s of silence after you stop speaking.
 
 ## Device
 
 | item | value |
 |---|---|
-| USB audio card | card 2 (`QZRSKJ USB Composite Device`) |
-| source | `alsa_input.usb-QZRSKJTechnology_USB_Composite_Device_433135313231342E-00.mono-fallback` |
-| sink | `alsa_output.usb-QZRSKJTechnology_USB_Composite_Device_433135313231342E-00.mono-fallback` |
+| USB audio card | card 3 (`Wireless Gaming Headset`) |
+| source | `alsa_input.usb-Generic_Wireless_Gaming_Headset_20210726905921-00.mono-fallback.6` |
+| sink | `alsa_output.usb-Generic_Wireless_Gaming_Headset_20210726905921-00.iec958-stereo` |
 | capture path | `arecord -D default` (the PipeWire default source) |
 | playback path | `paplay --device=<USB sink>` |
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Push-to-talk voice REPL for the Jotnar Qwen2-7B runtime.
+"""Voice REPL for the Jotnar Qwen2-7B runtime.
 
-The USB headset's PTT button gates the microphone in hardware (it does not emit
-a HID key). The loop therefore:
+The loop:
 
   1. speaks "I'm listening" to the USB sink,
-  2. records from the PipeWire default source (the USB mic) with `arecord`,
-  3. ends the utterance on ~0.7 s of silence (the PTT release mutes the mic),
+  2. records from the PipeWire default source (the USB headset mic) with
+     `arecord`,
+  3. ends the utterance on ~0.9 s of silence,
   4. transcribes with faster-whisper,
   5. runs the Qwen2 chat template through the resident Jotnar backend,
   6. rewrites the answer into 1-3 spoken sentences and speaks it with Piper.
@@ -28,9 +28,9 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "llm" / "runtime"))
 sys.path.insert(0, str(REPO / "llm" / "gen"))
 
-USB = "QZRSKJTechnology_USB_Composite_Device_433135313231342E-00"
-DEFAULT_SINK = f"alsa_output.usb-{USB}.mono-fallback"
-DEFAULT_SRC = f"alsa_input.usb-{USB}.mono-fallback"
+USB = "Generic_Wireless_Gaming_Headset_20210726905921-00"
+DEFAULT_SINK = f"alsa_output.usb-{USB}.iec958-stereo"
+DEFAULT_SRC = f"alsa_input.usb-{USB}.mono-fallback.6"
 DEFAULT_VOICE = Path.home() / ".local/share/piper/en_US-lessac-medium.onnx"
 
 SYSTEM = (
@@ -67,6 +67,7 @@ def audio_setup(sink, src):
     _run(["pactl", "set-sink-volume", sink, "85%"])
     _run(["pactl", "set-source-mute", src, "0"])
     _run(["pactl", "set-source-volume", src, "120%"])
+    _run(["pactl", "set-default-sink", sink])
     _run(["pactl", "set-default-source", src])
 
 
@@ -82,7 +83,7 @@ def speak(text):
         _run(["paplay", f"--device={SINK}", wav])
 
 
-def record_until_silence(max_s=15.0, silence_s=0.7, thresh=0.010):
+def record_until_silence(max_s=15.0, silence_s=0.9, thresh=0.008):
     cmd = ["arecord", "-D", "default", "-q", "-f", "S16_LE", "-r", "16000",
            "-c", "1", "-t", "raw", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE,
@@ -218,8 +219,8 @@ def main():
         backend.close()
         return
 
-    speak("Jotnar voice agent ready. Hold the talk button, speak, and I will "
-          "answer. Say goodbye to stop.")
+    speak("Jotnar voice agent ready. Speak after the prompt, pause when you "
+          "are done, and I will answer. Say goodbye to stop.")
     while True:
         speak("I'm listening.")
         time.sleep(0.35)
