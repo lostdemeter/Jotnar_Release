@@ -188,12 +188,13 @@ class JotnarBackend:
         self.prof["prompt_sum"] += len(ids)
         return int(np.frombuffer(data, dtype=np.int64)[0])
 
-    def generate_tokens(self, text, n, stops=None, tok=None):
+    def generate_tokens(self, text, n, stops=None, tok=None, stop_ids=None):
         if tok is not None:
             self.tok = tok
         if self.tok is None:
             raise RuntimeError("JotnarBackend needs a tokenizer")
         stops = stops or []
+        stop_ids = set(stop_ids or ())
         ids = self._encode(text, n)
         if self.prefills:
             last = self._prefill_batched(ids)
@@ -207,6 +208,8 @@ class JotnarBackend:
         tail = ""
         for k in range(n):
             nxt = last
+            if stop_ids and nxt in stop_ids:
+                break
             toks.append(nxt)
             self.decode_frames += 1
             if stops:

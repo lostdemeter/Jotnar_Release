@@ -16,6 +16,11 @@
   stream layout, including the interleaved-RoPE Q/K transform, the attention
   scale, and merged WQKV/WGU/BQKV.
 - `llm/tools/setup_model.py`: detect/download, convert, build, and run.
+- `llm/voice/voice_repl.py`: push-to-talk voice REPL. `arecord` (PipeWire
+  default source) -> faster-whisper -> the resident Jotnar Qwen2-7B chat
+  (EOS stop) -> a spoken-style sanitizer -> Piper -> `paplay` to the USB
+  sink. The USB PTT gates the mic in hardware; the loop ends on the release
+  silence.
 - Model data is kept outside the repository (`~/.cache/jotnar/llm`).
 
 ### Validation
