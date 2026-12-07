@@ -1,0 +1,89 @@
+{
+ "version": "hip-agent-v2.3",
+ "tag": "qwen7b-agent-jotnar-hip-v2.3",
+ "date": "2026-12-06",
+ "code_state": "6595e7e",
+ "previous": "hip-agent-v2.2",
+ "reference": "agent-v3.2 (CUDA)",
+ "feature": "f16-output GEMM (gemm_f16_out)",
+ "agreement": "f16 GEMM output rounds to f16 then widens to f32; a different class from v2.2",
+ "host": {
+  "name": "mintsession2",
+  "address": "192.168.1.195",
+  "gpu": "Radeon RX 7900 XTX",
+  "arch": "gfx1100",
+  "rocm": "7.2.4",
+  "hipcc": "7.2",
+  "python": "3.12.3",
+  "rustc": "1.100.0"
+ },
+ "correctness": {
+  "task_suite": "16/16",
+  "prefill_token": 12095,
+  "decode_token": 13,
+  "subset": "2/2",
+  "checks": "task outcomes and artifacts, not logits"
+ },
+ "performance": {
+  "total_s": 632.5,
+  "aggregate_tok_per_s": 17.63,
+  "prefill_1024_ms": 402,
+  "prefill_2048_ms": 1088,
+  "cuda_prefill_1024_ms": 378,
+  "cuda_prefill_2048_ms": 1077,
+  "decode_pos0_ms": 27.6,
+  "decode_pos2000_ms": 56.3,
+  "cuda_decode_pos0_ms": 18.2,
+  "cuda_decode_pos2000_ms": 47.8,
+  "v2_2_total_s": 699.8,
+  "speedup_vs_v2_2": 1.11,
+  "cuda_v3_2_total_s": 481.7,
+  "cuda_v3_2_aggregate_tok_per_s": 23.15,
+  "wall_ratio_vs_cuda": 1.31,
+  "prefill_ratio": "1.06/1.01",
+  "decode_pos0_ratio": 1.52,
+  "tier_split": {
+   "1024": 41,
+   "2048": 32
+  }
+ },
+ "service": {
+  "requests": 73,
+  "prompt_tokens": 72947,
+  "prefill_frames": 73,
+  "decode_frames": 11152,
+  "saved_prefill_frames": 72874
+ },
+ "artifacts": {
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.3/results.json": "d3d52f851a7eda79a733e20379125406b68fbdfda6b8f5da98a00c2e7449845d",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.3/README.md": "06da0e3b1da451dd548bf11b2172b95d7b631e7fc49ef5d51f2cb65ac206a756",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.3/subset.json": "a198f78c0e6098fbfb6da24093d1145f6e6ecdae5c0ab997c24283983228cbe5",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.3/service-stats.txt": "070064d8a9338b302787ccfe46dfed13a80fe96e0095cc51a3f136a755f8a392",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.3/FREEZE.md": "055c25d4dc6051768c693da6fe2e1b77f6608a455c5ffbae8786197b7d9ee468",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.2/FREEZE.md": "bfe800445fe5e980ab71b57ff3303960f4b1c3adcec183c168d7048640cf837a",
+  "bridge/qwen7b-l0-mlp/hip-agent/GEMM16.md": "8623ea8694563ced508a631ac6986b81dd7af81505e639be70f46e8df1221add",
+  "bridge/qwen7b-l0-mlp/hip-agent/AUDIT.md": "3af2491401b59a1a852434e8c49850e825d20e14cf1b5a987fb32a913304a3b7",
+  "bridge/qwen7b-l0-mlp/hip-agent/SPEED_NOTES.md": "2dff66b5ebff504da901da7cb161d8c0ee8db54c7cf0c14f010eeb56a6294173",
+  "src/codegen/hip.rs": "7b6e6bf3a8c35fbdc5e630821efb9853ecd04c9468bb532f780d654dfc43b1f4",
+  "src/codegen/cuda.rs": "39fcf3d24db5bc9447de2f591b22d86af2485a9ac65b6ff16ebd5110619b1a35",
+  "src/codegen/infer.rs": "9e207a43acb6e53863deccf49571fe360ff717b0faa5106bec673833e7b23c62",
+  "src/ops/mod.rs": "29146bc8e68ccd8dda103e8098252c8f580c9f7bc0cd9ccfa54eb15c00f4b0a7",
+  "src/ops/linalg.rs": "64ebfcc4a63b0a57490bc89f3470827b1512406d4854cc156f06021b5a6360a5",
+  "src/capability.rs": "9681f9a9a7b0df445ce044b4f912a4fd8d52031061fb019cc00311beecaa211e",
+  "scripts/gen_prefill_merged.py": "56f5e28995cf8c9854dc920c3438d5b6c7a32316cca3a7e0bb60483dea68f8e9",
+  "scripts/gen_decode_merged.py": "2c65a75c2b6a69d232211ea89cccb741fc1a6345ccf545fd0f277007bb462354",
+  "demos/qwen2-7b/prefill-model-merged-f16.asm": "09ce51b2b996e9700a1711f148db9937df80ea795086089a807b667e634c012c",
+  "demos/qwen2-7b/prefill-model-merged-f16-s1024.asm": "9bd575d6d5c90f04a77601d1d797e4d95987ccac6583ceef47bffcbdbff88b64",
+  "demos/qwen2-7b/decode-model-merged-f16-fused.asm": "a06c6a6b6f412a40bca41e1fe0f3f31f00e4b9f6df1d599469d9f9f9a35cd56a"
+ },
+ "boundaries": [
+  "Task outcomes and artifacts, not logits.",
+  "CUDA v3.2 is the reference; ROCm HF is not (3/16, NaN).",
+  "f16 GEMM output is a new agreement class; decode remains f32.",
+  "Prefill at parity; decode 1.52x at pos0."
+ ],
+ "next": [
+  "Decode GEMV: f16 activations or a gfx-tuned GEMV (torch f16 GEMV 662 GB/s).",
+  "Host-component reduction."
+ ]
+}
