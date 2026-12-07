@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""Convert Qwen2-7B safetensors or GGUF to the Jotnar LLM stream layout.
+
+The Jotnar Qwen2 runtime reads row-major [in, out] weight streams, applies the
+interleaved RoPE on Q/K, and expects Q to carry the attention scale
+(head_dim ** -0.5) because the decode kernel does not apply it. This tool
+performs those transforms and writes:
+
+  <out>/model_f16_io/   per-layer f16/f32 weights (L0_WQ, ..., R, HEAD)
+  <out>/decode_io/      merged WQKV/WGU/BQKV, KV cache, frame files
+  <out>/embed_f32.npy   token embedding table [vocab, hidden]
+  <out>/manifest.json
+
+Sources:
+  safetensors  an HF snapshot directory with model.safetensors.index.json
+               (or a single .safetensors file)
+  gguf         a .gguf file; tensors are dequantized to f32 (lossy if the
+               source is quantized), then the same transforms are applied
+
+The transforms were checked against the existing 14 GB runtime cache:
+  WQ = permute_out(q_proj * scale, 28).T          exact
+  WK = permute_out(k_proj, 4).T                   ~1 f16 ULP
+  WV/WO/WUP/WGATE/WDOWN/HEAD = W.T                ~1 f16 ULP
+  BQ = permute_1d(q_bias * scale, 28)             ~1e-6
+  BK = permute_1d(k_bias, 4); BV = v_bias         ~1e-5 / exact
+  embedding = embed_tokens.weight                 [vocab, hidden]
+
+No model data is written into the repository; pick --out under a cache/work
+directory.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+# Qwen2-7B-Instruct geometry (override for other sizes).
+H = 3584
+NH = 28
+NKV = 4
+HD = H // NH
+KV = NKV * HD
+I = 18944
+VOCAB = 152064
+SCALE = HD ** -0.5
+
+
+def permute_out(w, nh):
+    """[out, in] -> interleaved-RoPE [out, in]."""
+    out, inn = w.shape
+    hd = out // nh
+    return w.reshape(nh, 2, hd // 2, inn).swapaxes(1, 2).reshape(out, inn)
+
+
+def permute_1d(v, nh):
+    o = v.size
+    hd = o // nh
+    return v.reshape(nh, 2, hd // 2).swapaxes(1, 2).reshape(o)
+
+
+class SafetensorsSource:
+    def __init__(self, path):
+        try:
+            import ml_dtypes  # noqa: F401  registers bfloat16 with numpy
+        except ImportError:
+            raise SystemExit(
+                "safetensors bf16 needs ml_dtypes (pip install ml_dtypes)")
+        from safetensors import safe_open
+        self.path = Path(path)
+        self.safe_open = safe_open
+        idx = self.path / "model.safetensors.index.json"
+        self.index = json.load(open(idx))["weight_map"] if idx.exists() else None
+        if self.index is None and not list(self.path.glob("*.safetensors")):
+            raise SystemExit(f"{path}: no safetensors shards found")
+
+    def get(self, name):
+        if self.index is not None:
+            shard = self.path / self.index[name]
+        elif self.path.is_file():
+            shard = self.path
+        else:
+            shards = sorted(self.path.glob("*.safetensors"))
+            shard = next((s for s in shards
+                          if name in _safetensors_names(s)), shards[0])
+        with self.safe_open(str(shard), framework="numpy") as f:
+            return f.get_tensor(name).astype(np.float32)
+
+
+def _safetensors_names(path):
+    from safetensors import safe_open
+    with safe_open(str(path), framework="numpy") as f:
+        return list(f.keys())
+
+
+class GGUFSource:
+    def __init__(self, path):
+        import gguf
+        from gguf import GGUFReader
+        self.gguf = gguf
+        self.reader = GGUFReader(str(path))
+        self.by = {t.name: t for t in self.reader.tensors}
+
+    def get(self, name):
+        t = self.by[name]
+        if int(t.tensor_type) == 0:  # F32
+            return np.asarray(t.data, dtype=np.float32)
+        # dequantize returns [out, in] for matrices and [vocab, hidden] for
+        # token_embd, i.e. the same orientation as the HF tensors.
+        return self.gguf.quants.dequantize(t.data, t.tensor_type).astype(np.float32)
+
+
+def layer_getters(i):
+    return {
+        "q": f"model.layers.{i}.self_attn.q_proj.weight",
+        "k": f"model.layers.{i}.self_attn.k_proj.weight",
+        "v": f"model.layers.{i}.self_attn.v_proj.weight",
+        "o": f"model.layers.{i}.self_attn.o_proj.weight",
+        "up": f"model.layers.{i}.mlp.up_proj.weight",
+        "gate": f"model.layers.{i}.mlp.gate_proj.weight",
+        "down": f"model.layers.{i}.mlp.down_proj.weight",
+        "ln1": f"model.layers.{i}.input_layernorm.weight",
+        "ln2": f"model.layers.{i}.post_attention_layernorm.weight",
+        "qb": f"model.layers.{i}.self_attn.q_proj.bias",
+        "kb": f"model.layers.{i}.self_attn.k_proj.bias",
+        "vb": f"model.layers.{i}.self_attn.v_proj.bias",
+    }
+
+
+def gguf_getters(i):
+    return {
+        "q": f"blk.{i}.attn_q.weight", "k": f"blk.{i}.attn_k.weight",
+        "v": f"blk.{i}.attn_v.weight", "o": f"blk.{i}.attn_output.weight",
+        "up": f"blk.{i}.ffn_up.weight", "gate": f"blk.{i}.ffn_gate.weight",
+        "down": f"blk.{i}.ffn_down.weight",
+        "ln1": f"blk.{i}.attn_norm.weight", "ln2": f"blk.{i}.ffn_norm.weight",
+        "qb": f"blk.{i}.attn_q.bias", "kb": f"blk.{i}.attn_k.bias",
+        "vb": f"blk.{i}.attn_v.bias",
+    }
+
+
+def head_names(src):
+    if isinstance(src, GGUFSource):
+        return {"r": "output_norm.weight", "head": "output.weight",
+                "emb": "token_embd.weight"}
+    return {"r": "model.norm.weight", "head": "lm_head.weight",
+            "emb": "model.embed_tokens.weight"}
+
+
+def convert_layer(src, i, getters):
+    g = getters(i)
+    q, k, v = src.get(g["q"]), src.get(g["k"]), src.get(g["v"])
+    o, up, gate = src.get(g["o"]), src.get(g["up"]), src.get(g["gate"])
+    down = src.get(g["down"])
+    ln1, ln2 = src.get(g["ln1"]), src.get(g["ln2"])
+    qb, kb, vb = src.get(g["qb"]), src.get(g["kb"]), src.get(g["vb"])
+
+    wq = permute_out(q * SCALE, NH).T.astype(np.float16)
+    wk = permute_out(k, NKV).T.astype(np.float16)
+    wv = v.T.astype(np.float16)
+    wo = o.T.astype(np.float16)
+    wup = up.T.astype(np.float16)
+    wgate = gate.T.astype(np.float16)
+    wdown = down.T.astype(np.float16)
+    # The per-layer cache stores five broadcast bias rows; the merged BQKV
+    # uses row 0. Keep the 5-row shape so gen_merged_weights.py and the old
+    # cache stay compatible.
+    bq = np.repeat(permute_1d(qb * SCALE, NH)[None, :], 5, axis=0)
+    bk = np.repeat(permute_1d(kb, NKV)[None, :], 5, axis=0)
+    bv = np.repeat(vb[None, :], 5, axis=0)
+    return {
+        "WQ": wq, "WK": wk, "WV": wv, "WO": wo,
+        "WUP": wup, "WGATE": wgate, "WDOWN": wdown,
+        "LN1": ln1.astype(np.float32), "LN2": ln2.astype(np.float32),
+        "BQ": bq, "BK": bk, "BV": bv,
+    }
+
+
+def write_layer(out, i, d):
+    for name, arr in d.items():
+        ext = "f16" if arr.dtype == np.float16 else "f32"
+        arr.tofile(out / f"L{i}_{name}.{ext}")
+
+
+def write_merged(out, i, d, tmax):
+    wqkv = np.concatenate([d["WQ"], d["WK"], d["WV"]], axis=1)
+    wgu = np.concatenate([d["WUP"], d["WGATE"]], axis=1)
+    bqkv = np.concatenate([d["BQ"][0], d["BK"][0], d["BV"][0]]).reshape(1, -1)
+    wqkv.tofile(out / f"L{i}_WQKV.f16")
+    wgu.tofile(out / f"L{i}_WGU.f16")
+    bqkv.astype(np.float32).tofile(out / f"L{i}_BQKV.f32")
+    np.zeros((tmax, KV), dtype=np.float16).tofile(out / f"L{i}_KC.f16")
+    np.zeros((tmax, KV), dtype=np.float16).tofile(out / f"L{i}_VC.f16")
+
+
+def verify(ref, got_dir, layers, head=False):
+    print("\nverify against", ref)
+    rows = []
+    for i in layers:
+        for name in ("WQ", "WK", "WV", "WO", "WUP", "WGATE", "WDOWN",
+                     "LN1", "LN2", "BQ", "BK", "BV"):
+            for ext in ("f16", "f32"):
+                a = Path(ref) / f"L{i}_{name}.{ext}"
+                b = Path(got_dir) / f"L{i}_{name}.{ext}"
+                if a.exists() and b.exists():
+                    x = np.fromfile(a, np.float16 if ext == "f16" else np.float32)
+                    y = np.fromfile(b, np.float16 if ext == "f16" else np.float32)
+                    d = np.abs(x.astype(np.float32) - y.astype(np.float32))
+                    rows.append((f"L{i}_{name}.{ext}", d.max(),
+                                 int((d > 0).sum()), d.size))
+    if head:
+        for name, ext in (("R", "f32"), ("HEAD", "f16")):
+            a = Path(ref) / f"{name}.{ext}"
+            b = Path(got_dir) / f"{name}.{ext}"
+            if a.exists() and b.exists():
+                x = np.fromfile(a, np.float16 if ext == "f16" else np.float32)
+                y = np.fromfile(b, np.float16 if ext == "f16" else np.float32)
+                d = np.abs(x.astype(np.float32) - y.astype(np.float32))
+                rows.append((f"{name}.{ext}", d.max(), int((d > 0).sum()), d.size))
+    print(f"{'file':24s} {'max_abs':>12s} {'n_diff':>12s}")
+    for name, mx, nd, n in rows:
+        print(f"{name:24s} {mx:12.3g} {nd:12d}/{n}")
+    bad = [r for r in rows if r[1] > 1e-3]
+    if bad:
+        print(f"WARNING: {len(bad)} file(s) above 1e-3")
+    return not bad
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True,
+                    help="HF snapshot dir / .safetensors file / .gguf file")
+    ap.add_argument("--out", required=True, help="output work directory")
+    ap.add_argument("--tmax", type=int, default=4096)
+    ap.add_argument("--layers", default="all",
+                    help="'all', a single index, or a comma list")
+    ap.add_argument("--verify-ref", default="",
+                    help="compare per-layer files against this directory")
+    ap.add_argument("--no-head", action="store_true",
+                    help="skip R/HEAD/embedding (quick per-layer test)")
+    ap.add_argument("--no-merge", action="store_true",
+                    help="skip the decode_io merged streams")
+    a = ap.parse_args()
+
+    model = Path(a.model)
+    if model.suffix == ".gguf":
+        src = GGUFSource(model)
+        getters = gguf_getters
+        source = "gguf"
+    else:
+        src = SafetensorsSource(model)
+        getters = layer_getters
+        source = "safetensors"
+
+    if a.layers == "all":
+        layers = list(range(28))
+    else:
+        layers = [int(x) for x in a.layers.split(",") if x.strip()]
+
+    out = Path(a.out)
+    per = out / "model_f16_io"
+    dec = out / "decode_io"
+    per.mkdir(parents=True, exist_ok=True)
+    dec.mkdir(parents=True, exist_ok=True)
+
+    for i in layers:
+        d = convert_layer(src, i, getters)
+        write_layer(per, i, d)
+        if not a.no_merge:
+            write_merged(dec, i, d, a.tmax)
+        print(f"layer {i} ok", flush=True)
+
+    hn = head_names(src)
+    if not a.no_head:
+        r = src.get(hn["r"]).astype(np.float32)
+        head = src.get(hn["head"]).T.astype(np.float16)
+        emb = src.get(hn["emb"]).astype(np.float32)
+        r.tofile(per / "R.f32")
+        head.tofile(per / "HEAD.f16")
+        r.tofile(dec / "R.f32")
+        head.tofile(dec / "HEAD.f16")
+        np.save(out / "embed_f32.npy", emb)
+        print(f"head ok: R {r.shape}, HEAD {head.shape}, EMB {emb.shape}",
+              flush=True)
+
+    if not a.no_merge:
+        np.zeros((1, H), np.float32).tofile(dec / "X.f32")
+        np.zeros(1, np.int64).tofile(dec / "POS.i64")
+        np.zeros(1, np.int64).tofile(dec / "LEN.i64")
+        manifest = {
+            "model": "qwen2-7b", "source": source, "dtype": "f16",
+            "hidden": H, "kv": KV, "intermediate": I, "n_head": NH,
+            "n_kv": NKV, "head_dim": HD, "vocab": VOCAB, "tmax": a.tmax,
+            "attn_scale": SCALE, "layers": layers,
+            "layout": "row-major [in,out]; Q pre-scaled; Q/K rope-interleaved",
+        }
+        (out / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
+
+    if a.verify_ref:
+        ok = verify(a.verify_ref, per, layers, head=not a.no_head)
+        if not ok:
+            print("verify: DIFFERENCES above 1e-3")
+            return 1
+        print("verify: ok (within the T2 round-trip / quantization tolerance)")
+    print(f"wrote {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
