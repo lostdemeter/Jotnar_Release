@@ -57,6 +57,33 @@ class Geom:
                    rope_theta=float(m.get("rope_theta", 1000000.0)))
 
     @classmethod
+    def from_gguf(cls, meta, vocab, tmax=4096):
+        arch = meta.get("general.architecture", "qwen2")
+        if isinstance(arch, bytes):
+            arch = arch.decode()
+        arch = str(arch)
+
+        def num(key, default=None):
+            v = meta.get(f"{arch}.{key}", default)
+            if isinstance(v, (list, tuple)) or (
+                    hasattr(v, "__len__") and not isinstance(v, (str, bytes))):
+                v = v[0]
+            return int(v) if v is not None else None
+
+        hidden = num("embedding_length")
+        n_head = num("attention.head_count")
+        n_kv = num("attention.head_count_kv", n_head)
+        hd = num("attention.key_length", hidden // n_head)
+        inter = num("feed_forward_length")
+        layers = num("block_count")
+        rope = meta.get(f"{arch}.rope.freq_base", 1000000.0)
+        if isinstance(rope, (list, tuple)):
+            rope = rope[0]
+        return cls(int(hidden), int(n_head), int(n_kv), int(hd),
+                   int(inter), int(vocab), int(layers), int(tmax),
+                   float(rope))
+
+    @classmethod
     def default(cls):
         return cls(3584, 28, 4, 128, 18944, 152064, 28, 4096, 1000000.0)
 

@@ -53,7 +53,7 @@ Output exactly one CALL line at a time:
 CALL {"name":"jotnar","args":{"tool":"check","arguments":{"listing_path":"<path>"}}}
 CALL {"name":"jotnar","args":{"tool":"verify","arguments":{"listing_path":"<path>"}}}
 
-Call check first, then verify. Do not call declare, certify, run, or publish. After the tools, answer in one or two sentences with the gate results.
+Call check first, then verify. Both check and verify are mandatory; a successful check does not replace verify. Do not call declare, certify, run, or publish. After both tools, answer in one or two sentences with the gate results.
 """
 
 
@@ -194,7 +194,7 @@ def memory_note(mem):
     return "Previous tasks:\n" + "\n".join(rows)
 
 
-def run_model_loop(backend, tok, mcp, system, user, n, steps):
+def run_model_loop(backend, tok, mcp, system, user, n, steps, required=None):
     msgs = [{"role": "system", "content": system},
             {"role": "user", "content": user}]
     calls = []
@@ -214,6 +214,18 @@ def run_model_loop(backend, tok, mcp, system, user, n, steps):
         print(f"\n--- step {step} ---\n{raw}", flush=True)
         call = parse_call(raw)
         if not call:
+            missing = [t for t in (required or [])
+                       if not any(c["tool"] == t for c in calls)]
+            if missing:
+                msgs.append({"role": "assistant", "content": raw})
+                msgs.append({"role": "user",
+                             "content": "The required tool(s) " +
+                             ", ".join(missing) +
+                             " have not been called. Call " +
+                             " then ".join(missing) +
+                             " now using the same listing_path. "
+                             "Do not answer yet."})
+                continue
             break
         name = call.get("name")
         if name == "jotnar":
@@ -268,7 +280,8 @@ def run_suite(args, backend, tok, mcp):
                 "\n\nHost scope: " + scope["text"][:600] +
                 "\n\n" + memory_note(mem))
         final, calls = run_model_loop(backend, tok, mcp, SUITE_SYSTEM, user,
-                                      args.n, args.steps)
+                                      args.n, args.steps,
+                                      required=["check", "verify"])
         mcheck = [c for c in calls if c["tool"] == "check"]
         mverify = [c for c in calls if c["tool"] == "verify"]
         model_check = parse_ok(mcheck[-1]["text"]) if mcheck else None

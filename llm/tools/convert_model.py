@@ -119,13 +119,28 @@ class GGUFSource:
     def get(self, name):
         t = self.by[name]
         if int(t.tensor_type) == 0:  # F32
-            return np.asarray(t.data, dtype=np.float32)
-        # dequantize returns [out, in] for matrices and [vocab, hidden] for
-        # token_embd, i.e. the same orientation as the HF tensors.
-        return self.gguf.quants.dequantize(t.data, t.tensor_type).astype(np.float32)
+            arr = np.asarray(t.data, dtype=np.float32)
+        else:
+            arr = self.gguf.quants.dequantize(t.data, t.tensor_type).astype(
+                np.float32)
+        # Some writers store token_embd/output as [hidden, vocab]; the HF
+        # layout is [vocab, hidden]. Normalize the tied matrices.
+        if name in ("token_embd.weight", "output.weight") and \
+                arr.ndim == 2 and arr.shape[0] < arr.shape[1]:
+            arr = arr.T
+        return arr
 
     def has(self, name):
         return name in self.by
+
+    def meta(self):
+        out = {}
+        for k, f in self.reader.fields.items():
+            try:
+                out[k] = f.contents()
+            except Exception:
+                pass
+        return out
 
 
 def layer_getters(i):
@@ -297,6 +312,12 @@ def main():
         g = Geom.from_config(cfg, a.tmax)
         arch = a.arch if a.arch != "auto" else (
             (cfg.get("architectures") or ["qwen2"])[0])
+    elif source == "gguf":
+        meta = src.meta()
+        vocab = int(max(src.get("token_embd.weight").shape))
+        g = Geom.from_gguf(meta, vocab, a.tmax)
+        arch = a.arch if a.arch != "auto" else str(
+            meta.get("general.architecture", "qwen2"))
     else:
         g = Geom.default()
         arch = a.arch if a.arch != "auto" else "qwen2"
