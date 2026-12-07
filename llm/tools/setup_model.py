@@ -132,6 +132,8 @@ def convert(a, model, work, env):
            "--model", model, "--out", work, "--tmax", a.tmax]
     if a.verify_ref:
         cmd += ["--verify-ref", a.verify_ref]
+    if a.no_per_layer:
+        cmd += ["--no-per-layer"]
     run(cmd, env)
 
 
@@ -217,6 +219,8 @@ def main():
     ap.add_argument("--no-convert", action="store_true")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--no-test", action="store_true")
+    ap.add_argument("--no-per-layer", action="store_true",
+                    help="skip the 14 GB model_f16_io tree (agent harness only)")
     a = ap.parse_args()
 
     for m in ("numpy", "safetensors", "ml_dtypes"):

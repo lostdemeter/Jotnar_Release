@@ -184,7 +184,7 @@ def write_layer(out, i, d):
         arr.tofile(out / f"L{i}_{name}.{ext}")
 
 
-def write_merged(out, i, d, tmax, per):
+def write_merged(out, i, d, tmax):
     wqkv = np.concatenate([d["WQ"], d["WK"], d["WV"]], axis=1)
     wgu = np.concatenate([d["WUP"], d["WGATE"]], axis=1)
     bqkv = np.concatenate([d["BQ"][0], d["BK"][0], d["BV"][0]]).reshape(1, -1)
@@ -193,17 +193,10 @@ def write_merged(out, i, d, tmax, per):
     bqkv.astype(np.float32).tofile(out / f"L{i}_BQKV.f32")
     np.zeros((tmax, KV), dtype=np.float16).tofile(out / f"L{i}_KC.f16")
     np.zeros((tmax, KV), dtype=np.float16).tofile(out / f"L{i}_VC.f16")
-    # The decode/prefill listings read these unmerged per-layer streams.
-    for name, ext in (("WO", "f16"), ("WDOWN", "f16"),
-                      ("LN1", "f32"), ("LN2", "f32")):
-        src = per / f"L{i}_{name}.{ext}"
-        dst = out / f"L{i}_{name}.{ext}"
-        if dst.exists() or dst.is_symlink():
-            dst.unlink()
-        try:
-            dst.symlink_to(os.path.relpath(src, dst.parent))
-        except OSError:
-            shutil.copyfile(src, dst)
+    # The decode/prefill listings read these unmerged streams too.
+    for name in ("WO", "WDOWN", "LN1", "LN2"):
+        ext = "f16" if d[name].dtype == np.float16 else "f32"
+        d[name].tofile(out / f"L{i}_{name}.{ext}")
 
 
 def verify(ref, got_dir, layers, head=False):
@@ -253,6 +246,9 @@ def main():
                     help="skip R/HEAD/embedding (quick per-layer test)")
     ap.add_argument("--no-merge", action="store_true",
                     help="skip the decode_io merged streams")
+    ap.add_argument("--no-per-layer", action="store_true",
+                    help="skip model_f16_io; write the needed unmerged "
+                         "streams into decode_io (saves ~14 GB)")
     a = ap.parse_args()
 
     model = Path(a.model)
@@ -278,9 +274,10 @@ def main():
 
     for i in layers:
         d = convert_layer(src, i, getters)
-        write_layer(per, i, d)
+        if not a.no_per_layer:
+            write_layer(per, i, d)
         if not a.no_merge:
-            write_merged(dec, i, d, a.tmax, per)
+            write_merged(dec, i, d, a.tmax)
         print(f"layer {i} ok", flush=True)
 
     hn = head_names(src)
@@ -288,8 +285,9 @@ def main():
         r = src.get(hn["r"]).astype(np.float32)
         head = src.get(hn["head"]).T.astype(np.float16)
         emb = src.get(hn["emb"]).astype(np.float32)
-        r.tofile(per / "R.f32")
-        head.tofile(per / "HEAD.f16")
+        if not a.no_per_layer:
+            r.tofile(per / "R.f32")
+            head.tofile(per / "HEAD.f16")
         r.tofile(dec / "R.f32")
         head.tofile(dec / "HEAD.f16")
         np.save(out / "embed_f32.npy", emb)
@@ -310,6 +308,9 @@ def main():
         (out / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
 
     if a.verify_ref:
+        if a.no_per_layer:
+            print("verify: skipped (--no-per-layer)")
+            return 0
         ok = verify(a.verify_ref, per, layers, head=not a.no_head)
         if not ok:
             print("verify: DIFFERENCES above 1e-3")
