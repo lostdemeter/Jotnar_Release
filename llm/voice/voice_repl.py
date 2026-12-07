@@ -271,8 +271,9 @@ def is_wake(text):
 
 
 def strip_wake(text):
-    t = re.sub(r"^\s*(hey|hay|hi)[,\s]+j[ou]t\w*", "",
-               text or "", flags=re.I)
+    t = re.sub(
+        r"^\s*(hey|hay|hi)[,\s]+j[ou]t\w*(?:\s+(?:and|n)\s*r)?",
+        "", text or "", flags=re.I)
     t = re.sub(r"^[\s.,!?]+", "", t).strip()
     return t if re.search(r"[A-Za-z0-9]", t) else ""
 
