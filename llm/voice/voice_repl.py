@@ -306,7 +306,7 @@ class WhisperWake:
             while True:
                 data = p.stdout.read(self.chunk * 2)
                 if len(data) < self.chunk * 2:
-                    return None
+                    return None, ""
                 a = np.frombuffer(data, np.int16).astype(np.float32) / 32768.0
                 self.buf = np.concatenate([self.buf, a])[-self.window:]
                 rms = float(np.sqrt((a * a).mean())) if a.size else 0.0
@@ -321,7 +321,7 @@ class WhisperWake:
                 text = self._text(self.buf)
                 if is_wake(text):
                     print("WAKE:", text, flush=True)
-                    return self.buf.copy()
+                    return self.buf.copy(), text
         finally:
             p.terminate()
             try:
@@ -482,7 +482,7 @@ def run_plan(steps):
 
 
 def record_until_silence(max_s=15.0, silence_s=1.2, thresh=0.008,
-                         preroll=None):
+                         preroll=None, grace_s=None):
     cmd = ["arecord", "-D", "default", "-q", "-f", "S16_LE", "-r", "16000",
            "-c", "1", "-t", "raw", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE,
@@ -506,6 +506,8 @@ def record_until_silence(max_s=15.0, silence_s=1.2, thresh=0.008,
                 if rms > thresh:
                     speaking = True
                     sil = 0.0
+                elif grace_s is not None and time.time() - t0 > grace_s:
+                    break
             else:
                 sil = 0.0 if rms > thresh * 0.6 else sil + 0.1
                 if sil >= silence_s or time.time() - t0 > max_s:
@@ -692,27 +694,36 @@ def main():
         return
 
     if use_wake:
-        speak("Jotnar voice agent ready. Say Hey Jotnar to begin.")
+        speak("Jotnar voice agent ready. Say Hey Jotnar and your question.")
         while True:
             try:
                 if engine == "whisper":
-                    preroll = wake.listen()
+                    preroll, heard = wake.listen()
                     if preroll is None:
                         continue
-                    play_chime()
-                    audio = record_until_silence(preroll=preroll)
+                    immediate = strip_wake(heard)
+                    if immediate:
+                        audio = record_until_silence(
+                            preroll=preroll, grace_s=0.8)
+                        text = immediate if audio is None else strip_wake(
+                            transcribe(audio))
+                    else:
+                        audio = record_until_silence(preroll=preroll)
+                        if audio is None:
+                            continue
+                        text = strip_wake(transcribe(audio))
                 else:
                     if not wait_for_wake(porcupine):
                         continue
                     play_chime()
                     audio = record_until_silence()
+                    if audio is None:
+                        continue
+                    text = strip_wake(transcribe(audio))
             except Exception as e:
                 print("wake read error:", e, flush=True)
                 time.sleep(0.5)
                 continue
-            if audio is None:
-                continue
-            text = strip_wake(transcribe(audio))
             print("USER:", text, flush=True)
             if not text:
                 continue
