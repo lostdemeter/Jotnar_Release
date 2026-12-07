@@ -1,0 +1,16 @@
+HIP v2.5 service (tiled attention), full 16-task suite
+======================================================
+
+requests             73
+prompt tokens        72,947
+prefill frames       73
+decode frames        11,150
+prefill calls        73
+saved prefill frames 72,874
+prefill tiers        S=1024: 41 requests
+                     S=2048: 32 requests
+tmax                 4096
+
+All 16 tasks passed. Prefill uses f16-output GEMMs (gemm_f16_out) and flash
+attention; decode uses the cooperative QWEN_LAYER with f16 KV, the per-shape
+GEMV, and the tiled/block-softmax attention (QKV_TILE=8, uint4 loads).

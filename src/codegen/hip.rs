@@ -636,6 +636,24 @@ __device__ __forceinline__ float kv_ld(float x) { return x; }
 __device__ __forceinline__ float kv_ld(__half x) { return __half2float(x); }
 __device__ __forceinline__ void kv_st(float *p, float v) { *p = v; }
 __device__ __forceinline__ void kv_st(__half *p, float v) { *p = __float2half_rn(v); }
+__device__ __forceinline__ void st_half8(float *dst, const __half *src) {
+  uint4 raw = *(const uint4 *)src;
+  float2 a = __half22float2(*(__half2 *)&raw.x);
+  float2 b = __half22float2(*(__half2 *)&raw.y);
+  float2 c = __half22float2(*(__half2 *)&raw.z);
+  float2 d = __half22float2(*(__half2 *)&raw.w);
+  dst[0] = a.x; dst[1] = a.y; dst[2] = b.x; dst[3] = b.y;
+  dst[4] = c.x; dst[5] = c.y; dst[6] = d.x; dst[7] = d.y;
+}
+__device__ __forceinline__ void st_float8(float *dst, const float *src) {
+  float4 a = *(const float4 *)src;
+  float4 b = *(const float4 *)(src + 4);
+  dst[0] = a.x; dst[1] = a.y; dst[2] = a.z; dst[3] = a.w;
+  dst[4] = b.x; dst[5] = b.y; dst[6] = b.z; dst[7] = b.w;
+}
+__device__ __forceinline__ void st_kv8(float *dst, const float *src) { st_float8(dst, src); }
+__device__ __forceinline__ void st_kv8(float *dst, const __half *src) { st_half8(dst, src); }
+#define QKV_TILE 8
 template <typename KT>
 __device__ __forceinline__ void d_gqa_attn_t(const float *q, const float *kn,
     const float *vn, const KT *kc, const KT *vc, const int64_t *lenp,
@@ -655,30 +673,80 @@ __device__ __forceinline__ void d_gqa_attn_t(const float *q, const float *kn,
     ov[i] = 0.0f;
   }
   float m = -3.402823466e+38f, l = 0.0f;
-  for (int64_t t = 0; t <= L; ++t) {
+  // Block-softmax over QKV_TILE tokens: the QK dots are independent, so one
+  // max and one rescale per tile replace the per-token online-softmax chain.
+  // The same tokens are weighted; only f32 rounding differs from the serial
+  // update.
+  for (int64_t t0 = 0; t0 <= L; t0 += QKV_TILE) {
+    int64_t nt = L + 1 - t0;
+    if (nt > QKV_TILE) nt = QKV_TILE;
     int tid = threadIdx.x;
-    if (tid < dh) {
-      kvsh[tid] = (t < L) ? kv_ld(kc[t * nkv * dh + g * dh + tid]) : kn[g * dh + tid];
-    } else if (tid < 2 * dh) {
-      int e = tid - dh;
-      kvsh[tid] = (t < L) ? kv_ld(vc[t * nkv * dh + g * dh + e]) : vn[g * dh + e];
+    if (nt == QKV_TILE && dh == 128) {
+      // 16-byte loads: 16 threads cover each 128-half K/V row; 128 threads
+      // handle K, 128 handle V.
+      int hi = tid & 127;
+      int j = hi >> 4;
+      int off = (hi & 15) * 8;
+      int64_t t = t0 + j;
+      if (tid < 128) {
+        float *dst = kvsh + j * 2 * dh + off;
+        if (t < L) st_kv8(dst, kc + t * nkv * dh + g * dh + off);
+        else st_float8(dst, kn + g * dh + off);
+      } else {
+        float *dst = kvsh + j * 2 * dh + dh + off;
+        if (t < L) st_kv8(dst, vc + t * nkv * dh + g * dh + off);
+        else st_float8(dst, vn + g * dh + off);
+      }
+    } else {
+      #pragma unroll
+      for (int j = 0; j < QKV_TILE; ++j) {
+        int idx = j * 2 * (int)dh + tid;
+        int64_t t = t0 + j;
+        if (j >= nt) {
+          if (tid < 2 * dh) kvsh[idx] = 0.0f;
+        } else if (tid < dh) {
+          kvsh[idx] = (t < L) ? kv_ld(kc[t * nkv * dh + g * dh + tid]) : kn[g * dh + tid];
+        } else if (tid < 2 * dh) {
+          int e = tid - dh;
+          kvsh[idx] = (t < L) ? kv_ld(vc[t * nkv * dh + g * dh + e]) : vn[g * dh + e];
+        }
+      }
     }
     __syncthreads();
     if (use) {
-      float s = 0.0f;
+      float sj[QKV_TILE], ej[QKV_TILE];
       #pragma unroll
-      for (int i = 0; i < 4; ++i) s += qv[i] * kvsh[lane + 32 * i];
-      for (int off = 16; off > 0; off >>= 1)
-        s += __shfl_down_sync(0xffffffffffffffffULL, s, off);
-      s = __shfl_sync(0xffffffffffffffffULL, s, 0);
-      float mn = fmaxf(m, s);
-      float alpha = expf(m - mn);
-      float e = expf(s - mn);
-      l = l * alpha + e;
+      for (int j = 0; j < QKV_TILE; ++j) {
+        const float *ks = kvsh + j * 2 * dh;
+        float s = 0.0f;
+        #pragma unroll
+        for (int i = 0; i < 4; ++i) s += qv[i] * ks[lane + 32 * i];
+        for (int off = 16; off > 0; off >>= 1)
+          s += __shfl_down_sync(0xffffffffffffffffULL, s, off);
+        sj[j] = (j < nt) ? __shfl_sync(0xffffffffffffffffULL, s, 0)
+                         : -3.402823466e+38f;
+      }
+      float mx = m;
       #pragma unroll
-      for (int i = 0; i < 4; ++i)
-        ov[i] = ov[i] * alpha + e * kvsh[dh + lane + 32 * i];
-      m = mn;
+      for (int j = 0; j < QKV_TILE; ++j) mx = fmaxf(mx, sj[j]);
+      float alpha = exp2f((m - mx) * 1.4426950408889634f);
+      float lsum = 0.0f;
+      #pragma unroll
+      for (int j = 0; j < QKV_TILE; ++j) {
+        ej[j] = exp2f((sj[j] - mx) * 1.4426950408889634f);
+        lsum += ej[j];
+      }
+      l = l * alpha + lsum;
+      #pragma unroll
+      for (int i = 0; i < 4; ++i) ov[i] *= alpha;
+      #pragma unroll
+      for (int j = 0; j < QKV_TILE; ++j) {
+        const float *ks = kvsh + j * 2 * dh;
+        #pragma unroll
+        for (int i = 0; i < 4; ++i)
+          ov[i] += ej[j] * ks[dh + lane + 32 * i];
+      }
+      m = mx;
     }
     __syncthreads();
   }
@@ -697,13 +765,13 @@ __device__ __forceinline__ void d_gqa_attn(const float *q, const float *kn,
 __global__ void k_qwen_attn_kv_gqa(const float *q, const float *kn, const float *vn,
     const float *kc, const float *vc, const int64_t *lenp, float *o,
     int64_t nh, int64_t nkv, int64_t dh, int64_t tmax) {
-  __shared__ float kvsh[256];
+  __shared__ float kvsh[QKV_TILE * 256];
   d_gqa_attn_t<float>(q, kn, vn, kc, vc, lenp, o, nh, nkv, dh, tmax, kvsh);
 }
 __global__ void k_qwen_attn_kv_gqa_h(const float *q, const float *kn, const float *vn,
     const __half *kc, const __half *vc, const int64_t *lenp, float *o,
     int64_t nh, int64_t nkv, int64_t dh, int64_t tmax) {
-  __shared__ float kvsh[256];
+  __shared__ float kvsh[QKV_TILE * 256];
   d_gqa_attn_t<__half>(q, kn, vn, kc, vc, lenp, o, nh, nkv, dh, tmax, kvsh);
 }
 __global__ void k_qwen_attn_kv(const float *q, const float *kn, const float *vn,
