@@ -3,18 +3,19 @@
 
 The loop:
 
-  1. speaks "I'm listening" to the USB sink,
-  2. records from the PipeWire default source (the USB headset mic) with
-     `arecord`,
+  1. speaks "I'm listening" to the selected output(s),
+  2. records from the PipeWire default source (the headset mic) with `arecord`,
   3. ends the utterance on ~0.9 s of silence,
   4. transcribes with faster-whisper,
   5. runs the Qwen2 chat template through the resident Jotnar backend,
-  6. rewrites the answer into 1-3 spoken sentences and speaks it with Piper.
+  6. executes a host audio tool if the model asks for one,
+  7. rewrites the answer into 1-3 spoken sentences and speaks it with Piper.
 
 The model is the Jotnar HIP lane in the release `llm_hip` work directory; the
-host code is only audio, tokenization, and orchestration.
+host code is only audio, tokenization, tool dispatch, and orchestration.
 """
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -34,18 +35,29 @@ DEFAULT_SRC = f"alsa_input.usb-{USB}.mono-fallback.6"
 DEFAULT_VOICE = Path.home() / ".local/share/piper/en_US-lessac-medium.onnx"
 
 SYSTEM = (
-    "You are Jotnar, a helpful voice assistant running locally on a "
-    "Jotnar-emitted Qwen2-7B model. You are speaking aloud to a person. "
-    "Answer in one to three short, natural sentences. Never read out code, "
-    "file names, paths, URLs, tables, JSON, or long lists of data. If a result "
-    "contains technical detail, summarize it in plain words. If you are unsure, "
-    "say so briefly. Do not use markdown."
+    "You are Jotnar, a voice assistant running locally on a Linux host with a "
+    "Jotnar-emitted Qwen2-7B model. You speak aloud. You control the host "
+    "audio with tools; never say you cannot access hardware. To call a tool, "
+    "output exactly one line and nothing else:\n"
+    'CALL {"name": "<tool>", "args": {<json>}}\n'
+    "Tools: list_outputs {}; set_output {\"id\": \"...\"} (switch); "
+    "add_output {\"id\": \"...\"} (also play there); clear_outputs {}; "
+    "set_volume {\"id\": \"...\", \"percent\": 0-150}; "
+    "test_output {\"id\": \"...\"}; list_inputs {}; "
+    "set_input {\"id\": \"...\"}. "
+    "Use add_output when the user says 'as well' or 'also'; use set_output "
+    "when the user says 'switch'. The id can be a natural name such as "
+    "'line out', 'speaker', 'headset', or 'hdmi'. The host returns "
+    "TOOL_RESULT <json>; then answer in one to three short, natural spoken "
+    "sentences. Never read out code, paths, URLs, JSON, tables, or long "
+    "lists. Do not use markdown."
 )
 
 # Set in main().
 args = None
 SINK = DEFAULT_SINK
 SRC = DEFAULT_SRC
+EXTRA_SINKS = []
 PIPER = Path(sys.executable).parent / "piper"
 VOICE = DEFAULT_VOICE
 tok = None
@@ -57,6 +69,95 @@ history = []
 def _run(cmd, **kw):
     return subprocess.run(cmd, stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL, **kw)
+
+
+def _pactl_json(kind):
+    r = subprocess.run(["pactl", "-f", "json", "list", kind],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        return []
+    try:
+        return json.loads(r.stdout)
+    except Exception:
+        return []
+
+
+def _volume(s):
+    for v in (s.get("volume") or {}).values():
+        return v.get("value_percent", "")
+    return ""
+
+
+def list_outputs():
+    out = []
+    for s in _pactl_json("sinks"):
+        props = s.get("properties") or {}
+        out.append({
+            "id": s.get("name", ""),
+            "description": s.get("description")
+            or props.get("device.description", ""),
+            "port": s.get("active_port") or "",
+            "volume": _volume(s),
+        })
+    return out
+
+
+def list_inputs():
+    out = []
+    for s in _pactl_json("sources"):
+        if s.get("monitor_of_sink"):
+            continue
+        props = s.get("properties") or {}
+        out.append({
+            "id": s.get("name", ""),
+            "description": s.get("description")
+            or props.get("device.description", ""),
+            "state": s.get("state", ""),
+        })
+    return out
+
+
+def _match(name, items, aliases):
+    if not name:
+        return None
+    low = str(name).strip().lower()
+    ids = {i["id"] for i in items}
+    if name in ids:
+        return name
+    for key, val in aliases.items():
+        if key in low:
+            return val if val in ids else None
+    for i in items:
+        hay = (i["id"] + " " + i.get("description", "")).lower()
+        if low in hay:
+            return i["id"]
+    return None
+
+
+def resolve_sink(name):
+    aliases = {
+        "line out": "alsa_output.pci-0000_0b_00.4.analog-stereo",
+        "lineout": "alsa_output.pci-0000_0b_00.4.analog-stereo",
+        "speaker": "alsa_output.pci-0000_0b_00.4.analog-stereo",
+        "speakers": "alsa_output.pci-0000_0b_00.4.analog-stereo",
+        "analog": "alsa_output.pci-0000_0b_00.4.analog-stereo",
+        "headset": DEFAULT_SINK,
+        "headphones": DEFAULT_SINK,
+        "hdmi": "alsa_output.pci-0000_09_00.1.hdmi-stereo-extra3",
+        "tv": "alsa_output.pci-0000_09_00.1.hdmi-stereo-extra3",
+    }
+    return _match(name, list_outputs(), aliases)
+
+
+def resolve_source(name):
+    aliases = {
+        "headset": DEFAULT_SRC,
+        "headphones": DEFAULT_SRC,
+        "line in": "alsa_input.pci-0000_0b_00.4.analog-stereo.4",
+        "linein": "alsa_input.pci-0000_0b_00.4.analog-stereo.4",
+        "mic": "alsa_input.pci-0000_0b_00.4.analog-stereo.4",
+    }
+    return _match(name, list_inputs(), aliases)
 
 
 def audio_setup(sink, src):
@@ -71,7 +172,7 @@ def audio_setup(sink, src):
     _run(["pactl", "set-default-source", src])
 
 
-def speak(text):
+def speak(text, sinks=None):
     text = (text or "").strip()
     if not text:
         return
@@ -79,8 +180,112 @@ def speak(text):
     r = subprocess.run([str(PIPER), "-m", str(VOICE), "-f", wav],
                        input=text.encode(), stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL)
-    if r.returncode == 0:
-        _run(["paplay", f"--device={SINK}", wav])
+    if r.returncode != 0:
+        return
+    targets = list(sinks) if sinks is not None else [SINK] + EXTRA_SINKS
+    seen = []
+    for s in targets:
+        s = resolve_sink(s) or s
+        if s and s not in seen:
+            seen.append(s)
+    procs = [subprocess.Popen(["paplay", f"--device={s}", wav],
+                              stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL) for s in seen]
+    for p in procs:
+        try:
+            p.wait(timeout=30)
+        except Exception:
+            p.kill()
+
+
+def dispatch(call):
+    global SINK, SRC, EXTRA_SINKS
+    name = (call or {}).get("name", "")
+    a = (call or {}).get("args") or {}
+    try:
+        if name == "list_outputs":
+            return {"ok": True, "outputs": list_outputs(),
+                    "current": [SINK] + EXTRA_SINKS}
+        if name == "list_inputs":
+            return {"ok": True, "inputs": list_inputs(), "current": SRC}
+        if name == "set_output":
+            sid = resolve_sink(a.get("id") or a.get("name") or "")
+            if not sid:
+                return {"error": "unknown output", "outputs": list_outputs()}
+            SINK = sid
+            EXTRA_SINKS = []
+            _run(["pactl", "set-default-sink", sid])
+            _run(["pactl", "set-sink-mute", sid, "0"])
+            return {"ok": True, "current": [SINK]}
+        if name == "add_output":
+            sid = resolve_sink(a.get("id") or a.get("name") or "")
+            if not sid:
+                return {"error": "unknown output", "outputs": list_outputs()}
+            if sid != SINK and sid not in EXTRA_SINKS:
+                EXTRA_SINKS.append(sid)
+            _run(["pactl", "set-sink-mute", sid, "0"])
+            return {"ok": True, "current": [SINK] + EXTRA_SINKS}
+        if name == "clear_outputs":
+            EXTRA_SINKS = []
+            return {"ok": True, "current": [SINK]}
+        if name == "set_volume":
+            sid = resolve_sink(a.get("id") or "") or SINK
+            if not sid:
+                return {"error": "unknown output"}
+            pct = max(0, min(150, int(a.get("percent", 100))))
+            _run(["pactl", "set-sink-volume", sid, f"{pct}%"])
+            return {"ok": True, "id": sid, "percent": pct}
+        if name == "test_output":
+            sid = resolve_sink(a.get("id") or "") or SINK
+            if not sid:
+                return {"error": "unknown output"}
+            speak("This is a test of the selected output.", sinks=[sid])
+            return {"ok": True, "id": sid}
+        if name == "set_input":
+            sid = resolve_source(a.get("id") or a.get("name") or "")
+            if not sid:
+                return {"error": "unknown input", "inputs": list_inputs()}
+            SRC = sid
+            _run(["pactl", "set-default-source", sid])
+            _run(["pactl", "set-source-mute", sid, "0"])
+            return {"ok": True, "current": SRC}
+        return {"error": f"unknown tool: {name}"}
+    except Exception as e:
+        return {"error": str(e)}
+
+
+def parse_call(text):
+    i = text.find("CALL")
+    if i < 0:
+        return None
+    j = text.find("{", i)
+    if j < 0:
+        return None
+    depth = 0
+    in_str = False
+    esc = False
+    for k in range(j, len(text)):
+        c = text[k]
+        if in_str:
+            if esc:
+                esc = False
+            elif c == "\\":
+                esc = True
+            elif c == '"':
+                in_str = False
+        else:
+            if c == '"':
+                in_str = True
+            elif c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+                if depth == 0:
+                    try:
+                        return json.loads(text[j:k + 1])
+                    except Exception:
+                        return None
+    return None
 
 
 def record_until_silence(max_s=15.0, silence_s=0.9, thresh=0.008):
@@ -129,6 +334,8 @@ def transcribe(audio):
 
 
 def clean_for_speech(t):
+    t = re.sub(r"CALL\s*\{.*", " ", t, flags=re.S)
+    t = re.sub(r"TOOL_RESULT\s*\{.*", " ", t, flags=re.S)
     t = re.sub(r"```.*?```", " ", t, flags=re.S)
     t = re.sub(r"`[^`]*`", " ", t)
     t = re.sub(r"https?://\S+", " ", t)
@@ -146,19 +353,30 @@ def clean_for_speech(t):
 
 def ask(text):
     global history
-    while True:
-        msgs = ([{"role": "system", "content": SYSTEM}] + history
-                + [{"role": "user", "content": text}])
-        prompt = tok.apply_chat_template(msgs, tokenize=False,
-                                         add_generation_prompt=True)
-        n_ids = len(tok(prompt)["input_ids"])
-        if n_ids <= 1500 or not history:
+    msgs = ([{"role": "system", "content": SYSTEM}] + history
+            + [{"role": "user", "content": text}])
+    raw = ""
+    for _ in range(4):
+        while True:
+            prompt = tok.apply_chat_template(msgs, tokenize=False,
+                                             add_generation_prompt=True)
+            n_ids = len(tok(prompt)["input_ids"])
+            if n_ids <= 1500 or len(msgs) <= 3:
+                break
+            del msgs[1:3]
+        toks = backend.generate_tokens(
+            prompt, n=args.n, stops=[], tok=tok,
+            stop_ids=[tok.eos_token_id])
+        raw = tok.decode(toks, skip_special_tokens=True)
+        call = parse_call(raw)
+        if not call:
             break
-        history = history[2:]
-    toks = backend.generate_tokens(
-        prompt, n=args.n, stops=[], tok=tok,
-        stop_ids=[tok.eos_token_id])
-    raw = tok.decode(toks, skip_special_tokens=True)
+        result = dispatch(call)
+        print("TOOL:", json.dumps(call), "->",
+              json.dumps(result)[:300], flush=True)
+        msgs.append({"role": "assistant", "content": raw})
+        msgs.append({"role": "user",
+                     "content": "TOOL_RESULT " + json.dumps(result)})
     spoken = clean_for_speech(raw)
     history += [{"role": "user", "content": text},
                 {"role": "assistant", "content": spoken}]
@@ -220,7 +438,8 @@ def main():
         return
 
     speak("Jotnar voice agent ready. Speak after the prompt, pause when you "
-          "are done, and I will answer. Say goodbye to stop.")
+          "are done, and I will answer. You can also tell me to switch or "
+          "add audio outputs. Say goodbye to stop.")
     while True:
         speak("I'm listening.")
         time.sleep(0.35)
