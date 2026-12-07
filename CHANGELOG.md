@@ -23,6 +23,10 @@
 - Fresh work dir: 28 layers converted, three CUDA artifacts built, full v9
   suite 16/16 in 441.5 s / 25.11 tok/s (CUDA RTX 3090 Ti), 0.917x the frozen
   CUDA v3.2 wall.
+- Clean download (fresh HOME/HF_HOME): 15 GB snapshot -> convert -> build ->
+  calc_explain PASS.
+- Fresh HIP `--no-per-layer` work dir (RX 7900 XTX): 16/16 in 430.5 s /
+  25.76 tok/s, 0.975x the release CUDA wall.
 
 ### Core
 

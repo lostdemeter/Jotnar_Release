@@ -1,0 +1,23 @@
+service stats {
+ "requests": 73,
+ "prompt_tokens": 73270,
+ "prefill_frames": 73,
+ "decode_frames": 11088,
+ "prefill_calls": 73,
+ "prefill_tiers": {
+  "1024": 41,
+  "2048": 32
+ },
+ "saved_prefill_frames": 73197,
+ "profile": {
+  "decode_s": 365.7346670627594,
+  "prefill_s": 53.19695043563843,
+  "decode_n": 11015,
+  "prefill_n": 73,
+  "len_sum": 12744053,
+  "len_max": 2083,
+  "prompt_sum": 73270,
+  "decode_ms": 33.20332883002809,
+  "prefill_ms": 728.7253484334032,
+  "avg_len": 1156.9725828415797,
+  "avg_prompt": 1003.6986301369863

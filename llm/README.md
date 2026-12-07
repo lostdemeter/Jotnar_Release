@@ -118,11 +118,20 @@ From a fresh work dir on the local HF snapshot (2026-12-07):
   1,158). Wall is **0.917×** the frozen CUDA v3.2 (481.7 s); model generation
   is the same (437.6 vs 436.7).
 
+The **release HIP** lane from a fresh `--no-per-layer` work dir on
+mintsession2: **16/16 in 430.5 s / 25.76 tok/s** (2.5% faster than the CUDA
+lane on the same suite). `calc_explain` 484 tokens in 16.5 s.
+
+The **clean download** path (fresh `HOME`/`HF_HOME`) downloaded the 15 GB
+snapshot, converted 28 layers, built three CUDA artifacts, and passed
+`calc_explain` (484 tokens, 18.3 s).
+
 See `validation/README.md`.
 
 ## Next
 
-- Exercise the `--download` path on a clean host (the validation used the
-  local HF snapshot).
-- Run the release HIP lane from a fresh work dir on ROCm.
-- Push `llm-v3` and tag `v3.0.0`.
+- The release page for `v3.0.0` (the tag is pushed; `gh` needs a one-time
+  auth).
+- A full-suite run from a GGUF source (the converter path is structurally
+  validated; safetensors is the exact source).
+- The HF reference lane is not usable on this ROCm host (NaN).
