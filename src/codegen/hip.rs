@@ -36,6 +36,7 @@ const HIP_RUNTIME: &str = r#"
 
 static hipblasHandle_t g_blas = 0;
 static __half *g_half = 0;
+static __half *g_gemm_half = 0;
 static int64_t g_half_cap = 0;
 static float *g_gemv_part = 0;
 static float *g_layer_ws = 0;
@@ -477,6 +478,10 @@ __global__ void k_gemv_reduce(const float *P, float *C, int64_t n, int64_t split
   for (int64_t i = 0; i < split; ++i) s += P[i * n + j];
   C[j] = s;
 }
+__global__ void k_half_to_float(const __half *a, float *o, int64_t n) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x)
+    o[i] = __half2float(a[i]);
+}
 __global__ void k_add_bias(const float *a, const float *b, float *o, int64_t rows, int64_t w) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < rows * w; i += blockDim.x * gridDim.x)
     o[i] = a[i] + b[i % w];
@@ -892,6 +897,7 @@ struct C {
     streams: HashMap<String, StreamInfo>,
     config: crate::ir::Config,
     half: HashSet<String>,
+    gemm_f16_out: bool,
 }
 
 impl C {
@@ -1041,6 +1047,23 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 return Ok(format!("{primary}\n{reduce}"));
             }
             let ak = m * k;
+            if c.gemm_f16_out {
+                let mn = m * n;
+                let conv = launch_s(
+                    "k_half_to_float",
+                    &grid_expr(&mn.to_string()),
+                    "256",
+                    "0",
+                    &format!("g_gemm_half, {o}, {mn}"),
+                );
+                return Ok(format!(
+                    "  if (!g_blas) {{ CB(hipblasCreate(&g_blas)); }}\n  if (!ensure_half({ak})) return 7;\n  k_f32_to_half<<<{}, 256>>>({}, g_half, {ak});\n  CK(hipGetLastError());\n  {{ float _alpha = 1.0f, _beta = 0.0f;\n    CB(hipblasGemmEx(g_blas, HIPBLAS_OP_N, HIPBLAS_OP_N, {n}, {m}, {k}, &_alpha, {}, HIPBLAS_R_16F, {n}, g_half, HIPBLAS_R_16F, {k}, &_beta, g_gemm_half, HIPBLAS_R_16F, {n}, HIPBLAS_COMPUTE_32F, HIPBLAS_GEMM_DEFAULT));\n    CK(hipGetLastError()); }}\n{}",
+                    grid_expr(&ak.to_string()),
+                    a(0),
+                    a(1),
+                    conv
+                ));
+            }
             Ok(format!(
                 "  if (!g_blas) {{ CB(hipblasCreate(&g_blas)); }}\n  if (!ensure_half({ak})) return 7;\n  k_f32_to_half<<<{}, 256>>>({}, g_half, {ak});\n  CK(hipGetLastError());\n  {{ float _alpha = 1.0f, _beta = 0.0f;\n    CB(hipblasGemmEx(g_blas, HIPBLAS_OP_N, HIPBLAS_OP_N, {n}, {m}, {k}, &_alpha, {}, HIPBLAS_R_16F, {n}, g_half, HIPBLAS_R_16F, {k}, &_beta, {}, HIPBLAS_R_32F, {n}, HIPBLAS_COMPUTE_32F, HIPBLAS_GEMM_DEFAULT));\n    CK(hipGetLastError()); CK(hipDeviceSynchronize()); }}",
                 grid_expr(&ak.to_string()),
@@ -1840,11 +1863,37 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
                 .collect()
         })
         .unwrap_or_default();
+    let gemm_f16_out = bound
+        .config
+        .get("gemm_f16_out")
+        .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    let mut gemm_half_n = 0usize;
+    if gemm_f16_out {
+        for ins in &bound.instrs {
+            if ins.mn != "MATMUL_F16" {
+                continue;
+            }
+            let (Some(a0), Some(a1)) = (ins.args.first(), ins.args.get(1)) else {
+                continue;
+            };
+            let (Some(ash), Some(bsh)) = (streams.get(a0), streams.get(a1)) else {
+                continue;
+            };
+            if ash.shape.len() != 2 || bsh.shape.len() != 2 || ash.shape[0] == Some(1) {
+                continue;
+            }
+            let m = ash.shape[0].unwrap_or(0);
+            let n = bsh.shape[1].unwrap_or(0);
+            gemm_half_n = gemm_half_n.max(m * n);
+        }
+    }
     let ftype = if f16 { "__half" } else { "float" };
     let mut c = C {
         streams: streams.clone(),
         config: bound.config.clone(),
         half: half_streams.clone(),
+        gemm_f16_out,
     };
 
     let serve_inputs_cfg = bound.config.get("serve_inputs").map(str::to_string);
@@ -2080,6 +2129,12 @@ pub fn compile_hip(text: &str, opts: &CompileOptions, sample: Feeds) -> Result<A
         src.push_str(&format!(
             "  CK(hipMalloc(&g_gemv_part, {} * sizeof(float)));\n",
             gemv_part_n
+        ));
+    }
+    if gemm_half_n > 0 {
+        src.push_str(&format!(
+            "  CK(hipMalloc((void **)&g_gemm_half, {} * sizeof(__half)));\n",
+            gemm_half_n
         ));
     }
     if has_layer {

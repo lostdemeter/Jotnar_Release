@@ -29,7 +29,8 @@ SHARE += ['HEAD']
 HALF = [f'L{i}_{w}' for i in range(28) for w in ('WQKV', 'WGU', 'WO', 'WDOWN')] + ['HEAD']
 
 lines = ['CONFIG threads 32', 'CONFIG eps_ln 1e-6', 'CONFIG eps_rms 1e-6',
-         'CONFIG rope_base 1000000', 'CONFIG nosync 1', 'CONFIG cuda_arena 1']
+         'CONFIG rope_base 1000000', 'CONFIG nosync 1', 'CONFIG cuda_arena 1',
+         'CONFIG gemm_f16_out 1']
 lines.append('CONFIG half_inputs ' + ','.join(HALF))
 lines.append('CONFIG ipc_import /tmp/opencode/jobs/jotnar_ipc.txt')
 lines.append('CONFIG ipc_share ' + ','.join(SHARE))
