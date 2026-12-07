@@ -1,0 +1,8 @@
+{
+  "claims": [
+    "ball_gauge",
+    "funnel_active"
+  ],
+  "invariant": "The top-strand dose is a bounded readout gauge in the ball (relative logit change <= 3.5%) and readout-active in the funnel (>= 15%), measured by finite difference on the target prompt.",
+  "shape": "map"
+}

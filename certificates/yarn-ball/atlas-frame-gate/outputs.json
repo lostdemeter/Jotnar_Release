@@ -1,0 +1,31 @@
+{
+  "streams": {
+    "CROSS_GATE": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        1
+      ]
+    },
+    "SAME_GATE": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": [
+        1
+      ]
+    },
+    "SAME_OK": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        1
+      ]
+    }
+  }
+}

@@ -47,6 +47,10 @@ pub enum Value {
     U8(ArrayD<u8>),
     Bool(ArrayD<bool>),
     Triple(Triple),
+    /// Shape-only placeholder used by `--shape-only` payloads. It carries the
+    /// stream kind and shape but no elements, so a listing with large weights
+    /// can be emitted without materialising gigabytes of zeros.
+    Shape(Kind, Vec<usize>),
     None,
 }
 
@@ -78,6 +82,7 @@ impl Value {
                 let m = if t.m.is_some() { 4 } else { 0 };
                 t.s.len() * (1 + 4 + 1 + m)
             }
+            Value::Shape(..) => 0,
             Value::None => 0,
         }
     }
@@ -133,6 +138,12 @@ impl Value {
                     }
                 }
             }
+            Value::Shape(k, shape) => {
+                fold(h, k.as_str().as_bytes());
+                for &d in shape {
+                    fold_i64(h, d as i64);
+                }
+            }
             Value::None => {}
         }
     }
@@ -150,6 +161,7 @@ impl Value {
             Value::I64(_) | Value::Bool(_) => Kind::I,
             Value::U8(_) => Kind::U8,
             Value::Triple(_) => Kind::T,
+            Value::Shape(k, _) => *k,
             Value::None => Kind::Unknown,
         }
     }
@@ -162,6 +174,7 @@ impl Value {
             Value::U8(a) => Some(a.shape().to_vec()),
             Value::Bool(a) => Some(a.shape().to_vec()),
             Value::Triple(t) => Some(t.shape()),
+            Value::Shape(_, s) => Some(s.clone()),
             Value::None => None,
         }
     }
@@ -188,6 +201,9 @@ impl Value {
             Value::Triple(_) => Err(Error::runtime(format!(
                 "{what}: expected a float stream, got triples"
             ))),
+            Value::Shape(..) => Err(Error::runtime(format!(
+                "{what}: shape-only stream has no data"
+            ))),
             Value::None => Err(Error::runtime(format!("{what}: stream is None"))),
         }
     }
@@ -201,6 +217,9 @@ impl Value {
             Value::Bool(a) => Ok(a.mapv(|v| if v { 1.0 } else { 0.0 })),
             Value::Triple(_) => Err(Error::runtime(format!(
                 "{what}: expected a float stream, got triples"
+            ))),
+            Value::Shape(..) => Err(Error::runtime(format!(
+                "{what}: shape-only stream has no data"
             ))),
             Value::None => Err(Error::runtime(format!("{what}: stream is None"))),
         }
@@ -217,6 +236,9 @@ impl Value {
             Value::Triple(_) => Err(Error::runtime(format!(
                 "{what}: expected an integer stream, got triples"
             ))),
+            Value::Shape(..) => Err(Error::runtime(format!(
+                "{what}: shape-only stream has no data"
+            ))),
             Value::None => Err(Error::runtime(format!("{what}: stream is None"))),
         }
     }
@@ -232,6 +254,9 @@ impl Value {
             Value::Triple(_) => Err(Error::runtime(format!(
                 "{what}: expected a byte stream, got triples"
             ))),
+            Value::Shape(..) => Err(Error::runtime(format!(
+                "{what}: shape-only stream has no data"
+            ))),
             Value::None => Err(Error::runtime(format!("{what}: stream is None"))),
         }
     }
@@ -246,6 +271,9 @@ impl Value {
             ))),
             Value::Triple(_) => Err(Error::runtime(format!(
                 "{what}: expected a bool/int mask, got triples"
+            ))),
+            Value::Shape(..) => Err(Error::runtime(format!(
+                "{what}: shape-only stream has no data"
             ))),
             Value::None => Err(Error::runtime(format!("{what}: stream is None"))),
         }

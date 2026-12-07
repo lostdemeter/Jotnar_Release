@@ -1,0 +1,13 @@
+{
+  "claims": [
+    "disc",
+    "q_plus",
+    "q_minus",
+    "q_law_plus",
+    "q_law_minus",
+    "e_plus",
+    "e_minus"
+  ],
+  "invariant": "The indefinite metric g = [1,-1,1] gives Gram discriminant D = -1; the quadratic form Q(alpha,beta) = alpha^2 - beta^2 has two real null lines alpha = ± beta; the null edits are nonzero and lightlike (Q = 0), so the root is a norm cancellation, not an edit cancellation.",
+  "shape": "map"
+}

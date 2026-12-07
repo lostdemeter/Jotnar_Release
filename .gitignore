@@ -10,3 +10,6 @@ __pycache__/
 /showcase/analog/out
 /showcase/futhark/payload
 /demo_out
+
+# Local build artifacts
+/dist/

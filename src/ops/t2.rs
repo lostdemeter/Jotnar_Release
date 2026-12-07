@@ -380,10 +380,49 @@ fn run(name: &str, args: &[Arg], config: &Config) -> Result<Vec<Value>> {
             m,
             super::thread_budget(),
         )?),
+        "BATCH_MATMUL" => one(phi_core::t2::batch_matmul(
+            triple(args, 0, name)?,
+            triple(args, 1, name)?,
+            &tabs,
+            m,
+            super::thread_budget(),
+        )?),
+        "ROTARY" => {
+            let x = triple(args, 0, name)?;
+            let pos = args
+                .get(1)
+                .ok_or_else(|| Error::runtime("ROTARY: missing pos"))?
+                .stream("ROTARY", "pos")?
+                .as_i64("ROTARY")?;
+            let posv: Vec<i64> = pos.iter().copied().collect();
+            one(phi_core::t2::rotary(
+                x,
+                &posv,
+                &tabs,
+                m,
+                config.get_f64_or("rope_base", 10000.0),
+            )?)
+        }
+        "ARGMAX" => {
+            let x = triple(args, 0, name)?;
+            let axis = if args.len() > 1 {
+                arg_i64(args, 1, name, "axis")?
+            } else {
+                -1
+            };
+            Ok(vec![Value::I64(phi_core::t2::argmax(x, axis)?)])
+        }
         "LAYERNORM" => one(phi_core::t2::layernorm(
             triple(args, 0, name)?,
             triple(args, 1, name)?,
             triple(args, 2, name)?,
+            &tabs,
+            m,
+            eps(config),
+        )?),
+        "RMSNORM" => one(phi_core::t2::rmsnorm(
+            triple(args, 0, name)?,
+            triple(args, 1, name)?,
             &tabs,
             m,
             eps(config),

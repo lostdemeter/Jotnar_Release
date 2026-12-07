@@ -1,0 +1,10 @@
+{
+  "threads": 32,
+  "layer_run_seconds": {"before": 17.0, "after": 2.4},
+  "head_run_seconds": {"before": 57.4, "after": 7.9},
+  "chain_minutes": {"before": 12.0, "after": 5.8},
+  "fidelity_unchanged": {"final_pre_norm_rel": 1.76e-03, "logits_rel": 2.36e-03, "argmax": "5/5"},
+  "breakdown": "5.8 min ~= 1.7 min compute + 4.1 min Python weight encode",
+  "change": "MATMUL parallelized over flattened m*n (not rows), CONFIG threads 32; -O3 showed no gain so -O2 kept.",
+  "next": ["encode-once weight cache (~1.7 min repeat chain)", "cache-friendly GEMM loop order", "KV-cache incremental decode"]
+}

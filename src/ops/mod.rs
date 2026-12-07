@@ -375,7 +375,56 @@ fn build_registry() -> Registry {
     );
 
     // --- triples arithmetic / transformer ---
+    add(
+        "ADD_BIAS",
+        2,
+        1,
+        sig(&["$A", "F:*"], &["$A"]),
+        Some(op_add_bias),
+    );
+    add(
+        "KV_STORE",
+        3,
+        1,
+        sig(&["$A", "$B", "*"], &["$A"]),
+        Some(op_kv_store),
+    );
+    add(
+        "KV_APPEND",
+        3,
+        1,
+        sig(&["$A", "$B", "*"], &["$A"]),
+        Some(op_kv_append),
+    );
+    add(
+        "QWEN_ATTN_KV",
+        9,
+        1,
+        sig(&["*", "*", "*", "*", "*", "*", "*", "*", "*"], &["*"]),
+        Some(op_qwen_attn_kv),
+    );
+    add(
+        "QWEN_ATTN",
+        8,
+        1,
+        sig(&["*", "*", "*", "*", "*", "*", "*", "*"], &["*"]),
+        Some(op_qwen_attn),
+    );
     add("MATMUL", 2, 1, sig(&["*", "*"], &["*"]), Some(op_matmul));
+    add(
+        "MATMUL_F16",
+        2,
+        1,
+        sig(&["*", "*"], &["*"]),
+        Some(op_matmul),
+    );
+    add(
+        "QWEN_LAYER",
+        12,
+        1,
+        sig(&["*"; 12], &["*"]),
+        Some(op_qwen_layer),
+    );
     add(
         "MATMUL_T",
         2,
@@ -527,7 +576,7 @@ fn build_registry() -> Registry {
         "SELECT",
         3,
         1,
-        sig(&["I:*", "$A", "$A"], &["$A"]),
+        sig(&["I|Bool:*", "$A", "$A"], &["$A"]),
         Some(op_select),
     );
     add(

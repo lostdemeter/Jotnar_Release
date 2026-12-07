@@ -1,0 +1,392 @@
+{
+  "artifacts": [
+    {
+      "bytes": 1461,
+      "path": "listing.asm",
+      "role": "listing",
+      "sha256": "dda03d41db155b2551658e504d74fe8c22f9cd8a8befb904b87407ff8113648d"
+    },
+    {
+      "bytes": 923491,
+      "path": "payload.json",
+      "role": "payload",
+      "sha256": "ccd7a0af20a5980fb74858be981fa95e35ec924db19e3bd7a305a0dd4515441e"
+    },
+    {
+      "bytes": 107292,
+      "path": "outputs.json",
+      "role": "outputs",
+      "sha256": "13109aca35e1350a761d94f8c8f858f6f451e7b6a624991a80ea440d7c1fa486"
+    },
+    {
+      "bytes": 8901281,
+      "path": "t2_ckpt_block0_causal-nonfpu.c",
+      "role": "source:nonfpu",
+      "sha256": "a6d693f143c7dc84d86c1f7453612a31ce1e6126c26e2f80cf15b2ba152de133"
+    },
+    {
+      "bytes": 2484744,
+      "path": "t2_ckpt_block0_causal-nonfpu",
+      "role": "executable:nonfpu",
+      "sha256": "6f0fa15ff74b5870c32ac4843c4f9da82535746ffdad94a6855ff65cd6d8bfbb"
+    },
+    {
+      "bytes": 645,
+      "path": "t2_ckpt_block0_causal-nonfpu.manifest.json",
+      "role": "manifest:nonfpu",
+      "sha256": "a697d92d4043c84b44497f81d3673a35435c84a95f64cc5c1cb4febd98ce9a98"
+    },
+    {
+      "bytes": 1024,
+      "path": "parity.out.N2.s.bin",
+      "role": "nonfpu-output",
+      "sha256": "2be98ec5030960217ef5c1e49cfdeac1e28f6cd9e80d8a7d4ecb15e1072c6f1c"
+    },
+    {
+      "bytes": 4096,
+      "path": "parity.out.N2.e.bin",
+      "role": "nonfpu-output",
+      "sha256": "53be9766a24a9835b51f8ee44a74414fe207651bd119cc0f37a495ae89a5de3d"
+    },
+    {
+      "bytes": 4096,
+      "path": "parity.out.N2.m.bin",
+      "role": "nonfpu-output",
+      "sha256": "997c7c1f2b3cd3e9f26c403ce9ce8c11cb8ab94c8c72eb5d8ace4105508bb3e1"
+    },
+    {
+      "bytes": 1024,
+      "path": "parity.out.N2.z.bin",
+      "role": "nonfpu-output",
+      "sha256": "5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"
+    },
+    {
+      "bytes": 1024,
+      "path": "parity.out.RES.s.bin",
+      "role": "nonfpu-output",
+      "sha256": "2be98ec5030960217ef5c1e49cfdeac1e28f6cd9e80d8a7d4ecb15e1072c6f1c"
+    },
+    {
+      "bytes": 4096,
+      "path": "parity.out.RES.e.bin",
+      "role": "nonfpu-output",
+      "sha256": "42205627c4a64839c892110363bd562f5f087100cd5730ebc399d17334ab2662"
+    },
+    {
+      "bytes": 4096,
+      "path": "parity.out.RES.m.bin",
+      "role": "nonfpu-output",
+      "sha256": "1c1ef1bbe6a2ade14535cb47a6cba18489341d412cb88d7cb900b2996ea89320"
+    },
+    {
+      "bytes": 1024,
+      "path": "parity.out.RES.z.bin",
+      "role": "nonfpu-output",
+      "sha256": "5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"
+    },
+    {
+      "bytes": 3247,
+      "path": "claims.json",
+      "role": "claims",
+      "sha256": "d949fa36e4e63a1e4b3212dea47a9087b5464924404a7f58f695098ba3cc140a"
+    },
+    {
+      "bytes": 1571,
+      "path": "evaluation.json",
+      "role": "evaluation",
+      "sha256": "3a0dcf3624d710665b4fc07a9038941ebc8f7ee0f22392d56cb0bb11e42c173f"
+    },
+    {
+      "bytes": 235,
+      "path": "toolchain.json",
+      "role": "toolchain",
+      "sha256": "71b4f77dfb00ec0baf696248aafbf43beeb0fa34a8e9d02338fef6262719e127"
+    },
+    {
+      "bytes": 199,
+      "path": "declaration.json",
+      "role": "declaration",
+      "sha256": "126c3c35c9234223708db21bcfa7cf381958975545bc64e46ea159b0b3202e5d"
+    }
+  ],
+  "assertions": {
+    "declared": 0,
+    "evaluated": 0,
+    "evaluated_against": "nonfpu",
+    "failed": 0,
+    "not_run": [],
+    "not_tested": 0,
+    "passed": 0,
+    "ran": []
+  },
+  "assumptions": [
+    "the payload streams match the listing's declared inputs",
+    "the host's cc/rustc are deterministic for this run"
+  ],
+  "bench": {
+    "clock": "none",
+    "kind": "not_tested",
+    "max_ms": null,
+    "note": "no timing claim",
+    "p50_ms": null,
+    "p99_ms": null,
+    "runs": 0,
+    "scope": "not_tested",
+    "units": "ms"
+  },
+  "boundary": {
+    "claimed_streams": [],
+    "derived": true,
+    "inputs": {
+      "analysis_sha256": "99614d19fd7da43c16a3a164a69d9e9fcd5e963b7297a80f588f2fca4a93bdda",
+      "declared": [
+        "X",
+        "WQ",
+        "WK",
+        "WV",
+        "WO",
+        "R1",
+        "R2",
+        "MASK"
+      ],
+      "determined": [
+        "MASK",
+        "R1",
+        "R2",
+        "WK",
+        "WO",
+        "WQ",
+        "WV",
+        "X"
+      ],
+      "dropped": [],
+      "free": [],
+      "lossy_ops": [],
+      "note": "X2 static identifiability; free/dropped inputs are not recoverable from the declared outputs",
+      "status": "computed"
+    },
+    "rule": "every output stream not named by a claim is listed here automatically; the input side is computed by X2",
+    "statements": [
+      "stream 'N2' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'RES' is not covered by any claim; its exact value is gated by parity only, not by an asserted law"
+    ],
+    "unclaimed_streams": [
+      "N2",
+      "RES"
+    ]
+  },
+  "certificate_sha256": "ac8281c680638f78ca19990e5696c0fd6a8201fce16b06fd8d2a586e00703ad0",
+  "claims": [],
+  "derivation": {
+    "trace": "check -> verify (50/50) -> run -> emit [nonfpu] -> parity"
+  },
+  "does_not_prove": [
+    "any input outside the supplied payload",
+    "timing, memory, or portability claims",
+    "execution of emitted targets other than nonfpu (only the gated target is run)",
+    "a rounding-free evaluation: 23 bridge-quantized op occurrence(s) each lose at most one ladder rung (~0.094%)",
+    "preservation of a non-canonical T2 encoding; the lattice canonicalizes",
+    "NaN payloads or signed zero bit patterns",
+    "shapes outside the static bounds emitted for this payload",
+    "stream 'N2' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'RES' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "the free/dropped input analysis is graph-level (X2), not a payload sweep; a free input is not recoverable from the declared outputs"
+  ],
+  "evaluation": {
+    "bound_policy": {
+      "K": 2.0,
+      "bridge_ops": 23,
+      "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+      "output_scale_sum": 654.7290391514817,
+      "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+      "rung_rel": 0.0009403086590678011,
+      "structural": 0.6156473848572797
+    },
+    "bridge_op_count": 23,
+    "bridge_ops": [
+      "ADD",
+      "MATMUL",
+      "RMSNORM",
+      "SOFTMAX"
+    ],
+    "common_e": null,
+    "common_exponent": null,
+    "common_exponent_range": null,
+    "gate": "interpreter_vs_nonfpu_exact",
+    "identifiability": {
+      "analysis_sha256": "99614d19fd7da43c16a3a164a69d9e9fcd5e963b7297a80f588f2fca4a93bdda",
+      "determined": [
+        "MASK",
+        "R1",
+        "R2",
+        "WK",
+        "WO",
+        "WQ",
+        "WV",
+        "X"
+      ],
+      "dropped": [],
+      "free": [],
+      "inputs": [
+        "MASK",
+        "R1",
+        "R2",
+        "WK",
+        "WO",
+        "WQ",
+        "WV",
+        "X"
+      ],
+      "lossy_ops": [],
+      "outputs": [
+        "N2",
+        "RES"
+      ],
+      "rule": "determined = clean path to an output; dropped = only lossy paths; free = no path to any output"
+    },
+    "lane": "T2",
+    "lattice_closed_op_count": 19,
+    "lattice_closed_ops": [
+      "CONCAT",
+      "SLICE",
+      "TRANSPOSE"
+    ],
+    "parity_exact": true,
+    "rounding": "bridge_quantized",
+    "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+    "unclassified_ops": [],
+    "verdict": "pass"
+  },
+  "falsifiers": [
+    {
+      "actual": "fail",
+      "caught_by": "exact_hash",
+      "corruption": "reference output 'N2' changed by +1",
+      "expected": "fail",
+      "not_caught": false
+    }
+  ],
+  "gate": {
+    "can_say_no": true,
+    "frozen_at": "pre-registered",
+    "gate_sha256": "6d03e543e6871833a808eceb9479f3b4b51ca6f8395d4da2347d1c1c5fceab77",
+    "level": "exact_bytes",
+    "name": "interpreter_vs_nonfpu_exact",
+    "reference": "canonical FNV-1a over exact arithmetic bytes; equality is emission parity, not a rounding-free evaluation"
+  },
+  "id": "agent/t2_ckpt_block0_causal",
+  "lane": {
+    "bridge_op_count": 23,
+    "lane": "exact",
+    "m_bits": 24,
+    "note": "resolved from CONFIG lane/f_width/accept/t2 and the executed target; does_not_prove is derived from residuals",
+    "residuals": [
+      "bridge_quantization",
+      "canonicalization",
+      "nan_policy",
+      "shape_limits"
+    ],
+    "target": "nonfpu",
+    "width": "T2(m_bits=24)"
+  },
+  "nulls": [
+    {
+      "actual": "reject",
+      "control": "input 'R1' changed by +1",
+      "effect": "output differs from the reference",
+      "expected": "reject",
+      "name": "perturbed_input",
+      "status": "pass"
+    }
+  ],
+  "outcome": "solved",
+  "proof": {
+    "contract": "for outputs [\"N2\", \"RES\"], exact_hash(interpreter) equals exact_hash(nonfpu) on this payload",
+    "gate": "interpreter_vs_nonfpu_exact"
+  },
+  "proposal": {
+    "candidate": "listing sha256 dda03d41db155b2551658e504d74fe8c22f9cd8a8befb904b87407ff8113648d",
+    "kind": "jotnar-listing",
+    "provenance": {
+      "name": "t2_ckpt_block0_causal",
+      "proposer": "jotnar-mcp"
+    }
+  },
+  "provenance": {
+    "command": "jotnar-mcp certify t2_ckpt_block0_causal",
+    "commit": "9cb476546866",
+    "cwd": "/home/balrog/Documents/OpenCode/jotnar_staging/runs/t2_ckpt_block0_causal",
+    "environment": {
+      "jotnar_commit": "9cb476546866",
+      "jotnar_version": "9cb476546866",
+      "mcp_version": "0.1.0",
+      "ops_ledger_entries": "0",
+      "ops_ledger_sha256": "none",
+      "registry_count": "126",
+      "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787",
+      "targets": "nonfpu"
+    },
+    "host": "balrog"
+  },
+  "proves": [
+    "the listing assembles and binds (42 instructions)",
+    "layout unification produced 0 errors (50 of 50 patterns bound; undeclared inputs stay implicit)",
+    "the reference interpreter produced 2 output stream(s) on the payload",
+    "the nonfpu emitted program produced byte-identical outputs to the interpreter on this payload"
+  ],
+  "refusal": null,
+  "schema": "jotnar.certificate",
+  "schema_version": 2,
+  "space": {
+    "bounds": [
+      "one payload; no property sweep",
+      "no timing claim"
+    ],
+    "family": "agent-listing",
+    "hashes": {
+      "claims.json": "d949fa36e4e63a1e4b3212dea47a9087b5464924404a7f58f695098ba3cc140a",
+      "declaration.json": "126c3c35c9234223708db21bcfa7cf381958975545bc64e46ea159b0b3202e5d",
+      "evaluation.json": "3a0dcf3624d710665b4fc07a9038941ebc8f7ee0f22392d56cb0bb11e42c173f",
+      "listing.asm": "dda03d41db155b2551658e504d74fe8c22f9cd8a8befb904b87407ff8113648d",
+      "output/N2": "d965d1f8f338fe12",
+      "output/RES": "e057ae79679da9c6",
+      "payload.json": "ccd7a0af20a5980fb74858be981fa95e35ec924db19e3bd7a305a0dd4515441e",
+      "toolchain.json": "71b4f77dfb00ec0baf696248aafbf43beeb0fa34a8e9d02338fef6262719e127"
+    },
+    "label": "t2_ckpt_block0_causal listing",
+    "map": "listing.asm",
+    "primitive": "typed-stream dataflow",
+    "reference": "interpreter exact_hash vs the non-FPU emitted artifact on N2,RES",
+    "sample": {
+      "domain": "agent-supplied payload",
+      "forced_corners": [
+        "N2",
+        "RES"
+      ],
+      "seed": 0,
+      "size": "8 stream(s) in the payload"
+    }
+  },
+  "status": "current",
+  "superseded_by": null,
+  "supersedes": null,
+  "toolchain": {
+    "jotnar_commit": "9cb476546866",
+    "mcp_version": "0.1.0",
+    "ops_ledger_entries": 0,
+    "ops_ledger_sha256": "none",
+    "registry_count": 126,
+    "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787"
+  },
+  "unknowns": [
+    "the behaviour of this listing on inputs the payload did not include",
+    "CUDA/HIP/Vulkan parity was not tested here"
+  ],
+  "verdict": "pass",
+  "witness": {
+    "input": "payload.json",
+    "map": "listing.asm",
+    "output": "outputs.json",
+    "trace": "\"N2\": target=\"nonfpu\" interpreter=\"d965d1f8f338fe12\" artifact=\"d965d1f8f338fe12\" equal=true; \"RES\": target=\"nonfpu\" interpreter=\"e057ae79679da9c6\" artifact=\"e057ae79679da9c6\" equal=true"
+  }
+}

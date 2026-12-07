@@ -1,0 +1,15 @@
+{
+  "claims": [
+    "safe_11",
+    "safe_22",
+    "safe_33",
+    "mix_12",
+    "mix_13",
+    "mix_21",
+    "mix_23",
+    "mix_31",
+    "mix_32"
+  ],
+  "invariant": "The frame check g_j(R_i,u) is zero exactly on the diagonal and nonzero off it; equivalently, FRAME_ii = 0 for the matching metric and IEQ(FRAME_ij,0) = 0 for every mixed pair. The encoding therefore distinguishes a section's own metric from a borrowed one on all six mixes.",
+  "shape": "map"
+}

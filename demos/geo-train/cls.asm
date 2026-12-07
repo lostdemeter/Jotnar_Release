@@ -1,0 +1,7 @@
+IN X AS F:[80,2]
+IN T AS F:[80,2]
+IN W AS F:[2,2]
+Z = MATMUL(X, W)
+S = SOFTMAX(Z)
+D = SUB(S, T)
+L = MUL(D, D)

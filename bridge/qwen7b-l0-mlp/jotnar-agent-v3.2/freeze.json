@@ -1,0 +1,63 @@
+{
+ "version": "agent-v3.2",
+ "tag": "qwen7b-agent-jotnar-v3.2",
+ "date": "2026-12-06",
+ "code_state": "22f5f22",
+ "previous": "agent-v3.1",
+ "feature": "GQA-shared one-pass decode attention",
+ "host": {
+  "name": "balrog",
+  "gpu": "NVIDIA GeForce RTX 3090 Ti",
+  "cuda": "13.4",
+  "driver": "595.99.02",
+  "torch": "2.14.1+cu130",
+  "rustc": "1.99.1"
+ },
+ "correctness": {
+  "task_suite": "16/16",
+  "checks": "task outcomes and artifacts, not logits"
+ },
+ "performance": {
+  "total_s": 481.7,
+  "aggregate_tok_per_s": 23.15,
+  "decode_pos0_ms": 18.2,
+  "decode_pos781_ms": 29.2,
+  "decode_pos2000_ms": 47.8,
+  "prefill_1024_ms": 378,
+  "prefill_2048_ms": 1077,
+  "v3_1_total_s": 547.7,
+  "v3_1_aggregate_tok_per_s": 20.36,
+  "speedup_vs_v3_1": 1.14,
+  "tier_split": {
+   "1024": 41,
+   "2048": 32
+  }
+ },
+ "service": {
+  "requests": 73,
+  "prompt_tokens": 72947,
+  "prefill_frames": 73,
+  "decode_frames": 11152,
+  "saved_prefill_frames": 72874
+ },
+ "artifacts": {
+  "bridge/qwen7b-l0-mlp/jotnar-agent-v3.2/results.json": "4667c8d88a7c516222f861768328a76145b9b2ac06df9b91ee82b7c493e55cc4",
+  "bridge/qwen7b-l0-mlp/jotnar-agent-v3.2/README.md": "d7472ec522261e686863d4a3ff2fd415747ccf174e69a147ced051b086921072",
+  "bridge/qwen7b-l0-mlp/jotnar-agent-v3.2/service-stats.txt": "152220618abba62c64bd200a60913f7f1f744c2c0c2f456a2d1636a3f570e6c7",
+  "bridge/qwen7b-l0-mlp/jotnar-agent-v3.2/FREEZE.md": "76cc436cc1106de61f23510ba460e782d9284962960d87436812527383eae11f",
+  "src/codegen/cuda.rs": "39fcf3d24db5bc9447de2f591b22d86af2485a9ac65b6ff16ebd5110619b1a35",
+  "src/codegen/hip.rs": "3a5a78cceaf2d21dd2e511672cb936f3732256c19f3af522e77c21d607873b89",
+  "scripts/gen_decode_merged.py": "2c65a75c2b6a69d232211ea89cccb741fc1a6345ccf545fd0f277007bb462354",
+  "scripts/gen_prefill_merged.py": "7eac1cf8c141c1a87e365955dc2dc343a04757c1229462a98f2a40d38071c119",
+  "demos/qwen2-7b/prefill-model-merged-f16.asm": "09ce51b2b996e9700a1711f148db9937df80ea795086089a807b667e634c012c",
+  "demos/qwen2-7b/prefill-model-merged-f16-s1024.asm": "9bd575d6d5c90f04a77601d1d797e4d95987ccac6583ceef47bffcbdbff88b64"
+ },
+ "boundaries": [
+  "Task outcomes and artifacts, not logits.",
+  "Decode is the v3 graph with GQA; CUDA QWEN_LAYER not yet ported."
+ ],
+ "next": [
+  "Port QWEN_LAYER to CUDA.",
+  "Continue HIP tuning."
+ ]
+}

@@ -1,0 +1,792 @@
+{
+  "artifacts": [
+    {
+      "bytes": 1845,
+      "path": "listing.asm",
+      "role": "listing",
+      "sha256": "81cd6f931b45b2bd8eed5e3a76cb5124773ea4b4ecfd0afd60d9401fe0353955"
+    },
+    {
+      "bytes": 669,
+      "path": "payload.json",
+      "role": "payload",
+      "sha256": "478cc84b281c6927765371e579a59893c385e4c14e6e70746db363ebcf8ac2c2"
+    },
+    {
+      "bytes": 2978,
+      "path": "outputs.json",
+      "role": "outputs",
+      "sha256": "449f71b1cfeda0e40195f6132b9374dad1b3842fe72b31bdaed03490667dceda"
+    },
+    {
+      "bytes": 42947,
+      "path": "section-laws-nonfpu.c",
+      "role": "source:nonfpu",
+      "sha256": "837b937475ff289fe7b7f4f0ad0698b96cb8d019d14a88a3b93c8bb65838a464"
+    },
+    {
+      "bytes": 28312,
+      "path": "section-laws-nonfpu",
+      "role": "executable:nonfpu",
+      "sha256": "778e828b028fc7eb6760178df650a0de64cebcec2533ae8536a1177a06232572"
+    },
+    {
+      "bytes": 1299,
+      "path": "section-laws-nonfpu.manifest.json",
+      "role": "manifest:nonfpu",
+      "sha256": "aab860f33b762acf1eb161ab039a995ff6f431aabb85e705fb62469f0d161ab5"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.R1.bin",
+      "role": "nonfpu-output",
+      "sha256": "b3636c41d57621e37e4a9a7de621b074d28f03439e9d78818b2aa04b703a2c35"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.R2.bin",
+      "role": "nonfpu-output",
+      "sha256": "fa07793a19fc697a797755005c521fb8b122c14ff8416516e642808709ebcdb1"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.MET_DIFF.bin",
+      "role": "nonfpu-output",
+      "sha256": "a2643b0291ef3dc47efb0d14daaf1fe3e0b10ba85ff8bc292a9f206c1f043ec4"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.ORTH1.bin",
+      "role": "nonfpu-output",
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.ORTH2.bin",
+      "role": "nonfpu-output",
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.DEC_DIFF1.bin",
+      "role": "nonfpu-output",
+      "sha256": "9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.DEC_DIFF2.bin",
+      "role": "nonfpu-output",
+      "sha256": "9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.SPLIT_DIFF1.bin",
+      "role": "nonfpu-output",
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.SPLIT_DIFF2.bin",
+      "role": "nonfpu-output",
+      "sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.IDEM_DIFF1.bin",
+      "role": "nonfpu-output",
+      "sha256": "9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.IDEM_DIFF2.bin",
+      "role": "nonfpu-output",
+      "sha256": "9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.GAUGE_DIFF1.bin",
+      "role": "nonfpu-output",
+      "sha256": "9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.GAUGE_DIFF2.bin",
+      "role": "nonfpu-output",
+      "sha256": "9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.HOM_DIFF1.bin",
+      "role": "nonfpu-output",
+      "sha256": "9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0"
+    },
+    {
+      "bytes": 24,
+      "path": "parity.out.HOM_DIFF2.bin",
+      "role": "nonfpu-output",
+      "sha256": "9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.UU1.bin",
+      "role": "nonfpu-output",
+      "sha256": "d86e8112f3c4c4442126f8e9f44f16867da487f29052bf91b810457db34209a4"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.UU2.bin",
+      "role": "nonfpu-output",
+      "sha256": "f13ee6ed54ea2aae9fc49a9faeb5da6e8ddef0e12ed5d30d35a624ae813e0485"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.DU1.bin",
+      "role": "nonfpu-output",
+      "sha256": "f13ee6ed54ea2aae9fc49a9faeb5da6e8ddef0e12ed5d30d35a624ae813e0485"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.DU2.bin",
+      "role": "nonfpu-output",
+      "sha256": "5fd1b79ebdef9619a57916a3bfc264b54d37a792659b3693f8ab36ec3ebce448"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.DW1.bin",
+      "role": "nonfpu-output",
+      "sha256": "f0a0278e4372459cca6159cd5e71cfee638302a7b9ca9b05c34181ac0a65ac5d"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.RW1.bin",
+      "role": "nonfpu-output",
+      "sha256": "35be322d094f9d154a8aba4733b8497f180353bd7ae7b0a15f90b586b549f28b"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.UW1.bin",
+      "role": "nonfpu-output",
+      "sha256": "7c9fa136d4413fa6173637e883b6998d32e1d675f88cddff9dcbcf331820f4b8"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.DW2.bin",
+      "role": "nonfpu-output",
+      "sha256": "81b37f7f8b78762feb067131152a700548754f937a0668c1f327d2ee1a2d2801"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.RW2.bin",
+      "role": "nonfpu-output",
+      "sha256": "220dde27afee4d537cac96d85d6546f825153b90e828931b74e103807541bc42"
+    },
+    {
+      "bytes": 8,
+      "path": "parity.out.UW2.bin",
+      "role": "nonfpu-output",
+      "sha256": "81b37f7f8b78762feb067131152a700548754f937a0668c1f327d2ee1a2d2801"
+    },
+    {
+      "bytes": 10306,
+      "path": "claims.json",
+      "role": "claims",
+      "sha256": "5da1f5a03aa02179ef00de9b9628868d12fcd04ed07e7ef7e6749475540c7f86"
+    },
+    {
+      "bytes": 2614,
+      "path": "evaluation.json",
+      "role": "evaluation",
+      "sha256": "ee4ed718d43828dd114ec80133e530e2e1d1195ebedb78e2ca2cb460207d270e"
+    },
+    {
+      "bytes": 235,
+      "path": "toolchain.json",
+      "role": "toolchain",
+      "sha256": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc"
+    },
+    {
+      "bytes": 521,
+      "path": "declaration.json",
+      "role": "declaration",
+      "sha256": "1a79c86f464f0baf523855d41c95e360d206f8a61306aa2dc9f0450b0701b48e"
+    }
+  ],
+  "assertions": {
+    "declared": 12,
+    "evaluated": 12,
+    "evaluated_against": "nonfpu",
+    "failed": 0,
+    "not_run": [],
+    "not_tested": 0,
+    "passed": 12,
+    "ran": [
+      "orth_g1",
+      "dec_g1",
+      "split_g1",
+      "idem_g1",
+      "gauge_g1",
+      "hom_g1",
+      "orth_g2",
+      "dec_g2",
+      "split_g2",
+      "idem_g2",
+      "gauge_g2",
+      "hom_g2"
+    ]
+  },
+  "assumptions": [
+    "the payload streams match the listing's declared inputs",
+    "the host's cc/rustc are deterministic for this run"
+  ],
+  "bench": {
+    "clock": "none",
+    "kind": "not_tested",
+    "max_ms": null,
+    "note": "no timing claim",
+    "p50_ms": null,
+    "p99_ms": null,
+    "runs": 0,
+    "scope": "not_tested",
+    "units": "ms"
+  },
+  "boundary": {
+    "claimed_streams": [
+      "DEC_DIFF1",
+      "DEC_DIFF2",
+      "GAUGE_DIFF1",
+      "GAUGE_DIFF2",
+      "HOM_DIFF1",
+      "HOM_DIFF2",
+      "IDEM_DIFF1",
+      "IDEM_DIFF2",
+      "ORTH1",
+      "ORTH2",
+      "SPLIT_DIFF1",
+      "SPLIT_DIFF2"
+    ],
+    "derived": true,
+    "inputs": {
+      "analysis_sha256": "f4535aec4dc74879addbb8c1cdf5e69079fcd1f0476878998020219e5afc9fa6",
+      "declared": [
+        "D",
+        "U",
+        "W",
+        "G1",
+        "G2"
+      ],
+      "declared_free": [],
+      "determined": [
+        "D",
+        "G1",
+        "G2",
+        "U",
+        "W"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "lossy_ops": [],
+      "note": "X2 static identifiability; free inputs are either unreachable or declared as prior-bound gauges and are not recoverable from the declared outputs",
+      "priors": {},
+      "status": "computed"
+    },
+    "rule": "every output stream not named by a claim is listed here automatically; the input side is computed by X2",
+    "statements": [
+      "stream 'R1' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'R2' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'MET_DIFF' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'UU1' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'UU2' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'DU1' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'DU2' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'DW1' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'RW1' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'UW1' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'DW2' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'RW2' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'UW2' is not covered by any claim; its exact value is gated by parity only, not by an asserted law"
+    ],
+    "unclaimed_streams": [
+      "R1",
+      "R2",
+      "MET_DIFF",
+      "UU1",
+      "UU2",
+      "DU1",
+      "DU2",
+      "DW1",
+      "RW1",
+      "UW1",
+      "DW2",
+      "RW2",
+      "UW2"
+    ]
+  },
+  "certificate_sha256": "18e94390dd2aca9c52fd0062d5af895bc59e7dfe78701df2e711099ef4217445",
+  "claims": [
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "orth_g1",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "ORTH1",
+      "subject": "g1-orthogonality",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "dec_g1",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "DEC_DIFF1",
+      "subject": "g1-decomposition",
+      "total": 3
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "split_g1",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "SPLIT_DIFF1",
+      "subject": "g1-readout-split",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "idem_g1",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "IDEM_DIFF1",
+      "subject": "g1-idempotence",
+      "total": 3
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "gauge_g1",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "GAUGE_DIFF1",
+      "subject": "g1-gauge-invariance",
+      "total": 3
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "hom_g1",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "HOM_DIFF1",
+      "subject": "g1-homogeneity",
+      "total": 3
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "orth_g2",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "ORTH2",
+      "subject": "g2-orthogonality",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "dec_g2",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "DEC_DIFF2",
+      "subject": "g2-decomposition",
+      "total": 3
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "split_g2",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "SPLIT_DIFF2",
+      "subject": "g2-readout-split",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "idem_g2",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "IDEM_DIFF2",
+      "subject": "g2-idempotence",
+      "total": 3
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "gauge_g2",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "GAUGE_DIFF2",
+      "subject": "g2-gauge-invariance",
+      "total": 3
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "hom_g2",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "HOM_DIFF2",
+      "subject": "g2-homogeneity",
+      "total": 3
+    }
+  ],
+  "derivation": {
+    "trace": "check -> verify (113/113) -> run -> emit [nonfpu] -> parity"
+  },
+  "does_not_prove": [
+    "any input outside the supplied payload",
+    "timing, memory, or portability claims",
+    "execution of emitted targets other than nonfpu (only the gated target is run)",
+    "stream 'R1' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'R2' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'MET_DIFF' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'UU1' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'UU2' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'DU1' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'DU2' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'DW1' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'RW1' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'UW1' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'DW2' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'RW2' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "stream 'UW2' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "the unit-normalised frame conversion s_sec = s_raw/||r||_g involves a square root and is a definition, not an exact integer identity; this certificate covers the scaled section R and its exact integer laws",
+    "the metric-dependence stream MET_DIFF = R1 - R2 is reported as an output, not claimed zero; it demonstrates that the section changes with the metric",
+    "this is one integer payload in 3-D; it does not prove the laws for all vectors or metrics",
+    "parity.exact is emission parity, not a proof of rounding-free floating evaluation; this lane has no floating point",
+    "the free set is caller-declared; a graph-level analysis proves reachability, not that a declared gauge is unobservable, and a free input is not recoverable from the declared outputs"
+  ],
+  "evaluation": {
+    "bound_policy": {
+      "K": 2.0,
+      "bridge_ops": 0,
+      "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+      "output_scale_sum": 0.0,
+      "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+      "rung_rel": 0.0009403086590678011,
+      "structural": 0.0
+    },
+    "bridge_op_count": 0,
+    "bridge_ops": [],
+    "common_e": null,
+    "common_exponent": null,
+    "common_exponent_range": null,
+    "gate": "interpreter_vs_nonfpu_exact",
+    "identifiability": {
+      "analysis_sha256": "f4535aec4dc74879addbb8c1cdf5e69079fcd1f0476878998020219e5afc9fa6",
+      "declared_free": [],
+      "determined": [
+        "D",
+        "G1",
+        "G2",
+        "U",
+        "W"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "gauges": [],
+      "inputs": [
+        "D",
+        "G1",
+        "G2",
+        "U",
+        "W"
+      ],
+      "lossy_ops": [],
+      "outputs": [
+        "R1",
+        "R2",
+        "MET_DIFF",
+        "ORTH1",
+        "ORTH2",
+        "DEC_DIFF1",
+        "DEC_DIFF2",
+        "SPLIT_DIFF1",
+        "SPLIT_DIFF2",
+        "IDEM_DIFF1",
+        "IDEM_DIFF2",
+        "GAUGE_DIFF1",
+        "GAUGE_DIFF2",
+        "HOM_DIFF1",
+        "HOM_DIFF2",
+        "UU1",
+        "UU2",
+        "DU1",
+        "DU2",
+        "DW1",
+        "RW1",
+        "UW1",
+        "DW2",
+        "RW2",
+        "UW2"
+      ],
+      "priors": {},
+      "quantisation": {
+        "contractions": [],
+        "events_if_block_aligned": "0",
+        "events_per_element_max": 0,
+        "note": "a count, not an accuracy bound: it says how many quantisation events a forward pass accumulates, not how large each is",
+        "ratio": null,
+        "rule": "events = sum over contractions of (re-quantisations per output element) x (output elements). A ladder contraction re-quantises k times per element; a block-aligned one re-quantises once, so `events_if_block_aligned` is the same graph with every contraction aligned and `ratio` is the weighted average k",
+        "total_events": "0"
+      },
+      "rule": "determined = clean path and not declared free; dropped = only lossy paths and not declared free; free = no path to any output, or declared free/prior-bound",
+      "unbound_free": [],
+      "unknown_free": []
+    },
+    "lane": "I/U8/Bool",
+    "lattice_closed_op_count": 90,
+    "lattice_closed_ops": [
+      "IADD",
+      "IMUL",
+      "ISUB"
+    ],
+    "parity_exact": true,
+    "rounding": "unclassified",
+    "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+    "unclassified_ops": [
+      "IREDUCE_SUM"
+    ],
+    "verdict": "pass"
+  },
+  "falsifiers": [
+    {
+      "actual": "fail",
+      "caught_by": "exact_hash",
+      "corruption": "reference output 'R1' changed by +1",
+      "expected": "fail",
+      "not_caught": false
+    }
+  ],
+  "gate": {
+    "can_say_no": true,
+    "frozen_at": "pre-registered",
+    "gate_sha256": "25d67a9eda4d817e23bb1739dae74bf5f38fbd3513c28636af8d0f16406c1541",
+    "level": "exact_bytes",
+    "name": "interpreter_vs_nonfpu_exact",
+    "reference": "canonical FNV-1a over exact arithmetic bytes; equality is emission parity, not a rounding-free evaluation"
+  },
+  "id": "agent/section-laws",
+  "nulls": [
+    {
+      "actual": "reject",
+      "control": "input 'D' changed by +1",
+      "effect": "output differs from the reference",
+      "expected": "reject",
+      "name": "perturbed_input",
+      "status": "pass"
+    }
+  ],
+  "outcome": "solved",
+  "proof": {
+    "contract": "for outputs [\"R1\", \"R2\", \"MET_DIFF\", \"ORTH1\", \"ORTH2\", \"DEC_DIFF1\", \"DEC_DIFF2\", \"SPLIT_DIFF1\", \"SPLIT_DIFF2\", \"IDEM_DIFF1\", \"IDEM_DIFF2\", \"GAUGE_DIFF1\", \"GAUGE_DIFF2\", \"HOM_DIFF1\", \"HOM_DIFF2\", \"UU1\", \"UU2\", \"DU1\", \"DU2\", \"DW1\", \"RW1\", \"UW1\", \"DW2\", \"RW2\", \"UW2\"], exact_hash(interpreter) equals exact_hash(nonfpu) on this payload; claims [orth_g1, dec_g1, split_g1, idem_g1, gauge_g1, hom_g1, orth_g2, dec_g2, split_g2, idem_g2, gauge_g2, hom_g2] are evaluated against nonfpu and can fail this certificate",
+    "gate": "interpreter_vs_nonfpu_exact"
+  },
+  "proposal": {
+    "candidate": "listing sha256 81cd6f931b45b2bd8eed5e3a76cb5124773ea4b4ecfd0afd60d9401fe0353955",
+    "kind": "jotnar-listing",
+    "provenance": {
+      "name": "section-laws",
+      "proposer": "jotnar-mcp"
+    }
+  },
+  "provenance": {
+    "command": "jotnar-mcp certify section-laws",
+    "commit": "cb02fdc3d8bd",
+    "cwd": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/section-laws",
+    "environment": {
+      "jotnar_commit": "cb02fdc3d8bd",
+      "jotnar_version": "cb02fdc3d8bd",
+      "mcp_version": "0.1.0",
+      "ops_ledger_entries": "0",
+      "ops_ledger_sha256": "none",
+      "registry_count": "126",
+      "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787",
+      "targets": "nonfpu"
+    },
+    "host": "balrog"
+  },
+  "proves": [
+    "the listing assembles and binds (108 instructions)",
+    "layout unification produced 0 errors (113 of 113 patterns bound; undeclared inputs stay implicit)",
+    "the reference interpreter produced 25 output stream(s) on the payload",
+    "the nonfpu emitted program produced byte-identical outputs to the interpreter on this payload",
+    "assert_zero(ORTH1) held on the nonfpu outputs (0 of 1 elements nonzero) [claim 'orth_g1']",
+    "assert_zero(DEC_DIFF1) held on the nonfpu outputs (0 of 3 elements nonzero) [claim 'dec_g1']",
+    "assert_zero(SPLIT_DIFF1) held on the nonfpu outputs (0 of 1 elements nonzero) [claim 'split_g1']",
+    "assert_zero(IDEM_DIFF1) held on the nonfpu outputs (0 of 3 elements nonzero) [claim 'idem_g1']",
+    "assert_zero(GAUGE_DIFF1) held on the nonfpu outputs (0 of 3 elements nonzero) [claim 'gauge_g1']",
+    "assert_zero(HOM_DIFF1) held on the nonfpu outputs (0 of 3 elements nonzero) [claim 'hom_g1']",
+    "assert_zero(ORTH2) held on the nonfpu outputs (0 of 1 elements nonzero) [claim 'orth_g2']",
+    "assert_zero(DEC_DIFF2) held on the nonfpu outputs (0 of 3 elements nonzero) [claim 'dec_g2']",
+    "assert_zero(SPLIT_DIFF2) held on the nonfpu outputs (0 of 1 elements nonzero) [claim 'split_g2']",
+    "assert_zero(IDEM_DIFF2) held on the nonfpu outputs (0 of 3 elements nonzero) [claim 'idem_g2']",
+    "assert_zero(GAUGE_DIFF2) held on the nonfpu outputs (0 of 3 elements nonzero) [claim 'gauge_g2']",
+    "assert_zero(HOM_DIFF2) held on the nonfpu outputs (0 of 3 elements nonzero) [claim 'hom_g2']"
+  ],
+  "refusal": null,
+  "schema": "jotnar.certificate",
+  "schema_version": 1,
+  "space": {
+    "bounds": [
+      "one payload; no property sweep",
+      "no timing claim"
+    ],
+    "family": "agent-listing",
+    "hashes": {
+      "claims.json": "5da1f5a03aa02179ef00de9b9628868d12fcd04ed07e7ef7e6749475540c7f86",
+      "declaration.json": "1a79c86f464f0baf523855d41c95e360d206f8a61306aa2dc9f0450b0701b48e",
+      "evaluation.json": "ee4ed718d43828dd114ec80133e530e2e1d1195ebedb78e2ca2cb460207d270e",
+      "listing.asm": "81cd6f931b45b2bd8eed5e3a76cb5124773ea4b4ecfd0afd60d9401fe0353955",
+      "output/DEC_DIFF1": "81d23fd7003c2305",
+      "output/DEC_DIFF2": "81d23fd7003c2305",
+      "output/DU1": "0de21504f16dc720",
+      "output/DU2": "bf98f7838a83d4ee",
+      "output/DW1": "2cdcdc0dfc5d1141",
+      "output/DW2": "fc1a35225397861c",
+      "output/GAUGE_DIFF1": "81d23fd7003c2305",
+      "output/GAUGE_DIFF2": "81d23fd7003c2305",
+      "output/HOM_DIFF1": "81d23fd7003c2305",
+      "output/HOM_DIFF2": "81d23fd7003c2305",
+      "output/IDEM_DIFF1": "81d23fd7003c2305",
+      "output/IDEM_DIFF2": "81d23fd7003c2305",
+      "output/MET_DIFF": "74779b79b39d723f",
+      "output/ORTH1": "a8c7f832281a39c5",
+      "output/ORTH2": "a8c7f832281a39c5",
+      "output/R1": "0be07a6bb3dbac1c",
+      "output/R2": "f4c454ec0410cef9",
+      "output/RW1": "c7c2bf3b330983e6",
+      "output/RW2": "24b3145653d76249",
+      "output/SPLIT_DIFF1": "a8c7f832281a39c5",
+      "output/SPLIT_DIFF2": "a8c7f832281a39c5",
+      "output/UU1": "e6bd86443df8ce07",
+      "output/UU2": "0de21504f16dc720",
+      "output/UW1": "89cd31291d2aefa4",
+      "output/UW2": "fc1a35225397861c",
+      "payload.json": "478cc84b281c6927765371e579a59893c385e4c14e6e70746db363ebcf8ac2c2",
+      "toolchain.json": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc"
+    },
+    "label": "section-laws listing",
+    "map": "listing.asm",
+    "primitive": "typed-stream dataflow",
+    "reference": "interpreter exact_hash vs the non-FPU emitted artifact on R1,R2,MET_DIFF,ORTH1,ORTH2,DEC_DIFF1,DEC_DIFF2,SPLIT_DIFF1,SPLIT_DIFF2,IDEM_DIFF1,IDEM_DIFF2,GAUGE_DIFF1,GAUGE_DIFF2,HOM_DIFF1,HOM_DIFF2,UU1,UU2,DU1,DU2,DW1,RW1,UW1,DW2,RW2,UW2",
+    "sample": {
+      "domain": "agent-supplied payload",
+      "forced_corners": [
+        "R1",
+        "R2",
+        "MET_DIFF",
+        "ORTH1",
+        "ORTH2",
+        "DEC_DIFF1",
+        "DEC_DIFF2",
+        "SPLIT_DIFF1",
+        "SPLIT_DIFF2",
+        "IDEM_DIFF1",
+        "IDEM_DIFF2",
+        "GAUGE_DIFF1",
+        "GAUGE_DIFF2",
+        "HOM_DIFF1",
+        "HOM_DIFF2",
+        "UU1",
+        "UU2",
+        "DU1",
+        "DU2",
+        "DW1",
+        "RW1",
+        "UW1",
+        "DW2",
+        "RW2",
+        "UW2"
+      ],
+      "seed": 0,
+      "size": "5 stream(s) in the payload"
+    }
+  },
+  "status": "current",
+  "superseded_by": null,
+  "supersedes": null,
+  "toolchain": {
+    "jotnar_commit": "cb02fdc3d8bd",
+    "mcp_version": "0.1.0",
+    "ops_ledger_entries": 0,
+    "ops_ledger_sha256": "none",
+    "registry_count": 126,
+    "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787"
+  },
+  "unknowns": [
+    "the behaviour of this listing on inputs the payload did not include",
+    "CUDA/HIP/Vulkan parity was not tested here"
+  ],
+  "verdict": "pass",
+  "witness": {
+    "input": "payload.json",
+    "map": "listing.asm",
+    "output": "outputs.json",
+    "trace": "\"R1\": target=\"nonfpu\" interpreter=\"0be07a6bb3dbac1c\" artifact=\"0be07a6bb3dbac1c\" equal=true; \"R2\": target=\"nonfpu\" interpreter=\"f4c454ec0410cef9\" artifact=\"f4c454ec0410cef9\" equal=true; \"MET_DIFF\": target=\"nonfpu\" interpreter=\"74779b79b39d723f\" artifact=\"74779b79b39d723f\" equal=true; \"ORTH1\": target=\"nonfpu\" interpreter=\"a8c7f832281a39c5\" artifact=\"a8c7f832281a39c5\" equal=true; \"ORTH2\": target=\"nonfpu\" interpreter=\"a8c7f832281a39c5\" artifact=\"a8c7f832281a39c5\" equal=true; \"DEC_DIFF1\": target=\"nonfpu\" interpreter=\"81d23fd7003c2305\" artifact=\"81d23fd7003c2305\" equal=true; \"DEC_DIFF2\": target=\"nonfpu\" interpreter=\"81d23fd7003c2305\" artifact=\"81d23fd7003c2305\" equal=true; \"SPLIT_DIFF1\": target=\"nonfpu\" interpreter=\"a8c7f832281a39c5\" artifact=\"a8c7f832281a39c5\" equal=true; \"SPLIT_DIFF2\": target=\"nonfpu\" interpreter=\"a8c7f832281a39c5\" artifact=\"a8c7f832281a39c5\" equal=true; \"IDEM_DIFF1\": target=\"nonfpu\" interpreter=\"81d23fd7003c2305\" artifact=\"81d23fd7003c2305\" equal=true; \"IDEM_DIFF2\": target=\"nonfpu\" interpreter=\"81d23fd7003c2305\" artifact=\"81d23fd7003c2305\" equal=true; \"GAUGE_DIFF1\": target=\"nonfpu\" interpreter=\"81d23fd7003c2305\" artifact=\"81d23fd7003c2305\" equal=true; \"GAUGE_DIFF2\": target=\"nonfpu\" interpreter=\"81d23fd7003c2305\" artifact=\"81d23fd7003c2305\" equal=true; \"HOM_DIFF1\": target=\"nonfpu\" interpreter=\"81d23fd7003c2305\" artifact=\"81d23fd7003c2305\" equal=true; \"HOM_DIFF2\": target=\"nonfpu\" interpreter=\"81d23fd7003c2305\" artifact=\"81d23fd7003c2305\" equal=true; \"UU1\": target=\"nonfpu\" interpreter=\"e6bd86443df8ce07\" artifact=\"e6bd86443df8ce07\" equal=true; \"UU2\": target=\"nonfpu\" interpreter=\"0de21504f16dc720\" artifact=\"0de21504f16dc720\" equal=true; \"DU1\": target=\"nonfpu\" interpreter=\"0de21504f16dc720\" artifact=\"0de21504f16dc720\" equal=true; \"DU2\": target=\"nonfpu\" interpreter=\"bf98f7838a83d4ee\" artifact=\"bf98f7838a83d4ee\" equal=true; \"DW1\": target=\"nonfpu\" interpreter=\"2cdcdc0dfc5d1141\" artifact=\"2cdcdc0dfc5d1141\" equal=true; \"RW1\": target=\"nonfpu\" interpreter=\"c7c2bf3b330983e6\" artifact=\"c7c2bf3b330983e6\" equal=true; \"UW1\": target=\"nonfpu\" interpreter=\"89cd31291d2aefa4\" artifact=\"89cd31291d2aefa4\" equal=true; \"DW2\": target=\"nonfpu\" interpreter=\"fc1a35225397861c\" artifact=\"fc1a35225397861c\" equal=true; \"RW2\": target=\"nonfpu\" interpreter=\"24b3145653d76249\" artifact=\"24b3145653d76249\" equal=true; \"UW2\": target=\"nonfpu\" interpreter=\"fc1a35225397861c\" artifact=\"fc1a35225397861c\" equal=true"
+  }
+}

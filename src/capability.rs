@@ -184,6 +184,7 @@ fn nums(v: &Value) -> Result<Vec<f64>, String> {
         Value::I64(a) => Ok(a.iter().map(|x| *x as f64).collect()),
         Value::U8(a) => Ok(a.iter().map(|x| *x as f64).collect()),
         Value::Bool(a) => Ok(a.iter().map(|x| if *x { 1.0 } else { 0.0 }).collect()),
+        Value::Shape(..) => Err("stream is shape-only".into()),
         Value::None => Err("stream is None".into()),
     }
 }
@@ -245,8 +246,134 @@ fn t2_binary_build() -> Feeds {
 fn t2_matmul_build() -> Feeds {
     feed_t2(&[("A", &[2, 3], &MM_A), ("B", &[3, 2], &MM_B)])
 }
+const RMS_W: [f64; 3] = [1.0, 0.5, 2.0];
+fn t2_rmsnorm_build() -> Feeds {
+    feed_t2(&[("X", &[2, 3], &A), ("W", &[3], &RMS_W)])
+}
+fn t2_bmm_build() -> Feeds {
+    let mut a = Vec::new();
+    let mut b = Vec::new();
+    for _ in 0..2 {
+        a.extend_from_slice(&MM_A);
+        b.extend_from_slice(&MM_B);
+    }
+    feed_t2(&[("A", &[2, 2, 3], &a), ("B", &[2, 3, 2], &b)])
+}
+const ROT_X: [f64; 8] = [1.0, 0.0, 0.0, 1.0, 0.5, -0.5, 1.0, 2.0];
+fn t2_rotary_build() -> Feeds {
+    let mut f = feed_t2(&[("X", &[2, 4], &ROT_X)]);
+    f.insert(
+        "POS".into(),
+        Value::I64(ArrayD::from_shape_vec(IxDyn(&[2]), vec![0i64, 1]).unwrap()),
+    );
+    f
+}
+fn t2_argmax_build() -> Feeds {
+    feed_t2(&[("X", &[2, 3], &A)])
+}
 fn matmul_build() -> Feeds {
     feed_f(&[("A", &[2, 3], &MM_A), ("B", &[3, 2], &MM_B)])
+}
+fn add_bias_build() -> Feeds {
+    feed_f(&[
+        ("A", &[2, 3], &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
+        ("B", &[1, 3], &[10.0, 20.0, 30.0]),
+    ])
+}
+fn kv_store_build() -> Feeds {
+    feed_f(&[
+        ("C", &[4, 2], &[0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0]),
+        ("R", &[2, 2], &[9.0, 8.0, 7.0, 6.0]),
+    ])
+}
+fn qwen_layer_build() -> Feeds {
+    let mut f = Feeds::new();
+    let ff = |shape: &[usize]| Value::Shape(crate::value::Kind::F, shape.to_vec());
+    let ii = |shape: &[usize]| Value::Shape(crate::value::Kind::I, shape.to_vec());
+    f.insert("X".into(), ff(&[1, 3584]));
+    f.insert("LN1".into(), ff(&[3584]));
+    f.insert("LN2".into(), ff(&[3584]));
+    f.insert("WQKV".into(), ff(&[3584, 4608]));
+    f.insert("BQKV".into(), ff(&[1, 4608]));
+    f.insert("WO".into(), ff(&[3584, 3584]));
+    f.insert("WGU".into(), ff(&[3584, 37888]));
+    f.insert("WDOWN".into(), ff(&[18944, 3584]));
+    f.insert("KC".into(), ff(&[4096, 512]));
+    f.insert("VC".into(), ff(&[4096, 512]));
+    f.insert("POS".into(), ii(&[1]));
+    f.insert("LEN".into(), ii(&[1]));
+    f
+}
+
+fn kv_append_build() -> Feeds {
+    let mut f = feed_f(&[
+        ("C", &[4, 2], &[0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0]),
+        ("R", &[1, 2], &[9.0, 8.0]),
+    ]);
+    f.insert(
+        "L".into(),
+        Value::I64(ArrayD::from_shape_vec(IxDyn(&[1]), vec![2i64]).unwrap()),
+    );
+    f
+}
+fn qwen_attn_kv_build() -> Feeds {
+    let mut f = feed_f(&[
+        ("Q", &[1, 4], &[1.0, 0.0, 0.5, 0.5]),
+        ("KN", &[1, 2], &[1.0, 0.0]),
+        ("VN", &[1, 2], &[0.5, 0.25]),
+        ("KC", &[3, 2], &[1.0, 0.0, 0.0, 1.0, 0.5, 0.5]),
+        ("VC", &[3, 2], &[0.5, 0.25, 0.75, 0.125, 0.25, 0.75]),
+    ]);
+    f.insert(
+        "LEN".into(),
+        Value::I64(ArrayD::from_shape_vec(IxDyn(&[1]), vec![2i64]).unwrap()),
+    );
+    f
+}
+fn qwen_attn_build() -> Feeds {
+    feed_f(&[
+        ("Q", &[2, 4], &[1.0, 0.0, 0.5, 0.5, 0.0, 1.0, 1.0, 0.0]),
+        ("K", &[2, 2], &[1.0, 0.0, 0.0, 1.0]),
+        ("V", &[2, 2], &[0.5, 0.25, 0.75, 0.125]),
+        ("M", &[2, 2], &[0.0, -60.0, 0.0, 0.0]),
+    ])
+}
+fn f_rope_build() -> Feeds {
+    let mut f = feed_f(&[("X", &[2, 4], &ROT_X)]);
+    f.insert(
+        "POS".into(),
+        Value::I64(ArrayD::from_shape_vec(IxDyn(&[2]), vec![0i64, 1]).unwrap()),
+    );
+    f
+}
+fn f_matmul_t_build() -> Feeds {
+    let b = [
+        7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0,
+    ];
+    feed_f(&[("A", &[2, 3], &MM_A), ("B", &[4, 3], &b)])
+}
+fn f_rmsnorm_build() -> Feeds {
+    feed_f(&[("X", &[2, 3], &A), ("W", &[3], &RMS_W)])
+}
+fn f_rotary_build() -> Feeds {
+    let mut f = feed_f(&[("X", &[2, 4], &ROT_X)]);
+    f.insert(
+        "POS".into(),
+        Value::I64(ArrayD::from_shape_vec(IxDyn(&[2]), vec![0i64, 1]).unwrap()),
+    );
+    f
+}
+fn f_slice_build() -> Feeds {
+    feed_f(&[("A", &[2, 3], &A)])
+}
+fn f_transpose_build() -> Feeds {
+    feed_f(&[("A", &[2, 3], &A)])
+}
+fn f_concat_build() -> Feeds {
+    feed_f(&[
+        ("A", &[2, 2], &[1.0, 2.0, 3.0, 4.0]),
+        ("B", &[2, 2], &[5.0, 6.0, 7.0, 8.0]),
+    ])
 }
 
 fn binary_expected(op: fn(f64, f64) -> f64) -> Vec<f64> {
@@ -277,6 +404,59 @@ fn check_matmul(f: &Feeds) -> Result<(), String> {
         }
     }
     check_one(f, "O", &want, 1e-9)
+}
+
+fn check_rmsnorm(f: &Feeds) -> Result<(), String> {
+    let mut want = Vec::with_capacity(6);
+    for r in 0..2 {
+        let row = &A[r * 3..(r + 1) * 3];
+        let ms: f64 = row.iter().map(|v| v * v).sum::<f64>() / 3.0 + 1e-6;
+        let rs = 1.0 / ms.sqrt();
+        for j in 0..3 {
+            want.push(row[j] * rs * RMS_W[j]);
+        }
+    }
+    check_one(f, "O", &want, 5e-3)
+}
+
+fn check_bmm(f: &Feeds) -> Result<(), String> {
+    let mut want = Vec::with_capacity(8);
+    for _ in 0..2 {
+        for i in 0..2 {
+            for j in 0..2 {
+                let mut s = 0.0;
+                for k in 0..3 {
+                    s += MM_A[i * 3 + k] * MM_B[k * 2 + j];
+                }
+                want.push(s);
+            }
+        }
+    }
+    check_one(f, "O", &want, 1e-5)
+}
+
+fn check_rotary(f: &Feeds) -> Result<(), String> {
+    let base = 10000.0f64;
+    let pos = [0i64, 1];
+    let mut want = Vec::with_capacity(8);
+    for r in 0..2 {
+        for j in 0..2 {
+            let ang = pos[r] as f64 * base.powf(-2.0 * j as f64 / 4.0);
+            let (c, s) = (ang.cos(), ang.sin());
+            let x0 = ROT_X[r * 4 + 2 * j];
+            let x1 = ROT_X[r * 4 + 2 * j + 1];
+            want.push(x0 * c - x1 * s);
+            want.push(x0 * s + x1 * c);
+        }
+    }
+    // Cos/sin are T-encoded (m=0), so the ideal-float comparison is bounded by
+    // one lattice rung (~0.094%) on the table, not by the T2 mantissa.
+    check_one(f, "O", &want, 1e-2)
+}
+
+fn check_argmax(f: &Feeds) -> Result<(), String> {
+    // A = [0.5,-1.25,2.0, -0.75,3.5,0.125]: row maxima at col 2 and col 1.
+    check_i64(f, "O", &[2, 1])
 }
 
 fn check_softmax(f: &Feeds) -> Result<(), String> {
@@ -413,6 +593,12 @@ const L_T2_SUB: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN A\nIN B\nO = SUB(A,
 const L_T2_MUL: &str = "CONFIG t2 24\nIN A\nIN B\nO = MUL(A, B)\n";
 const L_T2_SQUARE: &str = "CONFIG t2 24\nIN A\nO = SQUARE(A)\n";
 const L_T2_MATMUL: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN A\nIN B\nO = MATMUL(A, B)\n";
+const L_T2_RMSNORM: &str =
+    "CONFIG t2 24\nCONFIG bridge_f 24\nCONFIG eps_ln 1e-6\nIN X\nIN W\nO = RMSNORM(X, W)\n";
+const L_T2_BMM: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN A\nIN B\nO = BATCH_MATMUL(A, B)\n";
+const L_T2_ROTARY: &str =
+    "CONFIG t2 24\nCONFIG bridge_f 24\nCONFIG rope_base 10000\nIN X\nIN POS\nO = ROTARY(X, POS)\n";
+const L_T2_ARGMAX: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN X\nO = ARGMAX(X, 1)\n";
 const L_T2_GT: &str = "CONFIG t2 24\nIN X\nIN Y\nO = GT(X, Y)\n";
 const L_T2_SELECT: &str = "CONFIG t2 24\nIN X\nIN Y\nIN MASK\nO = SELECT(MASK, X, Y)\n";
 const L_T2_CONST: &str = "CONFIG t2 24\nIN A\nO = T2CONST(2.5, 2, 3)\n";
@@ -426,6 +612,41 @@ const L_F32_CONV: &str =
     "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = CONV2D(X, W, B, 1, 0)\n";
 const L_F32_DECONV: &str =
     "CONFIG accept f32\nIN X AS F:HWC\nIN W AS F:KLCF\nIN B AS F:F\nO = DECONV2D(X, W, B, 1, 0)\n";
+const L_ADD_BIAS: &str =
+    "CONFIG accept f32\nIN A AS F:[2,3]\nIN B AS F:[1,3]\nO = ADD_BIAS(A, B)\n";
+const L_KV_STORE: &str =
+    "CONFIG accept f32\nIN C AS F:[4,2]\nIN R AS F:[2,2]\nO = KV_STORE(C, R, 1)\n";
+const L_QWEN_LAYER: &str = "CONFIG accept f32\n\
+     CONFIG half_inputs WQKV,WO,WGU,WDOWN\n\
+     CONFIG eps_rms 1e-6\n\
+     CONFIG rope_base 1000000\n\
+     IN X AS F:[1,3584]\nIN LN1 AS F:[3584]\nIN LN2 AS F:[3584]\n\
+     IN WQKV AS F:[3584,4608]\nIN BQKV AS F:[1,4608]\n\
+     IN WO AS F:[3584,3584]\nIN WGU AS F:[3584,37888]\n\
+     IN WDOWN AS F:[18944,3584]\nIN KC AS F:[4096,512]\n\
+     IN VC AS F:[4096,512]\nIN POS AS I:[1]\nIN LEN AS I:[1]\n\
+     O = QWEN_LAYER(X, LN1, LN2, WQKV, BQKV, WO, WGU, WDOWN, KC, VC, POS, LEN)\n";
+const L_KV_APPEND: &str =
+    "CONFIG accept f32\nIN C AS F:[4,2]\nIN R AS F:[1,2]\nIN L AS I:[1]\nO = KV_APPEND(C, R, L)\n";
+const L_QWEN_ATTN_KV: &str =
+    "CONFIG accept f32\nIN Q AS F:[1,4]\nIN KN AS F:[1,2]\nIN VN AS F:[1,2]\nIN KC AS F:[3,2]\nIN VC AS F:[3,2]\nIN LEN AS I:[1]\nO = QWEN_ATTN_KV(Q, KN, VN, KC, VC, LEN, 2, 1, 2)\n";
+const L_QWEN_ATTN: &str =
+    "CONFIG accept f32\nIN Q AS F:[2,4]\nIN K AS F:[2,2]\nIN V AS F:[2,2]\nIN M AS F:[2,2]\nO = QWEN_ATTN(Q, K, V, M, 2, 1, 2, 2)\n";
+const L_F32_ROPE: &str =
+    "CONFIG accept f32\nCONFIG rope_base 10000\nIN X AS F:[2,4]\nIN POS AS I:[2]\nO = ROPE(X, POS, 2, 2)\n";
+const L_F32_MATMUL_T: &str =
+    "CONFIG accept f32\nIN A AS F:[2,3]\nIN B AS F:[4,3]\nO = MATMUL_T(A, B)\n";
+const L_F32_RMSNORM: &str =
+    "CONFIG accept f32\nCONFIG eps_rms 1e-6\nIN X AS F:[2,3]\nIN W AS F:[3]\nO = RMSNORM(X, W)\n";
+const L_F32_ROTARY: &str =
+    "CONFIG accept f32\nCONFIG rope_base 10000\nIN X AS F:[2,4]\nIN POS AS I:[2]\nO = ROTARY(X, POS)\n";
+const L_F32_SILU: &str = "CONFIG accept f32\nIN A AS F:[2,3]\nO = SILU(A)\n";
+const L_F32_SLICE: &str = "CONFIG accept f32\nIN A AS F:[2,3]\nO = SLICE(A, 1, 0, 2)\n";
+const L_F32_TRANSPOSE: &str = "CONFIG accept f32\nIN A AS F:[2,3]\nO = TRANSPOSE(A)\n";
+const L_F32_CONCAT: &str =
+    "CONFIG accept f32\nIN A AS F:[2,2]\nIN B AS F:[2,2]\nO = CONCAT(A, B, 1)\n";
+const L_MATMUL_F16: &str =
+    "CONFIG accept f32\nCONFIG half_inputs B\nIN A AS F:HW\nIN B AS F:WK\nO = MATMUL_F16(A, B)\n";
 
 // ---------------------------------------------------------------------------
 // witness table
@@ -474,6 +695,42 @@ pub static WITNESSES: &[Witness] = &[
         body: Body::Values {
             build: matmul_build,
             check: check_matmul,
+        },
+    },
+    Witness {
+        id: "t2_rmsnorm",
+        listing: L_T2_RMSNORM,
+        outputs: &["O"],
+        body: Body::Values {
+            build: t2_rmsnorm_build,
+            check: check_rmsnorm,
+        },
+    },
+    Witness {
+        id: "t2_bmm",
+        listing: L_T2_BMM,
+        outputs: &["O"],
+        body: Body::Values {
+            build: t2_bmm_build,
+            check: check_bmm,
+        },
+    },
+    Witness {
+        id: "t2_rotary",
+        listing: L_T2_ROTARY,
+        outputs: &["O"],
+        body: Body::Values {
+            build: t2_rotary_build,
+            check: check_rotary,
+        },
+    },
+    Witness {
+        id: "t2_argmax",
+        listing: L_T2_ARGMAX,
+        outputs: &["O"],
+        body: Body::Values {
+            build: t2_argmax_build,
+            check: check_argmax,
         },
     },
     Witness {
@@ -560,6 +817,46 @@ pub static WITNESSES: &[Witness] = &[
         outputs: &["O"],
         body: Body::EmitsParity {
             build: t2_matmul_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_rmsnorm",
+        listing: L_T2_RMSNORM,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_rmsnorm_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_bmm",
+        listing: L_T2_BMM,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_bmm_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_rotary",
+        listing: L_T2_ROTARY,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_rotary_build,
+            target: "nonfpu",
+            m_bits: 24,
+        },
+    },
+    Witness {
+        id: "t2_nonfpu_argmax",
+        listing: L_T2_ARGMAX,
+        outputs: &["O"],
+        body: Body::EmitsParity {
+            build: t2_argmax_build,
             target: "nonfpu",
             m_bits: 24,
         },
@@ -940,6 +1237,196 @@ pub static WITNESSES: &[Witness] = &[
         },
     },
     Witness {
+        id: "e_add_bias_cuda_f32",
+        listing: L_ADD_BIAS,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: add_bias_build,
+            target: "cuda",
+            must_contain: &["float", "k_add_bias"],
+        },
+    },
+    Witness {
+        id: "e_kv_store_cuda_f32",
+        listing: L_KV_STORE,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: kv_store_build,
+            target: "cuda",
+            must_contain: &["float", "k_kv_store"],
+        },
+    },
+    Witness {
+        id: "e_qwen_layer_hip_f32",
+        listing: L_QWEN_LAYER,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: qwen_layer_build,
+            target: "hip",
+            must_contain: &["float", "k_qwen_layer", "hipLaunchCooperativeKernel"],
+        },
+    },
+    Witness {
+        id: "e_kv_append_cuda_f32",
+        listing: L_KV_APPEND,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: kv_append_build,
+            target: "cuda",
+            must_contain: &["float", "k_kv_append"],
+        },
+    },
+    Witness {
+        id: "e_qwen_attn_kv_cuda_f32",
+        listing: L_QWEN_ATTN_KV,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: qwen_attn_kv_build,
+            target: "cuda",
+            must_contain: &["float", "k_qwen_attn_kv"],
+        },
+    },
+    Witness {
+        id: "e_qwen_attn_cuda_f32",
+        listing: L_QWEN_ATTN,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: qwen_attn_build,
+            target: "cuda",
+            must_contain: &["float", "k_qwen_attn"],
+        },
+    },
+    Witness {
+        id: "e_rope_cuda_f32",
+        listing: L_F32_ROPE,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: f_rope_build,
+            target: "cuda",
+            must_contain: &["float", "k_rope"],
+        },
+    },
+    Witness {
+        id: "e_matmul_t_cuda_f32",
+        listing: L_F32_MATMUL_T,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: f_matmul_t_build,
+            target: "cuda",
+            must_contain: &["float", "k_matmul_t"],
+        },
+    },
+    Witness {
+        id: "e_add_cuda_f32",
+        listing: L_ADD,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: binary_build,
+            target: "cuda",
+            must_contain: &["float", "k_add"],
+        },
+    },
+    Witness {
+        id: "e_sub_cuda_f32",
+        listing: L_SUB,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: binary_build,
+            target: "cuda",
+            must_contain: &["float", "k_sub"],
+        },
+    },
+    Witness {
+        id: "e_mul_cuda_f32",
+        listing: L_MUL,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: binary_build,
+            target: "cuda",
+            must_contain: &["float", "k_mul"],
+        },
+    },
+    Witness {
+        id: "e_softmax_cuda_f32",
+        listing: L_SOFTMAX,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: unary_build,
+            target: "cuda",
+            must_contain: &["float", "k_softmax"],
+        },
+    },
+    Witness {
+        id: "e_rmsnorm_cuda_f32",
+        listing: L_F32_RMSNORM,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: f_rmsnorm_build,
+            target: "cuda",
+            must_contain: &["float", "k_rmsnorm"],
+        },
+    },
+    Witness {
+        id: "e_rotary_cuda_f32",
+        listing: L_F32_ROTARY,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: f_rotary_build,
+            target: "cuda",
+            must_contain: &["float", "k_rotary"],
+        },
+    },
+    Witness {
+        id: "e_silu_cuda_f32",
+        listing: L_F32_SILU,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: unary_build,
+            target: "cuda",
+            must_contain: &["float", "k_silu"],
+        },
+    },
+    Witness {
+        id: "e_slice_cuda_f32",
+        listing: L_F32_SLICE,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: f_slice_build,
+            target: "cuda",
+            must_contain: &["float", "k_slice1"],
+        },
+    },
+    Witness {
+        id: "e_transpose_cuda_f32",
+        listing: L_F32_TRANSPOSE,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: f_transpose_build,
+            target: "cuda",
+            must_contain: &["float", "k_transpose"],
+        },
+    },
+    Witness {
+        id: "e_concat_cuda_f32",
+        listing: L_F32_CONCAT,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: f_concat_build,
+            target: "cuda",
+            must_contain: &["float", "k_concat"],
+        },
+    },
+    Witness {
+        id: "e_matmul_f16_cuda",
+        listing: L_MATMUL_F16,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: matmul_build,
+            target: "cuda",
+            must_contain: &["float", "cublasGemmEx"],
+        },
+    },
+    Witness {
         id: "e_matmul_hip_f32",
         listing: L_MATMUL,
         outputs: &["O"],
@@ -1233,6 +1720,10 @@ pub fn slice_cells() -> Vec<Cell> {
         ("MUL", "t2_mul", "t2_nonfpu_mul"),
         ("SQUARE", "t2_square", "t2_nonfpu_square"),
         ("MATMUL", "t2_matmul", "t2_nonfpu_matmul"),
+        ("RMSNORM", "t2_rmsnorm", "t2_nonfpu_rmsnorm"),
+        ("BATCH_MATMUL", "t2_bmm", "t2_nonfpu_bmm"),
+        ("ROTARY", "t2_rotary", "t2_nonfpu_rotary"),
+        ("ARGMAX", "t2_argmax", "t2_nonfpu_argmax"),
         ("GT", "t2_gt", "t2_nonfpu_gt"),
         ("SELECT", "t2_select", "t2_nonfpu_select"),
         ("T2CONST", "t2_const", "t2_nonfpu_const"),
@@ -1352,6 +1843,109 @@ pub fn slice_cells() -> Vec<Cell> {
         Status::Supported,
         "CUDA f32 lowering exists",
         Some("e_matmul_cuda_f32"),
+    );
+    push(
+        "ADD_BIAS",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f32 row-bias add",
+        Some("e_add_bias_cuda_f32"),
+    );
+    push(
+        "KV_STORE",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f32 block KV cache store",
+        Some("e_kv_store_cuda_f32"),
+    );
+    push(
+        "QWEN_LAYER",
+        Kind::F,
+        Width::F32,
+        "hip",
+        Status::Supported,
+        "HIP cooperative decoder layer",
+        Some("e_qwen_layer_hip_f32"),
+    );
+    push(
+        "KV_APPEND",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f32 in-place KV cache append",
+        Some("e_kv_append_cuda_f32"),
+    );
+    push(
+        "QWEN_ATTN_KV",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f32 fused Qwen2 KV attention",
+        Some("e_qwen_attn_kv_cuda_f32"),
+    );
+    push(
+        "QWEN_ATTN",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f32 fused Qwen2 GQA attention",
+        Some("e_qwen_attn_cuda_f32"),
+    );
+    push(
+        "ROPE",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f32 head-aware RoPE",
+        Some("e_rope_cuda_f32"),
+    );
+    push(
+        "MATMUL_T",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f32 transposed-B GEMM",
+        Some("e_matmul_t_cuda_f32"),
+    );
+    for (op, id) in [
+        ("ADD", "e_add_cuda_f32"),
+        ("SUB", "e_sub_cuda_f32"),
+        ("MUL", "e_mul_cuda_f32"),
+        ("SOFTMAX", "e_softmax_cuda_f32"),
+        ("RMSNORM", "e_rmsnorm_cuda_f32"),
+        ("ROTARY", "e_rotary_cuda_f32"),
+        ("SILU", "e_silu_cuda_f32"),
+        ("SLICE", "e_slice_cuda_f32"),
+        ("TRANSPOSE", "e_transpose_cuda_f32"),
+        ("CONCAT", "e_concat_cuda_f32"),
+    ] {
+        push(
+            op,
+            Kind::F,
+            Width::F32,
+            "cuda",
+            Status::Supported,
+            "CUDA f32 lowering exists",
+            Some(id),
+        );
+    }
+    push(
+        "MATMUL_F16",
+        Kind::F,
+        Width::F32,
+        "cuda",
+        Status::Supported,
+        "CUDA f16-weight GEMM with f32 accumulate",
+        Some("e_matmul_f16_cuda"),
     );
     push(
         "MATMUL",

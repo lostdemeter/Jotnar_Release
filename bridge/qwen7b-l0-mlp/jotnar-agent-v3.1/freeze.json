@@ -1,0 +1,60 @@
+{
+ "version": "agent-v3.1",
+ "tag": "qwen7b-agent-jotnar-v3.1",
+ "date": "2026-12-06",
+ "code_state": "7a5f09e",
+ "previous": "agent-v3.0",
+ "feature": "flash-style QWEN_ATTN prefill",
+ "host": {
+  "name": "balrog",
+  "gpu": "NVIDIA GeForce RTX 3090 Ti",
+  "cuda": "13.4",
+  "driver": "595.99.02",
+  "torch": "2.14.1+cu130",
+  "rustc": "1.99.1"
+ },
+ "correctness": {
+  "task_suite": "16/16",
+  "checks": "task outcomes and artifacts, not logits"
+ },
+ "performance": {
+  "total_s": 547.7,
+  "aggregate_tok_per_s": 20.36,
+  "v3_0_total_s": 756.9,
+  "v3_0_aggregate_tok_per_s": 14.73,
+  "speedup_vs_v3_0": 1.38,
+  "prefill_1024_ms": 378,
+  "prefill_2048_ms": 1077,
+  "tier_split": {
+   "1024": 41,
+   "2048": 32
+  }
+ },
+ "service": {
+  "requests": 73,
+  "prompt_tokens": 72942,
+  "prefill_frames": 73,
+  "decode_frames": 11150,
+  "saved_prefill_frames": 72869
+ },
+ "artifacts": {
+  "bridge/qwen7b-l0-mlp/jotnar-agent-v3.1/results.json": "d0159d218c06b279a674b910774bd04cabaabf853fd2ab2e04f995d42a0207f7",
+  "bridge/qwen7b-l0-mlp/jotnar-agent-v3.1/README.md": "69457c62f713af9b865273a3885b2d6093a0bc381b31cea4ec001d03bad54eaf",
+  "bridge/qwen7b-l0-mlp/jotnar-agent-v3.1/service-stats.txt": "b2fdf6f5cd3efe0b0979c3dfe57f97658bc16675d60c1e80b22f7141a2d4fe28",
+  "bridge/qwen7b-l0-mlp/jotnar-agent-v3.1/FREEZE.md": "aa61971eceaa49b5902cd8c926dcde041763a270802ea45d2b8067873daa5bb1",
+  "src/codegen/cuda.rs": "aabd1911c5f2929baae3cf317d23002ec295e443ed0f329b06bec3b71a8ec479",
+  "src/codegen/hip.rs": "acea8a9f1016e119906f6cf974bb617d330bf387b73da071a651f2cd11a05455",
+  "scripts/gen_decode_merged.py": "2c65a75c2b6a69d232211ea89cccb741fc1a6345ccf545fd0f277007bb462354",
+  "scripts/gen_prefill_merged.py": "7eac1cf8c141c1a87e365955dc2dc343a04757c1229462a98f2a40d38071c119",
+  "demos/qwen2-7b/prefill-model-merged-f16.asm": "09ce51b2b996e9700a1711f148db9937df80ea795086089a807b667e634c012c",
+  "demos/qwen2-7b/prefill-model-merged-f16-s1024.asm": "9bd575d6d5c90f04a77601d1d797e4d95987ccac6583ceef47bffcbdbff88b64"
+ },
+ "boundaries": [
+  "Task outcomes and artifacts, not logits.",
+  "Decode is the v3 graph; CUDA QWEN_LAYER not yet ported."
+ ],
+ "next": [
+  "Port QWEN_LAYER to the CUDA emitter.",
+  "Continue HIP prefill tuning."
+ ]
+}

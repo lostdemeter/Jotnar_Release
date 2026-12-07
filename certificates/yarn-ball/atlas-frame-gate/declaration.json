@@ -1,0 +1,8 @@
+{
+  "claims": [
+    "same_frame",
+    "cross_frame"
+  ],
+  "invariant": "The frame gate IEQ(FRAME_A,FRAME_B) is 1 for the same frame and 0 for a cross frame; same-frame composition is accepted (gate-1=0) and cross-frame composition is refused (gate=0).",
+  "shape": "map"
+}

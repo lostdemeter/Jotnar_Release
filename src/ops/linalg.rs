@@ -1400,6 +1400,7 @@ pub fn op_slice(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
         Value::I64(a) => Ok(vec![Value::I64(slice_axis(a, axis, start, end)?)]),
         Value::U8(a) => Ok(vec![Value::U8(slice_axis(a, axis, start, end)?)]),
         Value::Bool(a) => Ok(vec![Value::Bool(slice_axis(a, axis, start, end)?)]),
+        Value::Shape(..) => Err(Error::runtime("SLICE: input is shape-only")),
         Value::None => Err(Error::runtime("SLICE: input is None")),
     }
 }
@@ -1701,6 +1702,433 @@ pub fn op_attn(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
         }
     }
     Ok(vec![Value::F64(from_flat(&[rows, nh * dh], out)?)])
+}
+
+/// Fused Qwen2 attention: Q/K already RoPE-rotated, V grouped.
+///
+/// `QWEN_ATTN(qrot, krot, v, mask, nh, nkv, dh, s)` computes, for each query
+/// row `r`, query head `h`, and `g = h / (nh/nkv)`:
+///
+///   scores[t] = sum_d qrot[r, h, d] * krot[t, g, d] + mask[r, t]
+///   p         = softmax(scores)
+///   out[r, h, d] = sum_t p[t] * v[t, g, d]
+///
+/// The scale is expected to be folded into the cached weights, matching the
+/// current Qwen2 T2/F16 lane. No RoPE is applied here; `ROPE` does that once
+/// on the full Q/K streams.
+pub fn op_qwen_attn(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
+    let q = arg_f64_array(args, 0, "QWEN_ATTN")?;
+    let k = arg_f64_array(args, 1, "QWEN_ATTN")?;
+    let v = arg_f64_array(args, 2, "QWEN_ATTN")?;
+    let mask = arg_f64_array(args, 3, "QWEN_ATTN")?;
+    let nh = arg_i64(args, 4, "QWEN_ATTN", "nh")? as usize;
+    let nkv = arg_i64(args, 5, "QWEN_ATTN", "nkv")? as usize;
+    let dh = arg_i64(args, 6, "QWEN_ATTN", "dh")? as usize;
+    let s = arg_i64(args, 7, "QWEN_ATTN", "s")? as usize;
+    if nh == 0 || nkv == 0 || dh == 0 || !nh.is_multiple_of(nkv) {
+        return Err(Error::runtime(format!(
+            "QWEN_ATTN: bad nh={nh} nkv={nkv} dh={dh}"
+        )));
+    }
+    let per = nh / nkv;
+    let qsh = q.shape();
+    if qsh.len() != 2 || qsh[1] != nh * dh || qsh[0] != s {
+        return Err(Error::runtime(format!(
+            "QWEN_ATTN: q {:?} vs ({s},{})",
+            qsh,
+            nh * dh
+        )));
+    }
+    let ksh = k.shape();
+    let vsh = v.shape();
+    if ksh.len() != 2 || ksh != vsh || ksh[0] != s || ksh[1] != nkv * dh {
+        return Err(Error::runtime(format!(
+            "QWEN_ATTN: k/v {:?}/{:?} vs ({s},{})",
+            ksh,
+            vsh,
+            nkv * dh
+        )));
+    }
+    let msh = mask.shape();
+    if msh.len() != 2 || msh[0] != s || msh[1] != s {
+        return Err(Error::runtime(format!(
+            "QWEN_ATTN: mask {:?} vs ({s},{s})",
+            msh
+        )));
+    }
+    let qf = flat(&q);
+    let kf = flat(&k);
+    let vf = flat(&v);
+    let mf = flat(&mask);
+    let mut out = vec![0f64; s * nh * dh];
+    let mut scores = vec![0f64; s];
+    for h in 0..nh {
+        let g = h / per;
+        for r in 0..s {
+            let mut mx = f64::NEG_INFINITY;
+            for t in 0..s {
+                let mut acc = 0.0;
+                for d in 0..dh {
+                    acc += qf[r * nh * dh + h * dh + d] * kf[t * nkv * dh + g * dh + d];
+                }
+                let sc = acc + mf[r * s + t];
+                scores[t] = sc;
+                if sc > mx {
+                    mx = sc;
+                }
+            }
+            let mut se = 0.0;
+            for sc in scores.iter_mut() {
+                *sc = (*sc - mx).exp();
+                se += *sc;
+            }
+            for d in 0..dh {
+                let mut acc = 0.0;
+                for t in 0..s {
+                    acc += (scores[t] / se) * vf[t * nkv * dh + g * dh + d];
+                }
+                out[r * nh * dh + h * dh + d] = acc;
+            }
+        }
+    }
+    Ok(vec![Value::F64(from_flat(&[s, nh * dh], out)?)])
+}
+
+/// Append one row to a K/V cache. `KV_APPEND(cache, row, len)` returns the
+/// cache with row `len` replaced by `row`. The CUDA emitter writes the same
+/// device buffer and aliases the output, so the row persists across frames.
+pub fn op_kv_append(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
+    let cache = arg_f64_array(args, 0, "KV_APPEND")?;
+    let row = arg_f64_array(args, 1, "KV_APPEND")?;
+    let lenv = arg_i64_array(args, 2, "KV_APPEND")?;
+    let len = *lenv
+        .first()
+        .ok_or_else(|| Error::runtime("KV_APPEND: empty LEN"))?;
+    let cs = cache.shape().to_vec();
+    if cs.len() != 2 {
+        return Err(Error::runtime("KV_APPEND: cache must be 2D"));
+    }
+    let (tmax, w) = (cs[0], cs[1]);
+    let rs = row.shape().to_vec();
+    if rs != vec![1, w] && rs != vec![w] {
+        return Err(Error::runtime(format!(
+            "KV_APPEND: row shape {rs:?} does not match width {w}"
+        )));
+    }
+    if len < 0 || len as usize >= tmax {
+        return Err(Error::runtime(format!(
+            "KV_APPEND: len {len} must be in 0..{tmax}"
+        )));
+    }
+    let mut out = cache.clone();
+    let rf = flat(&row);
+    for i in 0..w {
+        out[[len as usize, i]] = rf[i];
+    }
+    Ok(vec![Value::F64(out)])
+}
+
+/// Add a row bias to a matrix: `ADD_BIAS(a, b)` with a [R,W] and b [1,W]
+/// or [W]. The CUDA path is one kernel; the interpreter broadcasts.
+pub fn op_add_bias(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
+    let a = arg_f64_array(args, 0, "ADD_BIAS")?;
+    let b = arg_f64_array(args, 1, "ADD_BIAS")?;
+    let ash = a.shape().to_vec();
+    let bsh = b.shape().to_vec();
+    if ash.len() != 2 {
+        return Err(Error::runtime(format!(
+            "ADD_BIAS: A must be 2D, got {ash:?}"
+        )));
+    }
+    let w = ash[1];
+    if !(bsh == vec![1, w] || bsh == vec![w]) {
+        return Err(Error::runtime(format!(
+            "ADD_BIAS: B shape {bsh:?} does not match width {w}"
+        )));
+    }
+    let rows = ash[0];
+    let af = flat(&a);
+    let bf = flat(&b);
+    let mut out = vec![0f64; rows * w];
+    for r in 0..rows {
+        for c in 0..w {
+            out[r * w + c] = af[r * w + c] + bf[c];
+        }
+    }
+    Ok(vec![Value::F64(from_flat(&ash, out)?)])
+}
+
+/// Store a block of rows into a K/V cache. `KV_STORE(cache, rows, start)`
+/// returns the cache with rows[start..start+rows.len()] replaced by `rows`.
+/// The CUDA emitter writes the same device buffer and aliases the output.
+pub fn op_kv_store(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
+    let cache = arg_f64_array(args, 0, "KV_STORE")?;
+    let rows = arg_f64_array(args, 1, "KV_STORE")?;
+    let start = arg_i64(args, 2, "KV_STORE", "start")?;
+    let cs = cache.shape().to_vec();
+    let rs = rows.shape().to_vec();
+    if cs.len() != 2 || rs.len() != 2 || cs[1] != rs[1] {
+        return Err(Error::runtime(format!(
+            "KV_STORE: cache {cs:?} / rows {rs:?} shape mismatch"
+        )));
+    }
+    let (tmax, w) = (cs[0], cs[1]);
+    let s = rs[0];
+    if start < 0 || start as usize + s > tmax {
+        return Err(Error::runtime(format!(
+            "KV_STORE: rows {start}..{} exceed cache {tmax}",
+            start as usize + s
+        )));
+    }
+    let mut out = cache.clone();
+    let rf = flat(&rows);
+    for r in 0..s {
+        for c in 0..w {
+            out[[start as usize + r, c]] = rf[r * w + c];
+        }
+    }
+    Ok(vec![Value::F64(out)])
+}
+
+/// One-token Qwen2 attention against a host-managed KV cache.
+///
+/// `QWEN_ATTN_KV(qrot, knew, vnew, kcache, vcache, len, nh, nkv, dh)` uses
+/// `len` past keys from the cache plus the new key at index `len`. The host
+/// appends `knew`/`vnew` after the call. Cache rows at or beyond `len` are
+/// ignored.
+fn layer_rope(a: &ArrayD<f64>, pos: i64, nh: usize, dh: usize, base: f64) -> ArrayD<f64> {
+    let mut o = a.clone();
+    for h in 0..nh {
+        for p in 0..dh / 2 {
+            let ang = pos as f64 * base.powf(-2.0 * p as f64 / dh as f64);
+            let (sn, cs) = ang.sin_cos();
+            let i0 = h * dh + 2 * p;
+            let i1 = i0 + 1;
+            let a0 = a[[0, i0]];
+            let a1 = a[[0, i1]];
+            o[[0, i0]] = a0 * cs - a1 * sn;
+            o[[0, i1]] = a0 * sn + a1 * cs;
+        }
+    }
+    o
+}
+
+fn layer_swiglu(a: &ArrayD<f64>, inter: usize) -> Result<ArrayD<f64>> {
+    let af = flat(a);
+    if af.len() != 2 * inter {
+        return Err(Error::runtime("QWEN_LAYER: SWIGLU width mismatch"));
+    }
+    let mut out = vec![0f64; inter];
+    for j in 0..inter {
+        let up = af[j];
+        let gate = af[inter + j];
+        out[j] = (gate / (1.0 + (-gate).exp())) * up;
+    }
+    from_flat(&[1, inter], out)
+}
+
+fn layer_attn(
+    q: &ArrayD<f64>,
+    kn: &ArrayD<f64>,
+    vn: &ArrayD<f64>,
+    kc: &ArrayD<f64>,
+    vc: &ArrayD<f64>,
+    len: usize,
+    nh: usize,
+    nkv: usize,
+    dh: usize,
+) -> Result<ArrayD<f64>> {
+    let qf = flat(q);
+    let knf = flat(kn);
+    let vnf = flat(vn);
+    let kcf = flat(kc);
+    let vcf = flat(vc);
+    let per = nh / nkv;
+    let mut out = vec![0f64; nh * dh];
+    let mut scores = vec![0f64; len + 1];
+    for h in 0..nh {
+        let g = h / per;
+        for t in 0..len {
+            let mut acc = 0.0;
+            for d in 0..dh {
+                acc += qf[h * dh + d] * kcf[t * nkv * dh + g * dh + d];
+            }
+            scores[t] = acc;
+        }
+        let mut acc = 0.0;
+        for d in 0..dh {
+            acc += qf[h * dh + d] * knf[g * dh + d];
+        }
+        scores[len] = acc;
+        let mx = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let mut se = 0.0;
+        for s in scores.iter_mut() {
+            *s = (*s - mx).exp();
+            se += *s;
+        }
+        for d in 0..dh {
+            let mut a = 0.0;
+            for t in 0..len {
+                a += (scores[t] / se) * vcf[t * nkv * dh + g * dh + d];
+            }
+            a += (scores[len] / se) * vnf[g * dh + d];
+            out[h * dh + d] = a;
+        }
+    }
+    from_flat(&[1, nh * dh], out)
+}
+
+/// Reference `QWEN_LAYER`: one Qwen2-7B decoder layer (decode path).
+pub fn op_qwen_layer(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
+    const H: usize = 3584;
+    const KV: usize = 512;
+    const I: usize = 18944;
+    const NH: usize = 28;
+    const NKV: usize = 4;
+    const DH: usize = 128;
+    let x = arg_f64_array(args, 0, "QWEN_LAYER")?;
+    let ln1 = arg_f64_array(args, 1, "QWEN_LAYER")?;
+    let ln2 = arg_f64_array(args, 2, "QWEN_LAYER")?;
+    let wqkv = arg_f64_array(args, 3, "QWEN_LAYER")?;
+    let bqkv = arg_f64_array(args, 4, "QWEN_LAYER")?;
+    let wo = arg_f64_array(args, 5, "QWEN_LAYER")?;
+    let wgu = arg_f64_array(args, 6, "QWEN_LAYER")?;
+    let wdown = arg_f64_array(args, 7, "QWEN_LAYER")?;
+    let kc = arg_f64_array(args, 8, "QWEN_LAYER")?;
+    let vc = arg_f64_array(args, 9, "QWEN_LAYER")?;
+    let posv = arg_i64_array(args, 10, "QWEN_LAYER")?;
+    let lenv = arg_i64_array(args, 11, "QWEN_LAYER")?;
+    if x.shape() != [1, H]
+        || wqkv.shape() != [H, H + 2 * KV]
+        || bqkv.shape() != [1, H + 2 * KV]
+        || wo.shape() != [H, H]
+        || wgu.shape() != [H, 2 * I]
+        || wdown.shape() != [I, H]
+        || kc.shape() != vc.shape()
+        || kc.ndim() != 2
+        || kc.shape()[1] != KV
+    {
+        return Err(Error::runtime("QWEN_LAYER: shape mismatch"));
+    }
+    let pos = *posv
+        .iter()
+        .next()
+        .ok_or_else(|| Error::runtime("QWEN_LAYER: empty POS"))?;
+    let len = *lenv
+        .iter()
+        .next()
+        .ok_or_else(|| Error::runtime("QWEN_LAYER: empty LEN"))?;
+    if len < 0 || len as usize >= kc.shape()[0] {
+        return Err(Error::runtime("QWEN_LAYER: LEN out of cache"));
+    }
+    let len = len as usize;
+    let eps = config.get_f64_or("eps_rms", 1e-6);
+    let base = config.get_f64_or("rope_base", 1000000.0);
+    let n1 = norm_rows_f64(&x, &ln1, None, eps, "QWEN_LAYER")?;
+    let qkv = &matmul_f64(&n1, &wqkv, "QWEN_LAYER")? + &bqkv;
+    let q = qkv.slice(ndarray::s![.., 0..H]).to_owned().into_dyn();
+    let kn = qkv.slice(ndarray::s![.., H..H + KV]).to_owned().into_dyn();
+    let vn = qkv
+        .slice(ndarray::s![.., H + KV..H + 2 * KV])
+        .to_owned()
+        .into_dyn();
+    let qrot = layer_rope(&q, pos, NH, DH, base);
+    let knew = layer_rope(&kn, pos, NKV, DH, base);
+    let mut kc2 = kc.clone();
+    let mut vc2 = vc.clone();
+    for j in 0..KV {
+        kc2[[len, j]] = knew[[0, j]];
+        vc2[[len, j]] = vn[[0, j]];
+    }
+    let a = layer_attn(&qrot, &knew, &vn, &kc2, &vc2, len, NH, NKV, DH)?;
+    let o = matmul_f64(&a, &wo, "QWEN_LAYER")?;
+    let res = &x + &o;
+    let n2 = norm_rows_f64(&res, &ln2, None, eps, "QWEN_LAYER")?;
+    let gu = matmul_f64(&n2, &wgu, "QWEN_LAYER")?;
+    let m = layer_swiglu(&gu, I)?;
+    let d = matmul_f64(&m, &wdown, "QWEN_LAYER")?;
+    Ok(vec![Value::F64(&res + &d)])
+}
+
+pub fn op_qwen_attn_kv(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {
+    let q = arg_f64_array(args, 0, "QWEN_ATTN_KV")?;
+    let kn = arg_f64_array(args, 1, "QWEN_ATTN_KV")?;
+    let vn = arg_f64_array(args, 2, "QWEN_ATTN_KV")?;
+    let kc = arg_f64_array(args, 3, "QWEN_ATTN_KV")?;
+    let vc = arg_f64_array(args, 4, "QWEN_ATTN_KV")?;
+    let lenv = arg_i64_array(args, 5, "QWEN_ATTN_KV")?;
+    let len = *lenv
+        .iter()
+        .next()
+        .ok_or_else(|| Error::runtime("QWEN_ATTN_KV: empty LEN"))?;
+    let nh = arg_i64(args, 6, "QWEN_ATTN_KV", "nh")? as usize;
+    let nkv = arg_i64(args, 7, "QWEN_ATTN_KV", "nkv")? as usize;
+    let dh = arg_i64(args, 8, "QWEN_ATTN_KV", "dh")? as usize;
+    if nh == 0 || nkv == 0 || dh == 0 || !nh.is_multiple_of(nkv) {
+        return Err(Error::runtime(format!(
+            "QWEN_ATTN_KV: bad nh={nh} nkv={nkv} dh={dh}"
+        )));
+    }
+    let tmax = kc.shape()[0];
+    if q.shape() != [1, nh * dh]
+        || kn.shape() != [1, nkv * dh]
+        || vn.shape() != [1, nkv * dh]
+        || kc.shape() != [tmax, nkv * dh]
+        || vc.shape() != [tmax, nkv * dh]
+    {
+        return Err(Error::runtime(format!(
+            "QWEN_ATTN_KV: shape mismatch q{:?} kn{:?} vn{:?} kc{:?} vc{:?}",
+            q.shape(),
+            kn.shape(),
+            vn.shape(),
+            kc.shape(),
+            vc.shape()
+        )));
+    }
+    if len < 0 || len as usize >= tmax {
+        return Err(Error::runtime(format!(
+            "QWEN_ATTN_KV: len {len} must be in 0..{tmax}"
+        )));
+    }
+    let len = len as usize;
+    let per = nh / nkv;
+    let qf = flat(&q);
+    let knf = flat(&kn);
+    let vnf = flat(&vn);
+    let kcf = flat(&kc);
+    let vcf = flat(&vc);
+    let mut out = vec![0f64; nh * dh];
+    let mut scores = vec![0f64; len + 1];
+    for h in 0..nh {
+        let g = h / per;
+        for t in 0..len {
+            let mut acc = 0.0;
+            for d in 0..dh {
+                acc += qf[h * dh + d] * kcf[t * nkv * dh + g * dh + d];
+            }
+            scores[t] = acc;
+        }
+        let mut acc = 0.0;
+        for d in 0..dh {
+            acc += qf[h * dh + d] * knf[g * dh + d];
+        }
+        scores[len] = acc;
+        let mx = scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let mut se = 0.0;
+        for s in scores.iter_mut() {
+            *s = (*s - mx).exp();
+            se += *s;
+        }
+        for d in 0..dh {
+            let mut a = 0.0;
+            for t in 0..len {
+                a += (scores[t] / se) * vcf[t * nkv * dh + g * dh + d];
+            }
+            a += (scores[len] / se) * vnf[g * dh + d];
+            out[h * dh + d] = a;
+        }
+    }
+    Ok(vec![Value::F64(from_flat(&[1, nh * dh], out)?)])
 }
 
 pub fn op_self_attn(args: &[Arg], _config: &Config) -> Result<Vec<Value>> {

@@ -1,0 +1,162 @@
+{
+ "hidden-linear": {
+  "cv": 0.961328125,
+  "cv_strict": 46,
+  "cv_rank": 0.24791666666666665,
+  "lofo": 0.5,
+  "lofo_strict": 0,
+  "lofo_rank": 0.6124999999999999,
+  "per_family": {
+   "count": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.5
+   },
+   "filter": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.7
+   },
+   "group": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.625
+   },
+   "mean": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.6
+   },
+   "upper": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.5
+   },
+   "words": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.75
+   }
+  }
+ },
+ "hidden-mlp": {
+  "cv": 0.9532552083333333,
+  "cv_strict": 46,
+  "cv_rank": 0.2520833333333333,
+  "lofo": 0.47291666666666665,
+  "lofo_strict": 0,
+  "lofo_rank": 0.6291666666666667,
+  "per_family": {
+   "count": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.5
+   },
+   "filter": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.6749999999999999
+   },
+   "group": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.75
+   },
+   "mean": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.6
+   },
+   "upper": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.625
+   },
+   "words": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.625
+   }
+  }
+ },
+ "text-linear": {
+  "cv": 0.8533854166666667,
+  "cv_strict": 48,
+  "cv_rank": 0.2333333333333333,
+  "lofo": 0.5658854166666667,
+  "lofo_strict": 29,
+  "lofo_rank": 0.375,
+  "per_family": {
+   "count": {
+    "strict": 8,
+    "n": 8,
+    "rank": 0.25
+   },
+   "filter": {
+    "strict": 5,
+    "n": 8,
+    "rank": 0.3
+   },
+   "group": {
+    "strict": 8,
+    "n": 8,
+    "rank": 0.25
+   },
+   "mean": {
+    "strict": 8,
+    "n": 8,
+    "rank": 0.2
+   },
+   "upper": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.75
+   },
+   "words": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.5
+   }
+  }
+ },
+ "text-mlp": {
+  "cv": 0.55625,
+  "cv_strict": 32,
+  "cv_rank": 0.325,
+  "lofo": 0.518359375,
+  "lofo_strict": 0,
+  "lofo_rank": 0.6333333333333333,
+  "per_family": {
+   "count": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.5
+   },
+   "filter": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.45
+   },
+   "group": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.5
+   },
+   "mean": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.6
+   },
+   "upper": {
+    "strict": 0,
+    "n": 8,
+    "rank": 1.0
+   },
+   "words": {
+    "strict": 0,
+    "n": 8,
+    "rank": 0.75
+   }
+  }
+ }
+}

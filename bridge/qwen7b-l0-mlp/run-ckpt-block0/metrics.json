@@ -1,0 +1,15 @@
+{
+  "checkpoint": "demos/model-block/trained",
+  "name": "jotnar-tiny-byte-2x4",
+  "block": 0,
+  "causal": true,
+  "heads": 4,
+  "d_model": 64,
+  "seq": 16,
+  "mask_value": -60,
+  "N2_vs_numpy": {"max_abs": 9.618474e-06, "mean_abs": 1.092611e-06, "rel_max": 4.142e-06},
+  "RES_vs_numpy": {"max_abs": 1.200725e-05, "mean_abs": 1.846585e-06, "rel_max": 3.511e-06},
+  "parity_exact": true,
+  "reference": "scripts/model_common.py::reference_block (numpy, F32, causal)",
+  "note": "T2 additive mask must be bridge-representable; -1e9 underflows to 0 (B-009)."
+}

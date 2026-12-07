@@ -791,6 +791,220 @@ pub fn matmul2_mt(
     from_planes(&[m, n], os, oe, om, oz)
 }
 
+/// Batched T2 MATMUL: A (...,N,K) x B (...,K,M) -> (...,N,M). `B` may carry a
+/// single batch that broadcasts. Each batch reuses the same block-floating dot
+/// as `matmul2`, so the result does not depend on the batch count.
+pub fn batch_matmul(
+    a: &Triple,
+    b: &Triple,
+    tabs: &Tables,
+    m_bits: i64,
+    threads: usize,
+) -> Result<Triple> {
+    let ash = a.shape();
+    let bsh = b.shape();
+    if ash.len() < 2 || bsh.len() < 2 {
+        return Err(Error::runtime("T2 BATCH_MATMUL needs rank >= 2"));
+    }
+    let n = ash[ash.len() - 2];
+    let k = ash[ash.len() - 1];
+    if bsh[bsh.len() - 2] != k {
+        return Err(Error::runtime(format!(
+            "T2 BATCH_MATMUL inner dims {ash:?} vs {bsh:?}"
+        )));
+    }
+    let m = *bsh.last().unwrap();
+    let lead = &ash[..ash.len() - 2];
+    let nb: usize = lead.iter().product();
+    let nb_b: usize = bsh[..bsh.len() - 2].iter().product();
+    if nb_b != 1 && nb_b != nb {
+        return Err(Error::runtime("T2 BATCH_MATMUL batch mismatch"));
+    }
+    let (as_, ae, am, az) = planes(a)?;
+    let (bs_, be, bm, bz) = planes(b)?;
+    let astride = n * k;
+    let bstride = k * m;
+    let ostride = n * m;
+    let mut os = vec![1i8; nb * ostride];
+    let mut oe = vec![BIAS as i32; nb * ostride];
+    let mut om = vec![0i32; nb * ostride];
+    let mut oz = vec![1u8; nb * ostride];
+    for bi in 0..nb {
+        let bb = if nb_b == 1 { 0 } else { bi };
+        let ar = Triple::from_vecs_opt(
+            &[n, k],
+            as_[bi * astride..(bi + 1) * astride].to_vec(),
+            ae[bi * astride..(bi + 1) * astride].to_vec(),
+            az[bi * astride..(bi + 1) * astride].to_vec(),
+            Some(am[bi * astride..(bi + 1) * astride].to_vec()),
+        )?;
+        let br = Triple::from_vecs_opt(
+            &[k, m],
+            bs_[bb * bstride..(bb + 1) * bstride].to_vec(),
+            be[bb * bstride..(bb + 1) * bstride].to_vec(),
+            bz[bb * bstride..(bb + 1) * bstride].to_vec(),
+            Some(bm[bb * bstride..(bb + 1) * bstride].to_vec()),
+        )?;
+        let out = matmul2_mt(&ar, &br, tabs, m_bits, threads)?;
+        let (ps, pe, pm, pz) = planes(&out)?;
+        os[bi * ostride..(bi + 1) * ostride].copy_from_slice(ps);
+        oe[bi * ostride..(bi + 1) * ostride].copy_from_slice(pe);
+        om[bi * ostride..(bi + 1) * ostride].copy_from_slice(pm);
+        oz[bi * ostride..(bi + 1) * ostride].copy_from_slice(pz);
+    }
+    let mut osh = lead.to_vec();
+    osh.extend_from_slice(&[n, m]);
+    from_planes(&osh, os, oe, om, oz)
+}
+
+/// ROTARY (RoPE) over the last axis, in pairs. `pos` is one position per row
+/// (or a single value broadcast to every row). Cos/sin are T-encoded (`m=0`),
+/// matching the emitter's baked tables.
+pub fn rotary(x: &Triple, pos: &[i64], tabs: &Tables, m_bits: i64, base: f64) -> Result<Triple> {
+    let sh = x.shape();
+    let d = *sh
+        .last()
+        .ok_or_else(|| Error::runtime("T2 ROTARY needs rank >= 1"))?;
+    if d % 2 != 0 {
+        return Err(Error::runtime(format!(
+            "T2 ROTARY: head dim must be even, got {d}"
+        )));
+    }
+    let half = d / 2;
+    let lead = &sh[..sh.len() - 1];
+    let rows: usize = lead.iter().product();
+    let pid: Vec<i64> = if pos.len() == 1 {
+        vec![pos[0]; rows]
+    } else {
+        pos.to_vec()
+    };
+    if pid.len() != rows {
+        return Err(Error::runtime(format!(
+            "T2 ROTARY: pos length {} not broadcastable to {} rows",
+            pid.len(),
+            rows
+        )));
+    }
+    let (xs, xe, xm, xz) = planes(x)?;
+    let mut os = vec![1i8; rows * d];
+    let mut oe = vec![BIAS as i32; rows * d];
+    let mut om = vec![0i32; rows * d];
+    let mut oz = vec![1u8; rows * d];
+    for r in 0..rows {
+        if pid[r] < 0 {
+            return Err(Error::runtime("T2 ROTARY: negative position"));
+        }
+        for j in 0..half {
+            let ang = pid[r] as f64 * base.powf(-2.0 * j as f64 / d as f64);
+            let ct = lattice::encode(&ArrayD::from_elem(ndarray::IxDyn(&[1]), ang.cos()));
+            let st = lattice::encode(&ArrayD::from_elem(ndarray::IxDyn(&[1]), ang.sin()));
+            let c = T2 {
+                s: *ct.s.first().unwrap(),
+                e: *ct.e.first().unwrap(),
+                m: 0,
+                z: *ct.z.first().unwrap(),
+            };
+            let s = T2 {
+                s: *st.s.first().unwrap(),
+                e: *st.e.first().unwrap(),
+                m: 0,
+                z: *st.z.first().unwrap(),
+            };
+            let i0 = r * d + 2 * j;
+            let i1 = i0 + 1;
+            let x0 = T2 {
+                s: xs[i0],
+                e: xe[i0],
+                m: xm[i0],
+                z: xz[i0],
+            };
+            let x1 = T2 {
+                s: xs[i1],
+                e: xe[i1],
+                m: xm[i1],
+                z: xz[i1],
+            };
+            let y0 = add(mul(x0, c, m_bits), mul(x1, s, m_bits), true, tabs, m_bits);
+            let y1 = add(mul(x0, s, m_bits), mul(x1, c, m_bits), false, tabs, m_bits);
+            os[i0] = y0.s;
+            oe[i0] = y0.e;
+            om[i0] = y0.m;
+            oz[i0] = y0.z;
+            os[i1] = y1.s;
+            oe[i1] = y1.e;
+            om[i1] = y1.m;
+            oz[i1] = y1.z;
+        }
+    }
+    from_planes(&sh, os, oe, om, oz)
+}
+
+/// Signed T2 comparison: positive > zero > negative; within a sign, compare
+/// magnitude (exponent, then mantissa). Ties return 0.
+fn cmp_t2(sa: i8, ea: i32, ma: i32, za: u8, sb: i8, eb: i32, mb: i32, zb: u8) -> i32 {
+    if za != 0 && zb != 0 {
+        return 0;
+    }
+    if za != 0 {
+        return if sb > 0 { -1 } else { 1 };
+    }
+    if zb != 0 {
+        return if sa > 0 { 1 } else { -1 };
+    }
+    if sa != sb {
+        return if sa > 0 { 1 } else { -1 };
+    }
+    let mag = if ea != eb {
+        if ea > eb { 1 } else { -1 }
+    } else if ma != mb {
+        if ma > mb { 1 } else { -1 }
+    } else {
+        0
+    };
+    if sa > 0 { mag } else { -mag }
+}
+
+/// ARGMAX over `axis`, first maximum on ties. Output is the index stream.
+pub fn argmax(x: &Triple, axis: i64) -> Result<ArrayD<i64>> {
+    let sh = x.shape();
+    if sh.is_empty() {
+        return Err(Error::runtime("T2 ARGMAX needs rank >= 1"));
+    }
+    let ax = ((axis % sh.len() as i64) + sh.len() as i64) as usize % sh.len();
+    let outer: usize = sh[..ax].iter().product();
+    let inner: usize = sh[ax + 1..].iter().product();
+    let n = sh[ax];
+    let (xs, xe, xm, xz) = planes(x)?;
+    let mut out = vec![0i64; outer * inner];
+    for o in 0..outer {
+        for i in 0..inner {
+            let mut best = 0usize;
+            for j in 1..n {
+                let idx = (o * n + j) * inner + i;
+                let bidx = (o * n + best) * inner + i;
+                if cmp_t2(
+                    xs[idx],
+                    xe[idx],
+                    xm[idx],
+                    xz[idx],
+                    xs[bidx],
+                    xe[bidx],
+                    xm[bidx],
+                    xz[bidx],
+                ) > 0
+                {
+                    best = j;
+                }
+            }
+            out[o * inner + i] = best as i64;
+        }
+    }
+    let mut oshape = sh.clone();
+    oshape.remove(ax);
+    ArrayD::from_shape_vec(ndarray::IxDyn(&oshape), out)
+        .map_err(|e| Error::runtime(e.to_string()))
+}
+
 fn eps_counts(eps: f64) -> i128 {
     // eps_q is the integer bridge for the LayerNorm epsilon; CONFIG eps_ln is
     // a build-time scalar. 2^30 keeps 1e-6 exact enough for f <= 24.
@@ -914,6 +1128,113 @@ pub fn layernorm(
             let aq = trunc_div(norm * wq[j] as i128, scale);
             let av = (aq + bq[j] as i128).clamp(i64::MIN as i128, i64::MAX as i128) as i64;
             let out = from_fixed(av, m0, tabs, m_bits);
+            os[i] = out.s;
+            oe[i] = out.e;
+            om[i] = out.m;
+            oz[i] = out.z;
+        }
+    }
+    from_planes(&xsh, os, oe, om, oz)
+}
+
+/// RMSNORM over the last axis. `w` has shape `[C]`. Mean-free sibling of
+/// `layernorm`; the non-FPU emitter mirrors this row-for-row.
+pub fn rmsnorm(x: &Triple, w: &Triple, tabs: &Tables, m_bits: i64, eps: f64) -> Result<Triple> {
+    let xsh = x.shape();
+    let c = *xsh
+        .last()
+        .ok_or_else(|| Error::runtime("T2 RMSNORM needs a last axis"))?;
+    let rows = x.numel() / c;
+    let (xs, xe, xm, xz) = planes(x)?;
+    let (ws, we, wm, wz) = planes(w)?;
+    if ws.len() != c {
+        return Err(Error::runtime("T2 RMSNORM weight shape mismatch"));
+    }
+    let eps_q = eps_counts(eps);
+    let mut os = vec![1i8; rows * c];
+    let mut oe = vec![BIAS as i32; rows * c];
+    let mut om = vec![0i32; rows * c];
+    let mut oz = vec![1u8; rows * c];
+    let mut q = vec![0i64; c];
+    let mut wq = vec![0i64; c];
+    for r in 0..rows {
+        let mut m0 = BIAS;
+        let mut any = false;
+        for j in 0..c {
+            let i = r * c + j;
+            if xz[i] == 0 {
+                if !any || xe[i] as i64 > m0 {
+                    m0 = xe[i] as i64;
+                }
+                any = true;
+            }
+        }
+        if !any {
+            m0 = BIAS;
+        }
+        for j in 0..c {
+            let i = r * c + j;
+            q[j] = to_fixed(
+                T2 {
+                    s: xs[i],
+                    e: xe[i],
+                    m: xm[i],
+                    z: xz[i],
+                },
+                m0,
+                tabs,
+                m_bits,
+            );
+            wq[j] = to_fixed(
+                T2 {
+                    s: ws[j],
+                    e: we[j],
+                    m: wm[j],
+                    z: wz[j],
+                },
+                m0,
+                tabs,
+                m_bits,
+            );
+        }
+        let ss: i128 = q
+            .iter()
+            .map(|&v| {
+                let d = v as i128;
+                d * d
+            })
+            .sum();
+        let ms = trunc_div(ss, c as i128) as i64
+            + eps_scaled(
+                eps_q,
+                to_fixed(
+                    T2 {
+                        s: 1,
+                        e: BIAS as i32,
+                        m: 0,
+                        z: 0,
+                    },
+                    m0,
+                    tabs,
+                    m_bits,
+                ),
+            );
+        let is = isqrt_u64(ms.max(0) as u64) as i128;
+        let scale = 1i128 << tabs.f;
+        for j in 0..c {
+            let i = r * c + j;
+            let norm = if is == 0 {
+                0
+            } else {
+                trunc_div(q[j] as i128 * scale, is)
+            };
+            let aq = trunc_div(norm * wq[j] as i128, scale);
+            let out = from_fixed(
+                aq.clamp(i64::MIN as i128, i64::MAX as i128) as i64,
+                m0,
+                tabs,
+                m_bits,
+            );
             os[i] = out.s;
             oe[i] = out.e;
             om[i] = out.m;

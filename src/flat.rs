@@ -311,6 +311,9 @@ fn plan(v: &Value, convention: Convention) -> Result<(StreamSpec, usize)> {
             };
             (spec_of("T", dtype, shape), t.s.len())
         }
+        (Value::Shape(..), _) => {
+            return Err(Error::runtime("flat: cannot encode a shape-only placeholder"));
+        }
         (Value::None, _) => return Err(Error::runtime("flat: cannot encode None")),
     };
     let enc = encoding(convention, &spec.kind, &spec.dtype).ok_or_else(|| {
@@ -357,6 +360,9 @@ pub fn write_into(v: &Value, convention: Convention, dst: &mut [u8]) -> Result<S
         (Value::U8(a), Convention::Wire) => dst.copy_from_slice(a.as_slice().unwrap()),
         (Value::U8(a), Convention::Target) => put_i64(dst, a.iter().map(|x| *x as i64)),
         (Value::Bool(a), _) => put_i64(dst, a.iter().map(|x| *x as i64)),
+        (Value::Shape(..), _) => {
+            return Err(Error::runtime("flat: cannot encode a shape-only placeholder"));
+        }
         (Value::Triple(t), _) => {
             let n = t.s.len();
             if t.m.is_some() {

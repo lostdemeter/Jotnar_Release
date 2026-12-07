@@ -1,0 +1,241 @@
+{
+  "assertions": {
+    "declared": 5,
+    "evaluated": 5,
+    "evaluated_against": "nonfpu",
+    "failed": 0,
+    "not_run": [],
+    "not_tested": 0,
+    "passed": 5,
+    "ran": [
+      "orth_a",
+      "orth_b",
+      "disc",
+      "q_law",
+      "edit"
+    ]
+  },
+  "boundary": {
+    "claimed_streams": [
+      "DISC_CLAIM",
+      "E_CLAIM",
+      "ORTH_A",
+      "ORTH_B",
+      "Q_LAW"
+    ],
+    "derived": true,
+    "inputs": {
+      "analysis_sha256": "350d4c85771669fc8f6709165db07e82f6f0af935486a65c0a2347dff1b6b5f9",
+      "declared": [
+        "RA",
+        "RB",
+        "G",
+        "U",
+        "DOSE_A",
+        "DOSE_B",
+        "EXPECT_DISC",
+        "E_EXPECT"
+      ],
+      "declared_free": [],
+      "determined": [
+        "DOSE_A",
+        "DOSE_B",
+        "EXPECT_DISC",
+        "E_EXPECT",
+        "G",
+        "RA",
+        "RB",
+        "U"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "lossy_ops": [],
+      "note": "X2 static identifiability; free inputs are either unreachable or declared as prior-bound gauges and are not recoverable from the declared outputs",
+      "priors": {},
+      "status": "computed"
+    },
+    "rule": "every output stream not named by a claim is listed here automatically; the input side is computed by X2",
+    "statements": [
+      "stream 'A' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'B' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'C' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'DISC' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'E' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'Q' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'Q_EXP' is not covered by any claim; its exact value is gated by parity only, not by an asserted law"
+    ],
+    "unclaimed_streams": [
+      "A",
+      "B",
+      "C",
+      "DISC",
+      "E",
+      "Q",
+      "Q_EXP"
+    ]
+  },
+  "claims": [
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "orth_a",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "ORTH_A",
+      "subject": "strand-a-in-frame",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "orth_b",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "ORTH_B",
+      "subject": "strand-b-in-frame",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "disc",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "DISC_CLAIM",
+      "subject": "gram-discriminant-is-500",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "q_law",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "Q_LAW",
+      "subject": "quadratic-form-expansion",
+      "total": 1
+    },
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "edit",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "E_CLAIM",
+      "subject": "edit-is-the-predicted-nonzero-vector",
+      "total": 3
+    }
+  ],
+  "evaluation": {
+    "bound_policy": {
+      "K": 2.0,
+      "bridge_ops": 0,
+      "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+      "output_scale_sum": 0.0,
+      "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+      "rung_rel": 0.0009403086590678011,
+      "structural": 0.0
+    },
+    "bridge_op_count": 0,
+    "bridge_ops": [],
+    "common_e": null,
+    "common_exponent": null,
+    "common_exponent_range": null,
+    "gate": "interpreter_vs_nonfpu_exact",
+    "identifiability": {
+      "analysis_sha256": "350d4c85771669fc8f6709165db07e82f6f0af935486a65c0a2347dff1b6b5f9",
+      "declared_free": [],
+      "determined": [
+        "DOSE_A",
+        "DOSE_B",
+        "EXPECT_DISC",
+        "E_EXPECT",
+        "G",
+        "RA",
+        "RB",
+        "U"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "gauges": [],
+      "inputs": [
+        "DOSE_A",
+        "DOSE_B",
+        "EXPECT_DISC",
+        "E_EXPECT",
+        "G",
+        "RA",
+        "RB",
+        "U"
+      ],
+      "lossy_ops": [],
+      "outputs": [
+        "A",
+        "B",
+        "C",
+        "DISC",
+        "DISC_CLAIM",
+        "E",
+        "E_CLAIM",
+        "Q",
+        "Q_EXP",
+        "Q_LAW",
+        "ORTH_A",
+        "ORTH_B"
+      ],
+      "priors": {},
+      "quantisation": {
+        "contractions": [],
+        "events_if_block_aligned": "0",
+        "events_per_element_max": 0,
+        "note": "a count, not an accuracy bound: it says how many quantisation events a forward pass accumulates, not how large each is",
+        "ratio": null,
+        "rule": "events = sum over contractions of (re-quantisations per output element) x (output elements). A ladder contraction re-quantises k times per element; a block-aligned one re-quantises once, so `events_if_block_aligned` is the same graph with every contraction aligned and `ratio` is the weighted average k",
+        "total_events": "0"
+      },
+      "rule": "determined = clean path and not declared free; dropped = only lossy paths and not declared free; free = no path to any output, or declared free/prior-bound",
+      "unbound_free": [],
+      "unknown_free": []
+    },
+    "lane": "I/U8/Bool",
+    "lattice_closed_op_count": 30,
+    "lattice_closed_ops": [
+      "IADD",
+      "IMUL",
+      "ISUB"
+    ],
+    "parity_exact": true,
+    "rounding": "unclassified",
+    "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+    "unclassified_ops": [
+      "IREDUCE_SUM"
+    ],
+    "verdict": "pass"
+  },
+  "listing_sha256": "108c5fc0c6d6627443ec4cff1bf315946ad92e6d90d84540acd134c7a191685a",
+  "payload_sha256": "d6db6fca7958730a975d42f4dc7f9efc44456b08eea4daee75b8ff84e74bf58b",
+  "schema": "jotnar.claims",
+  "schema_version": 1
+}

@@ -1,0 +1,8 @@
+{
+  "claims": [
+    "orth",
+    "dec"
+  ],
+  "invariant": "The scaled section R = g(u,u)d - g(d,u)u is orthogonal to u in the supplied metric g and decomposes d exactly as g(u,u)d = R + g(d,u)u.",
+  "shape": "map"
+}

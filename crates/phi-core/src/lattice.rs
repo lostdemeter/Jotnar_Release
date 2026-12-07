@@ -22,7 +22,7 @@ pub const DMAX: i64 = 4096;
 pub const FRAC_CAP: i64 = 13312;
 pub const FIXED_F: i64 = 18;
 pub const SIG_SPAN: i64 = 16 * 16384;
-pub const WIDE_CAP: i64 = 8192;
+pub const WIDE_CAP: i64 = 32768;
 pub const BOUND: i128 = 1i128 << 62;
 
 static L_FRAC: OnceLock<Vec<i64>> = OnceLock::new();

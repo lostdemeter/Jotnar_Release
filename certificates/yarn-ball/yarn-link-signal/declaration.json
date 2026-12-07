@@ -1,0 +1,7 @@
+{
+  "claims": [
+    "signal"
+  ],
+  "invariant": "The signal is the pairing <R,W> computed as a 1x1 integer matrix product; it equals the declared EXPECT value.",
+  "shape": "map"
+}

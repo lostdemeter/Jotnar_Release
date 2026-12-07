@@ -1,0 +1,25 @@
+[package]
+name = "jotnar-t2z"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Direct reader for T2Z1 geometric model containers"
+
+[lib]
+name = "jotnar_t2z"
+path = "src/lib.rs"
+
+[[bin]]
+name = "jotnar-t2z"
+path = "src/main.rs"
+
+[dependencies]
+phi-core = { path = "../phi-core" }
+memmap2 = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"

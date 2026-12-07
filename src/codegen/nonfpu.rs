@@ -293,7 +293,7 @@ static int64_t nf_to_fixed_wide(int8_t s, int32_t e, uint8_t z, int m) {
   if (z) return 0;
   int64_t d = (int64_t)m - (int64_t)e;
   if (d < 0) {
-    if (d < -8192) return (int64_t)s * NF_BASE;
+    if (d < -NF_WIDE) return (int64_t)s * NF_BASE;
     return (int64_t)s * NF_FRACHI[(int)(-d) - 1];
   }
   if (d > NF_FRAC_CAP) return 0;
@@ -439,7 +439,7 @@ static void nf_gelu(int8_t s, int32_t e, uint8_t z,
 
 const NF_T2_HELPERS: &str = r#"
 static int64_t nf_t2_base(int d) {
-  if (d < 0) { int k = -d; if (k > 8192) return (int64_t)(1LL << NF_FIXED_F); return NF_FRACHI[k - 1]; }
+  if (d < 0) { int k = -d; if (k > NF_T2_WIDE) return (int64_t)(1LL << NF_FIXED_F); return NF_FRACHI[k - 1]; }
   if (d > NF_T2_CAP) return 0;
   return NF_FRAC[d];
 }
@@ -483,6 +483,15 @@ static int nf_t2_mag_cmp(int32_t e1, int32_t m1, int32_t e2, int32_t m2) {
   if (lhs > rhs) return 1;
   if (lhs < rhs) return -1;
   return -1; /* tie: smaller exponent */
+}
+static int nf_t2_cmp(int8_t sa, int32_t ea, int32_t ma, uint8_t za,
+                     int8_t sb, int32_t eb, int32_t mb, uint8_t zb) {
+  if (za && zb) return 0;
+  if (za) return (sb > 0) ? -1 : 1;
+  if (zb) return (sa > 0) ? 1 : -1;
+  if (sa != sb) return (sa > 0) ? 1 : -1;
+  int m = nf_t2_mag_cmp(ea, ma, eb, mb);
+  return (sa > 0) ? m : -m;
 }
 static void nf_t2_from_fixed(int64_t q, int m0, int8_t *s, int32_t *e, int32_t *m, uint8_t *z) {
   if (q == 0) { *z = 1; *s = 1; *e = 32768; *m = 0; return; }
@@ -613,11 +622,73 @@ static void nf_t2_layernorm_row(const int8_t *xs, const int32_t *xe, const int32
   int64_t S = (int64_t)(1LL << NF_FIXED_F);
   for (int64_t j = 0; j < C; ++j) {
     int64_t d = q[j] - mean;
-    int64_t norm = (is == 0) ? 0 : nf_t2_tdiv(d * S, (int64_t)is);
-    int64_t aq = nf_t2_tdiv(norm * wq[j], S);
+    int64_t norm = (is == 0) ? 0 : (int64_t)(((__int128)d * S) / (int64_t)is);
+    int64_t aq = (int64_t)(((__int128)norm * wq[j]) / S);
     int64_t av = aq + bq[j];
     nf_t2_from_fixed(av, m0, &os[j], &oe[j], &om[j], &oz[j]);
   }
+}
+static void nf_t2_rmsnorm_row(const int8_t *xs, const int32_t *xe, const int32_t *xm, const uint8_t *xz,
+                              const int8_t *ws, const int32_t *we, const int32_t *wm, const uint8_t *wz,
+                              int64_t C, int64_t *q, int64_t *wq,
+                              int8_t *os, int32_t *oe, int32_t *om, uint8_t *oz) {
+  int m0 = 32768; int any = 0;
+  for (int64_t j = 0; j < C; ++j) {
+    if (!xz[j]) { if (!any || (int)xe[j] > m0) m0 = (int)xe[j]; any = 1; }
+  }
+  if (!any) m0 = 32768;
+  for (int64_t j = 0; j < C; ++j) {
+    q[j]  = nf_t2_to_fixed(xs[j], xe[j], xm[j], xz[j], m0);
+    wq[j] = nf_t2_to_fixed(ws[j], we[j], wm[j], wz[j], m0);
+  }
+  __int128 ss = 0;
+  for (int64_t j = 0; j < C; ++j) ss += (__int128)q[j] * q[j];
+  int64_t ms = (int64_t)(ss / C);
+  int64_t q1 = nf_t2_to_fixed(1, 32768, 0, 0, m0);
+  __int128 ev = ((__int128)NF_T2_EPSQ * q1 * q1 + (1LL << 29)) >> 30;
+  ms += (int64_t)ev;
+  uint64_t is = nf_t2_isqrt((ms < 0) ? 0 : (uint64_t)ms);
+  int64_t S = (int64_t)(1LL << NF_FIXED_F);
+  for (int64_t j = 0; j < C; ++j) {
+    int64_t norm = (is == 0) ? 0 : (int64_t)(((__int128)q[j] * S) / (int64_t)is);
+    int64_t aq = (int64_t)(((__int128)norm * wq[j]) / S);
+    nf_t2_from_fixed(aq, m0, &os[j], &oe[j], &om[j], &oz[j]);
+  }
+}
+static void nf_t2_matmul2(const int8_t *as_, const int32_t *ae, const int32_t *am, const uint8_t *az,
+                          const int8_t *bs_, const int32_t *be, const int32_t *bm, const uint8_t *bz,
+                          int64_t M, int64_t K, int64_t N,
+                          int8_t *os, int32_t *oe, int32_t *om, uint8_t *oz) {
+  for (int64_t i = 0; i < M; ++i)
+    for (int64_t j = 0; j < N; ++j) {
+      int64_t emax = 0; int any = 0;
+      for (int64_t kk = 0; kk < K; ++kk) {
+        int64_t ai = i * K + kk, bi = kk * N + j;
+        if (az[ai] || bz[bi]) continue;
+        int64_t ep = (int64_t)ae[ai] + (int64_t)be[bi] - 32768;
+        if (!any || ep > emax) { emax = ep; any = 1; }
+      }
+      if (!any) {
+        int64_t oi = i * N + j;
+        os[oi] = 1; oe[oi] = 32768; om[oi] = 0; oz[oi] = 1;
+        continue;
+      }
+      __int128 acc = 0;
+      for (int64_t kk = 0; kk < K; ++kk) {
+        int64_t ai = i * K + kk, bi = kk * N + j;
+        if (az[ai] || bz[bi]) continue;
+        int64_t ep = (int64_t)ae[ai] + (int64_t)be[bi] - 32768;
+        int64_t base = nf_t2_base((int)(emax - ep));
+        if (base == 0) continue;
+        __int128 aa = (__int128)NF_T2_SCALE + am[ai];
+        __int128 bb = (__int128)NF_T2_SCALE + bm[bi];
+        __int128 p = ((__int128)base * aa * bb + NF_T2_HALF2) >> (2 * NF_T2_M);
+        int64_t sg = (int64_t)as_[ai] * (int64_t)bs_[bi];
+        acc += sg * p;
+      }
+      int64_t oi = i * N + j;
+      nf_t2_from_fixed((int64_t)acc, (int)emax, &os[oi], &oe[oi], &om[oi], &oz[oi]);
+    }
 }
 static void nf_t2_silu(int8_t s, int32_t e, int32_t m, uint8_t z,
                        int8_t *os, int32_t *oe, int32_t *om, uint8_t *oz) {
@@ -862,7 +933,23 @@ static void nf_t2_resize2d(nf_t2_planes x, int64_t H, int64_t W, int64_t C,
 
 pub fn prologue(ctx: &Ctx) -> Result<String> {
     let mut l = String::from(
-        "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n",
+        "#define _GNU_SOURCE\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <sys/mman.h>\n#include <sys/stat.h>\n#include <unistd.h>\n\n",
+    );
+    // Byte -> 8 values tables for expanding bit-packed s/z planes. The
+    // per-element shift loop is the decode bottleneck; an 8-byte memcpy from
+    // these tables is ~an order of magnitude cheaper.
+    l.push_str(
+        "static int8_t NF_S_TAB[256][8];\n\
+         static uint8_t NF_Z_TAB[256][8];\n\
+         static void nf_init_tabs(void) {\n\
+           for (int b = 0; b < 256; ++b) {\n\
+             for (int k = 0; k < 8; ++k) {\n\
+               int bit = (b >> k) & 1;\n\
+               NF_S_TAB[b][k] = bit ? 1 : -1;\n\
+               NF_Z_TAB[b][k] = (uint8_t)bit;\n\
+             }\n\
+           }\n\
+         }\n\n",
     );
     let mns = &ctx.mns;
     let has = |x: &str| mns.iter().any(|m| m == x);
@@ -917,6 +1004,10 @@ pub fn prologue(ctx: &Ctx) -> Result<String> {
         l.push_str(&format!(
             "static const int64_t NF_BASE = {};\n",
             1i64 << bridge_f
+        ));
+        l.push_str(&format!(
+            "static const int NF_WIDE = {};\n",
+            lattice::WIDE_CAP
         ));
         l.push_str(NF_BRIDGE_HELPERS);
         if has("SQUARE") {
@@ -988,6 +1079,10 @@ pub fn prologue(ctx: &Ctx) -> Result<String> {
             l.push_str(&format!(
                 "static const int NF_T2_CAP = {};\n",
                 frac.len() - 1
+            ));
+            l.push_str(&format!(
+                "static const int NF_T2_WIDE = {};\n",
+                lattice::WIDE_CAP
             ));
             l.push_str(&format!("static const int64_t NF_T2_EPSQ = {eps_q}LL;\n"));
             l.push_str(NF_T2_HELPERS);
@@ -1281,6 +1376,115 @@ fn t2_pattern(mn: &str, outs: &[String], args: &[String], ctx: &mut Ctx) -> Resu
                 None,
             ))
         }
+        "BATCH_MATMUL" => {
+            let (a, b) = (args[0].as_str(), args[1].as_str());
+            let ash = ctx.s(a)?.shape.clone();
+            let bsh = ctx.s(b)?.shape.clone();
+            if ash.len() < 2 || bsh.len() < 2 {
+                return Err(Error::unimplemented(
+                    "nonfpu T2 BATCH_MATMUL needs rank >= 2",
+                ));
+            }
+            let n = ash[ash.len() - 2].unwrap();
+            let k = ash[ash.len() - 1].unwrap();
+            if bsh[bsh.len() - 2].unwrap() != k {
+                return Err(Error::unimplemented(
+                    "nonfpu T2 BATCH_MATMUL inner dims differ",
+                ));
+            }
+            let m = bsh[bsh.len() - 1].unwrap();
+            let nb: usize = ash[..ash.len() - 2]
+                .iter()
+                .map(|d| d.unwrap())
+                .product();
+            let nb_b: usize = bsh[..bsh.len() - 2]
+                .iter()
+                .map(|d| d.unwrap())
+                .product();
+            if nb_b != 1 && nb_b != nb {
+                return Err(Error::unimplemented(
+                    "nonfpu T2 BATCH_MATMUL batch mismatch",
+                ));
+            }
+            let astride = n * k;
+            let bstride = k * m;
+            let ostride = n * m;
+            Ok((
+                fill(
+                    r#"/* {o} = BATCH_MATMUL({a},{b}) T2 per-batch block-floating dot */
+{ for (int64_t bd = 0; bd < {nb}; ++bd) {
+    int64_t bb = ({nbb} == 1) ? 0 : bd;
+    nf_t2_matmul2(&{a}_s[bd * {astride}], &{a}_e[bd * {astride}], &{a}_m[bd * {astride}], &{a}_z[bd * {astride}],
+      &{b}_s[bb * {bstride}], &{b}_e[bb * {bstride}], &{b}_m[bb * {bstride}], &{b}_z[bb * {bstride}],
+      {n}, {k}, {m},
+      &{o}_s[bd * {ostride}], &{o}_e[bd * {ostride}], &{o}_m[bd * {ostride}], &{o}_z[bd * {ostride}]);
+  } }"#,
+                    &[
+                        ("o", o.into()),
+                        ("a", a.into()),
+                        ("b", b.into()),
+                        ("nb", nb.to_string()),
+                        ("nbb", nb_b.to_string()),
+                        ("n", n.to_string()),
+                        ("k", k.to_string()),
+                        ("m", m.to_string()),
+                        ("astride", astride.to_string()),
+                        ("bstride", bstride.to_string()),
+                        ("ostride", ostride.to_string()),
+                    ],
+                ),
+                None,
+            ))
+        }
+        "ROTARY" => {
+            let (x, pos) = (args[0].as_str(), args[1].as_str());
+            if ctx.s(x)?.kind != CKind::T || ctx.s(pos)?.kind != CKind::I {
+                return Err(Error::unimplemented("nonfpu T2 ROTARY needs T2 + I pos"));
+            }
+            let d = ctx.width(x, "nonfpu T2 ROTARY")?;
+            let rows = ctx.elems(x)? / d;
+            let rope = ctx
+                .rope
+                .as_ref()
+                .ok_or_else(|| Error::unimplemented("nonfpu T2 ROTARY needs baked tables"))?;
+            if rope.d != d {
+                return Err(Error::unimplemented(
+                    "nonfpu T2 ROTARY tables do not match head dim",
+                ));
+            }
+            let half = d / 2;
+            Ok((
+                fill(
+                    r#"/* {o} = ROTARY({x}) T2 pair rotation */
+for (int64_t t_i = 0; t_i < {rows}; ++t_i) {
+  int64_t pp = {pos}[t_i];
+  if (pp < 0 || pp >= NF_RP) return 31;
+  for (int64_t t_h = 0; t_h < {half}; ++t_h) {
+    int64_t co = pp * {half} + t_h;
+    int64_t i0 = t_i * {d} + 2 * t_h, i1 = i0 + 1;
+    int8_t y0s, y1s, t0s, t1s; int32_t y0e, y1e, t0e, t1e; int32_t y0m, y1m, t0m, t1m; uint8_t y0z, y1z, t0z, t1z;
+    nf_t2_mul({x}_s[i0], {x}_e[i0], {x}_m[i0], {x}_z[i0], NF_RCS[co], NF_RCE[co], 0, NF_RCZ[co], &t0s, &t0e, &t0m, &t0z);
+    nf_t2_mul({x}_s[i1], {x}_e[i1], {x}_m[i1], {x}_z[i1], NF_RSS[co], NF_RSE[co], 0, NF_RSZ[co], &t1s, &t1e, &t1m, &t1z);
+    nf_t2_add(t0s, t0e, t0m, t0z, t1s, t1e, t1m, t1z, 1, &y0s, &y0e, &y0m, &y0z);
+    nf_t2_mul({x}_s[i0], {x}_e[i0], {x}_m[i0], {x}_z[i0], NF_RSS[co], NF_RSE[co], 0, NF_RSZ[co], &t0s, &t0e, &t0m, &t0z);
+    nf_t2_mul({x}_s[i1], {x}_e[i1], {x}_m[i1], {x}_z[i1], NF_RCS[co], NF_RCE[co], 0, NF_RCZ[co], &t1s, &t1e, &t1m, &t1z);
+    nf_t2_add(t0s, t0e, t0m, t0z, t1s, t1e, t1m, t1z, 0, &y1s, &y1e, &y1m, &y1z);
+    {o}_s[i0] = y0s; {o}_e[i0] = y0e; {o}_m[i0] = y0m; {o}_z[i0] = y0z;
+    {o}_s[i1] = y1s; {o}_e[i1] = y1e; {o}_m[i1] = y1m; {o}_z[i1] = y1z;
+  }
+}"#,
+                    &[
+                        ("o", o.into()),
+                        ("x", x.into()),
+                        ("pos", pos.into()),
+                        ("d", d.to_string()),
+                        ("half", half.to_string()),
+                        ("rows", rows.to_string()),
+                    ],
+                ),
+                None,
+            ))
+        }
         "LAYERNORM" => {
             let (x, w, b) = (args[0].as_str(), args[1].as_str(), args[2].as_str());
             let d = ctx.width(x, "nonfpu T2 LAYERNORM")?;
@@ -1302,6 +1506,34 @@ fn t2_pattern(mn: &str, outs: &[String], args: &[String], ctx: &mut Ctx) -> Resu
                         ("x", x.into()),
                         ("w", w.into()),
                         ("b", b.into()),
+                        ("d", d.to_string()),
+                        ("rows", rows.to_string()),
+                        ("lbrace", "{".into()),
+                        ("rbrace", "}".into()),
+                    ],
+                ),
+                None,
+            ))
+        }
+        "RMSNORM" => {
+            let (x, w) = (args[0].as_str(), args[1].as_str());
+            let d = ctx.width(x, "nonfpu T2 RMSNORM")?;
+            let rows = ctx.elems(x)? / d;
+            Ok((
+                fill(
+                    r#"/* {o} = RMSNORM({x},{w}) T2 row bridge */
+{lbrace} int64_t *_q = malloc({d} * 8);
+  int64_t *_wq = malloc({d} * 8);
+  for (int64_t r_i = 0; r_i < {rows}; ++r_i)
+    nf_t2_rmsnorm_row(&{x}_s[r_i * {d}], &{x}_e[r_i * {d}], &{x}_m[r_i * {d}], &{x}_z[r_i * {d}],
+      {w}_s, {w}_e, {w}_m, {w}_z,
+      {d}, _q, _wq,
+      &{o}_s[r_i * {d}], &{o}_e[r_i * {d}], &{o}_m[r_i * {d}], &{o}_z[r_i * {d}]);
+  free(_q); free(_wq); {rbrace}"#,
+                    &[
+                        ("o", o.into()),
+                        ("x", x.into()),
+                        ("w", w.into()),
                         ("d", d.to_string()),
                         ("rows", rows.to_string()),
                         ("lbrace", "{".into()),
@@ -1632,10 +1864,40 @@ for (int64_t f_i = 0; f_i < {co}; ++f_i) {
                 None,
             ))
         }
+        "ARGMAX" => {
+            let src = args[0].as_str();
+            if ctx.s(src)?.kind != CKind::T || ctx.s(src)?.shape.len() != 2 {
+                return Err(Error::unimplemented("nonfpu T2 ARGMAX needs 2D T2"));
+            }
+            let w = ctx.width(src, "nonfpu T2 ARGMAX")?;
+            let rows = ctx.elems(src)? / w;
+            Ok((
+                fill(
+                    r#"/* {o} = ARGMAX({src}) T2 signed order, ties first */
+for (int64_t a_i = 0; a_i < {rows}; ++a_i) {
+  int64_t best = 0;
+  for (int64_t a_j = 1; a_j < {w}; ++a_j) {
+    int64_t b = a_i * {w} + a_j, c = a_i * {w} + best;
+    if (nf_t2_cmp({src}_s[b], {src}_e[b], {src}_m[b], {src}_z[b],
+                  {src}_s[c], {src}_e[c], {src}_m[c], {src}_z[c]) > 0) best = a_j;
+  }
+  {o}[a_i] = best;
+}"#,
+                    &[
+                        ("o", o.into()),
+                        ("src", src.into()),
+                        ("w", w.to_string()),
+                        ("rows", rows.to_string()),
+                    ],
+                ),
+                None,
+            ))
+        }
         other => Err(Error::unimplemented(format!(
             "nonfpu T2: no pattern for {other} (supported: MUL, SQUARE, ADD, SUB, \
-             DIV, MATMUL, LAYERNORM, GELU, SILU, SOFTMAX, SOFTMAX_WIDE, CONV2D, \
-             DECONV2D, RESIZE2D, RELU, T2CONST, T2IDX, GT; structural ops use the shared C pattern)"
+             DIV, MATMUL, BATCH_MATMUL, LAYERNORM, RMSNORM, ROTARY, GELU, SILU, SOFTMAX, \
+             SOFTMAX_WIDE, CONV2D, DECONV2D, RESIZE2D, RELU, ARGMAX, T2CONST, T2IDX, GT; \
+             structural ops use the shared C pattern)"
         ))),
     }
 }

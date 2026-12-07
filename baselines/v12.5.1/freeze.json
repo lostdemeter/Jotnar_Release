@@ -1,0 +1,112 @@
+{
+  "version": "v12.5.1",
+  "tag": "qwen7b-geometric-v12.5.1",
+  "date": "2026-12-06",
+  "code_state": "1b39702",
+  "test_state": "e4f5ce8",
+  "code_state_note": "1b39702 is the v12.5 bandwidth change; e4f5ce8 adds the 1024-step longevity test; the v12.5.1 tag is on the freeze commit that adds this record.",
+  "parent": "qwen7b-geometric-v12.4.0",
+  "model": {
+    "name": "Qwen2-7B-Instruct",
+    "hf_snapshot": "f2826a00ceef68f0f2b946d945ecc0477ce4450c",
+    "container": "/home/balrog/models/t2z/qwen2-7b.l2.t2z",
+    "container_sha256": "09c778850a789a1bf8604eff230411d6fe4567e1280f1ee9177b8f8f7d92f102",
+    "container_size_bytes": 9392783649,
+    "tensors": 338,
+    "params": 7071135232
+  },
+  "environment": {
+    "gpu": "NVIDIA GeForce RTX 3090 Ti",
+    "vram_mib": 24564,
+    "driver": "595.99.02",
+    "cuda": "13.4",
+    "torch": "2.14.1+cu130",
+    "rustc": "1.99.1",
+    "cargo": "1.99.1"
+  },
+  "correctness": {
+    "short_tokens": "8/8",
+    "short_sequence": [12095, 13, 1084, 374, 279, 1429, 94451, 3283],
+    "long_decode_steps": 1024,
+    "long_tokens": 1025,
+    "long_prefix_match": 1025,
+    "long_full_match": true,
+    "long_first_divergence": null,
+    "long_runs": 2,
+    "v12_4_reference": "129/129 tokens over 128 steps",
+    "v12_0_reference": "4/4 prompts, 32/32 tokens vs HF f32",
+    "agreement": "greedy argmax decisions; not bit-exact logits"
+  },
+  "performance": {
+    "short": {
+      "tmax": 12,
+      "ms_per_token": 17.190,
+      "tok_per_s": 58.2
+    },
+    "l128": {
+      "tmax": 133,
+      "ms_per_token": 18.355,
+      "tok_per_s": 54.5
+    },
+    "long_1024": {
+      "tmax": 1029,
+      "total_s": [41.248, 41.238],
+      "mean_ms_per_token": [39.96, 40.00],
+      "tok_per_s": 24.8,
+      "first_step_weight_load_s": 12.7,
+      "steady_ms_per_token": "21.2 at L=133 rising to 36.5 at L=1024"
+    },
+    "weight_path": {
+      "ms_per_token": 15.565,
+      "gb_per_s": 908,
+      "percent_of_peak": 90.1
+    },
+    "whole_frame": {
+      "short_gb_per_s": 823,
+      "short_percent_of_peak": 81.6,
+      "l128_gb_per_s": 771,
+      "l128_percent_of_peak": 76.4
+    },
+    "non_gemm_short_ms": 1.63,
+    "attention_l128_ms": 1.17
+  },
+  "stability": {
+    "runs": 2,
+    "host_rss_kb": [14251448, 14251548],
+    "host_rss_flat": true,
+    "gpu_mib": 14090,
+    "gpu_mem_flat": true,
+    "sm_clock_mhz": [1950, 2010],
+    "mem_clock_mhz": 10251,
+    "temperature_c": [51, 57],
+    "crashes": 0,
+    "cuda_errors": 0,
+    "token_stream_deterministic": true,
+    "context_slope_us_per_key": "17-19"
+  },
+  "artifacts": {
+    "demos/qwen2-7b/decode-model-head-merged-f16.asm": "684538ab1d7b2cd8ed75d9b500732b352be330017b622952604af4164bacd605",
+    "demos/qwen2-7b/decode-layer-merged-f16.asm": "28ba50f33330779a9d1bf4944d5e93c255273bacd46dad6af077eb69ca71290c",
+    "scripts/gen_decode_merged.py": "9b40927af2bc6b7d13a4306558e7c1b73ba4d13c9e9cbec69fc79fb1e580a248",
+    "scripts/gen_merged_weights.py": "b76343bca7d6d74126b564d2ae5a84baabb6df9449de4cc6907ae9b0fc929ec8",
+    "scripts/run_kv_merged.py": "d553abae78d90d79f4ea668514a7c59ae302671aa9c8630444dca0016c29635e",
+    "scripts/longevity_kv.py": "530a8b700d4ad94a537dd29e13a202fedcbbcb2d7afc46c0c1dfb685931612de",
+    "scripts/kv_common.py": "4d582bba88ce9f21ec0f7707c9aaf938aeef4f56d7f812efdcbdeacc34f2dbf0",
+    "baselines/v12.5/longevity_1024.json": "388a9dc860cfe7cea8bafc8dfcc4a09b10d0f6812d67fd3006ce29cec0b52fb5",
+    "docs/V12_5_BANDWIDTH.md": "f13bed720c68d8c7d364c2a67b381afe25db4919556057d24b5ce316c255b2d1"
+  },
+  "boundaries": [
+    "Greedy token agreement, not bit-exact logits; F16 weights with F32 accumulation.",
+    "Two 1024-step runs on one prompt; stability and parity evidence, not task quality.",
+    "Startup (14 GB weight load and cold prefill) is separate from the steady rate.",
+    "Merged weights, container, prefill caches, and embedding table are external.",
+    "The committed merged listing is TMAX=12; TMAX=1029 is generated for longevity."
+  ],
+  "next": [
+    "Tiled GQA / FlashAttention KV kernel to flatten the context slope.",
+    "F16 KV cache to halve attention traffic and double capacity.",
+    "Unified prefill+decode with shared weights for long prompts.",
+    "Static-input residency in the generic warm-frame runner.",
+    "T2 exact lane beyond the F16 ~71 tok/s hard limit."
+  ]
+}

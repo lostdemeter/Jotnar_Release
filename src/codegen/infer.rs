@@ -97,6 +97,17 @@ fn sh(v: &Value) -> Result<StreamInfo> {
         Value::I64(a) => Ok(StreamInfo::i(a.shape().iter().map(|d| Some(*d)).collect())),
         Value::U8(a) => Ok(StreamInfo::i(a.shape().iter().map(|d| Some(*d)).collect())),
         Value::Bool(a) => Ok(StreamInfo::i(a.shape().iter().map(|d| Some(*d)).collect())),
+        Value::Shape(k, shape) => {
+            let dims = shape.iter().map(|d| Some(*d)).collect();
+            match k {
+                crate::value::Kind::F => Ok(StreamInfo::f(dims)),
+                crate::value::Kind::T => Ok(StreamInfo::t(dims)),
+                crate::value::Kind::I | crate::value::Kind::U8 => Ok(StreamInfo::i(dims)),
+                crate::value::Kind::Unknown => {
+                    Err(Error::asm("C backend: sample stream kind is unknown"))
+                }
+            }
+        }
         Value::None => Err(Error::asm("C backend: sample stream is None")),
     }
 }
@@ -796,7 +807,99 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                 }
                 streams.insert(o, StreamInfo::f(vec![Some(h), Some(w)]));
             }
-            "MATMUL" | "BATCH_MATMUL" => {
+            "ADD_BIAS" => {
+                let av = get(&streams, a(0))?;
+                let bv = get(&streams, a(1))?;
+                if av.kind != CKind::F || av.shape.len() != 2 {
+                    return Err(Error::asm(format!("{where_}: ADD_BIAS A must be 2D F")));
+                }
+                let w = av.shape[1];
+                if bv.kind != CKind::F || (bv.shape != vec![Some(1), w] && bv.shape != vec![w]) {
+                    return Err(Error::asm(format!(
+                        "{where_}: ADD_BIAS B {:?} does not match width {w:?}",
+                        bv.shape
+                    )));
+                }
+                streams.insert(o, av.clone());
+            }
+            "KV_STORE" => {
+                let cache = get(&streams, a(0))?;
+                let rows = get(&streams, a(1))?;
+                if cache.kind != CKind::F || cache.shape.len() != 2 {
+                    return Err(Error::asm(format!("{where_}: KV_STORE cache must be 2D F")));
+                }
+                let w = cache.shape[1];
+                if rows.kind != CKind::F || rows.shape.len() != 2 || rows.shape[1] != w {
+                    return Err(Error::asm(format!(
+                        "{where_}: KV_STORE rows {:?} do not match width {w:?}",
+                        rows.shape
+                    )));
+                }
+                if let Some(start) =
+                    rows.shape[0].and_then(|_| int_lit(a(2), &format!("{where_} start")).ok())
+                {
+                    let s = rows.shape[0].unwrap() as i64;
+                    if start < 0 {
+                        return Err(Error::asm(format!("{where_}: KV_STORE start < 0")));
+                    }
+                    if let Some(t) = cache.shape[0] {
+                        if start + s > t as i64 {
+                            return Err(Error::asm(format!(
+                                "{where_}: KV_STORE rows exceed cache"
+                            )));
+                        }
+                    }
+                }
+                streams.insert(o, cache.clone());
+            }
+            "KV_APPEND" => {
+                let cache = get(&streams, a(0))?;
+                let row = get(&streams, a(1))?;
+                if cache.kind != CKind::F || cache.shape.len() != 2 {
+                    return Err(Error::asm(format!(
+                        "{where_}: KV_APPEND cache must be 2D F"
+                    )));
+                }
+                let w = cache.shape[1];
+                if row.shape != vec![Some(1), w] && row.shape != vec![w] {
+                    return Err(Error::asm(format!(
+                        "{where_}: KV_APPEND row shape {:?} does not match width {w:?}",
+                        row.shape
+                    )));
+                }
+                streams.insert(o, cache.clone());
+            }
+            "QWEN_ATTN_KV" => {
+                let q = get(&streams, a(0))?;
+                if q.shape.len() != 2 || q.shape[0] != Some(1) {
+                    return Err(Error::asm(format!(
+                        "{where_}: QWEN_ATTN_KV needs Q [1,width]"
+                    )));
+                }
+                streams.insert(o, StreamInfo::f(q.shape.clone()));
+            }
+            "QWEN_ATTN" => {
+                let q = get(&streams, a(0))?;
+                let k = get(&streams, a(1))?;
+                let v = get(&streams, a(2))?;
+                let m = get(&streams, a(3))?;
+                if q.shape.len() != 2
+                    || k.shape.len() != 2
+                    || v.shape.len() != 2
+                    || m.shape.len() != 2
+                {
+                    return Err(Error::asm(format!("{where_}: QWEN_ATTN needs 2D streams")));
+                }
+                if q.shape[0] != k.shape[0]
+                    || q.shape[0] != v.shape[0]
+                    || q.shape[0] != m.shape[0]
+                    || m.shape[1] != m.shape[0]
+                {
+                    return Err(Error::asm(format!("{where_}: QWEN_ATTN shape mismatch")));
+                }
+                streams.insert(o, StreamInfo::f(q.shape.clone()));
+            }
+            "MATMUL" | "MATMUL_F16" | "BATCH_MATMUL" => {
                 let x = get(&streams, a(0))?;
                 let y = get(&streams, a(1))?;
                 if !matches!(x.kind, CKind::F | CKind::T) || x.kind != y.kind {
@@ -855,6 +958,22 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                         shape: vec![x.shape[0], y.shape[0]],
                     },
                 );
+            }
+            "QWEN_LAYER" => {
+                let x = get(&streams, a(0))?;
+                let kc = get(&streams, a(8))?;
+                let vc = get(&streams, a(9))?;
+                if x.kind != CKind::F || x.shape != vec![Some(1), Some(3584)] {
+                    return Err(Error::asm(format!(
+                        "{where_}: QWEN_LAYER X must be F:[1,3584]"
+                    )));
+                }
+                if kc.shape.len() != 2 || kc.shape[1] != Some(512) || vc.shape != kc.shape {
+                    return Err(Error::asm(format!(
+                        "{where_}: QWEN_LAYER KC/VC must be [T,512]"
+                    )));
+                }
+                streams.insert(o, StreamInfo::f(vec![Some(1), Some(3584)]));
             }
             "MATMUL_BIAS" => {
                 let x = get(&streams, a(0))?;

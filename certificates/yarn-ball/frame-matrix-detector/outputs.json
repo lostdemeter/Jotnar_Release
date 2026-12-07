@@ -1,0 +1,163 @@
+{
+  "streams": {
+    "FRAME_11": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "FRAME_12": {
+      "data": [
+        "-3"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "FRAME_13": {
+      "data": [
+        "3"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "FRAME_21": {
+      "data": [
+        "3"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "FRAME_22": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "FRAME_23": {
+      "data": [
+        "15"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "FRAME_31": {
+      "data": [
+        "-3"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "FRAME_32": {
+      "data": [
+        "-15"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "FRAME_33": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "MIX_12": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "MIX_13": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "MIX_21": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "MIX_23": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "MIX_31": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "MIX_32": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "R1": {
+      "data": [
+        "1",
+        "-1",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "R2": {
+      "data": [
+        "4",
+        "-1",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "R3": {
+      "data": [
+        "1",
+        "-4",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "SIGNAL_1": {
+      "data": [
+        "3"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SIGNAL_2": {
+      "data": [
+        "9"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SIGNAL_3": {
+      "data": [
+        "6"
+      ],
+      "kind": "I64",
+      "shape": []
+    }
+  }
+}

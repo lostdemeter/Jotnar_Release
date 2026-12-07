@@ -1,0 +1,14 @@
+{
+  "case": "funnel",
+  "listing": "demos/qwen2-7b/readout-linear.asm",
+  "analysis_sha256": "196eb5d0b423785ced4c1e71ec2d545854be2fd385dd0fc8ce09753e605c512e",
+  "declared_free": [],
+  "free": [],
+  "determined": ["DOSE", "SECTION", "WD", "WS"],
+  "dropped": [],
+  "fiber": [],
+  "outputs": ["LOGIT"],
+  "status": "analyzed",
+  "refused": false,
+  "note": "Dose is determined in the funnel: it is readout-active (>= 15%, qwen-dose-regime)."
+}

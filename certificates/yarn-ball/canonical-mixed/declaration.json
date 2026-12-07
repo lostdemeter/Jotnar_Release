@@ -1,0 +1,14 @@
+{
+  "claims": [
+    "congruence",
+    "third_column",
+    "det",
+    "n_pos",
+    "n_neg",
+    "n_zero",
+    "rank",
+    "nullity"
+  ],
+  "invariant": "The explicit congruence P^T G P = DCANON holds; the third basis column maps to KCOL_EXPECT (zero exactly in the degenerate case); det P is nonzero; the diagonal DCANON has the stated inertia, rank, and nullity. Thus the original ball is congruent to the diagonal canonical form, and the kernel is the null column.",
+  "shape": "map"
+}

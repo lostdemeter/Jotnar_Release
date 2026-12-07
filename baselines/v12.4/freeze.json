@@ -1,0 +1,96 @@
+{
+  "version": "v12.4.0",
+  "tag": "qwen7b-geometric-v12.4.0",
+  "date": "2026-12-06",
+  "code_state": "4db7a62",
+  "code_state_note": "v12.4.0 tag is placed on the freeze commit that adds this record; 4db7a62 is the last compiler change included.",
+  "model": {
+    "name": "Qwen2-7B-Instruct",
+    "hf_snapshot": "f2826a00ceef68f0f2b946d945ecc0477ce4450c",
+    "container": "/home/balrog/models/t2z/qwen2-7b.l2.t2z",
+    "container_sha256": "09c778850a789a1bf8604eff230411d6fe4567e1280f1ee9177b8f8f7d92f102",
+    "container_size_bytes": 9392783649,
+    "tensors": 338,
+    "params": 7071135232
+  },
+  "environment": {
+    "gpu": "NVIDIA GeForce RTX 3090 Ti",
+    "vram_mib": 24564,
+    "driver": "595.99.02",
+    "cuda": "13.4",
+    "torch": "2.14.1+cu130",
+    "rustc": "1.99.1",
+    "cargo": "1.99.1"
+  },
+  "correctness": {
+    "reference": "HF fp16 greedy, cached prefill, full per-token step",
+    "prompt": "The capital of France is",
+    "prompt_ids": [785, 6722, 315, 9625, 374],
+    "decode_steps": 128,
+    "tokens": 129,
+    "prefix_match": 129,
+    "full_match": true,
+    "first_divergence": null,
+    "first_8_tokens": [12095, 13, 1084, 374, 279, 1429, 94451, 3283],
+    "unique_tokens": 56,
+    "short_path": "8/8 greedy tokens",
+    "v12_0_reference": "4/4 prompts, 32/32 tokens vs HF f32",
+    "witnesses": [
+      "QWEN_ATTN_KV interpreter vs CUDA",
+      "KV_APPEND interpreter vs CUDA",
+      "ARGMAX parallel kernel vs interpreter/numpy, including equal-maxima ties"
+    ],
+    "library_tests": "108/108"
+  },
+  "performance": {
+    "short_context": {
+      "decode_steps": 7,
+      "tmax": 12,
+      "jotnar_ms_per_token": 18.725,
+      "jotnar_tok_per_s": 53.405,
+      "hf_fp16_ms_per_token": 19.85
+    },
+    "long_context": {
+      "decode_steps": 128,
+      "tmax": 133,
+      "jotnar_ms_per_token": 19.965,
+      "jotnar_tok_per_s": 50.088,
+      "hf_fp16_ms_per_token": 19.994,
+      "hf_fp16_tok_per_s": 50.015,
+      "host_managed_full_cache_ms_per_token": 25.6,
+      "host_managed_full_cache_tok_per_s": 39.1
+    },
+    "startup": {
+      "first_decode_token_s": 5.6,
+      "prefill_7_chunks_s": "~1.1 each",
+      "prefill_head_s": 0.74,
+      "cold_prefill_s": "~8.5"
+    },
+    "build": {
+      "decode_graph_instructions": 591,
+      "decode_graph_inputs": 397,
+      "shape_only_rss_mb": 383,
+      "shape_only_seconds": 7.8,
+      "served_frame_bytes": 14352,
+      "served_output_bytes": 8
+    }
+  },
+  "artifacts": {
+    "demos/qwen2-7b/decode-model-head-persist-f16.asm": "bee1d404e98407a6fdedf360ec75ea319ea0fd874a1869effe516b9642445029",
+    "demos/qwen2-7b/decode-model-head-f16.asm": "fd1f365d679554544f501c6434277adba2b6ab9183a5a9f815f488382dd25dfb",
+    "scripts/gen_decode_persist.py": "743502c917182163b48579197de3b5557e610e35845b172cc2be04c05b32e6f3",
+    "scripts/run_kv_persist.py": "ee325a5c2ae1f5f568dd889a5b8f775a64e967cec7ca2c6ba862d98cf5615245",
+    "scripts/kv_common.py": "859203b871fcf546a152ab0b2a112dc97f3ce1576cc9ce1f29aa15922bf56793",
+    "scripts/gen_hf_long.py": "a209aa638432c50c0a3cf10507ec4b4aa5202a497552543a7bf266b69881c42f",
+    "scripts/verify_long.py": "c23c95591646996758ed475408a8f1e13f4142a0c92a72d071e200eb9607c568",
+    "baselines/v12.4/hf_fp16_129.json": "b9795ced98958b93c1acb0b672f03accda18156ad8fa8aab62fd7a3d58481821",
+    "baselines/v12.4/jotnar_persist_129.json": "4efcb68e7bca1ff1c02639567f03ac1bb942f24b7c1ced2cf56e101c8ddb4e9d"
+  },
+  "boundaries": [
+    "Greedy token agreement, not bit-exact logits; weights are F16-resident with F32 accumulation.",
+    "One prompt and 128 decode steps. This is runtime parity evidence, not a task-quality benchmark.",
+    "Startup (weight load and cold prefill) is separate from the steady-state rate.",
+    "The embedding table, weight IO caches, prefill caches, and T2Z1 container are external to the repository.",
+    "The llama.cpp Q5_K_M materialization is a different model lane, not the reference for this version."
+  ]
+}

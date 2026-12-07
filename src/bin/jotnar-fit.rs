@@ -123,6 +123,7 @@ fn load_dir(dir: &str, shapes_path: &str, listing: &str) -> Feeds {
             .collect();
         let shape = match base.get(&name) {
             Some(Value::F64(a)) => a.shape().to_vec(),
+            Some(Value::Shape(_, s)) => s.clone(),
             other => panic!("shape for {name}: {other:?}"),
         };
         let a = ArrayD::from_shape_vec(ndarray::IxDyn(&shape), data).expect("shape/data");

@@ -272,3 +272,128 @@ fn transpose_rank3_gradients_match_central_differences() {
     let feeds = transpose3_feeds();
     check(TRANSPOSE3, &feeds, "X", 1e-6);
 }
+
+fn i(shape: &[usize], data: &[i64]) -> Value {
+    Value::I64(ArrayD::from_shape_vec(IxDyn(shape), data.to_vec()).unwrap())
+}
+
+const RMS: &str = "\
+CONFIG eps_rms 1e-05
+IN X AS F:HW
+IN W AS F:W
+N = RMSNORM(X, W)
+L = MUL(N, N)
+";
+
+fn rms_feeds() -> BTreeMap<String, Value> {
+    let mut m = BTreeMap::new();
+    m.insert(
+        "X".into(),
+        f(
+            &[3, 4],
+            &[
+                0.5, -1.0, 2.0, 0.25, 1.5, 0.0, -2.5, 1.0, -0.5, 0.75, 1.25, -1.5,
+            ],
+        ),
+    );
+    m.insert("W".into(), f(&[4], &[1.0, 0.5, 1.5, 0.75]));
+    m
+}
+
+#[test]
+fn rmsnorm_gradients_match_central_differences() {
+    let feeds = rms_feeds();
+    check(RMS, &feeds, "X", 1e-6);
+    check(RMS, &feeds, "W", 1e-6);
+}
+
+const ROT: &str = "\
+CONFIG rope_base 10000
+IN X AS F:HW
+IN POS AS I:R
+Y = ROTARY(X, POS)
+L = MUL(Y, Y)
+";
+
+fn rot_feeds() -> BTreeMap<String, Value> {
+    let mut m = BTreeMap::new();
+    m.insert(
+        "X".into(),
+        f(
+            &[2, 4],
+            &[0.5, -1.0, 2.0, 0.25, 1.5, 0.0, -2.5, 1.0],
+        ),
+    );
+    m.insert("POS".into(), i(&[2], &[1, 5]));
+    m
+}
+
+#[test]
+fn rotary_gradients_match_central_differences() {
+    let feeds = rot_feeds();
+    check(ROT, &feeds, "X", 1e-6);
+}
+
+// A minimal Qwen-shaped attention block: RMSNORM -> QKV -> ROTARY -> scaled
+// dot-product attention -> SOFTMAX -> output projection. Exercises the two
+// new VJPs composed with the existing GEMM/transpose/softmax arms.
+const BLOCK: &str = "\
+CONFIG eps_rms 1e-05
+CONFIG rope_base 10000
+IN X AS F:SH
+IN LN AS F:H
+IN WQ AS F:HH
+IN WK AS F:HH
+IN WV AS F:HH
+IN WO AS F:HH
+IN POS AS I:R
+IN T AS F:SH
+N = RMSNORM(X, LN)
+Q = MATMUL(N, WQ)
+K = MATMUL(N, WK)
+V = MATMUL(N, WV)
+QR = ROTARY(Q, POS)
+KR = ROTARY(K, POS)
+KT = TRANSPOSE(KR)
+S = MATMUL(QR, KT)
+P = SOFTMAX(S)
+C = MATMUL(P, V)
+O = MATMUL(C, WO)
+D = SUB(O, T)
+L = MUL(D, D)
+";
+
+fn block_feeds() -> BTreeMap<String, Value> {
+    let mut m = BTreeMap::new();
+    m.insert(
+        "X".into(),
+        f(
+            &[3, 4],
+            &[0.5, -1.0, 2.0, 0.25, 1.5, 0.0, -2.5, 1.0, -0.5, 0.75, 1.25, -1.5],
+        ),
+    );
+    m.insert("LN".into(), f(&[4], &[1.0, 0.5, 1.5, 0.75]));
+    for (name, seed) in [("WQ", 1i64), ("WK", 2), ("WV", 3), ("WO", 4)] {
+        let w: Vec<f64> = (0..16)
+            .map(|i| (((i as i64 * 5 + seed * 3) % 11) as f64 - 5.0) * 0.06)
+            .collect();
+        m.insert(name.into(), f(&[4, 4], &w));
+    }
+    m.insert("POS".into(), i(&[3], &[0, 1, 2]));
+    m.insert(
+        "T".into(),
+        f(
+            &[3, 4],
+            &[0.1, -0.2, 0.3, 0.0, -0.4, 0.5, 0.2, -0.1, 0.6, -0.3, 0.05, 0.25],
+        ),
+    );
+    m
+}
+
+#[test]
+fn qwen_style_block_gradients_match_central_differences() {
+    let feeds = block_feeds();
+    for name in ["X", "LN", "WQ", "WK", "WV", "WO", "T"] {
+        check(BLOCK, &feeds, name, 1e-6);
+    }
+}

@@ -1,0 +1,238 @@
+{
+  "assertions": {
+    "declared": 3,
+    "evaluated": 3,
+    "failed": 0,
+    "not_run": [],
+    "not_tested": 0,
+    "passed": 3,
+    "ran": [
+      "nullity_agree",
+      "rank_agree",
+      "canonical_kernel_dim"
+    ]
+  },
+  "boundary": {
+    "claimed_streams": [
+      "link0.NULLITY",
+      "link0.RANK",
+      "link0.N_ZERO"
+    ],
+    "derived": true,
+    "inputs": {
+      "analysis_sha256": "780ac7b1f1fbe48f9782b4ada51383fa9d7e80c0974809ba352307675ca7e619",
+      "declared": [
+        "EXPECT_DET",
+        "EXPECT_NEG",
+        "EXPECT_NULL",
+        "EXPECT_POS",
+        "EXPECT_RANK",
+        "EXPECT_ZERO",
+        "G11",
+        "G12",
+        "G13",
+        "G22",
+        "G23",
+        "G33",
+        "L1_EXPECT_NULL",
+        "L1_EXPECT_RANK",
+        "L1_ONE",
+        "L1_THREE",
+        "L1_ZERO",
+        "ONE",
+        "THREE",
+        "ZERO"
+      ],
+      "determined": [
+        "THREE",
+        "ZERO"
+      ],
+      "dropped": [],
+      "free": [
+        "EXPECT_DET",
+        "EXPECT_NEG",
+        "EXPECT_NULL",
+        "EXPECT_POS",
+        "EXPECT_RANK",
+        "EXPECT_ZERO",
+        "G11",
+        "G12",
+        "G13",
+        "G22",
+        "G23",
+        "G33",
+        "L1_EXPECT_NULL",
+        "L1_EXPECT_RANK",
+        "L1_ONE",
+        "L1_THREE",
+        "L1_ZERO",
+        "ONE"
+      ],
+      "lossy_ops": [],
+      "note": "X2 static identifiability over the composed seam graph; free/dropped inputs are not recoverable from the claimed outputs",
+      "status": "computed"
+    },
+    "rule": "a chain claim is its own gate; child verdicts are cited, not inherited",
+    "statements": [],
+    "unclaimed_streams": []
+  },
+  "claims": [
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "nullity_agree",
+      "left": "link0.NULLITY",
+      "left_hash": "c7c2bf3b330983e6",
+      "left_kind": "I",
+      "left_shape": [],
+      "predicate": "assert_zero",
+      "right": "link1.NULLITY",
+      "right_hash": "c7c2bf3b330983e6",
+      "right_kind": "I",
+      "right_shape": [],
+      "status": "pass"
+    },
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "rank_agree",
+      "left": "link0.RANK",
+      "left_hash": "a8c7f832281a39c5",
+      "left_kind": "I",
+      "left_shape": [],
+      "predicate": "assert_zero",
+      "right": "link1.RANK",
+      "right_hash": "a8c7f832281a39c5",
+      "right_kind": "I",
+      "right_shape": [],
+      "status": "pass"
+    },
+    {
+      "can_say_no": true,
+      "first_mismatch": null,
+      "gate": "assert_zero",
+      "id": "canonical_kernel_dim",
+      "left": "link0.N_ZERO",
+      "left_hash": "c7c2bf3b330983e6",
+      "left_kind": "I",
+      "left_shape": [],
+      "predicate": "assert_zero",
+      "right": "link1.NULLITY",
+      "right_hash": "c7c2bf3b330983e6",
+      "right_kind": "I",
+      "right_shape": [],
+      "status": "pass"
+    }
+  ],
+  "evaluation": {
+    "bound_policy": {
+      "K": 2.0,
+      "bridge_ops": 0,
+      "rule": "bound <= K * sum(one rung at each bridge op's output magnitude across the chain)",
+      "rung_rel": 0.0009403086590678011,
+      "structural": 0.0
+    },
+    "bridge_op_count": 0,
+    "bridge_ops": [],
+    "lane": "chain",
+    "lattice_closed_op_count": 253,
+    "lattice_closed_ops": [
+      "IADD",
+      "IEQ",
+      "IMUL",
+      "ISELECT",
+      "ISUB"
+    ],
+    "rounding": "lattice_closed",
+    "rule": "parity-exact is emission parity; the chain's final claims are the gate. Child verdicts are cited, not inherited."
+  },
+  "links": [
+    {
+      "certificate": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/canonicalize3-zero/certificate.json",
+      "certificate_sha256": "29684c031cef5900ba880e6389f12dec881879758eb3fe8356528c89b4151582",
+      "cited_verdict": "PASS",
+      "index": 0,
+      "inputs": {},
+      "reused_child_payload": true,
+      "source_certificate": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/canonicalize3-zero/certificate.json"
+    },
+    {
+      "certificate": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/kernel-basis-nullity3-zero/certificate.json",
+      "certificate_sha256": "eae44be0c55a2bffca4111baa61c372517e7b6fcbf98273b1340ebf51863038b",
+      "cited_verdict": "PASS",
+      "index": 1,
+      "inputs": {
+        "G11": "link0.input.G11",
+        "G12": "link0.input.G12",
+        "G13": "link0.input.G13",
+        "G22": "link0.input.G22",
+        "G23": "link0.input.G23",
+        "G33": "link0.input.G33"
+      },
+      "reused_child_payload": false,
+      "source_certificate": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/kernel-basis-nullity3-zero/certificate.json"
+    }
+  ],
+  "schema": "jotnar.chain",
+  "schema_version": 1,
+  "seams": [
+    {
+      "exact_hash": "a8c7f832281a39c5",
+      "from": "link0.input.G11",
+      "kind": "I",
+      "match": true,
+      "shape": [],
+      "to": "link1.input.G11"
+    },
+    {
+      "exact_hash": "a8c7f832281a39c5",
+      "from": "link0.input.G12",
+      "kind": "I",
+      "match": true,
+      "shape": [],
+      "to": "link1.input.G12"
+    },
+    {
+      "exact_hash": "a8c7f832281a39c5",
+      "from": "link0.input.G13",
+      "kind": "I",
+      "match": true,
+      "shape": [],
+      "to": "link1.input.G13"
+    },
+    {
+      "exact_hash": "a8c7f832281a39c5",
+      "from": "link0.input.G22",
+      "kind": "I",
+      "match": true,
+      "shape": [],
+      "to": "link1.input.G22"
+    },
+    {
+      "exact_hash": "a8c7f832281a39c5",
+      "from": "link0.input.G23",
+      "kind": "I",
+      "match": true,
+      "shape": [],
+      "to": "link1.input.G23"
+    },
+    {
+      "exact_hash": "a8c7f832281a39c5",
+      "from": "link0.input.G33",
+      "kind": "I",
+      "match": true,
+      "shape": [],
+      "to": "link1.input.G33"
+    }
+  ],
+  "toolchain": {
+    "jotnar_commit": "cb02fdc3d8bd",
+    "mcp_version": "0.1.0",
+    "ops_ledger_entries": 0,
+    "ops_ledger_sha256": "none",
+    "registry_count": 126,
+    "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787"
+  }
+}

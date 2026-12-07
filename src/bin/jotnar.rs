@@ -15,7 +15,7 @@ fn usage() -> &'static str {
        jotnar emit-c <file.asm> --payload FILE --outputs a,b [--out FILE.c] [--stdlib DIR]\n\
        jotnar emit-rust <file.asm> --payload FILE --outputs a,b [--out FILE.rs] [--stdlib DIR] (needs rustc)\n\
        jotnar emit-step <file.asm> --payload FILE --outputs a,b [--out FILE.rs] [--stdlib DIR] (table-driven step, needs rustc)\n\
-       jotnar build  <file.asm> --payload FILE --outputs a,b [--workdir DIR] [--name NAME] [--stdlib DIR] [--shape-only] [--stage-out FILE] [--descriptor-only]\n\
+       jotnar build  <file.asm> --payload FILE --outputs a,b [--workdir DIR] [--name NAME] [--stdlib DIR] [--shape-only] [--stage-out FILE] [--descriptor-only] [--opt 0..3] [--opt-report]\n\
        jotnar repeat <file.asm> --payload FILE [--grow a,b] [--out FILE] [--stdlib DIR]\n\
        jotnar fusion <file.asm> --plan FILE --out FILE [--provenance FILE] [--stdlib DIR]\n\
        jotnar ops\n"
@@ -40,6 +40,8 @@ struct Args {
     shape_only: bool,
     stage_out: Option<PathBuf>,
     descriptor_only: bool,
+    opt: u8,
+    opt_report: bool,
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -71,6 +73,8 @@ fn parse_args() -> Result<Args, String> {
             shape_only: false,
             stage_out: None,
             descriptor_only: false,
+            opt: 0,
+            opt_report: false,
         });
     }
     let file = if args.is_empty() {
@@ -97,6 +101,8 @@ fn parse_args() -> Result<Args, String> {
         shape_only: false,
         stage_out: None,
         descriptor_only: false,
+        opt: 0,
+        opt_report: false,
     };
     let mut it = args.into_iter();
     while let Some(arg) = it.next() {
@@ -122,6 +128,31 @@ fn parse_args() -> Result<Args, String> {
             "--target" => a.target = it.next().ok_or("--target needs a value")?,
             "--fp16" => a.fp16 = true,
             "--shape-only" => a.shape_only = true,
+            "--opt" => {
+                let s = it.next().ok_or("--opt needs a level")?;
+                a.opt = s.parse::<u8>().map_err(|e| format!("bad --opt: {e}"))?;
+                if a.opt > 3 {
+                    return Err("--opt must be 0..3".to_string());
+                }
+            }
+            "--opt-report" => a.opt_report = true,
+            "--no-opt" => a.opt = 0,
+            _ if arg.starts_with("-O") && arg.len() == 3 => {
+                a.opt = arg[2..3]
+                    .parse::<u8>()
+                    .map_err(|e| format!("bad {arg}: {e}"))?;
+                if a.opt > 3 {
+                    return Err(format!("{arg}: level must be 0..3"));
+                }
+            }
+            _ if arg.starts_with("--opt=") => {
+                a.opt = arg[6..]
+                    .parse::<u8>()
+                    .map_err(|e| format!("bad {arg}: {e}"))?;
+                if a.opt > 3 {
+                    return Err(format!("{arg}: level must be 0..3"));
+                }
+            }
             "--stage-out" => {
                 a.stage_out = Some(PathBuf::from(it.next().ok_or("--stage-out needs a file")?))
             }
@@ -148,6 +179,25 @@ fn parse_args() -> Result<Args, String> {
         }
     }
     Ok(a)
+}
+
+fn maybe_optimize(
+    text: &mut String,
+    asm_opts: &AsmOptions,
+    level: u8,
+    outputs: &[String],
+    report: bool,
+) -> Result<(), String> {
+    if level == 0 {
+        return Ok(());
+    }
+    let (reduced, rep) =
+        jotnar::opt::optimize_text(text, asm_opts, level, outputs).map_err(|e| e.to_string())?;
+    if report {
+        eprintln!("{rep}");
+    }
+    *text = reduced;
+    Ok(())
 }
 
 fn options_for(path: &Path, stdlib: Option<PathBuf>) -> AsmOptions {
@@ -190,7 +240,7 @@ fn real_main() -> Result<(), String> {
         return Ok(());
     }
 
-    let text = std::fs::read_to_string(&args.file)
+    let mut text = std::fs::read_to_string(&args.file)
         .map_err(|e| format!("cannot read {}: {e}", args.file.display()))?;
     let opts = options_for(&args.file, args.stdlib);
 
@@ -305,6 +355,7 @@ fn real_main() -> Result<(), String> {
             let outputs = args
                 .outputs
                 .ok_or_else(|| format!("{cmd}: --outputs is required\n\n{}", usage()))?;
+            maybe_optimize(&mut text, &opts, args.opt, &outputs, args.opt_report)?;
             let payload = if args.shape_only {
                 payload::read_payload_shapes(&payload_path)
             } else {
@@ -338,6 +389,7 @@ fn real_main() -> Result<(), String> {
             let outputs = args
                 .outputs
                 .ok_or_else(|| format!("build: --outputs is required\n\n{}", usage()))?;
+            maybe_optimize(&mut text, &opts, args.opt, &outputs, args.opt_report)?;
             let payload = if args.shape_only {
                 payload::read_payload_shapes(&payload_path)
             } else {
@@ -387,12 +439,15 @@ fn real_main() -> Result<(), String> {
                 "shapes": shapes,
                 "argv": art.n_argv,
                 "warm_frame": art.warm_frame,
+                "half_inputs": art.config.get("half_inputs"),
                 "executable": exe.as_ref().and_then(|p| p.file_name())
                     .map(|x| x.to_string_lossy().into_owned())
                     .unwrap_or_default(),
                 "serve": {
                     "input": art.config.get("serve_input"),
                     "output": art.config.get("serve_output"),
+                    "inputs": art.config.get("serve_inputs"),
+                    "outputs": art.config.get("serve_outputs"),
                     "shm": art.config.get("serve_shm")
                         .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
                         .unwrap_or(false),

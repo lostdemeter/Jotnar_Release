@@ -1,0 +1,13 @@
+{
+  "claims": [
+    "orth0",
+    "orth_a",
+    "orth_b",
+    "orth_edit",
+    "signal_law",
+    "norm_law",
+    "cross_term"
+  ],
+  "invariant": "Two sections in the same frame compose: R_edit = R0 + dose_a R_a + dose_b R_b stays orthogonal in g; the linear signal obeys SIG_edit = SIG0 + dose_a SIG_a + dose_b SIG_b; the quadratic norm obeys the full expansion, and the cross-term 2 dose_a dose_b g(R_a,R_b) equals -80.",
+  "shape": "map"
+}

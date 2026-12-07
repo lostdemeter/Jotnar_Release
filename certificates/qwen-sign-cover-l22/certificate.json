@@ -1,0 +1,358 @@
+{
+  "artifacts": [
+    {
+      "bytes": 167,
+      "path": "listing.asm",
+      "role": "listing",
+      "sha256": "8e08ecadbb22cff44e2d14808ec4f531fee01077b9ddac03e0d7fca320e2c7c1"
+    },
+    {
+      "bytes": 2503,
+      "path": "payload.json",
+      "role": "payload",
+      "sha256": "19f3aabe86c5af182220b3c61866afb38a1bf70b5897e175c568b250194e66e4"
+    },
+    {
+      "bytes": 1162,
+      "path": "outputs.json",
+      "role": "outputs",
+      "sha256": "5ea1c306680092d19f8f76a2bbb2aba33562ad12ad811ef958884ebdc1ed53be"
+    },
+    {
+      "bytes": 3346,
+      "path": "qwen-sign-cover-l22-nonfpu.c",
+      "role": "source:nonfpu",
+      "sha256": "350b507a66eaacf40f7eb700c085815387ad02ad8763245bb4b6d38ff829c6db"
+    },
+    {
+      "bytes": 16656,
+      "path": "qwen-sign-cover-l22-nonfpu",
+      "role": "executable:nonfpu",
+      "sha256": "e03982d14aab3c8052465d49cad95d682feb84a0651eb45583a5a795f1ab0012"
+    },
+    {
+      "bytes": 461,
+      "path": "qwen-sign-cover-l22-nonfpu.manifest.json",
+      "role": "manifest:nonfpu",
+      "sha256": "ade85b06417e312736b564717c853d7376a53b63bf1585c2cdf1e5a2c0e2e150"
+    },
+    {
+      "bytes": 288,
+      "path": "parity.out.PLAQ.bin",
+      "role": "nonfpu-output",
+      "sha256": "3c5cc82a8b545322d875d4f0b5ad4e6605d52ad83c3e20e1983634ceb61ae62e"
+    },
+    {
+      "bytes": 288,
+      "path": "parity.out.DIFF.bin",
+      "role": "nonfpu-output",
+      "sha256": "2d5565fb483d8ea4525a7a9229677d1038ad34b6e22c8d5152e1d7f7b9817597"
+    },
+    {
+      "bytes": 4258,
+      "path": "claims.json",
+      "role": "claims",
+      "sha256": "f5c9a2ea1781a2f543846bd927ccfeee8cf79236fb4b661aa797916bc2b19b34"
+    },
+    {
+      "bytes": 2221,
+      "path": "evaluation.json",
+      "role": "evaluation",
+      "sha256": "9df2878b23d31d4a874fb543536c8646085017684e3cda506332914f2e57844c"
+    },
+    {
+      "bytes": 235,
+      "path": "toolchain.json",
+      "role": "toolchain",
+      "sha256": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc"
+    },
+    {
+      "bytes": 285,
+      "path": "declaration.json",
+      "role": "declaration",
+      "sha256": "172dca2b5dc063b1d5211bb21d1e04a21adbd46f3092aab2ff6e1d14d69f2a10"
+    }
+  ],
+  "assertions": {
+    "declared": 1,
+    "evaluated": 1,
+    "evaluated_against": "nonfpu",
+    "failed": 0,
+    "not_run": [],
+    "not_tested": 0,
+    "passed": 1,
+    "ran": [
+      "cocycle_zero"
+    ]
+  },
+  "assumptions": [
+    "the payload streams match the listing's declared inputs",
+    "the host's cc/rustc are deterministic for this run"
+  ],
+  "bench": {
+    "clock": "none",
+    "kind": "not_tested",
+    "max_ms": null,
+    "note": "no timing claim",
+    "p50_ms": null,
+    "p99_ms": null,
+    "runs": 0,
+    "scope": "not_tested",
+    "units": "ms"
+  },
+  "boundary": {
+    "claimed_streams": [
+      "DIFF"
+    ],
+    "derived": true,
+    "inputs": {
+      "analysis_sha256": "9e9093bdf3edf029afe1d5a6b6f8fcfb5bf2411949a2732d025ae73f838e5398",
+      "declared": [
+        "H0",
+        "V0",
+        "H1",
+        "V1",
+        "EXPECT"
+      ],
+      "declared_free": [],
+      "determined": [
+        "EXPECT",
+        "H0",
+        "H1",
+        "V0",
+        "V1"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "lossy_ops": [],
+      "note": "X2 static identifiability; free inputs are either unreachable or declared as prior-bound gauges and are not recoverable from the declared outputs",
+      "priors": {},
+      "status": "computed"
+    },
+    "rule": "every output stream not named by a claim is listed here automatically; the input side is computed by X2",
+    "statements": [
+      "stream 'PLAQ' is not covered by any claim; its exact value is gated by parity only, not by an asserted law"
+    ],
+    "unclaimed_streams": [
+      "PLAQ"
+    ]
+  },
+  "certificate_sha256": "7a1278356c1ced614fa1c0a59ee95672515b0f3052d0188b45a33746486ab740",
+  "claims": [
+    {
+      "can_say_no": true,
+      "evaluated_against": "nonfpu",
+      "expected": 0,
+      "first_nonzero": null,
+      "gate": "assert_zero",
+      "id": "cocycle_zero",
+      "nonzero": 0,
+      "predicate": "assert_zero",
+      "status": "pass",
+      "stream": "DIFF",
+      "subject": "every plaquette's four edge signs reproduce the measured Berry phase",
+      "total": 36
+    }
+  ],
+  "derivation": {
+    "trace": "check -> verify (9/9) -> run -> emit [nonfpu] -> parity"
+  },
+  "does_not_prove": [
+    "any input outside the supplied payload",
+    "timing, memory, or portability claims",
+    "execution of emitted targets other than nonfpu (only the gated target is run)",
+    "stream 'PLAQ' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+    "The edge signs are a gauge trivialisation of the measured plaquette curvature; they are not uniquely determined by the frame overlaps.",
+    "The measured phases come from fp16 finite differences on one layer, one plane, and one token; this is not a global cover of the context space.",
+    "The certificate is combinatorial; it does not show that the readout sees the twist or that the cover compresses the weights.",
+    "the free set is caller-declared; a graph-level analysis proves reachability, not that a declared gauge is unobservable, and a free input is not recoverable from the declared outputs"
+  ],
+  "evaluation": {
+    "bound_policy": {
+      "K": 2.0,
+      "bridge_ops": 0,
+      "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+      "output_scale_sum": 0.0,
+      "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+      "rung_rel": 0.0009403086590678011,
+      "structural": 0.0
+    },
+    "bridge_op_count": 0,
+    "bridge_ops": [],
+    "common_e": null,
+    "common_exponent": null,
+    "common_exponent_range": null,
+    "gate": "interpreter_vs_nonfpu_exact",
+    "identifiability": {
+      "analysis_sha256": "9e9093bdf3edf029afe1d5a6b6f8fcfb5bf2411949a2732d025ae73f838e5398",
+      "declared_free": [],
+      "determined": [
+        "EXPECT",
+        "H0",
+        "H1",
+        "V0",
+        "V1"
+      ],
+      "dropped": [],
+      "fiber": [],
+      "free": [],
+      "gauges": [],
+      "inputs": [
+        "EXPECT",
+        "H0",
+        "H1",
+        "V0",
+        "V1"
+      ],
+      "lossy_ops": [],
+      "outputs": [
+        "PLAQ",
+        "DIFF"
+      ],
+      "priors": {},
+      "quantisation": {
+        "contractions": [],
+        "events_if_block_aligned": "0",
+        "events_per_element_max": 0,
+        "note": "a count, not an accuracy bound: it says how many quantisation events a forward pass accumulates, not how large each is",
+        "ratio": null,
+        "rule": "events = sum over contractions of (re-quantisations per output element) x (output elements). A ladder contraction re-quantises k times per element; a block-aligned one re-quantises once, so `events_if_block_aligned` is the same graph with every contraction aligned and `ratio` is the weighted average k",
+        "total_events": "0"
+      },
+      "rule": "determined = clean path and not declared free; dropped = only lossy paths and not declared free; free = no path to any output, or declared free/prior-bound",
+      "unbound_free": [],
+      "unknown_free": []
+    },
+    "lane": "I/U8/Bool",
+    "lattice_closed_op_count": 4,
+    "lattice_closed_ops": [
+      "IMUL",
+      "ISUB"
+    ],
+    "parity_exact": true,
+    "rounding": "integer_exact",
+    "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+    "unclassified_ops": [],
+    "verdict": "pass"
+  },
+  "falsifiers": [
+    {
+      "actual": "fail",
+      "caught_by": "exact_hash",
+      "corruption": "reference output 'PLAQ' changed by +1",
+      "expected": "fail",
+      "not_caught": false
+    }
+  ],
+  "gate": {
+    "can_say_no": true,
+    "frozen_at": "pre-registered",
+    "gate_sha256": "6fb612be48448433b6aabeeb750769782a07657610b0b686fc0b45b716ad086d",
+    "level": "exact_bytes",
+    "name": "interpreter_vs_nonfpu_exact",
+    "reference": "canonical FNV-1a over exact arithmetic bytes; equality is emission parity, not a rounding-free evaluation"
+  },
+  "id": "agent/qwen-sign-cover-l22",
+  "nulls": [
+    {
+      "actual": "reject",
+      "control": "input 'EXPECT' changed by +1",
+      "effect": "output differs from the reference",
+      "expected": "reject",
+      "name": "perturbed_input",
+      "status": "pass"
+    }
+  ],
+  "outcome": "solved",
+  "proof": {
+    "contract": "for outputs [\"PLAQ\", \"DIFF\"], exact_hash(interpreter) equals exact_hash(nonfpu) on this payload; claims [cocycle_zero] are evaluated against nonfpu and can fail this certificate",
+    "gate": "interpreter_vs_nonfpu_exact"
+  },
+  "proposal": {
+    "candidate": "listing sha256 8e08ecadbb22cff44e2d14808ec4f531fee01077b9ddac03e0d7fca320e2c7c1",
+    "kind": "jotnar-listing",
+    "provenance": {
+      "name": "qwen-sign-cover-l22",
+      "proposer": "jotnar-mcp"
+    }
+  },
+  "provenance": {
+    "command": "jotnar-mcp certify qwen-sign-cover-l22",
+    "commit": "cb02fdc3d8bd",
+    "cwd": "/home/balrog/jotnar-integration/mcp-v2/repo/runs/qwen-sign-cover-l22",
+    "environment": {
+      "jotnar_commit": "cb02fdc3d8bd",
+      "jotnar_version": "cb02fdc3d8bd",
+      "mcp_version": "0.1.0",
+      "ops_ledger_entries": "0",
+      "ops_ledger_sha256": "none",
+      "registry_count": "126",
+      "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787",
+      "targets": "nonfpu"
+    },
+    "host": "balrog"
+  },
+  "proves": [
+    "the listing assembles and binds (4 instructions)",
+    "layout unification produced 0 errors (9 of 9 patterns bound; undeclared inputs stay implicit)",
+    "the reference interpreter produced 2 output stream(s) on the payload",
+    "the nonfpu emitted program produced byte-identical outputs to the interpreter on this payload",
+    "assert_zero(DIFF) held on the nonfpu outputs (0 of 36 elements nonzero) [claim 'cocycle_zero']"
+  ],
+  "refusal": null,
+  "schema": "jotnar.certificate",
+  "schema_version": 1,
+  "space": {
+    "bounds": [
+      "one payload; no property sweep",
+      "no timing claim"
+    ],
+    "family": "agent-listing",
+    "hashes": {
+      "claims.json": "f5c9a2ea1781a2f543846bd927ccfeee8cf79236fb4b661aa797916bc2b19b34",
+      "declaration.json": "172dca2b5dc063b1d5211bb21d1e04a21adbd46f3092aab2ff6e1d14d69f2a10",
+      "evaluation.json": "9df2878b23d31d4a874fb543536c8646085017684e3cda506332914f2e57844c",
+      "listing.asm": "8e08ecadbb22cff44e2d14808ec4f531fee01077b9ddac03e0d7fca320e2c7c1",
+      "output/DIFF": "66e368127e9e89a5",
+      "output/PLAQ": "51b96c051780f4dc",
+      "payload.json": "19f3aabe86c5af182220b3c61866afb38a1bf70b5897e175c568b250194e66e4",
+      "toolchain.json": "a8a7cf2bb9c8b084b8034bc24ec0fb43ccd52167992ba7d4f96ea222b6b29afc"
+    },
+    "label": "qwen-sign-cover-l22 listing",
+    "map": "listing.asm",
+    "primitive": "typed-stream dataflow",
+    "reference": "interpreter exact_hash vs the non-FPU emitted artifact on PLAQ,DIFF",
+    "sample": {
+      "domain": "agent-supplied payload",
+      "forced_corners": [
+        "PLAQ",
+        "DIFF"
+      ],
+      "seed": 0,
+      "size": "5 stream(s) in the payload"
+    }
+  },
+  "status": "current",
+  "superseded_by": null,
+  "supersedes": null,
+  "toolchain": {
+    "jotnar_commit": "cb02fdc3d8bd",
+    "mcp_version": "0.1.0",
+    "ops_ledger_entries": 0,
+    "ops_ledger_sha256": "none",
+    "registry_count": 126,
+    "registry_sha256": "558f6ea6d446bdfabce8440a9172063b4a1a6b7127a5c4d4167d421fe347e787"
+  },
+  "unknowns": [
+    "the behaviour of this listing on inputs the payload did not include",
+    "CUDA/HIP/Vulkan parity was not tested here"
+  ],
+  "verdict": "pass",
+  "witness": {
+    "input": "payload.json",
+    "map": "listing.asm",
+    "output": "outputs.json",
+    "trace": "\"PLAQ\": target=\"nonfpu\" interpreter=\"51b96c051780f4dc\" artifact=\"51b96c051780f4dc\" equal=true; \"DIFF\": target=\"nonfpu\" interpreter=\"66e368127e9e89a5\" artifact=\"66e368127e9e89a5\" equal=true"
+  }
+}

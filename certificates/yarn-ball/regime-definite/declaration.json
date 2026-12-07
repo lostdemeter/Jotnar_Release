@@ -1,0 +1,10 @@
+{
+  "claims": [
+    "disc",
+    "sign",
+    "regime",
+    "null_lines"
+  ],
+  "invariant": "The discriminant D = A*C - B^2 classifies the two-strand structure: D>0 definite (sign 1, regime 0, zero null lines), D=0 degenerate (sign 0, regime 1, one null line), D<0 indefinite (sign -1, regime 2, two null lines).",
+  "shape": "map"
+}

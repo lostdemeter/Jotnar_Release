@@ -1,0 +1,16 @@
+HIP v2.5.1 service (bit-identical attention), full 16-task suite
+================================================================
+
+requests             73
+prompt tokens        72,947
+prefill frames       73
+decode frames        11,104
+prefill calls        73
+saved prefill frames 72,874
+prefill tiers        S=1024: 41 requests
+                     S=2048: 32 requests
+tmax                 4096
+
+All 16 tasks passed. Decode uses the cooperative QWEN_LAYER with f16 KV, the
+per-shape GEMV, and the eight-token uint4 K/V load with the serial expf
+online softmax (bit-identical to v2.4). Prefill is f16 GEMM + flash.

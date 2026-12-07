@@ -22,7 +22,7 @@ use ndarray::ArrayD;
 use serde_json::{json, Value as Json};
 
 use crate::error::{Error, Result};
-use crate::value::{Triple, Value};
+use crate::value::{Kind, Triple, Value};
 
 pub type Feeds = BTreeMap<String, Value>;
 
@@ -343,14 +343,11 @@ pub fn feeds_from_json_shapes(v: &Json) -> Result<Feeds> {
             .ok_or_else(|| Error::runtime(format!("stream '{name}': missing kind")))?;
         let shape = shape_of(sv)?;
         let val = match kind {
-            "F64" | "F" => Value::F64(ArrayD::zeros(ndarray::IxDyn(&shape))),
-            "F32" => Value::F32(ArrayD::zeros(ndarray::IxDyn(&shape))),
-            "I64" | "I" => Value::I64(ArrayD::zeros(ndarray::IxDyn(&shape))),
-            "U8" => Value::U8(ArrayD::zeros(ndarray::IxDyn(&shape))),
-            "Bool" => Value::Bool(ArrayD::from_elem(ndarray::IxDyn(&shape), false)),
+            "F64" | "F" | "F32" => Value::Shape(Kind::F, shape),
+            "I64" | "I" | "Bool" => Value::Shape(Kind::I, shape),
+            "U8" => Value::Shape(Kind::U8, shape),
             // Shape-only T/T2 needs no fabricated data: the canonical zero is
-            // s=1, e=BIAS, z=1, and m=0 when the stream is T2. The caller may
-            // use kind "T2" or kind "T" with an "m" marker.
+            // s=1, e=BIAS, z=1, and m=0 when the stream is T2.
             "T" | "T2" => {
                 let bias = crate::lattice::BIAS as i32;
                 let s = ArrayD::from_elem(ndarray::IxDyn(&shape), 1i8);
@@ -444,6 +441,10 @@ pub fn value_to_json(v: &Value) -> Result<Json> {
             }
             Ok(Json::Object(obj))
         }
+        Value::Shape(k, shape) => Ok(json!({
+            "kind": k.as_str(),
+            "shape": shape,
+        })),
         Value::None => Ok(Json::Null),
     }
 }

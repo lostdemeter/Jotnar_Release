@@ -1,0 +1,7 @@
+{
+ "queue": "qwen-w2-fail",
+ "batch": 8,
+ "jobs": [
+  {"id": "bad", "prompts": ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "pX"], "n": 2, "ref": "full", "deps": []}
+ ]
+}

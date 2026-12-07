@@ -36,6 +36,7 @@ pub mod lane;
 pub mod lattice;
 pub mod layout;
 pub mod ops;
+pub mod opt;
 pub mod payload;
 pub mod profile;
 pub mod protocol;

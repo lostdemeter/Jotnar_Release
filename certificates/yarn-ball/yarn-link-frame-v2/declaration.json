@@ -1,0 +1,8 @@
+{
+  "claims": [
+    "frame_g",
+    "frame_w"
+  ],
+  "invariant": "The FRAME index selects the metric row G and the readout row W from their tables; both selected rows match the declared expected rows.",
+  "shape": "map"
+}

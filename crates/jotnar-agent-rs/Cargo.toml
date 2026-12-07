@@ -1,0 +1,28 @@
+[package]
+name = "jotnar-agent-rs"
+version = "0.11.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Rust CLI shell for the Jotnar agent: doctor, tools, loop, REPL"
+
+[[bin]]
+name = "jotnar-agent-rs"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
+regex = "1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+csv = "1"
+llama-cpp-2 = { version = "0.1.161", optional = true }
+whisper-rs = { version = "0.16", optional = true }
+hound = { version = "3.5", optional = true }
+piper-rs = { path = "vendor/piper-rs", optional = true }
+
+[features]
+default = []
+llama = ["dep:llama-cpp-2"]
+cuda = ["llama", "llama-cpp-2/cuda", "whisper-rs?/cuda"]
+rocm = ["llama", "llama-cpp-2/rocm", "whisper-rs?/hipblas"]
+stt = ["dep:whisper-rs", "dep:hound"]
+tts = ["dep:piper-rs", "dep:hound"]

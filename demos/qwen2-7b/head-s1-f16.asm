@@ -1,0 +1,11 @@
+CONFIG threads 32
+CONFIG eps_rms 1e-6
+CONFIG nosync 1
+CONFIG half_inputs HEAD
+CONFIG serve_input X
+CONFIG serve_output OUT
+IN X AS F:[1,3584]
+IN R AS F:[3584]
+IN HEAD AS F:[3584,152064]
+NORM = RMSNORM(X, R)
+OUT = MATMUL_F16(NORM, HEAD)

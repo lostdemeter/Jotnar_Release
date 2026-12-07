@@ -1,0 +1,144 @@
+{
+  "assertions": {
+    "declared": 1,
+    "evaluated": 1,
+    "evaluated_against": "nonfpu",
+    "failed": 0,
+    "not_run": [],
+    "not_tested": 0,
+    "passed": 1,
+    "ran": [
+      "eval_agreement"
+    ]
+  },
+  "boundary": {
+    "claimed_streams": [
+      "CHECK"
+    ],
+    "derived": true,
+    "inputs": {
+      "analysis_sha256": "f5cf4460e1f6b33be8205042a91a653c71aa1008cf47de12624ceef174949f0f",
+      "declared": [
+        "X",
+        "WUP",
+        "WGATE",
+        "WDOWN",
+        "REF"
+      ],
+      "determined": [
+        "REF",
+        "WDOWN",
+        "WGATE",
+        "WUP",
+        "X"
+      ],
+      "dropped": [],
+      "free": [],
+      "lossy_ops": [],
+      "note": "X2 static identifiability; free/dropped inputs are not recoverable from the declared outputs",
+      "status": "computed"
+    },
+    "rule": "every output stream not named by a claim is listed here automatically; the input side is computed by X2",
+    "statements": [
+      "stream 'OUT' is not covered by any claim; its exact value is gated by parity only, not by an asserted law",
+      "stream 'Y' is not covered by any claim; its exact value is gated by parity only, not by an asserted law"
+    ],
+    "unclaimed_streams": [
+      "OUT",
+      "Y"
+    ]
+  },
+  "claims": [
+    {
+      "bound": 0.0001,
+      "bound_policy": {
+        "K": 2.0,
+        "bound": 0.0001,
+        "bridge_ops": 6,
+        "measured": 3.9231131354326633e-7,
+        "ok": true,
+        "output_scale_sum": 0.15703617032960593,
+        "ratio": 0.6772201460099645,
+        "rung_rel": 0.0009403086590678011,
+        "structural": 0.00014766247074777457
+      },
+      "bound_source": "K=2 * 5 bridge ops * rung_rel 9.403e-4 * output_scale_sum 0.157 = 1.477e-4; declared 1.0e-4 (payload-derived, before the run)",
+      "can_say_no": true,
+      "derivation": null,
+      "evaluated_against": "nonfpu",
+      "expected": 0.0001,
+      "first_over": null,
+      "gate": "assert_max_abs",
+      "id": "eval_agreement",
+      "max_abs": 3.9231131354326633e-7,
+      "over_count": 0,
+      "predicate": "assert_max_abs",
+      "status": "pass",
+      "stream": "CHECK",
+      "subject": null,
+      "total": 3584
+    }
+  ],
+  "evaluation": {
+    "bound_policy": {
+      "K": 2.0,
+      "bridge_ops": 6,
+      "note": "a bound that cannot reject an error above the structural estimate is not a gate",
+      "output_scale_sum": 0.15703617032960593,
+      "rule": "bound <= K * sum(one rung at each bridge op's output magnitude)",
+      "rung_rel": 0.0009403086590678011,
+      "structural": 0.00014766247074777457
+    },
+    "bridge_op_count": 6,
+    "bridge_ops": [
+      "ADD",
+      "MATMUL",
+      "SILU",
+      "SUB"
+    ],
+    "common_e": null,
+    "common_exponent": null,
+    "common_exponent_range": null,
+    "gate": "interpreter_vs_nonfpu_exact",
+    "identifiability": {
+      "analysis_sha256": "f5cf4460e1f6b33be8205042a91a653c71aa1008cf47de12624ceef174949f0f",
+      "determined": [
+        "REF",
+        "WDOWN",
+        "WGATE",
+        "WUP",
+        "X"
+      ],
+      "dropped": [],
+      "free": [],
+      "inputs": [
+        "REF",
+        "WDOWN",
+        "WGATE",
+        "WUP",
+        "X"
+      ],
+      "lossy_ops": [],
+      "outputs": [
+        "OUT",
+        "Y",
+        "CHECK"
+      ],
+      "rule": "determined = clean path to an output; dropped = only lossy paths; free = no path to any output"
+    },
+    "lane": "T2",
+    "lattice_closed_op_count": 1,
+    "lattice_closed_ops": [
+      "MUL"
+    ],
+    "parity_exact": true,
+    "rounding": "bridge_quantized",
+    "rule": "parity-exact means the emission added no spurious error; it does not mean the evaluation was rounding-free. Each bridge-quantized op can lose at most one ladder rung (~0.094%).",
+    "unclassified_ops": [],
+    "verdict": "pass"
+  },
+  "listing_sha256": "c2ca8f82ddfccbb014a8f628e55ef85cf35bb64d8de4d133f0222094fba32b21",
+  "payload_sha256": "9f24cb9571c68788790cafb430949e8215810ad994323dd7b3c2ae8c106f75e3",
+  "schema": "jotnar.claims",
+  "schema_version": 1
+}

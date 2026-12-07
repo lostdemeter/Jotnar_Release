@@ -1,0 +1,18 @@
+{
+  "claims": [
+    "orth_g1",
+    "dec_g1",
+    "split_g1",
+    "idem_g1",
+    "gauge_g1",
+    "hom_g1",
+    "orth_g2",
+    "dec_g2",
+    "split_g2",
+    "idem_g2",
+    "gauge_g2",
+    "hom_g2"
+  ],
+  "invariant": "For each metric g, the scaled orthogonal section R = g(u,u)d - g(d,u)u satisfies g(R,u)=0, g(u,u)d = R + g(d,u)u, and the readout splits exactly as g(u,u)g(d,w) = g(R,w) + g(d,u)g(u,w); the same laws hold under both g1 and g2, while the section itself changes when the metric changes.",
+  "shape": "map"
+}

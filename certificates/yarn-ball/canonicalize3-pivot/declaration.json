@@ -1,0 +1,15 @@
+{
+  "claims": [
+    "pivot",
+    "congruence",
+    "third_column",
+    "det",
+    "n_pos",
+    "n_neg",
+    "n_zero",
+    "rank",
+    "nullity"
+  ],
+  "invariant": "The payload supplies only the six independent entries of G. The listing enumerates six coordinate permutations, selects the first whose leading minors D1 and D2 are both nonzero, reports that permutation code, and then runs the canonicalization in pivot coordinates. It verifies P^T A P = D' exactly (sum of absolute entrywise differences is zero), the third-column image G*c3 in original coordinates, det of the composed basis change, and the inertia of D'.",
+  "shape": "map"
+}

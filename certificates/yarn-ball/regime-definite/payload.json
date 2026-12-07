@@ -1,0 +1,75 @@
+{
+  "streams": {
+    "EXPECT_D": {
+      "data": [
+        500
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_NULL": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_REGIME": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "EXPECT_SIGN": {
+      "data": [
+        1
+      ],
+      "kind": "I",
+      "shape": []
+    },
+    "G": {
+      "data": [
+        1,
+        4,
+        1
+      ],
+      "kind": "I",
+      "shape": [
+        1,
+        3
+      ]
+    },
+    "RA": {
+      "data": [
+        4,
+        -1,
+        0
+      ],
+      "kind": "I",
+      "shape": [
+        1,
+        3
+      ]
+    },
+    "RB": {
+      "data": [
+        4,
+        -1,
+        5
+      ],
+      "kind": "I",
+      "shape": [
+        1,
+        3
+      ]
+    },
+    "ZERO": {
+      "data": [
+        0
+      ],
+      "kind": "I",
+      "shape": []
+    }
+  }
+}

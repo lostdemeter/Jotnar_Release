@@ -1,0 +1,223 @@
+{
+  "streams": {
+    "DEC_DIFF1": {
+      "data": [
+        "0",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "DEC_DIFF2": {
+      "data": [
+        "0",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "DU1": {
+      "data": [
+        "5"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "DU2": {
+      "data": [
+        "11"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "DW1": {
+      "data": [
+        "4"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "DW2": {
+      "data": [
+        "-2"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "GAUGE_DIFF1": {
+      "data": [
+        "0",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "GAUGE_DIFF2": {
+      "data": [
+        "0",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "HOM_DIFF1": {
+      "data": [
+        "0",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "HOM_DIFF2": {
+      "data": [
+        "0",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "IDEM_DIFF1": {
+      "data": [
+        "0",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "IDEM_DIFF2": {
+      "data": [
+        "0",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "MET_DIFF": {
+      "data": [
+        "-3",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "ORTH1": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "ORTH2": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "R1": {
+      "data": [
+        "1",
+        "-1",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "R2": {
+      "data": [
+        "4",
+        "-1",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "RW1": {
+      "data": [
+        "3"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "RW2": {
+      "data": [
+        "12"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SPLIT_DIFF1": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SPLIT_DIFF2": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "UU1": {
+      "data": [
+        "2"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "UU2": {
+      "data": [
+        "5"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "UW1": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "UW2": {
+      "data": [
+        "-2"
+      ],
+      "kind": "I64",
+      "shape": []
+    }
+  }
+}

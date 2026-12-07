@@ -1,0 +1,199 @@
+{
+  "streams": {
+    "DEC_A": {
+      "data": [
+        "0",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "DEC_B": {
+      "data": [
+        "0",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "GAUGE_A": {
+      "data": [
+        "0",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "ORTH_A": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "ORTH_B": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "RA": {
+      "data": [
+        "0",
+        "0",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "RAW_A": {
+      "data": [
+        "2"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "RAW_AG": {
+      "data": [
+        "-1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "RAW_B": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "RAW_DIFF": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "RAW_DIFF_G": {
+      "data": [
+        "-2"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "RAW_GAUGE_A": {
+      "data": [
+        "-3"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "RB": {
+      "data": [
+        "0",
+        "1",
+        "0"
+      ],
+      "kind": "I64",
+      "shape": [
+        3
+      ]
+    },
+    "SEC_A": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SEC_AG": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SEC_B": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SEC_DIFF": {
+      "data": [
+        "-1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SEC_DIFF_G": {
+      "data": [
+        "-1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SEC_GAUGE_A": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SEC_RANK_STABLE": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SPLIT_A": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SPLIT_AG": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "SPLIT_B": {
+      "data": [
+        "0"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "UUA": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    },
+    "UUB": {
+      "data": [
+        "1"
+      ],
+      "kind": "I64",
+      "shape": []
+    }
+  }
+}

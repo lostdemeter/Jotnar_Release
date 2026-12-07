@@ -1,0 +1,90 @@
+{
+  "baseline": "v12.0",
+  "tag": "qwen7b-geometric-v12.0",
+  "date": "2026-12-05",
+  "kind": "correctness baseline plus PyTorch performance target",
+  "model": "Qwen2-7B-Instruct",
+  "model_reference": "HF f32 full-forward (no cache)",
+  "code_commit": "862a598",
+  "hardware": {
+    "cpu": "AMD Ryzen 9 7950X3D, 32 threads",
+    "gpu": "NVIDIA GeForce RTX 3090 Ti, 24564 MiB",
+    "torch": "2.14.1+cu130",
+    "transformers": "5.18.0"
+  },
+  "container": {
+    "path": "/home/balrog/models/t2z/qwen2-7b.l2.t2z",
+    "bytes": 9392783649,
+    "sha256": "09c778850a789a1bf8604eff230411d6fe4567e1280f1ee9177b8f8f7d92f102",
+    "tensors": 338,
+    "params": 7071135232,
+    "graphs": ["model.jotnar", "layer0-t2.asm", "head-t2.asm"]
+  },
+  "cache": {
+    "path": "/home/balrog/models/t2z/runtime/qwen_cache_t2z",
+    "bytes_approx": 42000000000,
+    "weight_static_files": 1357,
+    "manifest_sha256": "8a953caa84e246cd79bd61ffb910656b28feb97c3bd9467dca776ad8bc89c7e1",
+    "source_cache": "/tmp/opencode/qwen_cache",
+    "source_match": "1357/1357 weight/static files byte-exact"
+  },
+  "correctness": {
+    "direct_t2z": "4/4 prompts, 32/32 tokens vs HF f32",
+    "prompts": {
+      "p1": [12095, 13, 1084, 374, 279, 1429, 94451, 3283],
+      "p2": [32671, 563, 624, 52854, 16032, 198, 28867, 13334],
+      "p3": [21718, 13, 1084, 374, 1083, 279, 7772, 3283],
+      "p4": [9255, 13, 576, 14002, 315, 4937, 374, 6301]
+    },
+    "walls_s": {"p1": 795.63, "p2": 741.94, "p3": 754.80, "p4": 751.92},
+    "total_s": 3044.29,
+    "decode_s_per_token": "85-108",
+    "aggregate_tok_per_s": 0.01051,
+    "llama_cpp": "3/4 prompts (p1-p3), 24/24 tokens; p4 is a different GGUF model behavior"
+  },
+  "performance_hf": {
+    "p1p4_batch1_cache": {
+      "prefill_s": {"p1": 0.0663, "p2": 0.0216, "p3": 0.0227, "p4": 0.0221},
+      "decode_ms_per_token": {"p1": 7.167, "p2": 7.207, "p3": 7.199, "p4": 7.241},
+      "total_s": {"p1": 0.1237, "p2": 0.0793, "p3": 0.0803, "p4": 0.0801},
+      "tokens_match": "4/4"
+    },
+    "batch4_cache": {
+      "prefill_s": 0.077186,
+      "decode_ms_per_step": 7.8752,
+      "total_s": 0.140188,
+      "tokens": 32,
+      "tok_per_s": 228.265,
+      "tokens_match": "4/4"
+    },
+    "batch8_cache_fp32": {
+      "tokens_32_64_128": {
+        "tok_per_s": [307, 308, 303],
+        "ms_per_step": [26.03, 26.00, 26.44]
+      }
+    },
+    "batch8_cache_fp16": {
+      "tokens_32_64_128": {
+        "tok_per_s": [330, 330, 328],
+        "ms_per_step": [24.25, 24.27, 24.40]
+      }
+    },
+    "batch8_full": {
+      "tokens_32_64_128": {
+        "tok_per_s": [135, 92, 56],
+        "ms_per_step": [59.17, 86.87, 143.63]
+      }
+    },
+    "peak_vram_gb": 17.72
+  },
+  "gap": {
+    "p1_cache_speedup_needed": 6431.9,
+    "four_prompt_batch4_speedup_needed": 21715.8,
+    "note": "direct T2 CPU exactness lane vs HF fp16 cache; this is the performance gap to close"
+  },
+  "hard_rule": "All actual geometric-model processing code must be authored as a Jotnar listing and emitted directly from that graph. Host code is limited to I/O, tokenization, orchestration, and measurement; no hand-written model kernels.",
+  "lanes": {
+    "option_1": "T2 storage + F16/F32 compute, agreement-gated",
+    "option_2": "exact T2 GPU kernels, parity-gated"
+  }
+}

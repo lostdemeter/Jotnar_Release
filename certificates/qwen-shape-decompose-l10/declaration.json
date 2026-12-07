@@ -1,0 +1,8 @@
+{
+  "claims": [
+    "orth_zero",
+    "recon_zero"
+  ],
+  "invariant": "For the strand U, the un-normalized section R = H*UU - U*DU satisfies <R,U> = 0 and reconstructs H*UU = R + U*DU exactly in the integer lane.",
+  "shape": "map"
+}

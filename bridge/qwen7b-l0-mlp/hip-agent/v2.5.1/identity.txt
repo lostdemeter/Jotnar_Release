@@ -1,0 +1,17 @@
+Deterministic decode identity check (v2.4 vs v2.5.1)
+====================================================
+
+Same 40-token prompt, same prefill binary, same IO, KV cache zeroed before
+each run, 24 greedy tokens.
+
+prompt: ([785, 6722, 315, 9625, 374] * 8)[:40]
+
+v2.4   [785, 6722, 315, 9625, 374, 785, 6722, 315, 9625, 374, 198, 32, 13, 12095, 624, 33, 13, 7148, 624, 34, 13, 19846, 624, 35]
+v2.5.1 [785, 6722, 315, 9625, 374, 785, 6722, 315, 9625, 374, 198, 32, 13, 12095, 624, 33, 13, 7148, 624, 34, 13, 19846, 624, 35]
+
+IDENTICAL
+
+The v2.4 decoder was rebuilt from tag qwen7b-agent-jotnar-hip-v2.4 in a
+separate source tree; only src/codegen/hip.rs differs from v2.5.1 outside
+this check. The prefill artifact is shared, so the comparison isolates the
+decode attention.

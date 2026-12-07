@@ -1,0 +1,93 @@
+{
+ "version": "hip-agent-v1.0",
+ "tag": "qwen7b-agent-jotnar-hip-v1.0",
+ "date": "2026-12-06",
+ "code_state": "e886b60",
+ "reference": "agent-v3.0 (CUDA)",
+ "feature": "HIP/ROCm functional parity: serve, IPC, arena, two-tier prefill",
+ "host": {
+  "name": "mintsession2",
+  "address": "192.168.1.195",
+  "gpu": "Radeon RX 7900 XTX",
+  "arch": "gfx1100",
+  "rocm": "7.2.4",
+  "hipcc": "7.2",
+  "torch": "2.5.1+rocm6.2",
+  "python": "3.12.3",
+  "rustc": "1.100.0"
+ },
+ "correctness": {
+  "task_suite": "16/16",
+  "prefill_token": 12095,
+  "decode_token": 13,
+  "serve_check": "prefill 12095 0.25 s; decode 13 0.11 s",
+  "checks": "task outcomes and artifacts, not logits",
+  "hf_reference": "unusable on ROCm: 3/16, prompt-specific NaN"
+ },
+ "performance": {
+  "total_s": 1610.6,
+  "aggregate_tok_per_s": 6.92,
+  "per_task_wall_s": "49.3-209.5",
+  "cuda_v3_total_s": 756.9,
+  "cuda_v3_aggregate_tok_per_s": 14.73,
+  "wall_ratio": 2.13,
+  "service_warmup_s": 13.1,
+  "tmax": 4096,
+  "prefill_tiers": [
+   1024,
+   2048
+  ],
+  "tier_split": {
+   "1024": 41,
+   "2048": 32
+  },
+  "gaps": [
+   "no CUDA graph",
+   "no m=1 GEMV",
+   "hipblasGemmEx vs cuBLAS"
+  ]
+ },
+ "service": {
+  "requests": 73,
+  "prompt_tokens": 72944,
+  "prefill_frames": 73,
+  "decode_frames": 11149,
+  "saved_prefill_frames": 72871
+ },
+ "artifacts": {
+  "bridge/qwen7b-l0-mlp/hip-agent/v1.0/results.json": "e50a5caf2173402996d6e3924cd28fc5321b544ae7ea44c01cc432b5deb82852",
+  "bridge/qwen7b-l0-mlp/hip-agent/v1.0/README.md": "07b027705e45c5a2066e9336dbbce80bda5126f76270aaa48f69a07fc1bb45eb",
+  "bridge/qwen7b-l0-mlp/hip-agent/v1.0/subset.json": "74d8b750d1b4c9f1af7eac357dea0d227da528cc935a342fecd8003c41026f0e",
+  "bridge/qwen7b-l0-mlp/hip-agent/v1.0/service-stats.txt": "baddbd61a8c24bb6d862f64f7d11f382ad3714acb0afda12be36086ee4658e2b",
+  "bridge/qwen7b-l0-mlp/hip-agent/v1.0/FREEZE.md": "4f48d90e1e6fb397598c8461e1a0e9b8c9b73d7045ee54ee584b05fe663628d1",
+  "bridge/qwen7b-l0-mlp/hip-agent/ROCM_HF_BASELINE.md": "558a3b765e2a0d1ae3ca8b32c859accf829f8fbf71f0fe3753dbddadc2501188",
+  "bridge/qwen7b-l0-mlp/hip-agent/H0.md": "9d4dd63f8416c9eab2bc02104573e15892cc506fefecaf00d5ae7cc0eb006b27",
+  "bridge/qwen7b-l0-mlp/hip-agent/H1.md": "52669b213aebf95bc1a26e3b743b6d123e3aa61889a80e752f603e0167b43bdf",
+  "bridge/qwen7b-l0-mlp/hip-agent/H2.md": "ae749c7fe41bf2b0d7a4aca216edcaf1f544036177b7785908b375613c5677d6",
+  "src/codegen/hip.rs": "3753f3f061b2371b65af169f633b0974becfff8019948902a230281d65dac201",
+  "src/codegen/cuda.rs": "ec87423d02aa37cefbbba299a7173b2244c5dd5115ba2f0942cf4cbdffd13905",
+  "bridge/qwen7b-l0-mlp/jotnar_backend.py": "0fdecef6c37eef49643b79153616fb9f692208f75bce330cdf397c86a6e7340a",
+  "bridge/qwen7b-l0-mlp/jotnar_agent_service.py": "9ccd93df88ba1536b29aa542fad57157b27903f8a7d0505512ac5f76505d9517",
+  "bridge/qwen7b-l0-mlp/agent_tasks.py": "811fc6963a2c7d0c4140888bf4191edf17188f4ba80b1aae13d2236c10de649b",
+  "bridge/qwen7b-l0-mlp/agent_protocol.py": "c1db290ea02c4d9e15b39b427fd1551100bc302be3d1753423fbb51f40781130",
+  "scripts/kv_common.py": "1d5c81ea283dab45a4037d45556fdae73e49906986bde82859871169f672fcaf",
+  "scripts/hip_model_check.py": "39432c98d3bcdff5d49bfe258144d8f0b0acf1d1d0068e364e9b33a7da4bcb38",
+  "scripts/hip_synth_check.py": "28d22b7fbc33cf54287557ed561cc072ac292c50eca5713cacd1af5bc540e1dd",
+  "scripts/gen_prefill_merged.py": "7eac1cf8c141c1a87e365955dc2dc343a04757c1229462a98f2a40d38071c119",
+  "scripts/gen_decode_merged.py": "517563a605d493513b044d734d69b635160d16062083e66af38f04b85f0214a0",
+  "demos/qwen2-7b/prefill-model-merged-f16.asm": "09ce51b2b996e9700a1711f148db9937df80ea795086089a807b667e634c012c",
+  "demos/qwen2-7b/prefill-model-merged-f16-s1024.asm": "9bd575d6d5c90f04a77601d1d797e4d95987ccac6583ceef47bffcbdbff88b64"
+ },
+ "boundaries": [
+  "Task outcomes and artifacts, not logits.",
+  "One prompt sequence per task.",
+  "No graph and no GEMV yet; eager hipblas decode.",
+  "ROCm HF lane is not a reference (3/16, NaN).",
+  "Functional baseline, not a speed baseline."
+ ],
+ "next": [
+  "Port m=1 GEMV and measure.",
+  "Try hipGraph stream capture on gfx1100.",
+  "Re-freeze as the HIP speed baseline."
+ ]
+}

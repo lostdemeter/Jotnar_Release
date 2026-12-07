@@ -235,6 +235,7 @@ fn input_load(
     idx: usize,
     frepr: &str,
     t2: bool,
+    e_u16: bool,
 ) -> Result<String> {
     match s.kind {
         CKind::F => {
@@ -269,10 +270,31 @@ fn input_load(
                     ("z", "uint8_t"),
                 ]
             };
+            let packed = (cnt + 7) / 8;
             for (comp, ct) in comps {
-                out.push_str(&format!(
-                    "  {{ FILE *_fp = fopen(argv[{j}], \"rb\"); if (!_fp) return 1;\n    {name}_{comp} = malloc(({cnt}) * sizeof({ct})); if (fread({name}_{comp}, sizeof({ct}), ({cnt}), _fp) != (size_t)({cnt})) return 2; fclose(_fp); }}\n"
-                ));
+                if *comp == "e" && e_u16 && t2 {
+                    // The m plane is always int32, so its size gives the full
+                    // stream length even when a shared cache is tiled for a
+                    // smaller consumer shape. Use it to disambiguate u16 vs
+                    // int32 e, then read the first cnt elements.
+                    out.push_str(&format!(
+                        "  {{ FILE *_fp = fopen(argv[{j}], \"rb\"); if (!_fp) return 1;\n    FILE *_fm = fopen(argv[{m}], \"rb\"); if (!_fm) {{ fclose(_fp); return 1; }}\n    fseek(_fm, 0, SEEK_END); long _full = ftell(_fm) / 4; fclose(_fm);\n    fseek(_fp, 0, SEEK_END); long _esz = ftell(_fp); fseek(_fp, 0, SEEK_SET);\n    {name}_e = malloc(({cnt}) * sizeof(int32_t));\n    if (_esz == _full * 2) {{ uint16_t *_t = malloc(({cnt}) * sizeof(uint16_t)); if (fread(_t, sizeof(uint16_t), ({cnt}), _fp) != (size_t)({cnt})) return 2; for (int64_t _i = 0; _i < ({cnt}); ++_i) {name}_e[_i] = (int32_t)_t[_i]; free(_t); }}\n    else if (_esz == _full * 4) {{ if (fread({name}_e, sizeof(int32_t), ({cnt}), _fp) != (size_t)({cnt})) return 2; }}\n    else {{ fclose(_fp); return 2; }}\n    fclose(_fp); }}\n",
+                        m = j + 1
+                    ));
+                } else if *comp == "s" || *comp == "z" {
+                    // Lossless packed plane: a 1-bit-per-element file of size
+                    // ceil(cnt/8). A full-size (cnt) file is read raw. Both
+                    // expand to the same int8/uint8 array the ops expect. The
+                    // expansion uses an 8-value lookup table + memcpy.
+                    let tab = if *comp == "s" { "NF_S_TAB" } else { "NF_Z_TAB" };
+                    out.push_str(&format!(
+                        "  {{ FILE *_fp = fopen(argv[{j}], \"rb\"); if (!_fp) return 1;\n    fseek(_fp, 0, SEEK_END); long _sz = ftell(_fp); fseek(_fp, 0, SEEK_SET);\n    {name}_{comp} = malloc(({cnt}) * sizeof({ct}));\n    if (({cnt}) > 0 && _sz >= (long)({cnt}) && _sz % (long)({cnt}) == 0) {{ if (fread({name}_{comp}, sizeof({ct}), ({cnt}), _fp) != (size_t)({cnt})) return 2; }}\n    else if (({packed}) > 0 && _sz >= (long)({packed}) && _sz % (long)({packed}) == 0) {{ unsigned char *_p = malloc((size_t)({packed})); if (!_p) return 2; if (fread(_p, 1, (size_t)({packed}), _fp) != (size_t)({packed})) return 2; for (int64_t _i = 0; _i < ({cnt}); _i += 8) {{ unsigned char _b = _p[_i >> 3]; int64_t _n = ({cnt}) - _i; if (_n > 8) _n = 8; memcpy(&{name}_{comp}[_i], {tab}[_b], (size_t)_n); }} free(_p); }}\n    else {{ fclose(_fp); return 2; }}\n    fclose(_fp); }}\n"
+                    ));
+                } else {
+                    out.push_str(&format!(
+                        "  {{ FILE *_fp = fopen(argv[{j}], \"rb\"); if (!_fp) return 1;\n    {name}_{comp} = malloc(({cnt}) * sizeof({ct})); if (fread({name}_{comp}, sizeof({ct}), ({cnt}), _fp) != (size_t)({cnt})) return 2; fclose(_fp); }}\n"
+                    ));
+                }
                 j += 1;
             }
             Ok(out)
@@ -582,9 +604,13 @@ pub fn compile_program(text: &str, opts: &CompileOptions, sample: Feeds) -> Resu
     let mut main = Vec::new();
     main.push("int main(int argc, char **argv) {".to_string());
     main.push(format!("  if (argc != {}) return 9;", n_argv + 1));
+    if nonfpu {
+        main.push("  nf_init_tabs();".to_string());
+    }
     let mut idx = 1usize;
+    let e_u16 = bound.config.get("plane_e") == Some("16");
     for n in &in_names {
-        main.push(input_load(n, streams.get(n).unwrap(), idx, frepr, t2)?);
+        main.push(input_load(n, streams.get(n).unwrap(), idx, frepr, t2, e_u16)?);
         idx += plane_count(streams.get(n).unwrap().kind, t2);
     }
     for x in &inter {

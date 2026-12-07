@@ -1,0 +1,12 @@
+{
+  "claims": [
+    "rank",
+    "nullity",
+    "annihilate_1",
+    "annihilate_2",
+    "annihilate_3",
+    "independence"
+  ],
+  "invariant": "The payload supplies a symmetric 3x3 integer matrix G. The listing computes the rank from the determinant and the six 2x2 minors, sets nullity = 3 - rank, and constructs an integer kernel basis v1, v2, v3 by rank case split: rank 0 gives the standard basis, rank 1 gives two vectors orthogonal to a nonzero row, rank 2 gives a nonzero cross product of two rows, and rank 3 gives the empty basis. It verifies G*v_i = 0 for all three vectors and that the basis is independent in the expected dimension: v1 nonzero for nullity 1, v1 x v2 nonzero for nullity 2, and det(v1,v2,v3) nonzero for nullity 3.",
+  "shape": "map"
+}
