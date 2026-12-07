@@ -263,6 +263,73 @@ def wait_for_wake(porcupine):
             p.kill()
 
 
+WAKE_RE = re.compile(r"\b(hey|hay|hi)\b[\s,]+j[ou]t\w*\b", re.I)
+
+
+def is_wake(text):
+    return bool(WAKE_RE.search((text or "").lower()))
+
+
+def strip_wake(text):
+    return re.sub(
+        r"^\s*(hey|hay|hi)[,\s]+j[ou]t\w*[,\s]*", "",
+        text or "", flags=re.I).strip()
+
+
+class WhisperWake:
+    """Fully local VAD-gated wake word using the command ASR model."""
+
+    def __init__(self, model, chunk_s=0.25, window_s=2.0,
+                 thresh=0.008, cooldown=0.5):
+        self.model = model
+        self.chunk = int(16000 * chunk_s)
+        self.window = int(16000 * window_s)
+        self.thresh = thresh
+        self.cooldown = cooldown
+        self.buf = np.zeros(0, dtype=np.float32)
+        self.last = 0.0
+
+    def _text(self, audio):
+        segs, _ = self.model.transcribe(
+            audio, language="en", vad_filter=False, beam_size=1,
+            temperature=0.0, condition_on_previous_text=False)
+        return " ".join(s.text.strip() for s in segs)
+
+    def listen(self):
+        cmd = ["arecord", "-D", "default", "-q", "-f", "S16_LE",
+               "-r", "16000", "-c", "1", "-t", "raw", "-"]
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL)
+        self.buf = np.zeros(0, dtype=np.float32)
+        self.last = 0.0
+        try:
+            while True:
+                data = p.stdout.read(self.chunk * 2)
+                if len(data) < self.chunk * 2:
+                    return None
+                a = np.frombuffer(data, np.int16).astype(np.float32) / 32768.0
+                self.buf = np.concatenate([self.buf, a])[-self.window:]
+                rms = float(np.sqrt((a * a).mean())) if a.size else 0.0
+                if rms < self.thresh:
+                    continue
+                now = time.time()
+                if now - self.last < self.cooldown:
+                    continue
+                self.last = now
+                if len(self.buf) < int(1.5 * 16000):
+                    continue
+                text = self._text(self.buf)
+                if is_wake(text):
+                    print("WAKE:", text, flush=True)
+                    return self.buf.copy()
+        finally:
+            p.terminate()
+            try:
+                p.wait(timeout=2)
+            except Exception:
+                p.kill()
+
+
 def speak(text, sinks=None):
     text = (text or "").strip()
     if not text:
@@ -414,12 +481,16 @@ def run_plan(steps):
     return out
 
 
-def record_until_silence(max_s=15.0, silence_s=1.2, thresh=0.008):
+def record_until_silence(max_s=15.0, silence_s=1.2, thresh=0.008,
+                         preroll=None):
     cmd = ["arecord", "-D", "default", "-q", "-f", "S16_LE", "-r", "16000",
            "-c", "1", "-t", "raw", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE,
                          stderr=subprocess.DEVNULL)
     buf = bytearray()
+    if preroll is not None and len(preroll):
+        pcm = (np.clip(preroll, -1.0, 1.0) * 32767).astype(np.int16)
+        buf += pcm.tobytes()
     speaking = False
     sil = 0.0
     t0 = time.time()
@@ -538,6 +609,10 @@ def main():
     ap.add_argument("--no-wake", action="store_true")
     ap.add_argument("--sensitivity", type=float, default=0.5)
     ap.add_argument("--ppn", default="")
+    ap.add_argument("--wake-engine", choices=["whisper", "porcupine", "off"],
+                    default="whisper")
+    ap.add_argument("--wake-threshold", type=float, default=0.008)
+    ap.add_argument("--wake-window", type=float, default=2.0)
     args = ap.parse_args()
 
     SINK, SRC = args.sink, args.source
@@ -571,27 +646,40 @@ def main():
     stt = WhisperModel(args.whisper, device="cpu", compute_type="int8",
                        cpu_threads=args.threads)
 
+    engine = "off" if args.no_wake else args.wake_engine
     use_wake = False
     porcupine = None
-    if not args.no_wake and pvporcupine is not None:
-        key = load_access_key()
-        if not key:
-            print("wake: no PICOVOICE_ACCESS_KEY in env or "
-                  f"{PORCUPINE_ENV}; using prompt mode", flush=True)
+    wake = None
+    if engine == "porcupine":
+        if pvporcupine is None:
+            engine = "whisper"
         else:
-            try:
-                if args.ppn:
-                    os.environ["JOTNAR_PORCUPINE_PPN"] = args.ppn
-                ppn = ensure_ppn(key)
-                porcupine = pvporcupine.create(
-                    access_key=key, keyword_paths=[str(ppn)],
-                    sensitivities=[args.sensitivity])
-                make_chime()
-                use_wake = True
-                print(f"wake word ready: {ppn}", flush=True)
-            except Exception as e:
-                print("wake init failed:", e, flush=True)
-                porcupine = None
+            key = load_access_key()
+            if key:
+                try:
+                    if args.ppn:
+                        os.environ["JOTNAR_PORCUPINE_PPN"] = args.ppn
+                    ppn = ensure_ppn(key)
+                    porcupine = pvporcupine.create(
+                        access_key=key, keyword_paths=[str(ppn)],
+                        sensitivities=[args.sensitivity])
+                    make_chime()
+                    use_wake = True
+                    print(f"wake word ready: {ppn}", flush=True)
+                except Exception as e:
+                    print("wake init failed:", e, flush=True)
+                    porcupine = None
+            else:
+                print("wake: no PICOVOICE_ACCESS_KEY; falling back to "
+                      "whisper", flush=True)
+            if not use_wake:
+                engine = "whisper"
+    if engine == "whisper":
+        wake = WhisperWake(stt, thresh=args.wake_threshold,
+                           window_s=args.wake_window)
+        make_chime()
+        use_wake = True
+        print("wake: whisper base.en (local)", flush=True)
 
     if args.test_text:
         spoken, raw = ask(args.test_text)
@@ -607,17 +695,24 @@ def main():
         speak("Jotnar voice agent ready. Say Hey Jotnar to begin.")
         while True:
             try:
-                if not wait_for_wake(porcupine):
-                    continue
+                if engine == "whisper":
+                    preroll = wake.listen()
+                    if preroll is None:
+                        continue
+                    play_chime()
+                    audio = record_until_silence(preroll=preroll)
+                else:
+                    if not wait_for_wake(porcupine):
+                        continue
+                    play_chime()
+                    audio = record_until_silence()
             except Exception as e:
                 print("wake read error:", e, flush=True)
                 time.sleep(0.5)
                 continue
-            play_chime()
-            audio = record_until_silence()
             if audio is None:
                 continue
-            text = transcribe(audio)
+            text = strip_wake(transcribe(audio))
             print("USER:", text, flush=True)
             if not text:
                 continue
@@ -627,11 +722,13 @@ def main():
             spoken, raw = ask(text)
             print("AGENT:", spoken, flush=True)
             speak(spoken)
-            try:
-                porcupine.reset()
-            except Exception:
-                pass
-        porcupine.delete()
+            if engine == "porcupine" and porcupine is not None:
+                try:
+                    porcupine.reset()
+                except Exception:
+                    pass
+        if porcupine is not None:
+            porcupine.delete()
     else:
         speak("Jotnar voice agent ready. Speak after the prompt, pause when "
               "you are done, and I will answer. You can also tell me to "
