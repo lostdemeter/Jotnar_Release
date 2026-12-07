@@ -22,6 +22,7 @@ class Geom:
     layers: int
     tmax: int = 4096
     rope_theta: float = 1000000.0
+    rms_norm_eps: float = 1e-6
 
     @property
     def kv(self) -> int:
@@ -42,7 +43,8 @@ class Geom:
                    vocab=int(cfg["vocab_size"]),
                    layers=int(cfg["num_hidden_layers"]),
                    tmax=int(tmax),
-                   rope_theta=float(cfg.get("rope_theta", 1000000.0)))
+                   rope_theta=float(cfg.get("rope_theta", 1000000.0)),
+                   rms_norm_eps=float(cfg.get("rms_norm_eps", 1e-6)))
 
     @classmethod
     def from_manifest(cls, path):
@@ -54,7 +56,8 @@ class Geom:
                    n_kv=int(m["n_kv"]), head_dim=int(m["head_dim"]),
                    intermediate=int(m["intermediate"]), vocab=int(m["vocab"]),
                    layers=int(layers), tmax=int(m.get("tmax", 4096)),
-                   rope_theta=float(m.get("rope_theta", 1000000.0)))
+                   rope_theta=float(m.get("rope_theta", 1000000.0)),
+                   rms_norm_eps=float(m.get("rms_norm_eps", 1e-6)))
 
     @classmethod
     def from_gguf(cls, meta, vocab, tmax=4096):
@@ -79,13 +82,17 @@ class Geom:
         rope = meta.get(f"{arch}.rope.freq_base", 1000000.0)
         if isinstance(rope, (list, tuple)):
             rope = rope[0]
+        eps = meta.get(f"{arch}.attention.layer_norm_rms_epsilon", 1e-6)
+        if isinstance(eps, (list, tuple)):
+            eps = eps[0]
         return cls(int(hidden), int(n_head), int(n_kv), int(hd),
                    int(inter), int(vocab), int(layers), int(tmax),
-                   float(rope))
+                   float(rope), float(eps))
 
     @classmethod
     def default(cls):
-        return cls(3584, 28, 4, 128, 18944, 152064, 28, 4096, 1000000.0)
+        return cls(3584, 28, 4, 128, 18944, 152064, 28, 4096,
+                   1000000.0, 1e-6)
 
     def as_dict(self):
         return {"hidden": self.hidden, "n_head": self.n_head,
@@ -93,6 +100,7 @@ class Geom:
                 "kv": self.kv, "intermediate": self.intermediate,
                 "vocab": self.vocab, "layers": self.layers,
                 "tmax": self.tmax, "rope_theta": self.rope_theta,
+                "rms_norm_eps": self.rms_norm_eps,
                 "attn_scale": self.scale}
 
 

@@ -37,7 +37,8 @@ if os.environ.get("KV_F16") == "1":
     HALF += [f"L{i}_{k}" for i in range(LAYERS) for k in ("KC", "VC")]
 
 rb = f"{G.rope_theta:.0f}" if G.rope_theta == int(G.rope_theta) else f"{G.rope_theta:g}"
-lines = ["CONFIG threads 32", "CONFIG eps_ln 1e-6", "CONFIG eps_rms 1e-6",
+lines = ["CONFIG threads 32", "CONFIG eps_ln 1e-6",
+         f"CONFIG eps_rms {G.rms_norm_eps:g}",
          f"CONFIG rope_base {rb}", "CONFIG nosync 1", "CONFIG cuda_arena 1",
          "CONFIG gemm_f16_out 1"]
 lines.append("CONFIG half_inputs " + ",".join(HALF))

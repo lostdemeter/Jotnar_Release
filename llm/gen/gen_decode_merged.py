@@ -84,7 +84,8 @@ def layer_lines(i, inp, out_name):
 
 
 rb = f"{G.rope_theta:.0f}" if G.rope_theta == int(G.rope_theta) else f"{G.rope_theta:g}"
-lines = ["CONFIG threads 32", "CONFIG eps_ln 1e-6", "CONFIG eps_rms 1e-6",
+lines = ["CONFIG threads 32", "CONFIG eps_ln 1e-6",
+         f"CONFIG eps_rms {G.rms_norm_eps:g}",
          f"CONFIG rope_base {rb}", "CONFIG nosync 1",
          "CONFIG gemv 1", "CONFIG graph 0" if FUSED else "CONFIG graph 1"]
 half = [f"L{i}_{w}" for i in range(LAYERS) for w in weights] + ["HEAD"]
