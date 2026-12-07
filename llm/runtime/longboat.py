@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Longboat: the Qwen2-7B Jotnar developer agent, speaking MCP to jotnar-mcp-v2.
 
-The model is the Jotnar Qwen2-7B lane; the host is the MCP stdio client. The
-model never freehands a number: it proposes a listing and the MCP gates it.
+Two modes:
+
+  --task "..."   one open-ended task; the model calls the MCP freely.
+  --suite FILE   a fixed task suite; the host does scope/help, writes the
+                 listing to a path, and the model must gate it with
+                 check/verify. Results and a small task memory are persisted.
 """
 import argparse
 import json
@@ -10,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -25,6 +30,7 @@ DEFAULT_MCP = HOME / "longboat" / "bin" / "jotnar-mcp-v2"
 DEFAULT_ROOT = HOME / "longboat" / "jotnar-root"
 DEFAULT_OUT = HOME / "longboat" / "runs"
 DEFAULT_PUB = HOME / "longboat" / "published"
+DEFAULT_MEMORY = HOME / "longboat" / "memory.json"
 
 SYSTEM = """You are Longboat, the Jotnar developer agent. You do not answer with numbers; you author Jotnar listings and gate them with the MCP.
 
@@ -38,7 +44,16 @@ Always call scope first. A refusal is a result; repair the listing, do not skip 
 Examples:
 CALL {"name":"jotnar","args":{"tool":"scope","arguments":{"verdict":"jotnar","request":"add two F32 vectors","reason":"map task","shape":"map"}}}
 CALL {"name":"jotnar","args":{"tool":"help","arguments":{}}}
-CALL {"name":"jotnar","args":{"tool":"check","arguments":{"listing":"IN A AS F:[2]\\nIN B AS F:[2]\\nC = ADD(A,B)"}}}
+CALL {"name":"jotnar","args":{"tool":"check","arguments":{"listing_path":"/path/to/listing.asm"}}}
+"""
+
+SUITE_SYSTEM = """You are Longboat, the Jotnar developer agent. The host already called scope and help. Your job is to gate a known listing with the MCP.
+
+Output exactly one CALL line at a time:
+CALL {"name":"jotnar","args":{"tool":"check","arguments":{"listing_path":"<path>"}}}
+CALL {"name":"jotnar","args":{"tool":"verify","arguments":{"listing_path":"<path>"}}}
+
+Call check first, then verify. Do not call declare, certify, run, or publish. After the tools, answer in one or two sentences with the gate results.
 """
 
 
@@ -147,18 +162,152 @@ def parse_call(text):
     return None
 
 
+def parse_ok(text):
+    try:
+        j = json.loads(text)
+        return j.get("ok")
+    except Exception:
+        return None
+
+
+def load_memory(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except Exception:
+        return []
+
+
+def save_memory(path, mem):
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(mem[-20:], indent=1) + "\n")
+
+
+def memory_note(mem):
+    if not mem:
+        return ""
+    rows = []
+    for m in mem[-4:]:
+        rows.append(f"- {m['id']}: host_ok={m['host_ok']} "
+                    f"model_ok={m['model_ok']} "
+                    f"tools={','.join(m.get('model_tools') or [])}")
+    return "Previous tasks:\n" + "\n".join(rows)
+
+
+def run_model_loop(backend, tok, mcp, system, user, n, steps):
+    msgs = [{"role": "system", "content": system},
+            {"role": "user", "content": user}]
+    calls = []
+    raw = ""
+    for step in range(steps):
+        prompt = tok.apply_chat_template(msgs, tokenize=False,
+                                         add_generation_prompt=True)
+        ids = tok(prompt)["input_ids"]
+        while len(ids) > 1900 and len(msgs) > 4:
+            del msgs[2:4]
+            prompt = tok.apply_chat_template(msgs, tokenize=False,
+                                             add_generation_prompt=True)
+            ids = tok(prompt)["input_ids"]
+        toks = backend.generate_tokens(prompt, n=n, tok=tok,
+                                       stop_ids=[tok.eos_token_id])
+        raw = tok.decode(toks, skip_special_tokens=True)
+        print(f"\n--- step {step} ---\n{raw}", flush=True)
+        call = parse_call(raw)
+        if not call:
+            break
+        name = call.get("name")
+        if name == "jotnar":
+            args0 = call.get("args") or {}
+            tool = args0.get("tool")
+            arguments = args0.get("arguments") or {}
+        else:
+            tool = name
+            arguments = call.get("args") or {}
+        if not tool or not isinstance(arguments, dict):
+            print("BAD CALL:", call, flush=True)
+            break
+        res = mcp.call(tool, arguments)
+        calls.append({"tool": tool, "arguments": arguments,
+                      "isError": res["isError"], "text": res["text"]})
+        print(f"\nMCP {tool} isError={res['isError']}\n"
+              f"{res['text'][:2500]}", flush=True)
+        msgs.append({"role": "assistant", "content": raw})
+        msgs.append({"role": "user",
+                     "content": "TOOL_RESULT " + res["text"][:4000]})
+    return raw, calls
+
+
+def run_suite(args, backend, tok, mcp):
+    tasks = json.loads(Path(args.suite).read_text())
+    mem = load_memory(args.memory)
+    out = Path(args.out).expanduser()
+    results = []
+    for t in tasks:
+        tid = t.get("id") or f"task{len(results)}"
+        d = out / tid
+        d.mkdir(parents=True, exist_ok=True)
+        lp = d / "listing.asm"
+        listing = t["listing"]
+        if isinstance(listing, list):
+            listing = "\n".join(listing)
+        lp.write_text(listing.rstrip() + "\n")
+        expect = t.get("expect") or {}
+        scope = mcp.call("scope", t.get("scope") or {
+            "verdict": "jotnar", "request": t.get("task", tid),
+            "reason": "suite task", "shape": "map"})
+        mcp.call("help", {})
+        hc = mcp.call("check", {"listing_path": str(lp)})
+        hv = mcp.call("verify", {"listing_path": str(lp)}) \
+            if "verify_ok" in expect else None
+        host_ok = True
+        if "check_ok" in expect:
+            host_ok = host_ok and parse_ok(hc["text"]) == expect["check_ok"]
+        if hv is not None:
+            host_ok = host_ok and parse_ok(hv["text"]) == expect["verify_ok"]
+        user = (t.get("task", tid) + "\n\nListing path: " + str(lp) +
+                "\n\nHost scope: " + scope["text"][:600] +
+                "\n\n" + memory_note(mem))
+        final, calls = run_model_loop(backend, tok, mcp, SUITE_SYSTEM, user,
+                                      args.n, args.steps)
+        mcheck = [c for c in calls if c["tool"] == "check"]
+        mverify = [c for c in calls if c["tool"] == "verify"]
+        model_check = parse_ok(mcheck[-1]["text"]) if mcheck else None
+        model_verify = parse_ok(mverify[-1]["text"]) if mverify else None
+        model_ok = True
+        if "check_ok" in expect:
+            model_ok = model_ok and model_check == expect["check_ok"]
+        if "verify_ok" in expect:
+            model_ok = model_ok and model_verify == expect["verify_ok"]
+        rec = {"id": tid, "host_ok": host_ok, "model_ok": model_ok,
+               "model_tools": [c["tool"] for c in calls],
+               "check_ok": model_check, "verify_ok": model_verify,
+               "final": final[:500], "ts": int(time.time())}
+        results.append(rec)
+        mem.append(rec)
+        save_memory(args.memory, mem)
+        print("\nRESULT " + json.dumps(rec, indent=1), flush=True)
+    print("\nSUITE " + json.dumps(
+        [{"id": r["id"], "host_ok": r["host_ok"],
+          "model_ok": r["model_ok"],
+          "tools": r["model_tools"]} for r in results], indent=1), flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--task", required=True)
+    ap.add_argument("--task", default="")
+    ap.add_argument("--suite", default="")
     ap.add_argument("--work", default=str(DEFAULT_WORK))
     ap.add_argument("--snap", default=str(DEFAULT_SNAP))
     ap.add_argument("--mcp", default=str(DEFAULT_MCP))
     ap.add_argument("--root", default=str(DEFAULT_ROOT))
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     ap.add_argument("--published", default=str(DEFAULT_PUB))
-    ap.add_argument("--n", type=int, default=256)
-    ap.add_argument("--steps", type=int, default=8)
+    ap.add_argument("--memory", default=str(DEFAULT_MEMORY))
+    ap.add_argument("--n", type=int, default=384)
+    ap.add_argument("--steps", type=int, default=10)
     a = ap.parse_args()
+    if not a.task and not a.suite:
+        ap.error("--task or --suite is required")
 
     work = Path(a.work).expanduser()
     # The 7B artifacts were built with /tmp/opencode/llm_hip baked into their
@@ -204,42 +353,12 @@ def main():
           flush=True)
     tok = AutoTokenizer.from_pretrained(SNAP, local_files_only=True)
 
-    msgs = [{"role": "system", "content": SYSTEM},
-            {"role": "user", "content": a.task}]
-    for step in range(a.steps):
-        prompt = tok.apply_chat_template(msgs, tokenize=False,
-                                         add_generation_prompt=True)
-        ids = tok(prompt)["input_ids"]
-        while len(ids) > 1900 and len(msgs) > 4:
-            del msgs[2:4]
-            prompt = tok.apply_chat_template(msgs, tokenize=False,
-                                             add_generation_prompt=True)
-            ids = tok(prompt)["input_ids"]
-        toks = backend.generate_tokens(prompt, n=a.n, tok=tok,
-                                       stop_ids=[tok.eos_token_id])
-        raw = tok.decode(toks, skip_special_tokens=True)
-        print(f"\n--- step {step} ---\n{raw}", flush=True)
-        call = parse_call(raw)
-        if not call:
-            print("\nFINAL:", raw, flush=True)
-            break
-        name = call.get("name")
-        if name == "jotnar":
-            args0 = call.get("args") or {}
-            tool = args0.get("tool")
-            arguments = args0.get("arguments") or {}
-        else:
-            tool = name
-            arguments = call.get("args") or {}
-        if not tool or not isinstance(arguments, dict):
-            print("BAD CALL:", call, flush=True)
-            break
-        res = mcp.call(tool, arguments)
-        print(f"\nMCP {tool} isError={res['isError']}\n{res['text'][:2500]}",
-              flush=True)
-        msgs.append({"role": "assistant", "content": raw})
-        msgs.append({"role": "user",
-                     "content": "TOOL_RESULT " + res["text"][:4000]})
+    if a.suite:
+        run_suite(a, backend, tok, mcp)
+    else:
+        final, calls = run_model_loop(backend, tok, mcp, SYSTEM, a.task,
+                                      a.n, a.steps)
+        print("\nFINAL:", final, flush=True)
 
     backend.close()
     mcp.close()
