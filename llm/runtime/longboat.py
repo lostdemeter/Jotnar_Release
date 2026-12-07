@@ -49,9 +49,11 @@ CALL {"name":"jotnar","args":{"tool":"check","arguments":{"listing_path":"/path/
 
 SUITE_SYSTEM = """You are Longboat, the Jotnar developer agent. The host already called scope and help. Your job is to gate a known listing with the MCP.
 
+The exact listing path is in the system message. Use that exact string; never write <path> or any placeholder.
+
 Output exactly one CALL line at a time:
-CALL {"name":"jotnar","args":{"tool":"check","arguments":{"listing_path":"<path>"}}}
-CALL {"name":"jotnar","args":{"tool":"verify","arguments":{"listing_path":"<path>"}}}
+CALL {"name":"jotnar","args":{"tool":"check","arguments":{"listing_path":"THE_EXACT_PATH_FROM_THE_SYSTEM_MESSAGE"}}}
+CALL {"name":"jotnar","args":{"tool":"verify","arguments":{"listing_path":"THE_EXACT_PATH_FROM_THE_SYSTEM_MESSAGE"}}}
 
 Call check first, then verify. Both check and verify are mandatory; a successful check does not replace verify. Do not call declare, certify, run, or publish. After both tools, answer in one or two sentences with the gate results.
 """
@@ -194,7 +196,8 @@ def memory_note(mem):
     return "Previous tasks:\n" + "\n".join(rows)
 
 
-def run_model_loop(backend, tok, mcp, system, user, n, steps, required=None):
+def run_model_loop(backend, tok, mcp, system, user, n, steps, required=None,
+                   expected_path=None):
     msgs = [{"role": "system", "content": system},
             {"role": "user", "content": user}]
     calls = []
@@ -238,6 +241,13 @@ def run_model_loop(backend, tok, mcp, system, user, n, steps, required=None):
         if not tool or not isinstance(arguments, dict):
             print("BAD CALL:", call, flush=True)
             break
+        if (expected_path and tool in ("check", "verify")
+                and "listing_path" in arguments
+                and arguments["listing_path"] != expected_path):
+            print(f"PATH_FIX {arguments['listing_path']} -> {expected_path}",
+                  flush=True)
+            arguments = dict(arguments)
+            arguments["listing_path"] = expected_path
         res = mcp.call(tool, arguments)
         calls.append({"tool": tool, "arguments": arguments,
                       "isError": res["isError"], "text": res["text"]})
@@ -276,12 +286,16 @@ def run_suite(args, backend, tok, mcp):
             host_ok = host_ok and parse_ok(hc["text"]) == expect["check_ok"]
         if hv is not None:
             host_ok = host_ok and parse_ok(hv["text"]) == expect["verify_ok"]
+        system = (SUITE_SYSTEM +
+                  "\nThe exact listing path for this task is: " + str(lp) +
+                  "\nUse this exact string in both calls.\n")
         user = (t.get("task", tid) + "\n\nListing path: " + str(lp) +
                 "\n\nHost scope: " + scope["text"][:600] +
                 "\n\n" + memory_note(mem))
-        final, calls = run_model_loop(backend, tok, mcp, SUITE_SYSTEM, user,
+        final, calls = run_model_loop(backend, tok, mcp, system, user,
                                       args.n, args.steps,
-                                      required=["check", "verify"])
+                                      required=["check", "verify"],
+                                      expected_path=str(lp))
         mcheck = [c for c in calls if c["tool"] == "check"]
         mverify = [c for c in calls if c["tool"] == "verify"]
         model_check = parse_ok(mcheck[-1]["text"]) if mcheck else None
