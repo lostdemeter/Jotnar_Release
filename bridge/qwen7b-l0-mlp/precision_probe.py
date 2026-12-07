@@ -19,10 +19,7 @@ import torch
 from transformers.models.qwen2 import modeling_qwen2 as qm
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-SNAP = os.path.expanduser(
-    "~/.cache/huggingface/hub/models--Qwen--Qwen2-7B-Instruct/snapshots/"
-    "f2826a00ceef68f0f2b946d945ecc0477ce4450c"
-)
+from model_paths import SNAP  # noqa: F401
 PROMPTS = {
     "p1": "The capital of France is",
     "p2": "The capital of Japan is",

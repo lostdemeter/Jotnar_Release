@@ -11,7 +11,7 @@ from pathlib import Path
 from transformers import AutoTokenizer
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from precision_probe import SNAP  # noqa: E402
+from model_paths import SNAP  # noqa: E402
 from jotnar_backend import JotnarBackend  # noqa: E402
 
 

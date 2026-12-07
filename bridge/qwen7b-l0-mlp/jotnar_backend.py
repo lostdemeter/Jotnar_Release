@@ -49,6 +49,9 @@ class JotnarBackend:
                 p = self.io / f"L{i}_{n}.{kv_ext}"
                 if not p.exists() or p.stat().st_size != need:
                     np.zeros((self.tmax, 512), dtype=kv_dtype).tofile(p)
+        self.prof = {"decode_s": 0.0, "prefill_s": 0.0, "decode_n": 0,
+                     "prefill_n": 0, "len_sum": 0, "len_max": 0,
+                     "prompt_sum": 0}
         self.p = kv.start(self.run / "model", self.man, self.io)
         self.frame = bytearray(3584 * 4 + 8 + 8)
         self.x = np.ndarray((1, 3584), dtype=np.float32, buffer=self.frame, offset=0)
@@ -67,6 +70,9 @@ class JotnarBackend:
         t0 = time.time()
         self._step(0, 0, 0)  # warm-up: weight load + graph capture
         self.warmup_s = time.time() - t0
+        self.prof = {"decode_s": 0.0, "prefill_s": 0.0, "decode_n": 0,
+                     "prefill_n": 0, "len_sum": 0, "len_max": 0,
+                     "prompt_sum": 0}
         p2048 = prefill_2048 or prefill or os.environ.get("JOTNAR_PREFILL")
         p1024 = prefill_1024 or os.environ.get("JOTNAR_PREFILL_1024")
         io1024 = Path(os.environ.get(
@@ -97,9 +103,16 @@ class JotnarBackend:
         self.x[0] = self.emb[token]
         self.pos[0] = pos
         self.ln[0] = length
+        t0 = time.time()
         self.p.stdin.write(self.frame)
         self.p.stdin.flush()
         data = self.p.stdout.read(8)
+        dt = time.time() - t0
+        self.prof["decode_s"] += dt
+        self.prof["decode_n"] += 1
+        self.prof["len_sum"] += length
+        if length > self.prof["len_max"]:
+            self.prof["len_max"] = length
         if len(data) != 8:
             raise RuntimeError("short TOK")
         return int(np.frombuffer(data, dtype=np.int64)[0])
@@ -125,6 +138,7 @@ class JotnarBackend:
         return last
 
     def _prefill_batched(self, ids):
+        t0 = time.time()
         choice = None
         for S in sorted(self.prefills):
             if len(ids) <= S:
@@ -154,6 +168,9 @@ class JotnarBackend:
         self.prefill_calls += 1
         self.prefill_frames += 1
         self.prefill_tiers[S] = self.prefill_tiers.get(S, 0) + 1
+        self.prof["prefill_s"] += time.time() - t0
+        self.prof["prefill_n"] += 1
+        self.prof["prompt_sum"] += len(ids)
         return int(np.frombuffer(data, dtype=np.int64)[0])
 
     def generate_tokens(self, text, n, stops=None, tok=None):
@@ -207,6 +224,19 @@ class JotnarBackend:
             "prefill_calls": self.prefill_calls,
             "prefill_tiers": self.prefill_tiers,
             "saved_prefill_frames": self.prompt_tokens - self.prefill_frames,
+            "profile": {
+                **self.prof,
+                "decode_ms": (1000.0 * self.prof["decode_s"]
+                              / self.prof["decode_n"]
+                              if self.prof["decode_n"] else None),
+                "prefill_ms": (1000.0 * self.prof["prefill_s"]
+                               / self.prof["prefill_n"]
+                               if self.prof["prefill_n"] else None),
+                "avg_len": (self.prof["len_sum"] / self.prof["decode_n"]
+                            if self.prof["decode_n"] else None),
+                "avg_prompt": (self.prof["prompt_sum"] / self.prof["prefill_n"]
+                               if self.prof["prefill_n"] else None),
+            },
         }
 
     def close(self):

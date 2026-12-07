@@ -1,0 +1,29 @@
+HIP v2.6 service, full 16-task suite (instrumented)
+===================================================
+
+requests             73
+prompt tokens        72,947
+prefill frames       73
+decode frames        11,150
+prefill calls        73
+saved prefill frames 72,874
+prefill tiers        S=1024: 41 requests
+                     S=2048: 32 requests
+tmax                 4096
+
+profile:
+  decode_s           367.15
+  decode_n           11077
+  decode_ms          33.145
+  avg_len            1154.6   (max 2057)
+  prefill_s          52.90
+  prefill_n          73
+  prefill_ms         724.6
+  avg_prompt         999.3
+  model total        420.05
+  gen_s total        423.7    (tools/agent ~3.7)
+  startup total      6.7      (was 84.8 in v2.5.1)
+  wall               430.4
+
+All 16 tasks passed. Model and listings are unchanged from v2.5.1; the
+difference is per-task harness startup (lazy HF imports + Rust tokenizer).

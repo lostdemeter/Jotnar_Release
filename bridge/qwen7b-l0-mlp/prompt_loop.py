@@ -21,12 +21,8 @@ import re
 import sys
 import time
 
-import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
-
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from precision_probe import SNAP, install, pos_ids, restore  # noqa
-from sample_text import PROMPTS  # noqa
+from model_paths import SNAP  # noqa
 from agent_protocol import (MemoryStore, actor_prompt, auto_verify_check,
                             call_tool, compact_prompt, cycle_prompt,
                             format_summary, get_last_artifact,
@@ -51,6 +47,8 @@ def clean_text(tok, toks, stops=STOPS):
 def generate_stream(model, W, bias, tok, text, n, stream=True, stops=STOPS):
     if getattr(model, "is_jotnar", False):
         return model.generate_stream(tok, text, n, stream=stream, stops=stops)
+    import torch
+    from precision_probe import pos_ids
     enc = tok(text, return_tensors="pt", truncation=True, max_length=2048)
     ids = enc["input_ids"].cuda()
     mask = torch.ones_like(ids)
@@ -172,6 +170,8 @@ def main():
     a = ap.parse_args()
 
     queue = []
+    if a.keys:
+        from sample_text import PROMPTS  # heavyweight; queue mode only
     for k in [x for x in a.keys.split(",") if x]:
         queue.append(PROMPTS[k])
     if a.queue_file:
@@ -182,23 +182,31 @@ def main():
     if not queue and not (a.mode == "agent" and a.goal):
         raise SystemExit("empty queue (or pass --goal for agent mode)")
 
-    tok = AutoTokenizer.from_pretrained(SNAP, local_files_only=True)
     if JOTNAR:
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         socket_path = os.environ.get("JOTNAR_SOCKET", "")
         if socket_path:
+            # The client only decodes tokens; the service owns encoding. The
+            # Rust tokenizer avoids importing torch/transformers per task.
+            from tokenizers import Tokenizer
+            tok = Tokenizer.from_file(os.path.join(SNAP, "tokenizer.json"))
             from jotnar_backend import JotnarClient
             model = JotnarClient(socket_path)
             print(f"[jotnar] service {socket_path}", flush=True)
         else:
+            from transformers import AutoTokenizer
+            tok = AutoTokenizer.from_pretrained(SNAP, local_files_only=True)
             from jotnar_backend import JotnarBackend
-            model = JotnarBackend()
+            model = JotnarBackend(tok=tok)
             print(f"[jotnar] warm-up {model.warmup_s:.2f}s, "
                   f"TMAX={model.tmax}", flush=True)
         W = None
         bias = None
         saved = []
     else:
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        from precision_probe import install, pos_ids, restore
+        tok = AutoTokenizer.from_pretrained(SNAP, local_files_only=True)
         model = AutoModelForCausalLM.from_pretrained(
             SNAP, dtype=torch.float16, device_map="cuda",
             local_files_only=True,
@@ -596,7 +604,8 @@ def main():
     finally:
         if getattr(model, "is_jotnar", False):
             model.close()
-        restore(saved)
+        if not JOTNAR:
+            restore(saved)
     dt = time.time() - t_start
     print(f"\n{total_tokens} tokens in {dt:.1f}s "
           f"({total_tokens/dt:.0f} tok/s overall, batch 1)")
