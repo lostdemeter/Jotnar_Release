@@ -271,9 +271,10 @@ def is_wake(text):
 
 
 def strip_wake(text):
-    return re.sub(
-        r"^\s*(hey|hay|hi)[,\s]+j[ou]t\w*[,\s]*", "",
-        text or "", flags=re.I).strip()
+    t = re.sub(r"^\s*(hey|hay|hi)[,\s]+j[ou]t\w*", "",
+               text or "", flags=re.I)
+    t = re.sub(r"^[\s.,!?]+", "", t).strip()
+    return t if re.search(r"[A-Za-z0-9]", t) else ""
 
 
 class WhisperWake:
@@ -703,11 +704,9 @@ def main():
                         continue
                     immediate = strip_wake(heard)
                     if immediate:
-                        audio = record_until_silence(
-                            preroll=preroll, grace_s=0.8)
-                        text = immediate if audio is None else strip_wake(
-                            transcribe(audio))
+                        text = immediate
                     else:
+                        play_chime()
                         audio = record_until_silence(preroll=preroll)
                         if audio is None:
                             continue
