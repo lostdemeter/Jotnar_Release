@@ -37,15 +37,20 @@ from pathlib import Path
 
 import numpy as np
 
-# Qwen2-7B-Instruct geometry (override for other sizes).
-H = 3584
-NH = 28
-NKV = 4
-HD = H // NH
-KV = NKV * HD
-I = 18944
-VOCAB = 152064
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "gen"))
+from geom import Geom  # noqa: E402
+
+# Qwen2-7B-Instruct defaults; set_geom() overrides from the model config.
+H, NH, NKV, HD = 3584, 28, 4, 128
+KV, I, VOCAB = NKV * HD, 18944, 152064
 SCALE = HD ** -0.5
+
+
+def set_geom(g):
+    global H, NH, NKV, HD, KV, I, VOCAB, SCALE
+    H, NH, NKV, HD = g.hidden, g.n_head, g.n_kv, g.head_dim
+    KV, I, VOCAB = g.kv, g.intermediate, g.vocab
+    SCALE = g.scale
 
 
 def permute_out(w, nh):
@@ -88,6 +93,14 @@ class SafetensorsSource:
         with self.safe_open(str(shard), framework="numpy") as f:
             return f.get_tensor(name).astype(np.float32)
 
+    def has(self, name):
+        if self.index is not None:
+            return name in self.index
+        if self.path.is_file():
+            return name in _safetensors_names(self.path)
+        return any(name in _safetensors_names(s)
+                   for s in self.path.glob("*.safetensors"))
+
 
 def _safetensors_names(path):
     from safetensors import safe_open
@@ -110,6 +123,9 @@ class GGUFSource:
         # dequantize returns [out, in] for matrices and [vocab, hidden] for
         # token_embd, i.e. the same orientation as the HF tensors.
         return self.gguf.quants.dequantize(t.data, t.tensor_type).astype(np.float32)
+
+    def has(self, name):
+        return name in self.by
 
 
 def layer_getters(i):
@@ -155,7 +171,9 @@ def convert_layer(src, i, getters):
     o, up, gate = src.get(g["o"]), src.get(g["up"]), src.get(g["gate"])
     down = src.get(g["down"])
     ln1, ln2 = src.get(g["ln1"]), src.get(g["ln2"])
-    qb, kb, vb = src.get(g["qb"]), src.get(g["kb"]), src.get(g["vb"])
+    qb = src.get(g["qb"]) if src.has(g["qb"]) else np.zeros(q.shape[0], np.float32)
+    kb = src.get(g["kb"]) if src.has(g["kb"]) else np.zeros(k.shape[0], np.float32)
+    vb = src.get(g["vb"]) if src.has(g["vb"]) else np.zeros(v.shape[0], np.float32)
 
     wq = permute_out(q * SCALE, NH).T.astype(np.float16)
     wk = permute_out(k, NKV).T.astype(np.float16)
@@ -249,6 +267,17 @@ def main():
     ap.add_argument("--no-per-layer", action="store_true",
                     help="skip model_f16_io; write the needed unmerged "
                          "streams into decode_io (saves ~14 GB)")
+    ap.add_argument("--config", default="",
+                    help="HF config.json; default <model>/config.json")
+    ap.add_argument("--arch", default="auto")
+    ap.add_argument("--hidden", type=int, default=0)
+    ap.add_argument("--heads", type=int, default=0)
+    ap.add_argument("--kv-heads", type=int, default=0)
+    ap.add_argument("--head-dim", type=int, default=0)
+    ap.add_argument("--intermediate", type=int, default=0)
+    ap.add_argument("--vocab", type=int, default=0)
+    ap.add_argument("--layers-count", type=int, default=0)
+    ap.add_argument("--rope-theta", type=float, default=0.0)
     a = ap.parse_args()
 
     model = Path(a.model)
@@ -261,8 +290,28 @@ def main():
         getters = layer_getters
         source = "safetensors"
 
+    cfg_path = (Path(a.config) if a.config
+                else (model / "config.json" if model.is_dir() else None))
+    if cfg_path and cfg_path.exists():
+        cfg = json.load(open(cfg_path))
+        g = Geom.from_config(cfg, a.tmax)
+        arch = a.arch if a.arch != "auto" else (
+            (cfg.get("architectures") or ["qwen2"])[0])
+    else:
+        g = Geom.default()
+        arch = a.arch if a.arch != "auto" else "qwen2"
+    if a.hidden: g.hidden = a.hidden
+    if a.heads: g.n_head = a.heads
+    if a.kv_heads: g.n_kv = a.kv_heads
+    if a.head_dim: g.head_dim = a.head_dim
+    if a.intermediate: g.intermediate = a.intermediate
+    if a.vocab: g.vocab = a.vocab
+    if a.layers_count: g.layers = a.layers_count
+    if a.rope_theta: g.rope_theta = a.rope_theta
+    g.tmax = a.tmax
+    set_geom(g)
     if a.layers == "all":
-        layers = list(range(28))
+        layers = list(range(g.layers))
     else:
         layers = [int(x) for x in a.layers.split(",") if x.strip()]
 
@@ -283,7 +332,8 @@ def main():
     hn = head_names(src)
     if not a.no_head:
         r = src.get(hn["r"]).astype(np.float32)
-        head = src.get(hn["head"]).T.astype(np.float16)
+        head_key = hn["head"] if src.has(hn["head"]) else hn["emb"]
+        head = src.get(head_key).T.astype(np.float16)
         emb = src.get(hn["emb"]).astype(np.float32)
         if not a.no_per_layer:
             r.tofile(per / "R.f32")
@@ -298,13 +348,12 @@ def main():
         np.zeros((1, H), np.float32).tofile(dec / "X.f32")
         np.zeros(1, np.int64).tofile(dec / "POS.i64")
         np.zeros(1, np.int64).tofile(dec / "LEN.i64")
-        manifest = {
-            "model": "qwen2-7b", "source": source, "dtype": "f16",
-            "hidden": H, "kv": KV, "intermediate": I, "n_head": NH,
-            "n_kv": NKV, "head_dim": HD, "vocab": VOCAB, "tmax": a.tmax,
-            "attn_scale": SCALE, "layers": layers,
-            "layout": "row-major [in,out]; Q pre-scaled; Q/K rope-interleaved",
-        }
+        manifest = {"model": model.name or "model", "source": source,
+                    "dtype": "f16", "arch": arch}
+        manifest.update(g.as_dict())
+        manifest["layer_indices"] = layers
+        manifest["layout"] = ("row-major [in,out]; Q pre-scaled; "
+                              "Q/K rope-interleaved")
         (out / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
 
     if a.verify_ref:

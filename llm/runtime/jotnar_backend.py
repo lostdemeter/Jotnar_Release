@@ -45,19 +45,24 @@ class JotnarBackend:
         self.emb = np.load(
             emb or os.environ.get("JOTNAR_EMB", str(DEFAULT_EMB)), mmap_mode="r")
         self.man = json.load(open(self.run / "model.manifest.json"))
-        if self.man["shapes"]["L0_KC"][0] != self.tmax:
+        shapes = self.man["shapes"]
+        self.hidden = int(shapes["L0_LN1"][0])
+        self.kv = int(shapes["L0_KC"][1])
+        self.vocab = int(shapes["HEAD"][1])
+        self.layers = sum(1 for k in shapes if k.endswith("_KC"))
+        if shapes["L0_KC"][0] != self.tmax:
             raise RuntimeError(
-                f"runtime TMAX {self.man['shapes']['L0_KC']} != {self.tmax}")
+                f"runtime TMAX {shapes['L0_KC']} != {self.tmax}")
         half = {x for x in (self.man.get("half_inputs") or "").split(",") if x}
         self.kv_f16 = "L0_KC" in half
         kv_dtype = np.float16 if self.kv_f16 else np.float32
         kv_ext = "f16" if self.kv_f16 else "f32"
-        need = self.tmax * 512 * np.dtype(kv_dtype).itemsize
-        for i in range(28):
+        need = self.tmax * self.kv * np.dtype(kv_dtype).itemsize
+        for i in range(self.layers):
             for n in ("KC", "VC"):
                 p = self.io / f"L{i}_{n}.{kv_ext}"
                 if not p.exists() or p.stat().st_size != need:
-                    np.zeros((self.tmax, 512), dtype=kv_dtype).tofile(p)
+                    np.zeros((self.tmax, self.kv), dtype=kv_dtype).tofile(p)
         self.prof = {"decode_s": 0.0, "prefill_s": 0.0, "decode_n": 0,
                      "prefill_n": 0, "len_sum": 0, "len_max": 0,
                      "prompt_sum": 0}
@@ -68,11 +73,13 @@ class JotnarBackend:
         except FileNotFoundError:
             pass
         self.p = kv.start(self.run / "model", self.man, self.io)
-        self.frame = bytearray(3584 * 4 + 8 + 8)
-        self.x = np.ndarray((1, 3584), dtype=np.float32, buffer=self.frame, offset=0)
-        self.pos = np.ndarray((1,), dtype=np.int64, buffer=self.frame, offset=3584 * 4)
+        self.frame = bytearray(self.hidden * 4 + 8 + 8)
+        self.x = np.ndarray((1, self.hidden), dtype=np.float32,
+                            buffer=self.frame, offset=0)
+        self.pos = np.ndarray((1,), dtype=np.int64, buffer=self.frame,
+                              offset=self.hidden * 4)
         self.ln = np.ndarray((1,), dtype=np.int64, buffer=self.frame,
-                             offset=3584 * 4 + 8)
+                             offset=self.hidden * 4 + 8)
         self.tok = tok
         self.prev_ids = []
         self.prefill_frames = 0
@@ -166,7 +173,7 @@ class JotnarBackend:
         if len(ids) > S:
             ids = ids[:S]
         L = len(ids)
-        x = np.zeros((S, 3584), dtype=np.float32)
+        x = np.zeros((S, self.hidden), dtype=np.float32)
         if L:
             x[:L] = self.emb[np.asarray(ids, dtype=np.int64)]
         pos = np.arange(S, dtype=np.int64)

@@ -110,13 +110,18 @@ def base_env(a, target, work, snapshot):
         JOTNAR_TASK_ROOT=str(work / "tasks"),
         JOTNAR_STATS=str(work / "jotnar_agent_stats.json"),
         JOTNAR_SNAP=str(snapshot),
+        JOTNAR_GEOM=str(work / "manifest.json"),
         KV_TMAX=str(a.tmax),
+        JOTNAR_TMAX=str(a.tmax),
         QWEN_BACKEND="jotnar",
     )
     env.pop("JOTNAR_SOCKET", None)
     if target == "hip":
-        env.update(KV_FUSED_LAYER="1", KV_F16="1",
-                   HIP_ARCH=env.get("HIP_ARCH", "gfx1100"))
+        env.update(KV_F16="1", HIP_ARCH=env.get("HIP_ARCH", "gfx1100"))
+        if getattr(a, "fused_layer", False):
+            env["KV_FUSED_LAYER"] = "1"
+        else:
+            env.pop("KV_FUSED_LAYER", None)
     else:
         env.pop("KV_FUSED_LAYER", None)
         env.pop("KV_F16", None)
@@ -221,6 +226,8 @@ def main():
     ap.add_argument("--no-test", action="store_true")
     ap.add_argument("--no-per-layer", action="store_true",
                     help="skip the 14 GB model_f16_io tree (agent harness only)")
+    ap.add_argument("--fused-layer", action="store_true",
+                    help="use the 7B-only QWEN_LAYER fused decode")
     a = ap.parse_args()
 
     for m in ("numpy", "safetensors", "ml_dtypes"):
