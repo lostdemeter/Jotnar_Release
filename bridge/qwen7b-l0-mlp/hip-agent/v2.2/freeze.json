@@ -1,0 +1,87 @@
+{
+ "version": "hip-agent-v2.2",
+ "tag": "qwen7b-agent-jotnar-hip-v2.2",
+ "date": "2026-12-06",
+ "code_state": "22f5f22",
+ "previous": "hip-agent-v2.1",
+ "reference": "agent-v3.2 (CUDA)",
+ "feature": "GQA-shared one-pass decode attention",
+ "host": {
+  "name": "mintsession2",
+  "address": "192.168.1.195",
+  "gpu": "Radeon RX 7900 XTX",
+  "arch": "gfx1100",
+  "rocm": "7.2.4",
+  "hipcc": "7.2",
+  "python": "3.12.3",
+  "rustc": "1.100.0"
+ },
+ "correctness": {
+  "task_suite": "16/16",
+  "prefill_token": 12095,
+  "decode_token": 13,
+  "subset": "2/2",
+  "checks": "task outcomes and artifacts, not logits"
+ },
+ "performance": {
+  "total_s": 699.8,
+  "aggregate_tok_per_s": 15.94,
+  "decode_pos0_ms": 27.7,
+  "decode_pos781_ms": 38.9,
+  "decode_pos2000_ms": 56.3,
+  "prefill_1024_ms": 1023,
+  "prefill_2048_ms": 2378,
+  "v2_1_total_s": 952.3,
+  "speedup_vs_v2_1": 1.36,
+  "cuda_v3_2_total_s": 481.7,
+  "cuda_v3_2_aggregate_tok_per_s": 23.15,
+  "cuda_decode_pos0_ms": 18.2,
+  "cuda_decode_pos781_ms": 29.2,
+  "cuda_decode_pos2000_ms": 47.8,
+  "wall_ratio_vs_cuda": 1.45,
+  "tier_split": {
+   "1024": 41,
+   "2048": 32
+  }
+ },
+ "service": {
+  "requests": 73,
+  "prompt_tokens": 72947,
+  "prefill_frames": 73,
+  "decode_frames": 11152,
+  "saved_prefill_frames": 72874
+ },
+ "artifacts": {
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.2/results.json": "22884ea856959227ba6f6c1f6c4f9f436b988151d54b29a63313c24c0695ea02",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.2/README.md": "f4a6e4b09b2eecf2c1c8ea721b92a02067fee2b8cdb807f0432886f506777e67",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.2/subset.json": "c8ed51a2dcfcfb882e293a49b8bb59f7363ddc5ee555c4e398a34eb344cf7d74",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.2/service-stats.txt": "a3247b106fd831c9f915c9ed0e76a8f7b784a462a0d9aa3ad4b1a9b3cf28a7f6",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.2/FREEZE.md": "bfe800445fe5e980ab71b57ff3303960f4b1c3adcec183c168d7048640cf837a",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.1/FREEZE.md": "73f7c6651cf207f9239ffd86cb6b9ddf81436e8a4bd5051cdf79d0411fdae268",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.1/LONG_CONTEXT.md": "1a8ee3e9e61cc602dba2b9234bf6af5ee5c4b29534dc6e1bae703562fe012ac5",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.0/FREEZE.md": "5393492be9e903b89eeaa7b91547c39be5db0c1b71fb3119ccb980ec352895cc",
+  "bridge/qwen7b-l0-mlp/hip-agent/v2.0/CLOSURE.md": "f9c02f474ecf92ac343eed9d6a031c4acdb834cfc8a24d728f15cc650ab4fcda",
+  "src/codegen/hip.rs": "3a5a78cceaf2d21dd2e511672cb936f3732256c19f3af522e77c21d607873b89",
+  "src/codegen/cuda.rs": "39fcf3d24db5bc9447de2f591b22d86af2485a9ac65b6ff16ebd5110619b1a35",
+  "src/codegen/infer.rs": "9e207a43acb6e53863deccf49571fe360ff717b0faa5106bec673833e7b23c62",
+  "src/ops/mod.rs": "29146bc8e68ccd8dda103e8098252c8f580c9f7bc0cd9ccfa54eb15c00f4b0a7",
+  "src/ops/linalg.rs": "64ebfcc4a63b0a57490bc89f3470827b1512406d4854cc156f06021b5a6360a5",
+  "src/capability.rs": "9681f9a9a7b0df445ce044b4f912a4fd8d52031061fb019cc00311beecaa211e",
+  "scripts/gen_decode_merged.py": "2c65a75c2b6a69d232211ea89cccb741fc1a6345ccf545fd0f277007bb462354",
+  "scripts/gen_prefill_merged.py": "7eac1cf8c141c1a87e365955dc2dc343a04757c1229462a98f2a40d38071c119",
+  "scripts/hip_build_agent.sh": "7118c7a957c1e7da7e4a6498604e54a75462223096a9cd9edd802ca666a202af",
+  "scripts/hip_bench_frames.py": "c247c2f7b3c1ae2a82c789da48bdc387144a37634812ba9deb8b447fa6948ba0",
+  "demos/qwen2-7b/decode-model-merged-f16-fused.asm": "a06c6a6b6f412a40bca41e1fe0f3f31f00e4b9f6df1d599469d9f9f9a35cd56a",
+  "demos/qwen2-7b/prefill-model-merged-f16.asm": "09ce51b2b996e9700a1711f148db9937df80ea795086089a807b667e634c012c",
+  "demos/qwen2-7b/prefill-model-merged-f16-s1024.asm": "9bd575d6d5c90f04a77601d1d797e4d95987ccac6583ceef47bffcbdbff88b64"
+ },
+ "boundaries": [
+  "Task outcomes and artifacts, not logits.",
+  "CUDA v3.2 is the reference; ROCm HF is not (3/16, NaN).",
+  "Speed parity not reached: 1.45x wall; decode pos0 1.52x; prefill GEMM 2.21x."
+ ],
+ "next": [
+  "Decode GEMV base / layer-kernel tuning.",
+  "hipBLAS/rocBLAS GEMM tuning for gfx1100."
+ ]
+}
