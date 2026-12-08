@@ -40,6 +40,11 @@
 - **Lean conversion by default.** model_convert writes only `decode_io`
   (what the lane reads); `--per-layer` opts into the legacy cache. The
   Qwen2.5-7B work dir is 16 GB instead of 29 GB.
+- **Checkpoint interpolation.** `model_merge.py` interpolates two same-shape
+  work dirs, builds once, and compares KL/top-k to each parent; the graph hash
+  is identical at every alpha. Qwen2.5-1.5B base -> Instruct: alpha 0.25 is
+  instruct top-1 but 1/2 on the gate suite; alpha 0.5 is 2/2. Distribution and
+  behavior move at different rates. `llm/docs/MERGE.md`.
 - **Weight sensitivity sweep.** `model_sensitivity.py` perturbs a scope by
   eps*RMS (head, one layer, all weights), restores from a verified backup, and
   compares KL/top-k against the unperturbed model. On Qwen2.5-1.5B: top-1 is a

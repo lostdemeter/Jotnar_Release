@@ -287,6 +287,13 @@ sweep: KL/top-k vs eps for the head, one layer, and all weights. The short
 version: top-1 is a plateau, KL is the detector, and the floor is one layer at
 ~0.1 % RMS.
 
+`model_merge.py` interpolates two same-shape work dirs
+(`θ(α) = (1-α)·a + α·b`), builds once, and measures KL/top-k against each
+parent. `llm/docs/MERGE.md` is the first task vector (Qwen2.5-1.5B base →
+Instruct): at α=0.25 the decision is instruct-like but the second tool task
+still fails; at α=0.5 the gate suite is 2/2. Distribution and behavior move at
+different rates.
+
 ## Layout
 
 ```text
@@ -295,7 +302,8 @@ llm/gen/       decode/prefill/merged generators, kv_common
 llm/bench/     frame + GEMV benches, model check, build script
 llm/tools/     convert_model.py, setup_model.py, model_probe.py, model_convert.py,
                model_build.py, model_smoke.py, model_graph.py,
-               model_conformance.py, model_logits.py, model_sensitivity.py
+               model_conformance.py, model_logits.py, model_sensitivity.py,
+               model_merge.py
 llm/grading/   per-model smoke profiles (prompts + hard/soft expects)
 llm/listings/  canonical v2.6 decode/prefill/H1 listings
 llm/freezes/   HIP v1.0-v2.6, CUDA v1-v3.2, v11 agent records
