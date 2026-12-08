@@ -17,12 +17,15 @@
   ~91 %, readout top-1 0.93 at L14–L19, layer-local), plus the decision-frame
   control (a gradient frame does not beat the energy frame) and the Whisper
   energy-is-the-gauge contrast.
-- `llm/tools/seedless_projection.py`: deterministic γₙ Rademacher JL/feature map
-  (no seed) for the study lane, plus an orthogonal `--basis hadamard` variant
-  (γ₁ sign diagonal + subsampled Hadamard). The orthogonal map is an exact
-  isometry at `r = next power of two ≥ d` and removes the sign basis' `1/√d`
-  distortion floor; on the Qwen case `r=176` of 256 meets the p99 neighbour
-  margin with 1-NN preserved.
+- `llm/tools/seedless_projection.py`: deterministic γₙ JL/feature map (no seed),
+  an orthogonal `--basis hadamard` variant (exact isometry at `r = next power of
+  two ≥ d`), and the **golden key step** (`--key golden`, φ⁻² Hurwitz-optimal).
+  The consecutive key made some zeros near-constant (γ₇₀/γ₁₂₄, rank 251/256);
+  the golden step removes that resonance. `--check` refuses a rank-deficient
+  basis. `zero_select.py` selects the zero subset (deterministic GA; JL or
+  weight fitness), and `readout_fit.py` compares the fixed `RᵀW` readout with a
+  fitted one. The Qwen case uses the Hadamard + golden diagonal (`r=176`,
+  p99 0.107, 1-NN 1.0).
 - `crates/jotnar-mcp/acceptance/geometric-downcast/`: acceptance task for the
   φ-block round-trip (scope → declare → certify; pass + certified negative).
 - Plan-driven `jotnar downcast` (`src/downcast.rs`): `phi_scale`,

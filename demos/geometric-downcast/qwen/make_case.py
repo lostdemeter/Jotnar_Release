@@ -45,6 +45,7 @@ sys.path.insert(0, str(REPO / "llm" / "tools"))
 import seedless_projection as sp  # noqa: E402
 
 BASIS = "hadamard"
+KEY = "golden"
 
 MODEL = "Qwen/Qwen2.5-1.5B"
 PROMPTS = [
@@ -114,7 +115,7 @@ def sweep(X: np.ndarray, W_full: np.ndarray, ranks: list[int]) -> tuple[list[dic
     for r in ranks:
         if r > limit:
             continue
-        R = sp.projection(d, r, BASIS).T
+        R = sp.projection(d, r, BASIS, KEY).T
         P = X @ R
         D1 = distances(P)
         dev = np.abs(D1[iu] / d0 - 1.0)
@@ -182,7 +183,7 @@ def main() -> int:
         np.save(HERE / "case.X.npy", X)
         np.save(HERE / "case.W.npy", W_full)
 
-        R = sp.projection(d, r, BASIS).T
+        R = sp.projection(d, r, BASIS, KEY).T
         W = R.T @ W_full
         y_unfolded = (X @ R) @ W
         y_true = X @ W_full
@@ -194,6 +195,7 @@ def main() -> int:
             "d": d,
             "p": p,
             "basis": BASIS,
+            "key": KEY,
             "ranks": rows,
             "median_nn_margin": median_margin,
             "chosen_rank": r,
@@ -221,7 +223,7 @@ def main() -> int:
             )
         print(f"chosen r={r}")
 
-    R = sp.projection(d, r, BASIS).T
+    R = sp.projection(d, r, BASIS, KEY).T
     W = R.T @ W_full
     payload = {
         "streams": {

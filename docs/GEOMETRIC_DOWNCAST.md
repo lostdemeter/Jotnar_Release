@@ -104,12 +104,19 @@ R   = √(n2/r) · (H D)[:r, :d]
 `H D` has orthonormal rows, so at `r=n2` the map is an **exact isometry** (0
 distortion, 1-NN 1.0). A subsampled block is a Parseval frame. On the Qwen L14
 activations (d=256, 16 real vectors) `r=176` is the smallest rank whose p99
-distortion (0.117) fits the median neighbour margin (0.128) with 1-NN preserved;
+distortion (0.107) fits the median neighbour margin (0.128) with 1-NN preserved;
 the sign basis never fits that tail (p99 0.336 even at r=256). For d=1536 the
 padding is to 2048: a Qwen capture gives `r=512` p99 0.120 ≤ margin 0.172 with
-1-NN 1.0, and exactness needs `r=2048`, not `r=1536`. Still seedless:
-γ₁, a fixed Hadamard, no RNG. This is a measurement
-(`demos/geometric-downcast/qwen/`), not a runtime gate.
+1-NN 1.0, and exactness needs `r=2048`, not `r=1536`.
+
+**The key is part of the frame.** With a consecutive key, a zero whose `γ/(2π)`
+is near an integer is near-constant over `j=1..d` (`γ₇₀`, `γ₁₂₄` at d=256), and
+rows can duplicate (rank 251/256). The fix is the **golden step** `φ⁻²`
+(Hurwitz-optimal, lowest finite-N discrepancy; Echion P1 measured chi² 0.3 vs
+9.6 for a raw zero and adopted `GOLDEN_STEP`). `--key golden` is the default;
+`seedless_projection.py --check` refuses a rank-deficient basis and warns on
+constant rows. Still seedless: γ₁, a fixed Hadamard, the golden step, no RNG.
+This is a measurement (`demos/geometric-downcast/qwen/`), not a runtime gate.
 
 ## 5. Operator vs frame
 
