@@ -1,13 +1,14 @@
 # Qwen2.5-1.5B — the global-invariant protocol on the real pair
 
-Status: measurement (torch bf16, 128 prompts, all-token rows). Companion to
+Status: measurement (torch bf16, 144 prompts, all-token rows). Companion to
 `GLOBAL_INVARIANT_BRIEF.md`. Reproduction of the brief's numbers, plus the
 readout and a decision-frame control. Not a Jotnar certificate.
 
 ## Setup
 
 `Qwen/Qwen2.5-1.5B` and `Qwen/Qwen2.5-1.5B-Instruct` (d=1536, 28 layers),
-prompts from `llm/prompts/visits_128.json`. Per layer `l`:
+prompts from `llm/prompts/visits_128.json` (144 prompts; the filename is legacy).
+Per layer `l`:
 `D_l = OUT_l − RES_l`. Write frame `U_l(r)` = top-r eigenvectors of the write
 covariance `S_l = E[D_lᵀ D_l]`; capture `= tr(Uᵀ S U)/tr(S)`.
 
@@ -43,6 +44,15 @@ So at the claimed band the frame preserves top-1 at 93 % (random 52 %), and the
 base frame transfers at 88 %; but projecting **every** layer drops to 0.70. The
 frame is **layer-local**, not a global subspace.
 
+## Weight-only frame (control)
+
+The write `D = o_proj·a + down_proj·m` has image `col(o_proj) ∪ col(down_proj)`,
+so a weight-only frame is the top-r eigenvectors of
+`o_proj o_projᵀ + down_proj down_projᵀ` — no prompts, no sampling. On the same
+L14–L19 readout it preserves top-1 at 0.75 (r=128; 0.688 at r=64), versus the
+activation-SVD frame at 0.93 (0.882 at r=64) and random at 0.56 (0.542 at r=64).
+The write subspace is input-dependent: the weights alone do not give it.
+
 ## Decision-frame control (does a readout-driven frame beat energy?)
 
 Margin-gradient span (`∂(top1−top2)/∂OUT_l`), and sensitivity-per-write-energy
@@ -69,5 +79,5 @@ holds for the Whisper residual but **not** for the Qwen write at L14–L19.
   (evidence against a pure distribution artifact / "no invariant").
 - The residual failure is depth locality: held-out ~25 %, all-layer 0.70 →
   a layer-local section, not a global subspace.
-- Caveats: 128 prompts (not 144), all-token rows, bf16, covariance frame; a
+- Caveats: 144 prompts, all-token rows, bf16, covariance frame; a
   measurement that reproduces the brief's magnitudes, not bit-identical.

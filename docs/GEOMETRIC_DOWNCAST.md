@@ -1,6 +1,6 @@
 # Geometric downcasting — exact operators, declared frames
 
-Status: research note plus sealed certificates. Every claim names its lane.
+Status: research note; the exact laws are reproduced by the demos and the MCP loop (the sealed certificates are study-workspace artifacts and are not shipped here). Every claim names its lane.
 This extends `docs/T2_PHI_FLOAT.md` (the numeric model) and `docs/LADDER_OPS.md`.
 
 The recurring result: an **operator** can be made exact, deterministic and
@@ -44,7 +44,7 @@ R = SUB(U, X)
 
 On the declared subspace (piecewise-constant on the two blocks)
 `upcast(downcast(X)) = X`, so `R` is the canonical zero (`assert_zero`, byte
-parity). Off it, `R = X − block-representative`, e.g. `max|R| = φ⁷ − φ³` for
+parity). Off it, `R = SUB(U,X) = block-representative − X`, e.g. `max|R| = φ⁷ − φ³` for
 `X = φ⁰…φ⁷` — a certified negative. This is the exact projection skeleton of a
 0th-order φ-scale moment; the Gaussian amplitudes sit on top (see §3).
 
@@ -65,15 +65,17 @@ an error above the structural estimate is not a gate). The exact part is the
 
 ## 4. Seedless projection — replace random JL with zeros
 
-`riemann_structures` uses `phase_n(K) = γₙ·K mod 2π`. A seedless Rademacher
-JL/feature map:
+`riemann_structures` uses `phase_n(K) = γₙ·K mod 2π` and
+`digit_n = ⌊B·phase/2π⌋`. With `B=2` the digit is one bit; map it to ±1 for a
+seedless Rademacher JL/feature map:
 
 ```text
-R_{n,j} = sign(cos(γₙ·(j+1))) / √r     (γₙ = n-th Riemann zero)
+R_{n,j} = +1/√r   if (γₙ·j mod 2π) < π   else −1/√r     (γₙ = n-th Riemann zero)
 ```
 
 No RNG, no seed, no state. On d=1536 → r=64 over 200 vectors (19,900 pairs) the
-squared-distance ratio is statistically indistinguishable from random:
+squared-distance ratio is statistically indistinguishable from random
+(reproduce with `llm/tools/seedless_projection.py --measure`):
 
 | projection | mean | std | p99 \|ratio−1\| |
 |---|---:|---:|---:|
@@ -91,7 +93,7 @@ baseline, not runtime-gated (same lesson as §3).
 The operator can be exact and seedless; the **frame** is input-dependent. On
 Qwen2.5-1.5B at L14–L19, an activation-derived SVD frame preserves next-token
 top-1 at 0.93, while a weight-only frame (`col(o_proj) ∪ col(down_proj)`) reaches
-only 0.75 and random 0.56. So the write subspace is selected by the input, not
+only 0.75 and random 0.56 (`llm/docs/QWEN_PROTOCOL.md`). So the write subspace is selected by the input, not
 by the weights alone: declare the frame, bound the transport, and keep the
 operator exact.
 
@@ -99,5 +101,6 @@ operator exact.
 
 `demos/geometric-downcast/` holds runnable listings for §2, §3, §4:
 `jotnar check` and `jotnar run --payload …` show the exact residual and the
-nonzero off-subspace residual. The sealed claims are reproduced with the MCP
-`scope → declare → certify` loop.
+nonzero off-subspace residual. The exact laws are reproduced by the demo run and
+the MCP `scope → declare → certify` loop; the sealed certificates themselves
+are study-workspace artifacts.

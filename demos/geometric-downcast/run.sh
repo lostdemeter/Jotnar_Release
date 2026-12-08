@@ -4,7 +4,17 @@
 #   JOTNAR=/path/to/jotnar ./demos/geometric-downcast/run.sh
 set -e
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-J=${JOTNAR:-./target/release/jotnar}
+J=${JOTNAR:-}
+if [ -z "$J" ]; then
+  for c in ./target/release/jotnar ./target/debug/jotnar; do
+    [ -x "$c" ] && { J=$c; break; }
+  done
+fi
+if [ -z "$J" ] || [ ! -x "$J" ]; then
+  echo "jotnar CLI not found. Build it:  cargo build --release -p jotnar" >&2
+  echo "or point JOTNAR at it. The MCP check/run tools give the same results." >&2
+  exit 2
+fi
 TMP=${TMPDIR:-/tmp}/jotnar-geometric-downcast
 mkdir -p "$TMP"
 

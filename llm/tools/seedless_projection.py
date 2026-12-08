@@ -5,8 +5,8 @@
     R[n, j]    = sign(cos(gamma_n * (j+1))) / sqrt(r)
 
 No RNG, no seed, no state. The Montgomery-Odlyzko spacing makes the entries
-behave like a random sign matrix; on d=1536 -> r=64 the pairwise-distance
-distortion matches random Gaussian/Rademacher (std 0.177 vs 0.183/0.184).
+behave like a random sign matrix. `--measure` reproduces the distance-distortion
+table in docs/GEOMETRIC_DOWNCAST.md (d=1536 -> r=64 over 200 vectors).
 
 See docs/GEOMETRIC_DOWNCAST.md and llm/docs/QWEN_PROTOCOL.md.
 """
@@ -30,10 +30,43 @@ def gammas(r: int) -> np.ndarray:
 
 
 def projection(d: int, r: int) -> np.ndarray:
-    """r x d seedless Rademacher projection."""
+    """r x d seedless Rademacher projection from the digit primitive.
+
+    phase_n(j) = gamma_n * j mod 2*pi; with B=2 the digit is one bit, mapped to
+    +-1/sqrt(r).
+    """
     g = gammas(r)
     j = np.arange(1, d + 1)
-    return np.where(np.cos(np.outer(g, j)) >= 0.0, 1.0, -1.0) / np.sqrt(r)
+    phase = np.mod(np.outer(g, j) / (2.0 * np.pi), 1.0)
+    return np.where(phase < 0.5, 1.0, -1.0) / np.sqrt(r)
+
+
+def measure(d: int, r: int, n: int) -> dict:
+    """Pairwise squared-distance distortion: seedless vs Gaussian vs Rademacher.
+
+    The RNG sequence matches the experiment that produced the table in
+    docs/GEOMETRIC_DOWNCAST.md.
+    """
+    g = gammas(r)
+    j = np.arange(1, d + 1)
+    Rg = np.where(np.mod(np.outer(g, j) / (2.0 * np.pi), 1.0) < 0.5, 1.0, -1.0) / np.sqrt(r)
+    rng = np.random.default_rng(0)
+    Rga = rng.standard_normal((r, d)) / np.sqrt(r)
+    Rra = np.where(rng.random((r, d)) < 0.5, 1.0, -1.0) / np.sqrt(r)
+    X = rng.standard_normal((n, d))
+    ia = np.array([i for i in range(n) for jj in range(i + 1, n)])
+    ib = np.array([jj for i in range(n) for jj in range(i + 1, n)])
+    D0 = np.sum((X[ia] - X[ib]) ** 2, axis=1)
+    rows = {}
+    for name, R in (("gamma", Rg), ("gaussian", Rga), ("rademacher", Rra)):
+        P = X @ R.T
+        ratio = np.sum((P[ia] - P[ib]) ** 2, axis=1) / D0
+        rows[name] = {
+            "mean": float(ratio.mean()),
+            "std": float(ratio.std()),
+            "p99_abs_dev": float(np.percentile(np.abs(ratio - 1), 99)),
+        }
+    return {"d": d, "r": r, "vectors": n, "pairs": int(len(ia)), "rows": rows}
 
 
 def main() -> int:
@@ -41,7 +74,12 @@ def main() -> int:
     ap.add_argument("--d", type=int, default=1536)
     ap.add_argument("--r", type=int, default=64)
     ap.add_argument("--out", default=None, help="write the matrix as .npy")
+    ap.add_argument("--measure", action="store_true", help="print the distance-distortion table row")
+    ap.add_argument("--vectors", type=int, default=200, help="vectors for --measure")
     a = ap.parse_args()
+    if a.measure:
+        print(json.dumps(measure(a.d, a.r, a.vectors)))
+        return 0
     R = projection(a.d, a.r)
     if a.out:
         np.save(a.out, R)

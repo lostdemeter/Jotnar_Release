@@ -22,5 +22,13 @@ jotnar run   phi_block_roundtrip.asm --payload payloads/phi_block_off.json --out
 | `seedless_projection_linear.asm` | `γₙ` projection is an exact integer linear map | `D=0` |
 
 The exact / negative status is reproducible with the MCP `scope → declare →
-certify` loop; the sealed claims (hashes) live in the workspace, not in this
-repo.
+certify` loop; the sealed claims (hashes) are study-workspace artifacts, not in
+this repo.
+
+**`verify` note:** `verify` reports the `GATHER` outputs (`D`, `U`) as `UNKNOWN`
+— static shape inference is conservative for dynamic gather — even though the
+listing runs and certifies byte-exactly. `run`/`certify` are authoritative
+(`R=0`).
+
+**CLI:** `run.sh` needs the `jotnar` CLI (`cargo build --release -p jotnar`);
+without it, use the MCP `check`/`run` tools, which give the same results.

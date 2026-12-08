@@ -17,6 +17,10 @@ The listing computes `R = upcast(downcast(X)) − X`. On the declared subspace
 (`X` piecewise-constant on the 3:5 φ blocks) `R` is the canonical zero. Off that
 subspace `R` is nonzero.
 
+Note: `verify` may report the `GATHER` outputs `D`/`U` as `UNKNOWN`
+(dynamic-output shape inference is conservative). `check` must pass and
+`run`/`certify` resolve the values at parity; use those for the claim.
+
 ## Steps
 
 1. `scope` with shape `map`; confirm `mcp_variant: "v2"`.

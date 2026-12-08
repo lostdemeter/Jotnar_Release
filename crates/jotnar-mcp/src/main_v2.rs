@@ -1528,7 +1528,7 @@ fn t_rc(args: &Json) -> Result<Json, String> {
             "exact on the phi-lattice; acceptance <= phi^(1/1024)-1 ~= 4.70e-4 off it",
             "Drop the mantissa m AND re-canonicalize e to the nearest rung. Exact when m=0; bounded off it; 'delete m and stop' is unbounded.",
             json!(["docs/GEOMETRIC_DOWNCAST.md", "docs/T2_PHI_FLOAT.md"]),
-            json!(null),
+            json!([]),
         ),
         rc_item(
             "phi_block_roundtrip",
@@ -1552,7 +1552,7 @@ fn t_rc(args: &Json) -> Result<Json, String> {
             "declared input (codec); runtime gate refused",
             "G=phi^k(1+m/2^M): the skeleton phi^k is exact; the off-lattice part is input quantization (|m|/2^M <= half a rung), not a runtime rounding bound (B3 tightness).",
             json!(["docs/GEOMETRIC_DOWNCAST.md"]),
-            json!(null),
+            json!([]),
         ),
         rc_item(
             "seedless_projection",
@@ -1568,39 +1568,39 @@ fn t_rc(args: &Json) -> Result<Json, String> {
             "exact operator; input-dependent frame; bounded transport",
             "The operator can be exact/seedless; the frame is selected by the input (weight-only 0.75 vs activation 0.93 top-1). Declare the frame and bound the transport.",
             json!(["docs/GEOMETRIC_DOWNCAST.md", "llm/docs/QWEN_PROTOCOL.md"]),
-            json!(null),
+            json!([]),
         ),
     ];
 
-    if let Some(id) = args.get("id").and_then(|v| v.as_str()) {
-        let found: Vec<Json> = items
-            .iter()
-            .filter(|it| it.get("id").and_then(|v| v.as_str()) == Some(id))
-            .cloned()
-            .collect();
-        if found.is_empty() {
-            return Err(format!("unknown rc id '{id}'"));
+    let contract = json!({
+        "lane": "each entry names its lane (exact | acceptance | measurement)",
+        "contribute": "an improvement, a refutation, or a modification must arrive with a reproducer and a gate or witness",
+        "certified": false
+    });
+
+    let filtered = match args.get("id") {
+        None | Some(Json::Null) => items,
+        Some(Json::String(id)) => {
+            let found: Vec<Json> = items
+                .iter()
+                .filter(|it| it.get("id").and_then(|v| v.as_str()) == Some(id.as_str()))
+                .cloned()
+                .collect();
+            if found.is_empty() {
+                return Err(format!("unknown rc id '{id}'"));
+            }
+            found
         }
-        return Ok(json!({
-            "ok": true,
-            "status": "experimental",
-            "certified": false,
-            "notice": RC_NOTICE,
-            "items": found
-        }));
-    }
+        Some(_) => return Err("rc: 'id' must be a string".to_string()),
+    };
 
     Ok(json!({
         "ok": true,
         "status": "experimental",
         "certified": false,
         "notice": RC_NOTICE,
-        "contract": {
-            "lane": "each entry names its lane (exact | acceptance | measurement)",
-            "contribute": "an improvement, a refutation, or a modification must arrive with a reproducer and a gate or witness",
-            "certified": false
-        },
-        "items": items
+        "contract": contract,
+        "items": filtered
     }))
 }
 
@@ -2028,11 +2028,11 @@ fn tool_defs() -> Json {
         },
         {
             "name": "rc",
-            "description": "Release-candidate (experimental) techniques the tool is aware of: T2->T downcast, phi-block round-trip, phi-scale moment, Gaussian amplitude, seedless gamma_n projection, exact-operator/declared-frame. NOT certified; sessions are encouraged to improve, refute, or modify them with a gate/witness and record the result.",
+            "description": "Release-candidate (experimental) techniques the tool is aware of: T2->T downcast, phi-block round-trip, phi-scale moment, Gaussian amplitude, seedless gamma_n projection, exact-operator/declared-frame. Returns an envelope (status, certified:false, notice, contract, items); with `id`, the same envelope filtered to one entry. NOT certified; sessions are encouraged to improve, refute, or modify them with a gate/witness and record the result.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "id": {"type": "string", "description": "Optional technique id; returns one entry."}
+                    "id": {"type": "string", "description": "Optional technique id; returns the envelope filtered to that one entry."}
                 },
                 "additionalProperties": false
             }
