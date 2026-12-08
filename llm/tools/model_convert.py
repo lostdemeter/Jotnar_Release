@@ -143,7 +143,7 @@ def check_streams(out, exp):
 
 def convert(model, out, config=None, tmax=4096, target="hip",
             layers="all", no_head=False, no_merge=False,
-            no_per_layer=False, force=False, dry_run=False):
+            no_per_layer=True, force=False, dry_run=False):
     p = probe(model, config=config or None, tmax=tmax)
     q = plan(p, target=target)
     out = Path(out)
@@ -252,7 +252,11 @@ def main(argv=None):
     ap.add_argument("--layers", default="all")
     ap.add_argument("--no-head", action="store_true")
     ap.add_argument("--no-merge", action="store_true")
-    ap.add_argument("--no-per-layer", action="store_true")
+    ap.add_argument("--no-per-layer", action="store_true",
+                    help="kept for compatibility; lean is the default")
+    ap.add_argument("--per-layer", action="store_true",
+                    help="also write model_f16_io (legacy cache; unused by "
+                         "the decode/prefill lane)")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--json", action="store_true")
@@ -260,7 +264,8 @@ def main(argv=None):
 
     rec = convert(a.model, a.out, config=a.config or None, tmax=a.tmax,
                   target=a.target, layers=a.layers, no_head=a.no_head,
-                  no_merge=a.no_merge, no_per_layer=a.no_per_layer,
+                  no_merge=a.no_merge,
+                  no_per_layer=not a.per_layer,
                   force=a.force, dry_run=a.dry_run)
     if a.json:
         print(json.dumps(rec, indent=1))

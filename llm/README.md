@@ -31,7 +31,7 @@ No model weights, KV caches, or generated artifacts are in git. The work
 directory (default `~/.cache/jotnar/llm`) holds:
 
 ```text
-model_f16_io/     per-layer f16/f32 streams (L0_WQ ... R, HEAD)
+model_f16_io/     legacy per-layer cache (only with --per-layer)
 decode_io/        merged WQKV/WGU/BQKV, KC/VC, X/POS/LEN, R, HEAD
 embed_f32.npy     token embedding table [vocab, hidden]
 runs/             built Jotnar artifacts
@@ -133,7 +133,9 @@ python llm/tools/model_convert.py MODEL --out DIR [--config config.json] [--dry-
 `model_convert.py` refuses before writing anything when the plan is blocked,
 then writes `manifest.plan.json` (the geometry) and `plan.json` (probe + plan
 provenance), and runs `convert_model.py` with the plan's explicit
-`--qk-permute` and `--manifest`. The Q/K layout decision therefore exists once,
+`--qk-permute` and `--manifest`. It writes the lean layout (`decode_io` only)
+by default; `--per-layer` adds the legacy `model_f16_io` cache, which the
+decode/prefill lane does not read. The Q/K layout decision therefore exists once,
 in `model_probe.qk_permute_for()`; `convert_model.py --qk-permute auto` and
 `setup_model.py` call the same function.
 

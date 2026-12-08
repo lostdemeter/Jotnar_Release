@@ -104,7 +104,9 @@ CONVERT_PROPS = {
     "dry_run": {"type": "boolean", "default": False},
     "no_head": {"type": "boolean", "default": False},
     "no_merge": {"type": "boolean", "default": False},
-    "no_per_layer": {"type": "boolean", "default": False},
+    "no_per_layer": {"type": "boolean", "default": True,
+                     "description": "lean layout (default); set false for "
+                                    "the legacy per-layer cache"},
 }
 
 BUILD_PROPS = {
@@ -314,7 +316,7 @@ def t_convert(a):
                    layers=str(a.get("layers", "all")),
                    no_head=bool(a.get("no_head")),
                    no_merge=bool(a.get("no_merge")),
-                   no_per_layer=bool(a.get("no_per_layer")),
+                   no_per_layer=bool(a.get("no_per_layer", True)),
                    force=bool(a.get("force")),
                    dry_run=bool(a.get("dry_run")))
 

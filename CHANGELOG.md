@@ -29,6 +29,9 @@
 
 ### Fixes
 
+- **Lean conversion by default.** model_convert writes only `decode_io`
+  (what the lane reads); `--per-layer` opts into the legacy cache. The
+  Qwen2.5-7B work dir is 16 GB instead of 29 GB.
 - **Geometry signature.** probe/plan emit a compact shape name
   (`qwen2:3584/28/4/128:i18944:v152064:l28:rope1e6:bias:untied`) and convert
   writes it into the work manifest.
