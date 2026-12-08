@@ -88,6 +88,7 @@ lines = ["CONFIG threads 32", "CONFIG eps_ln 1e-6",
          f"CONFIG eps_rms {G.rms_norm_eps:g}",
          f"CONFIG rope_base {rb}", "CONFIG nosync 1",
          "CONFIG gemv 1", "CONFIG graph 0" if FUSED else "CONFIG graph 1"]
+lines += G.rope_config_lines()
 half = [f"L{i}_{w}" for i in range(LAYERS) for w in weights] + ["HEAD"]
 if os.environ.get("KV_F16") == "1":
     half += [f"L{i}_{k}" for i in range(LAYERS) for k in ("KC", "VC")]

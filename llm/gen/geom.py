@@ -23,6 +23,11 @@ class Geom:
     tmax: int = 4096
     rope_theta: float = 1000000.0
     rms_norm_eps: float = 1e-6
+    # Llama-3 rope scaling; rope_factor == 0 means plain RoPE.
+    rope_factor: float = 0.0
+    rope_low: float = 1.0
+    rope_high: float = 4.0
+    rope_orig: int = 0
 
     @property
     def kv(self) -> int:
@@ -31,6 +36,20 @@ class Geom:
     @property
     def scale(self) -> float:
         return self.head_dim ** -0.5
+
+    @property
+    def rope_scaling(self) -> bool:
+        return self.rope_factor > 0.0 and self.rope_orig > 0
+
+    def rope_config_lines(self):
+        """CONFIG lines that switch ROPE to the llama3 frequency rescaling."""
+        if not self.rope_scaling:
+            return []
+        return ["CONFIG rope_scaling 1",
+                f"CONFIG rope_factor {self.rope_factor:g}",
+                f"CONFIG rope_low {self.rope_low:g}",
+                f"CONFIG rope_high {self.rope_high:g}",
+                f"CONFIG rope_orig {self.rope_orig}"]
 
     @classmethod
     def from_config(cls, cfg, tmax=4096):
@@ -43,13 +62,21 @@ class Geom:
             arch_s = (str(cfg.get("model_type", "")) + " " +
                       " ".join(cfg.get("architectures") or []))
             rope = 10000.0 if "llama" in arch_s.lower() else 1000000.0
+        rs = cfg.get("rope_scaling") or {}
+        kind = str(rs.get("rope_type") or rs.get("type") or "").lower()
+        scaled = kind == "llama3"
         return cls(hidden=hidden, n_head=n_head, n_kv=n_kv, head_dim=hd,
                    intermediate=int(cfg["intermediate_size"]),
                    vocab=int(cfg["vocab_size"]),
                    layers=int(cfg["num_hidden_layers"]),
                    tmax=int(tmax),
                    rope_theta=float(rope),
-                   rms_norm_eps=float(cfg.get("rms_norm_eps", 1e-6)))
+                   rms_norm_eps=float(cfg.get("rms_norm_eps", 1e-6)),
+                   rope_factor=float(rs.get("factor", 0.0)) if scaled else 0.0,
+                   rope_low=float(rs.get("low_freq_factor", 1.0)),
+                   rope_high=float(rs.get("high_freq_factor", 4.0)),
+                   rope_orig=int(rs.get("original_max_position_embeddings", 0))
+                   if scaled else 0)
 
     @classmethod
     def from_manifest(cls, path):
@@ -62,7 +89,11 @@ class Geom:
                    intermediate=int(m["intermediate"]), vocab=int(m["vocab"]),
                    layers=int(layers), tmax=int(m.get("tmax", 4096)),
                    rope_theta=float(m.get("rope_theta", 1000000.0)),
-                   rms_norm_eps=float(m.get("rms_norm_eps", 1e-6)))
+                   rms_norm_eps=float(m.get("rms_norm_eps", 1e-6)),
+                   rope_factor=float(m.get("rope_factor", 0.0)),
+                   rope_low=float(m.get("rope_low", 1.0)),
+                   rope_high=float(m.get("rope_high", 4.0)),
+                   rope_orig=int(m.get("rope_orig", 0)))
 
     @classmethod
     def from_gguf(cls, meta, vocab, tmax=4096):
@@ -90,9 +121,29 @@ class Geom:
         eps = meta.get(f"{arch}.attention.layer_norm_rms_epsilon", 1e-6)
         if isinstance(eps, (list, tuple)):
             eps = eps[0]
+
+        def first(v):
+            if isinstance(v, (list, tuple)):
+                return v[0]
+            if isinstance(v, bytes):
+                return v.decode()
+            return v
+
+        rs = first(meta.get(f"{arch}.rope.scaling.type", ""))
+        scaled = str(rs).lower() == "llama3"
+
+        def rsnum(key, default):
+            v = first(meta.get(f"{arch}.rope.scaling.{key}", default))
+            return float(v)
+
         return cls(int(hidden), int(n_head), int(n_kv), int(hd),
                    int(inter), int(vocab), int(layers), int(tmax),
-                   float(rope), float(eps))
+                   float(rope), float(eps),
+                   rope_factor=rsnum("factor", 0.0) if scaled else 0.0,
+                   rope_low=rsnum("low_freq_factor", 1.0),
+                   rope_high=rsnum("high_freq_factor", 4.0),
+                   rope_orig=int(rsnum("original_context_length", 0))
+                   if scaled else 0)
 
     @classmethod
     def default(cls):
@@ -106,6 +157,9 @@ class Geom:
                 "vocab": self.vocab, "layers": self.layers,
                 "tmax": self.tmax, "rope_theta": self.rope_theta,
                 "rms_norm_eps": self.rms_norm_eps,
+                "rope_factor": self.rope_factor,
+                "rope_low": self.rope_low, "rope_high": self.rope_high,
+                "rope_orig": self.rope_orig,
                 "attn_scale": self.scale}
 
 

@@ -41,6 +41,7 @@ lines = ["CONFIG threads 32", "CONFIG eps_ln 1e-6",
          f"CONFIG eps_rms {G.rms_norm_eps:g}",
          f"CONFIG rope_base {rb}", "CONFIG nosync 1", "CONFIG cuda_arena 1",
          "CONFIG gemm_f16_out 1"]
+lines += G.rope_config_lines()
 lines.append("CONFIG half_inputs " + ",".join(HALF))
 lines.append("CONFIG ipc_import " +
              os.environ.get("JOTNAR_IPC", "/tmp/opencode/jobs/jotnar_ipc.txt"))
