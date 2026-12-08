@@ -39,6 +39,7 @@ pub mod layout;
 pub mod ops;
 pub mod opt;
 pub mod payload;
+pub mod precompose;
 pub mod profile;
 pub mod protocol;
 pub mod runtime;

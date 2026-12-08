@@ -21,6 +21,10 @@ impl Config {
         self.map.insert(key.into(), value.into());
     }
 
+    pub fn remove(&mut self, key: &str) -> Option<String> {
+        self.map.remove(key)
+    }
+
     pub fn get(&self, key: &str) -> Option<&str> {
         self.map.get(key).map(|s| s.as_str())
     }

@@ -907,6 +907,11 @@ pub(crate) fn serialize(program: &BoundProgram) -> String {
 
     let mut out = String::new();
     for (k, v) in program.config.iter() {
+        // An empty value cannot be re-parsed (`CONFIG key` has no value). A
+        // pass that empties a list must remove the key; skip it defensively.
+        if v.trim().is_empty() {
+            continue;
+        }
         out.push_str(&format!("CONFIG {k} {v}\n"));
     }
     if !program.state.is_empty() {
@@ -919,9 +924,18 @@ pub(crate) fn serialize(program: &BoundProgram) -> String {
         }
     }
     for ins in &program.instrs {
-        if ins.is_repeat() || ins.is_end() || ins.is_break() {
-            out.push_str(&ins.line);
-            out.push('\n');
+        // Pseudo-ops carry the source origin in `line`, not listing text.
+        // Reconstruct them from the mnemonic and its argument.
+        if ins.is_repeat() {
+            out.push_str(&format!("REPEAT {}\n", ins.args.join(" ")));
+            continue;
+        }
+        if ins.is_end() {
+            out.push_str("END\n");
+            continue;
+        }
+        if ins.is_break() {
+            out.push_str(&format!("BREAK {}\n", ins.args.join(" ")));
             continue;
         }
         let outs: Vec<String> = ins.outs.iter().map(|n| rn(n)).collect();
@@ -1013,5 +1027,18 @@ mod tests {
         let (reduced, report) = run(text, &["O"], 0);
         assert_eq!(report.after, report.before);
         assert_eq!(reduced, text);
+    }
+
+    #[test]
+    fn serialize_reconstructs_repeat_pseudo_ops() {
+        // Pseudo-ops carry the source origin in `line`; the serializer must
+        // rebuild them from the mnemonic and argument, or the text is
+        // unparseable.
+        let text = "IN X AS I:4\nIN LIMIT AS I:1\nREPEAT LIMIT\n  Y = IADD(X, X)\nEND\n";
+        let bound = asm::assemble(text, &opts()).unwrap();
+        let out = serialize(&bound);
+        assert!(out.contains("REPEAT LIMIT"), "{out}");
+        assert!(out.contains("END"), "{out}");
+        asm::assemble(&out, &opts()).expect("serialized repeat graph must re-assemble");
     }
 }

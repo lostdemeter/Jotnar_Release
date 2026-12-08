@@ -69,9 +69,18 @@ a control (`B = X·φ³`) fails, so the gate can say no.
 python3 chain/run_chain.py     # needs target/{debug,release}/jotnar-mcp-v2
 ```
 
-## precompose
+## Whole-graph precompose (`--opt 2`)
 
-`MATMUL(MATMUL(X,R),W) → MATMUL(X,RW)` is implemented, but `RW = R·W` is
-trusted and `MATMUL` over `I` promotes to `F64`: this is an **acceptance**
-rewrite, not an exact integer path (`IMATMUL` is not matched). Use
-`lane: "acceptance"` with a declared bound, or `lane: "exact"` plus `--payload`.
+`precompose/` folds `OP(OP(X,R),W)` to `OP(X,R·W)` with the weight values from
+the payload. `IMATMUL` is exact and byte-parity gated; `MATMUL` is an
+acceptance rewrite that requires a declared `--precompose-bound`. The pass prunes
+the dead `R`/`W` inputs and writes the extended payload that the reduced artifact
+expects. See `precompose/README.md`.
+
+## `downcast` plan rewrite: `precompose`
+
+The plan-driven `jotnar downcast` also has a `precompose` group
+(`MATMUL(MATMUL(X,R),W) → MATMUL(X,RW)`), where `RW` is **supplied by the plan**.
+That is a trusted-plan rewrite, not a value fold: use `lane: "acceptance"` with a
+declared bound, or `lane: "exact"` plus `--payload`. The optimizer's
+`precompose/` pass above is the one that computes `RW` from the payload.
