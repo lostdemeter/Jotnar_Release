@@ -1,0 +1,31 @@
+#!/bin/sh
+# Run the geometric-downcast examples with the release CLI.
+#   ./demos/geometric-downcast/run.sh            (from repo root)
+#   JOTNAR=/path/to/jotnar ./demos/geometric-downcast/run.sh
+set -e
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+J=${JOTNAR:-./target/release/jotnar}
+TMP=${TMPDIR:-/tmp}/jotnar-geometric-downcast
+mkdir -p "$TMP"
+
+echo "== check =="
+for f in phi_block_roundtrip phi_scale_moment seedless_projection_linear; do
+  "$J" check "$here/$f.asm"
+  echo "  ok $f.asm"
+done
+
+echo "== phi-block round-trip (ok payload: R must be zero) =="
+"$J" run "$here/phi_block_roundtrip.asm" --payload "$here/payloads/phi_block_ok.json" --outputs R --out "$TMP/phi_block_ok.json"
+echo "  -> $TMP/phi_block_ok.json"
+
+echo "== phi-block off-subspace (R must be nonzero) =="
+"$J" run "$here/phi_block_roundtrip.asm" --payload "$here/payloads/phi_block_off.json" --outputs R --out "$TMP/phi_block_off.json"
+echo "  -> $TMP/phi_block_off.json"
+
+echo "== phi-scale moment (R must be zero) =="
+"$J" run "$here/phi_scale_moment.asm" --payload "$here/payloads/phi_scale_moment.json" --outputs R --out "$TMP/phi_scale_moment.json"
+echo "  -> $TMP/phi_scale_moment.json"
+
+echo "== seedless projection linearity (D must be zero) =="
+"$J" run "$here/seedless_projection_linear.asm" --payload "$here/payloads/seedless_projection.json" --outputs D --out "$TMP/seedless_projection.json"
+echo "  -> $TMP/seedless_projection.json"
