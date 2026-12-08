@@ -40,6 +40,11 @@
 - **Lean conversion by default.** model_convert writes only `decode_io`
   (what the lane reads); `--per-layer` opts into the legacy cache. The
   Qwen2.5-7B work dir is 16 GB instead of 29 GB.
+- **Weight sensitivity sweep.** `model_sensitivity.py` perturbs a scope by
+  eps*RMS (head, one layer, all weights), restores from a verified backup, and
+  compares KL/top-k against the unperturbed model. On Qwen2.5-1.5B: top-1 is a
+  plateau, KL ranges 1.3e-6 (one layer, 0.1 %) to 1.3e-1 (all, 10 %); the
+  measurement floor is ~1e-6. `llm/docs/SENSITIVITY.md`.
 - **Logit fidelity table.** Qwen2.5 1.5B/3B/7B: top-1 and top-5 1.0 for all;
   fp32-reference worst max-abs 1.6e-2 / 1.2e-2, mean ~1.5e-3, KL ~1e-6. bf16
   reference across all three (7B fp32 does not fit). `model_logits` now

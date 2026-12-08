@@ -61,6 +61,9 @@ model_smoke.
   weights. The gate is first-token agreement plus no early divergence.
 - logits serves the f32 LOGITS stream and compares the distribution: top-1,
   top-k overlap, max/mean abs, KL. This is the numerical instrument.
+- sensitivity perturbs a weight scope by eps*RMS, restarts the probe, and
+  reports KL/top-k against the unperturbed model. It backs up and restores the
+  work dir; shapes never change.
 
 The generated listing must still be gated with the Jotnar MCP (check/verify),
 which is a different server. Never describe a smoke pass as certification."""
@@ -164,6 +167,21 @@ LOGITS_PROPS = {
     "verbose": {"type": "boolean", "default": False},
 }
 
+SENS_PROPS = {
+    "work": {"type": "string"},
+    "snapshot": {"type": "string"},
+    "scope": {"type": "string", "default": "head",
+              "description": "head | layer:N | attn:N | mlp:N | all"},
+    "eps": {"type": "string", "default": "0.001,0.003,0.01,0.03,0.1",
+            "description": "comma-separated RMS-relative perturbations"},
+    "prompts": {"type": "array", "items": {"type": "string"}},
+    "seed": {"type": "integer", "default": 0},
+    "topk": {"type": "integer", "default": 5},
+    "restore": {"type": "boolean", "default": False,
+                "description": "restore a leftover backup and exit"},
+    "verbose": {"type": "boolean", "default": False},
+}
+
 SMOKE_PROPS = {
     "verbose": {"type": "boolean", "default": False,
                 "description": "return the full record instead of the agent summary"},
@@ -231,6 +249,13 @@ TOOLS = [
                     "KL(HF||ours) against transformers on the same weights. "
                     "Builds the logits artifact once. Not a certificate.",
      "inputSchema": {"type": "object", "properties": LOGITS_PROPS,
+                     "required": ["work", "snapshot"]}},
+    {"name": "model_sensitivity",
+     "description": "Weight sensitivity sweep: perturb a scope by eps*RMS, "
+                    "restart the logits probe, and compare KL/top-k with the "
+                    "unperturbed model. Backs up and restores the work dir. "
+                    "Architecture is unchanged.",
+     "inputSchema": {"type": "object", "properties": SENS_PROPS,
                      "required": ["work", "snapshot"]}},
     {"name": "model_smoke",
      "description": "Warm the backend and run objective checks: determinism, "
@@ -330,6 +355,19 @@ def trim(tool, payload, verbose):
                           ("prompt", "ours_text", "hf_text", "matched",
                            "compared", "first_divergence")}
                          for x in payload.get("rows") or []]}
+    if tool == "model_sensitivity":
+        if payload.get("restored"):
+            return payload
+        return {"work": payload.get("work"), "ok": payload.get("ok"),
+                "scope": payload.get("scope"),
+                "streams": len(payload.get("streams") or []),
+                "params": payload.get("params"), "seed": payload.get("seed"),
+                "prompts": payload.get("prompts"),
+                "eps": payload.get("eps"),
+                "table": [{k: r.get(k) for k in
+                           ("eps", "top1_agreement", "mean_topk_overlap",
+                            "worst_max_abs", "mean_abs", "mean_kl")}
+                          for r in payload.get("table") or []]}
     if tool == "model_logits":
         return {"work": payload.get("work"), "ok": payload.get("ok"),
                 "reason": payload.get("reason"),
@@ -493,6 +531,21 @@ def t_logits(a):
                               rebuild=bool(a.get("rebuild")))
 
 
+def t_sensitivity(a):
+    work = a.get("work") or a.get("path")
+    snap = a.get("snapshot")
+    if not work or not snap:
+        raise ValueError("work and snapshot are required")
+    from model_sensitivity import sweep
+    eps = [float(x) for x in str(a.get("eps", "")).split(",") if x.strip()]
+    return sweep(work, snap, scope=a.get("scope", "head"),
+                 eps_list=eps or None,
+                 prompts=a.get("prompts") or None,
+                 seed=int(a.get("seed", 0)),
+                 topk=int(a.get("topk", 5)),
+                 restore_only=bool(a.get("restore")))
+
+
 HANDLERS = {
     "model_probe": t_probe,
     "model_plan": t_plan,
@@ -502,6 +555,7 @@ HANDLERS = {
     "model_graph": t_graph,
     "model_conformance": t_conformance,
     "model_logits": t_logits,
+    "model_sensitivity": t_sensitivity,
 }
 
 

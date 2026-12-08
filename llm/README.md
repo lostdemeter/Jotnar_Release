@@ -211,6 +211,7 @@ delimited JSON-RPC 2.0 on stdio:
 | `model_graph` | read-only; canonical DAG, hash, diff |
 | `model_conformance` | runs the GPU + HF; token agreement |
 | `model_logits` | runs the GPU + HF; f32 logits, top-k/KL |
+| `model_sensitivity` | perturbs weights, restores, reports KL/top-k |
 
 A blocked plan is data, not an error: `blocked: true` / `refused: true` with
 `isError: false`, so an agent can read the refusal and stop. Only exceptions
@@ -281,7 +282,10 @@ Qwen2.5-1.5B against an fp32 reference: top-1 1.0, top-5 overlap 1.0, worst
 max-abs 1.6e-2, mean abs ~1e-3, KL 0. That is the fidelity floor of the
 conversion (f16 weights vs fp32 HF), not a model property.
 `llm/docs/FIDELITY.md` holds the family table and the resolution floor that a
-weight experiment must clear.
+weight experiment must clear. `llm/docs/SENSITIVITY.md` holds the perturbation
+sweep: KL/top-k vs eps for the head, one layer, and all weights. The short
+version: top-1 is a plateau, KL is the detector, and the floor is one layer at
+~0.1 % RMS.
 
 ## Layout
 
@@ -291,7 +295,7 @@ llm/gen/       decode/prefill/merged generators, kv_common
 llm/bench/     frame + GEMV benches, model check, build script
 llm/tools/     convert_model.py, setup_model.py, model_probe.py, model_convert.py,
                model_build.py, model_smoke.py, model_graph.py,
-               model_conformance.py, model_logits.py
+               model_conformance.py, model_logits.py, model_sensitivity.py
 llm/grading/   per-model smoke profiles (prompts + hard/soft expects)
 llm/listings/  canonical v2.6 decode/prefill/H1 listings
 llm/freezes/   HIP v1.0-v2.6, CUDA v1-v3.2, v11 agent records
