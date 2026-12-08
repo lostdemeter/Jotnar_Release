@@ -1,0 +1,177 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "layers": [
+    8,
+    12,
+    14,
+    18,
+    22
+  ],
+  "thresholds": {
+    "P0": 0.9,
+    "P1": 0.6,
+    "C0": 0.9
+  },
+  "frames": {
+    "sentiment": {
+      "kind": "sentence",
+      "pairs": 20,
+      "train": 15,
+      "test": 5,
+      "layers": {
+        "8": 1.0,
+        "12": 1.0,
+        "14": 1.0,
+        "18": 1.0,
+        "22": 1.0
+      },
+      "sign": 1.0,
+      "content_same": 0.9561700131105038,
+      "content_other": 0.752355112852519,
+      "transfer": true,
+      "content_ok": true,
+      "cross": {
+        "formality": 0.8,
+        "politeness": 1.0
+      },
+      "max_cross": 1.0,
+      "specific": false,
+      "verdict": "pass",
+      "residual_sign": 1.0,
+      "residual_cross_max": 0.4,
+      "residual_specific": true
+    },
+    "formality": {
+      "kind": "sentence",
+      "pairs": 20,
+      "train": 15,
+      "test": 5,
+      "layers": {
+        "8": 1.0,
+        "12": 1.0,
+        "14": 1.0,
+        "18": 1.0,
+        "22": 1.0
+      },
+      "sign": 1.0,
+      "content_same": 0.8583488490698794,
+      "content_other": 0.6192943294685017,
+      "transfer": true,
+      "content_ok": false,
+      "cross": {
+        "sentiment": 0.8,
+        "politeness": 1.0
+      },
+      "max_cross": 1.0,
+      "specific": false,
+      "verdict": "fail",
+      "residual_sign": 0.6,
+      "residual_cross_max": 0.2,
+      "residual_specific": false
+    },
+    "politeness": {
+      "kind": "sentence",
+      "pairs": 20,
+      "train": 15,
+      "test": 5,
+      "layers": {
+        "8": 1.0,
+        "12": 1.0,
+        "14": 1.0,
+        "18": 1.0,
+        "22": 1.0
+      },
+      "sign": 1.0,
+      "content_same": 0.7542136180604823,
+      "content_other": 0.649505676129099,
+      "transfer": true,
+      "content_ok": false,
+      "cross": {
+        "sentiment": 0.6,
+        "formality": 1.0
+      },
+      "max_cross": 1.0,
+      "specific": false,
+      "verdict": "fail",
+      "residual_sign": 1.0,
+      "residual_cross_max": 0.4,
+      "residual_specific": true
+    }
+  },
+  "word_frames": {
+    "en_gender": {
+      "kind": "word",
+      "pairs": 10,
+      "train": 8,
+      "test": 2,
+      "sign": 1.0,
+      "transfer": true
+    },
+    "zh_gender": {
+      "kind": "word",
+      "pairs": 9,
+      "train": 7,
+      "test": 2,
+      "sign": 1.0,
+      "transfer": true
+    },
+    "en_size": {
+      "kind": "word",
+      "pairs": 10,
+      "train": 8,
+      "test": 2,
+      "sign": 1.0,
+      "transfer": true
+    },
+    "zh_size": {
+      "kind": "word",
+      "pairs": 8,
+      "train": 6,
+      "test": 2,
+      "sign": 1.0,
+      "transfer": true
+    },
+    "en_sentiment": {
+      "kind": "word",
+      "pairs": 8,
+      "train": 6,
+      "test": 2,
+      "sign": 1.0,
+      "transfer": true
+    },
+    "zh_sentiment": {
+      "kind": "word",
+      "pairs": 6,
+      "train": 4,
+      "test": 2,
+      "sign": 1.0,
+      "transfer": true
+    },
+    "en_plural": {
+      "kind": "word",
+      "pairs": 8,
+      "train": 6,
+      "test": 2,
+      "sign": 1.0,
+      "transfer": true
+    }
+  },
+  "cross_lingual": {
+    "gender": {
+      "cos_en_zh": 0.5125332401426375
+    },
+    "size": {
+      "cos_en_zh": 0.5267584567811728
+    },
+    "sentiment": {
+      "cos_en_zh": 0.3089715579571153
+    }
+  },
+  "verdict_counts": {
+    "pass": 1,
+    "fail": 2,
+    "specific": 0
+  },
+  "note": "measurement, held-out by pair; a frame is a declared direction"
+}

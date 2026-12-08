@@ -1,0 +1,36 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "bases": 12,
+  "train": 9,
+  "test": 3,
+  "thresholds": {
+    "alignment": 0.9,
+    "cross": 0.6,
+    "additivity": 0.5
+  },
+  "additivity": {
+    "mean_norm_S": 15.321957564247228,
+    "mean_norm_F": 21.198318925637427,
+    "mean_norm_I": 22.364138311272864,
+    "I_over_S": 1.4596136438504501,
+    "I_over_F": 1.0549958414025693,
+    "cos_I_S": 0.07242208642915818,
+    "cos_I_F": -0.036538462823416815
+  },
+  "alignment": {
+    "sentiment": 0.6282092037262113,
+    "formality": 0.39361203026233427,
+    "sentiment_heldout_sign": 1.0,
+    "formality_heldout_sign": 1.0
+  },
+  "cross": {
+    "v_sent_on_F": 0.10511314293155802,
+    "v_formal_on_S": 0.1746855538539815
+  },
+  "composition": {
+    "cos_sum_vs_sum_effect": 0.5791255678241534,
+    "cos_sum_vs_diagonal": 0.5360673573242115
+  },
+  "note": "measurement, held-out by base; factorial rewrites are model-generated and noisy"
+}
