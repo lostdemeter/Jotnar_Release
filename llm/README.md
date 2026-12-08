@@ -280,6 +280,8 @@ top-1 match, worst max-abs <= `--max-abs` (0.02), mean KL <= `--max-kl` (0.01).
 Qwen2.5-1.5B against an fp32 reference: top-1 1.0, top-5 overlap 1.0, worst
 max-abs 1.6e-2, mean abs ~1e-3, KL 0. That is the fidelity floor of the
 conversion (f16 weights vs fp32 HF), not a model property.
+`llm/docs/FIDELITY.md` holds the family table and the resolution floor that a
+weight experiment must clear.
 
 ## Layout
 

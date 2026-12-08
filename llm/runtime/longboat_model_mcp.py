@@ -157,7 +157,7 @@ LOGITS_PROPS = {
     "topk": {"type": "integer", "default": 5},
     "device": {"type": "string", "enum": ["cpu", "cuda"], "default": "cpu"},
     "dtype": {"type": "string", "enum": ["float32", "bfloat16"],
-              "default": "bfloat16"},
+              "default": "float32"},
     "max_abs": {"type": "number", "default": 0.02},
     "max_kl": {"type": "number", "default": 0.01},
     "rebuild": {"type": "boolean", "default": False},
@@ -487,7 +487,7 @@ def t_logits(a):
                               prompts=a.get("prompts") or None,
                               topk=int(a.get("topk", 5)),
                               device=a.get("device", "cpu"),
-                              dtype=a.get("dtype", "bfloat16"),
+                              dtype=a.get("dtype", "float32"),
                               max_abs=float(a.get("max_abs", 0.02)),
                               max_kl=float(a.get("max_kl", 0.01)),
                               rebuild=bool(a.get("rebuild")))

@@ -187,7 +187,7 @@ def _compare(ours, hf, tok, topk):
 
 
 def logits_conformance(work, snapshot, prompts=None, topk=5, device="cpu",
-                       dtype="bfloat16", max_abs=0.02, max_kl=0.01,
+                       dtype="float32", max_abs=0.02, max_kl=0.01,
                        rebuild=False, S=1024, tmax=None):
     work = Path(work)
     snapshot = Path(snapshot)
@@ -289,7 +289,9 @@ def main(argv=None):
     ap.add_argument("--topk", type=int, default=5)
     ap.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     ap.add_argument("--dtype", choices=("float32", "bfloat16"),
-                    default="bfloat16")
+                    default="float32",
+                    help="reference dtype; float32 is exact for the bf16 "
+                         "checkpoint, bfloat16 is for models that do not fit")
     ap.add_argument("--max-abs", type=float, default=0.02)
     ap.add_argument("--max-kl", type=float, default=0.01)
     ap.add_argument("--rebuild", action="store_true")

@@ -40,6 +40,11 @@
 - **Lean conversion by default.** model_convert writes only `decode_io`
   (what the lane reads); `--per-layer` opts into the legacy cache. The
   Qwen2.5-7B work dir is 16 GB instead of 29 GB.
+- **Logit fidelity table.** Qwen2.5 1.5B/3B/7B: top-1 and top-5 1.0 for all;
+  fp32-reference worst max-abs 1.6e-2 / 1.2e-2, mean ~1.5e-3, KL ~1e-6. bf16
+  reference across all three (7B fp32 does not fit). `model_logits` now
+  defaults to fp32; the table and the resolution floor are in
+  `llm/docs/FIDELITY.md`.
 - **Logit probe.** `model_logits.py` builds a f32-LOGITS prefill artifact,
   warms the decode IPC, and compares the distribution against transformers:
   top-1, top-k overlap, max/mean abs, KL. Qwen2.5-1.5B vs fp32: top-1 1.0,
