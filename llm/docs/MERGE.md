@@ -36,7 +36,7 @@ The parents are not symmetric: KL(base‖instr) = 0.123 at α=0,
 KL(instr‖base) = 0.087 at α=1. The base is more surprised by the instruct
 checkpoint than the other way round.
 
-## Behavior (gate suite, 2 tasks)
+## Behavior — gate suite (2 tasks)
 
 | α | add_f32 | iadd_on_f32 | model_ok |
 |---:|---|---|---|
@@ -45,19 +45,44 @@ checkpoint than the other way round.
 | 0.50 | check + verify | check + verify | 2/2 |
 | 1.00 | check + verify | check + verify | 2/2 |
 
+## Behavior — full suite (16 tasks)
+
+| α | passed | tasks passed |
+|---:|---:|---|
+| 0.25 | **10/16** | plot_explain, plot_edges, plot_gray_info, calc_explain, remember_recall, workspace_notes, workspace_python, template_csv_mean, template_csv_filter, template_text_upper |
+| 0.50 | 7/16 | plot_explain, plot_edges, remember_recall, workspace_python, template_csv_filter, template_json_count, template_sum_numbers |
+| 1.00 | 8/16 | plot_explain, plot_edges, remember_recall, workspace_notes, workspace_python, workspace_script, csv_stats, template_csv_filter |
+
+The pass sets are different, not nested. α=0.25 passes `calc_explain`,
+`plot_gray_info`, and `template_text_upper`, which the instruct endpoint
+fails; α=1 passes `workspace_script` and `csv_stats`, which α=0.25 fails.
+
 ## What it says
 
-1. **The tuning direction is not a scalar.** At α=0.25 the next-token decision
-   is already instruct-like on all 8 prompts (top-1 1.00), while the model is
-   still distributionally close to base (KL 4.2e-3) and still fails the second
-   tool task.
-2. **Distribution and behavior move at different rates.** By α=0.5 the model
-   passes both tasks, while its KL to each parent is of the same order
-   (1.8e-2 vs 4.0e-2). A merge cannot be judged on KL alone.
-3. **The behavioral threshold is between 0.25 and 0.5 on this suite.** Two
-   tasks is a coarse instrument; the 16-task suite would locate it properly.
-4. **Architecture is fixed.** The graph hash is identical at every α; every
+1. **There is no monotone behavioral ladder.** On the 16-task suite, α=0.25
+   scores 10/16, α=0.5 scores 7/16, and the instruct endpoint scores 8/16. The
+   interpolants are not ordered; the instruct endpoint is not the best model on
+   this suite.
+2. **Behavior is task-specific.** The pass sets differ rather than nest. A
+   single scalar (α, KL, or a total score) cannot rank these checkpoints for a
+   capability; the per-task profile is the result.
+3. **The 2-task gate suite was misleading.** It suggested a clean 0.25 → 0.5
+   threshold; the 16-task suite does not reproduce that ordering. Two tasks is
+   not a behavioral instrument.
+4. **The decision/distribution split still holds.** At α=0.25 the next-token
+   decision is instruct-like (top-1 1.00) while the distribution is still close
+   to base (KL 4.2e-3). But behavior is not predicted by either: that model
+   passes 10/16.
+5. **Architecture is fixed.** The graph hash is identical at every α; every
    difference above is weight magnitude.
+
+## Caveat on resolution
+
+The 1.5B is near the floor of this suite (the 7B scores 16/16), and each task is
+a single deterministic run. A difference of 2–3 tasks is not a reliable
+capability ordering. A follow-up should repeat the suite per checkpoint and/or
+use a larger benchmark before drawing a capability conclusion. What is solid is
+the non-nesting: the checkpoints fail different tasks.
 
 ## Implication
 
@@ -68,9 +93,11 @@ interpolation with a different `b`. The study should score merges on two axes:
   logit probe measures at ~1e-6 resolution;
 - **behavior** (task suite), which does not move with KL.
 
-α=0.25 is the interesting "base-like distribution with instruct decisions"
-point; α=0.5 is behaviorally instruct on this suite. Neither is a claim about
-general quality — that needs a larger benchmark.
+α=0.25 is the interesting point: base-like distribution, instruct decisions,
+and the best total on the 16-task suite. That is not a quality claim — the
+suite is small and single-run — but it is a clear warning that "closer to the
+instruct endpoint" is not the same as "better", and that merge studies must
+report per-capability profiles.
 
 ## Reproduce
 

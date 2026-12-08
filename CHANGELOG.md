@@ -44,7 +44,10 @@
   work dirs, builds once, and compares KL/top-k to each parent; the graph hash
   is identical at every alpha. Qwen2.5-1.5B base -> Instruct: alpha 0.25 is
   instruct top-1 but 1/2 on the gate suite; alpha 0.5 is 2/2. Distribution and
-  behavior move at different rates. `llm/docs/MERGE.md`.
+  behavior move at different rates. The 16-task suite is non-monotone:
+  0.25 -> 10/16, 0.5 -> 7/16, 1.0 -> 8/16, with different pass sets; the
+  instruct endpoint is not the best and the 2-task suite's ordering does not
+  reproduce. `llm/docs/MERGE.md`.
 - **Weight sensitivity sweep.** `model_sensitivity.py` perturbs a scope by
   eps*RMS (head, one layer, all weights), restores from a verified backup, and
   compares KL/top-k against the unperturbed model. On Qwen2.5-1.5B: top-1 is a
