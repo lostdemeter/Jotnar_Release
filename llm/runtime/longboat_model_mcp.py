@@ -377,10 +377,19 @@ def handle(msg):
         try:
             payload = fn(args)
             payload = trim(name, payload, bool(args.get("verbose")))
+            # A policy refusal is data. An attempt that failed is an error,
+            # otherwise a small model reads ok=false as success.
+            err = False
+            if isinstance(payload, dict):
+                if name in ("model_build", "model_smoke"):
+                    err = not bool(payload.get("ok"))
+                elif name == "model_convert":
+                    err = (not payload.get("ok")
+                           and not payload.get("refused"))
             receipt(name, args, payload if isinstance(payload, dict) else {})
             result(mid, {"content": [{"type": "text",
                                       "text": json.dumps(payload)}],
-                         "isError": False})
+                         "isError": err})
         except Exception as e:
             tb = traceback.format_exc()
             print(tb, file=sys.stderr, flush=True)

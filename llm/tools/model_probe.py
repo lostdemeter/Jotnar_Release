@@ -56,6 +56,14 @@ def _first(v):
 # Sources
 # ---------------------------------------------------------------------------
 
+def _config_path(config):
+    """Accept a config.json or a snapshot dir that contains one."""
+    p = Path(config)
+    if p.is_dir():
+        p = p / "config.json"
+    return p
+
+
 def _read_json(path):
     with open(path) as f:
         return json.load(f)
@@ -261,8 +269,11 @@ def probe_config(cfg, facts, origin="config.json"):
     if bias is not None:
         f.set("attn_bias", bool(bias), f"{origin}:attention_bias")
 
+    # Qwen2 keeps sliding_window in the config but only activates it when
+    # use_sliding_window is true (default false). Mistral has no such flag.
     win = cfg.get("sliding_window")
-    if win:
+    use_win = cfg.get("use_sliding_window")
+    if win and use_win is not False:
         f.refuse("sliding_window",
                  f"sliding_window {win} needs a windowed attention mask",
                  "not expressible with the current QWEN_ATTN mask")
@@ -410,8 +421,9 @@ def probe(path, config=None, tmax=4096):
         meta = GGUFMeta(p)
         probe_gguf(meta, facts)
         if config:
-            cfg = _read_json(config)
-            cfg_origin = str(config)
+            cp = _config_path(config)
+            cfg = _read_json(cp)
+            cfg_origin = str(cp)
     elif p.is_dir() and (p / "config.json").exists():
         cfg = _read_json(p / "config.json")
         cfg_origin = str(p / "config.json")
