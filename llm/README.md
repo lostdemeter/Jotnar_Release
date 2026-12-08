@@ -127,13 +127,33 @@ in `model_probe.qk_permute_for()`; `convert_model.py --qk-permute auto` and
 After conversion it checks every expected stream: presence, shape/size, and
 finiteness of the first values. Exit 2 blocked, 1 failed, 0 ok.
 
+## Build and smoke
+
+```sh
+python llm/tools/model_build.py WORK --snap SNAP [--target hip] [--no-verify]
+python llm/tools/model_smoke.py WORK --snap SNAP [--n 24] [--paths] \
+    [--expect '{"The capital of Japan is": "Tokyo"}']
+```
+
+`model_build.py` regenerates the decode/prefill listings from the work
+manifest, runs `jotnar build --shape-only` for the three artifacts, and then a
+local `jotnar verify` preflight on each listing (the MCP gate still decides).
+
+`model_smoke.py` warms the backend and reports: warmup time; determinism for
+each prompt; optional expected **substrings**; and, with `--paths`, whether
+the first prompt's next token agrees between the batched-prefill path and a
+fresh token-by-token path. Prompts come from `<work>/plan.json` (written by
+`model_convert`) when present. Nothing here certifies; the listing is still
+gated by `jotnar-mcp-v2`.
+
 ## Layout
 
 ```text
 llm/runtime/   backend, service, prompt loop, agent tasks, protocol, paths
 llm/gen/       decode/prefill/merged generators, kv_common
 llm/bench/     frame + GEMV benches, model check, build script
-llm/tools/     convert_model.py, setup_model.py, model_probe.py, model_convert.py
+llm/tools/     convert_model.py, setup_model.py, model_probe.py, model_convert.py,
+               model_build.py, model_smoke.py
 llm/listings/  canonical v2.6 decode/prefill/H1 listings
 llm/freezes/   HIP v1.0-v2.6, CUDA v1-v3.2, v11 agent records
 llm/docs/      AUDIT, GEMM16, GEMV, ATTN, PROFILE, JOTNAR_BACKEND

@@ -95,7 +95,7 @@ def snapshot_for_tokenizer(a, model, work):
         return Path(snapshot_download(HF_REPO, allow_patterns=allow))
 
 
-def base_env(a, target, work, snapshot):
+def base_env(tmax, target, work, snapshot, fused_layer=False):
     env = os.environ.copy()
     env.update(
         JOTNAR_REPO=str(REPO),
@@ -114,14 +114,14 @@ def base_env(a, target, work, snapshot):
         JOTNAR_STATS=str(work / "jotnar_agent_stats.json"),
         JOTNAR_SNAP=str(snapshot),
         JOTNAR_GEOM=str(work / "manifest.json"),
-        KV_TMAX=str(a.tmax),
-        JOTNAR_TMAX=str(a.tmax),
+        KV_TMAX=str(tmax),
+        JOTNAR_TMAX=str(tmax),
         QWEN_BACKEND="jotnar",
     )
     env.pop("JOTNAR_SOCKET", None)
     if target == "hip":
         env.update(KV_F16="1", HIP_ARCH=env.get("HIP_ARCH", "gfx1100"))
-        if getattr(a, "fused_layer", False):
+        if fused_layer:
             env["KV_FUSED_LAYER"] = "1"
         else:
             env.pop("KV_FUSED_LAYER", None)
@@ -251,7 +251,8 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     model = resolve_model(a, work)
     snapshot = snapshot_for_tokenizer(a, model, work)
-    env = base_env(a, a.target, work, snapshot)
+    env = base_env(a.tmax, a.target, work, snapshot,
+                   getattr(a, "fused_layer", False))
     print(f"work={work}\nmodel={model}\nsnapshot={snapshot}\ntarget={a.target}")
 
     if not a.no_convert:

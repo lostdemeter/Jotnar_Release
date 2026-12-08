@@ -20,6 +20,12 @@
 
 ### Fixes
 
+- **Plan-driven model pipeline.** `model_probe.py` (read-only probe + plan,
+  refusing unknowns), `model_convert.py` (refuses before writing when the plan
+  is blocked; explicit `--qk-permute` and `--manifest`; stream size/finite
+  checks), `model_build.py` (listings + artifacts + local verify preflight),
+  and `model_smoke.py` (determinism, expected substrings, prefill-vs-decode
+  agreement). The Q/K layout rule lives once, in `qk_permute_for()`.
 - **GGUF Q/K were permuted twice.** GGUF already stores q_proj/k_proj in the
   adjacent-pair order ROPE expects (llama.cpp permutes on export), so
   `permute_out`/`permute_1d` now apply to safetensors sources only. The double
