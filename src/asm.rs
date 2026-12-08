@@ -1421,6 +1421,8 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
         ));
     }
 
+    validate_widths(&config)?;
+
     Ok(Program {
         config,
         inputs,
@@ -1428,6 +1430,35 @@ pub fn parse(text: &str, opts: &AsmOptions) -> Result<Program> {
         state,
         scales,
     })
+}
+
+/// Validate the numeric widths at assembly time so `check` is the first gate.
+///
+/// `phi_core::t2::check_widths` is the source of truth for the ranges, but it
+/// takes `Option<i64>` and silently treats a non-numeric value as absent. Parse
+/// the raw string here first, so `CONFIG t2 abc` is an error rather than "T2
+/// disabled", and `CONFIG t2 0`/`31` fails at `check` instead of only at `emit`.
+fn validate_widths(config: &Config) -> Result<()> {
+    for (key, lo, hi) in [("t2", 1i64, 30i64), ("bridge_f", 14, 62)] {
+        let Some(raw) = config.get(key) else {
+            continue;
+        };
+        let value: f64 = raw.trim().parse().map_err(|_| {
+            Error::asm(format!("CONFIG {key}: expected an integer, got {raw:?}"))
+        })?;
+        if !value.is_finite() || value.fract() != 0.0 {
+            return Err(Error::asm(format!(
+                "CONFIG {key}: expected an integer, got {raw:?}"
+            )));
+        }
+        let value = value as i64;
+        if !(lo..=hi).contains(&value) {
+            return Err(Error::asm(format!(
+                "CONFIG {key} must be {lo}..={hi} (got {value})"
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// Bind mnemonics and check arity/inputs statically.

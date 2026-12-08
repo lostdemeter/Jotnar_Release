@@ -540,3 +540,28 @@ fn concat_axis_one_chains() {
     let report = asm::verify(text, &opts()).unwrap();
     assert!(report.errors.is_empty(), "{:?}", report.errors);
 }
+
+#[test]
+fn config_widths_are_validated_at_assembly_time() {
+    // `check` must be the first gate: these used to pass `check` and only fail
+    // at `emit` (phi_core::t2::check_widths).
+    for bad in [
+        "CONFIG t2 0\nIN A AS T:4\n",
+        "CONFIG t2 31\nIN A AS T:4\n",
+        "CONFIG t2 abc\nIN A AS T:4\n",
+        "CONFIG t2 24.5\nIN A AS T:4\n",
+        "CONFIG bridge_f 13\nIN A AS F:4\n",
+        "CONFIG bridge_f 63\nIN A AS F:4\n",
+    ] {
+        let e = asm::assemble(bad, &opts()).unwrap_err();
+        assert!(e.to_string().contains("CONFIG"), "{bad:?} -> {e}");
+    }
+    for ok in [
+        "CONFIG t2 1\nIN A AS T:4\n",
+        "CONFIG t2 30\nIN A AS T:4\n",
+        "CONFIG bridge_f 14\nIN A AS F:4\n",
+        "CONFIG bridge_f 62\nIN A AS F:4\n",
+    ] {
+        asm::assemble(ok, &opts()).unwrap_or_else(|e| panic!("{ok:?} rejected: {e}"));
+    }
+}
