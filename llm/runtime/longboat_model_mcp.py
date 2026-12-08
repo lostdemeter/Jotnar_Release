@@ -81,6 +81,8 @@ def error(mid, code, message, data=None):
 # ---------------------------------------------------------------------------
 
 PROBE_PROPS = {
+    "verbose": {"type": "boolean", "default": False,
+                "description": "return the full record instead of the agent summary"},
     "path": {"type": "string",
              "description": ".gguf, snapshot dir, or config.json"},
     "config": {"type": "string",
@@ -90,6 +92,8 @@ PROBE_PROPS = {
 }
 
 CONVERT_PROPS = {
+    "verbose": {"type": "boolean", "default": False,
+                "description": "return the full record instead of the agent summary"},
     "model": {"type": "string"},
     "out": {"type": "string", "description": "work directory"},
     "config": {"type": "string"},
@@ -104,6 +108,8 @@ CONVERT_PROPS = {
 }
 
 BUILD_PROPS = {
+    "verbose": {"type": "boolean", "default": False,
+                "description": "return the full record instead of the agent summary"},
     "work": {"type": "string"},
     "snapshot": {"type": "string",
                  "description": "tokenizer snapshot (GGUF) or model snapshot"},
@@ -115,6 +121,8 @@ BUILD_PROPS = {
 }
 
 SMOKE_PROPS = {
+    "verbose": {"type": "boolean", "default": False,
+                "description": "return the full record instead of the agent summary"},
     "work": {"type": "string"},
     "snapshot": {"type": "string"},
     "target": {"type": "string", "enum": ["hip", "cuda"], "default": "hip"},
@@ -168,6 +176,80 @@ TOOLS = [
 
 
 # ---------------------------------------------------------------------------
+# Agent-facing trimming
+#
+# The full probe/plan record is a few KB; a 7B agent does not need every
+# manifest field to decide what to do next. Default to the essentials and let
+# a caller ask for the whole record with verbose.
+# ---------------------------------------------------------------------------
+
+def _summary_line(p, q):
+    g = p.get("geometry") or {}
+    s = (f"{p.get('arch')} {p.get('source')} "
+         f"{g.get('hidden')}/{g.get('n_head')}/{g.get('n_kv')}/"
+         f"{g.get('head_dim')} I={g.get('intermediate')} "
+         f"V={g.get('vocab')} L={g.get('layers')}")
+    if q.get("blocked"):
+        s += " BLOCKED " + ",".join(r["code"] for r in q.get("refusals") or [])
+    else:
+        s += " ready"
+    return s
+
+
+def _plan_core(q):
+    return {k: q.get(k) for k in
+            ("target", "layout", "rope", "norm", "head", "bias", "kv",
+             "fused_layer", "tmax", "notes")}
+
+
+def trim(tool, payload, verbose):
+    if verbose or not isinstance(payload, dict):
+        return payload
+    if tool == "model_probe":
+        p, q = payload["probe"], payload["plan"]
+        return {"summary": _summary_line(p, q),
+                "blocked": q.get("blocked"),
+                "arch": p.get("arch"), "source": p.get("source"),
+                "geometry": p.get("geometry"),
+                "defaulted": p.get("defaulted"),
+                "unresolved": p.get("unresolved"),
+                "refusals": q.get("refusals"),
+                "warnings": p.get("warnings"),
+                "plan": _plan_core(q)}
+    if tool == "model_plan":
+        q = payload["plan"]
+        return {"blocked": q.get("blocked"),
+                "refusals": q.get("refusals"),
+                "plan": _plan_core(q)}
+    if tool == "model_convert":
+        return {k: payload.get(k) for k in
+                ("model", "out", "ok", "refused", "dry_run", "reason",
+                 "elapsed_s", "rc", "checks", "command")}
+    if tool == "model_build":
+        return {"work": payload.get("work"), "target": payload.get("target"),
+                "ok": payload.get("ok"), "reason": payload.get("reason"),
+                "elapsed_s": payload.get("elapsed_s"),
+                "listings": [{"name": x.get("name"), "lines": x.get("lines"),
+                              "built": x.get("built"),
+                              "verify": (x.get("verify") or {}).get("ok")}
+                             for x in payload.get("listings") or []],
+                "artifacts": len(payload.get("artifacts") or [])}
+    if tool == "model_smoke":
+        return {"work": payload.get("work"), "ok": payload.get("ok"),
+                "reason": payload.get("reason"),
+                "warmup_s": payload.get("warmup_s"),
+                "hidden": payload.get("hidden"), "vocab": payload.get("vocab"),
+                "layers": payload.get("layers"),
+                "elapsed_s": payload.get("elapsed_s"),
+                "paths": payload.get("paths"),
+                "prompts": [{k: x.get(k) for k in
+                             ("kind", "prompt", "text", "deterministic",
+                              "nonempty", "expect", "expect_ok")}
+                            for x in payload.get("prompts") or []]}
+    return payload
+
+
+# ---------------------------------------------------------------------------
 # Receipts
 # ---------------------------------------------------------------------------
 
@@ -194,10 +276,11 @@ def receipt(tool, args, payload):
 # ---------------------------------------------------------------------------
 
 def t_probe(a):
-    if not a.get("path"):
-        raise ValueError("path is required")
+    path = a.get("path") or a.get("model")
+    if not path:
+        raise ValueError("path is required (alias: model)")
     from model_probe import plan, probe
-    p = probe(a["path"], config=a.get("config") or None,
+    p = probe(path, config=a.get("config") or None,
               tmax=int(a.get("tmax", 4096)))
     q = plan(p, target=a.get("target", "hip"))
     return {"probe": p, "plan": q, "blocked": q["blocked"]}
@@ -209,10 +292,12 @@ def t_plan(a):
 
 
 def t_convert(a):
-    if not a.get("model") or not a.get("out"):
-        raise ValueError("model and out are required")
+    model = a.get("model") or a.get("path")
+    out = a.get("out") or a.get("output")
+    if not model or not out:
+        raise ValueError("model and out are required (aliases: path, output)")
     from model_convert import convert
-    return convert(a["model"], a["out"], config=a.get("config") or None,
+    return convert(model, out, config=a.get("config") or None,
                    tmax=int(a.get("tmax", 4096)),
                    target=a.get("target", "hip"),
                    layers=str(a.get("layers", "all")),
@@ -224,21 +309,25 @@ def t_convert(a):
 
 
 def t_build(a):
-    if not a.get("work") or not a.get("snapshot"):
+    work = a.get("work") or a.get("out")
+    snap = a.get("snapshot") or a.get("tokenizer")
+    if not work or not snap:
         raise ValueError("work and snapshot are required")
     from model_build import build
-    return build(a["work"], a["snapshot"], target=a.get("target", "hip"),
+    return build(work, snap, target=a.get("target", "hip"),
                  tmax=int(a.get("tmax", 4096)),
                  fused=bool(a.get("fused")),
                  verify=bool(a.get("verify", True)))
 
 
 def t_smoke(a):
-    if not a.get("work") or not a.get("snapshot"):
+    work = a.get("work") or a.get("out")
+    snap = a.get("snapshot") or a.get("tokenizer")
+    if not work or not snap:
         raise ValueError("work and snapshot are required")
     from model_smoke import smoke
     tmax = a.get("tmax")
-    return smoke(a["work"], a["snapshot"], target=a.get("target", "hip"),
+    return smoke(work, snap, target=a.get("target", "hip"),
                  tmax=int(tmax) if tmax is not None else None,
                  n=int(a.get("n", 24)), fused=bool(a.get("fused")),
                  expect=a.get("expect") or None,
@@ -287,6 +376,7 @@ def handle(msg):
             return
         try:
             payload = fn(args)
+            payload = trim(name, payload, bool(args.get("verbose")))
             receipt(name, args, payload if isinstance(payload, dict) else {})
             result(mid, {"content": [{"type": "text",
                                       "text": json.dumps(payload)}],

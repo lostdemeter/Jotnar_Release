@@ -169,6 +169,32 @@ at stderr at startup, so tool prints (and the gen/build/HIP subprocesses)
 cannot corrupt the protocol. Set `LONGBOAT_MODEL_RECEIPTS=path.jsonl` to append
 one receipt per call.
 
+Install next to the staged core binary:
+
+```sh
+install -m 755 llm/runtime/longboat-model ~/longboat/bin/longboat-model
+```
+
+`longboat.py --model-mcp ~/longboat/bin/longboat-model` starts it as a second
+client and routes `CALL {"name":"model",...}` there; `jotnar` is unchanged.
+Do not run `model_smoke` while another resident backend holds most of the
+VRAM, and keep the rule explicit: model tools prepare, Jotnar tools decide.
+
+Meta tasks accept two harness options:
+
+- `--bind KEY=VALUE` pins a path-like argument (`path`, `model`, `config`,
+  `out`, `work`, `snapshot`). A differing value is corrected and logged as
+  `BIND_FIX`. Bindings are also listed verbatim in the system message.
+- `--require TOOL` nudges until `TOOL` has been called (e.g.
+  `--require model_convert`), the same way `check`/`verify` are enforced in
+  the suite.
+
+The tool layer accepts aliases: `probe` takes `path|model`; `convert` takes
+`model|path` and `out|output`; `build`/`smoke` take `work|out` and
+`snapshot|tokenizer`. Keep paths short for small models (a symlink such as
+`/tmp/m/c.json` is copied; an 80-character cache path is not). `plan.command`
+is informational — `model_convert` is what acts.
+
 ## Layout
 
 ```text

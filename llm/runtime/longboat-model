@@ -1,0 +1,10 @@
+#!/bin/sh
+# longboat-model: stdio MCP server for the model onboarding pipeline.
+#
+# Install as ~/longboat/bin/longboat-model (chmod +x) next to the staged
+# core binary. This server is not the Jotnar gate; the listing it prepares is
+# still checked by jotnar-mcp-v2.
+ROOT=${LONGBOAT_ROOT:-$HOME/longboat}
+export JOTNAR_REPO=${JOTNAR_REPO:-$ROOT}
+export JOTNAR_BIN=${JOTNAR_BIN:-$ROOT/bin/jotnar}
+exec "$HOME/jotnar-venv/bin/python" "$ROOT/llm/runtime/longboat_model_mcp.py" "$@"

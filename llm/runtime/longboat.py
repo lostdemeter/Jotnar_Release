@@ -27,24 +27,28 @@ DEFAULT_SNAP = HOME / ".cache" / "huggingface" / "hub" / \
     "models--Qwen--Qwen2-7B-Instruct" / "snapshots" / \
     "f2826a00ceef68f0f2b946d945ecc0477ce4450c"
 DEFAULT_MCP = HOME / "longboat" / "bin" / "jotnar-mcp-v2"
+DEFAULT_MODEL_MCP = HOME / "longboat" / "bin" / "longboat-model"
 DEFAULT_ROOT = HOME / "longboat" / "jotnar-root"
 DEFAULT_OUT = HOME / "longboat" / "runs"
 DEFAULT_PUB = HOME / "longboat" / "published"
 DEFAULT_MEMORY = HOME / "longboat" / "memory.json"
 
-SYSTEM = """You are Longboat, the Jotnar developer agent. You do not answer with numbers; you author Jotnar listings and gate them with the MCP.
+SYSTEM = """You are Longboat, the Jotnar developer agent. You author and gate Jotnar listings, and you can onboard a model with the model server.
 
-To call the MCP, output exactly one line:
+To call a server, output exactly one line:
 CALL {"name":"jotnar","args":{"tool":"<tool>","arguments":{...}}}
+CALL {"name":"model","args":{"tool":"<tool>","arguments":{...}}}
 
-Tools: scope, help, declare, numeric_model, ops, explain, check, verify, run, run_values, emit, certify, identify, publish.
-Workflow: scope -> help -> ops/explain -> check -> verify -> run -> certify -> publish.
-Always call scope first. A refusal is a result; repair the listing, do not skip the gate.
+jotnar tools (the gate): scope, help, declare, check, verify, run, certify, publish.
+model tools (prepare): model_probe, model_plan, model_convert, model_build, model_smoke.
+
+Rule: model tools prepare a work dir and a listing; only jotnar check/verify/certify decide. A model refusal is a result: read blocked/refusals, supply what it asks for (usually a config path), and probe again.
 
 Examples:
-CALL {"name":"jotnar","args":{"tool":"scope","arguments":{"verdict":"jotnar","request":"add two F32 vectors","reason":"map task","shape":"map"}}}
-CALL {"name":"jotnar","args":{"tool":"help","arguments":{}}}
-CALL {"name":"jotnar","args":{"tool":"check","arguments":{"listing_path":"/path/to/listing.asm"}}}
+CALL {"name":"model","args":{"tool":"model_probe","arguments":{"path":"/models/x.gguf"}}}
+CALL {"name":"model","args":{"tool":"model_probe","arguments":{"path":"/models/x.gguf","config":"/models/config.json"}}}
+CALL {"name":"model","args":{"tool":"model_convert","arguments":{"model":"/m/x.gguf","out":"/m/out","config":"/m/c.json","dry_run":true}}}
+CALL {"name":"jotnar","args":{"tool":"check","arguments":{"listing_path":"/work/listings/decode.asm"}}}
 """
 
 SUITE_SYSTEM = """You are Longboat, the Jotnar developer agent. The host already called scope and help. Your job is to gate a known listing with the MCP.
@@ -61,6 +65,8 @@ Call check first, then verify. Both check and verify are mandatory; a successful
 
 class MCPClient:
     def __init__(self, binary, root, out, published):
+        self.tool_names = set()
+        self.server = ""
         env = os.environ.copy()
         env.update(JOTNAR_ROOT=str(root), JOTNAR_OUT=str(out),
                    JOTNAR_PUBLISHED=str(published),
@@ -112,6 +118,8 @@ class MCPClient:
         self.instructions = res.get("instructions") or ""
         self.notify("notifications/initialized")
         tools = self.request("tools/list").get("result", {}).get("tools", [])
+        self.tool_names = {t.get("name") for t in tools if isinstance(t, dict)}
+        self.server = (res.get("serverInfo") or {}).get("name", "")
         return res, tools
 
     def call(self, name, args):
@@ -197,7 +205,7 @@ def memory_note(mem):
 
 
 def run_model_loop(backend, tok, mcp, system, user, n, steps, required=None,
-                   expected_path=None):
+                   expected_path=None, model=None, bindings=None):
     msgs = [{"role": "system", "content": system},
             {"role": "user", "content": user}]
     calls = []
@@ -221,37 +229,58 @@ def run_model_loop(backend, tok, mcp, system, user, n, steps, required=None,
                        if not any(c["tool"] == t for c in calls)]
             if missing:
                 msgs.append({"role": "assistant", "content": raw})
+                use_path = set(missing) <= {"check", "verify"}
                 msgs.append({"role": "user",
                              "content": "The required tool(s) " +
                              ", ".join(missing) +
                              " have not been called. Call " +
-                             " then ".join(missing) +
-                             " now using the same listing_path. "
-                             "Do not answer yet."})
+                             " then ".join(missing) + " now" +
+                             (" using the same listing_path"
+                              if use_path else "") +
+                             ". Do not answer yet."})
                 continue
             break
         name = call.get("name")
-        if name == "jotnar":
+        ns = "jotnar"
+        if name in ("jotnar", "model"):
+            ns = name
             args0 = call.get("args") or {}
             tool = args0.get("tool")
             arguments = args0.get("arguments") or {}
         else:
             tool = name
             arguments = call.get("args") or {}
+            if model is not None and tool in model.tool_names:
+                ns = "model"
+            elif mcp is not None and tool in mcp.tool_names:
+                ns = "jotnar"
         if not tool or not isinstance(arguments, dict):
             print("BAD CALL:", call, flush=True)
             break
-        if (expected_path and tool in ("check", "verify")
+        if bindings:
+            for k in ("path", "model", "config", "out", "work", "snapshot"):
+                if k in bindings and k in arguments and \
+                        str(arguments[k]) != bindings[k]:
+                    print(f"BIND_FIX {k}: {arguments[k]} -> {bindings[k]}",
+                          flush=True)
+                    arguments = dict(arguments)
+                    arguments[k] = bindings[k]
+        if (expected_path and ns == "jotnar" and tool in ("check", "verify")
                 and "listing_path" in arguments
                 and arguments["listing_path"] != expected_path):
             print(f"PATH_FIX {arguments['listing_path']} -> {expected_path}",
                   flush=True)
             arguments = dict(arguments)
             arguments["listing_path"] = expected_path
-        res = mcp.call(tool, arguments)
-        calls.append({"tool": tool, "arguments": arguments,
+        client = model if ns == "model" else mcp
+        if client is None:
+            res = {"isError": True,
+                   "text": f"{ns} server is not configured"}
+        else:
+            res = client.call(tool, arguments)
+        calls.append({"tool": tool, "server": ns, "arguments": arguments,
                       "isError": res["isError"], "text": res["text"]})
-        print(f"\nMCP {tool} isError={res['isError']}\n"
+        print(f"\nMCP {ns}.{tool} isError={res['isError']}\n"
               f"{res['text'][:2500]}", flush=True)
         msgs.append({"role": "assistant", "content": raw})
         hint = ""
@@ -259,9 +288,11 @@ def run_model_loop(backend, tok, mcp, system, user, n, steps, required=None,
             done = {c["tool"] for c in calls}
             missing = [t for t in required if t not in done]
             if missing:
+                use_path = set(missing) <= {"check", "verify"}
                 hint = ("\n\nNow call " + " then ".join(missing) +
-                        " with the same listing_path. Do not call " +
-                        tool + " again.")
+                        (" with the same listing_path"
+                         if use_path else "") +
+                        ". Do not call " + tool + " again.")
         msgs.append({"role": "user",
                      "content": "TOOL_RESULT " + res["text"][:4000] + hint})
     return raw, calls
@@ -334,6 +365,15 @@ def main():
     ap.add_argument("--work", default=str(DEFAULT_WORK))
     ap.add_argument("--snap", default=str(DEFAULT_SNAP))
     ap.add_argument("--mcp", default=str(DEFAULT_MCP))
+    ap.add_argument("--require", action="append", default=[],
+                    metavar="TOOL",
+                    help="nudge until TOOL has been called")
+    ap.add_argument("--bind", action="append", default=[],
+                    metavar="KEY=VALUE",
+                    help="pin a tool argument (path/model/config/out/work/"
+                         "snapshot); wrong values are corrected")
+    ap.add_argument("--model-mcp", default=str(DEFAULT_MODEL_MCP),
+                    help="longboat-model MCP server, or 'off'")
     ap.add_argument("--root", default=str(DEFAULT_ROOT))
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     ap.add_argument("--published", default=str(DEFAULT_PUB))
@@ -382,6 +422,19 @@ def main():
     print("MCP", info.get("serverInfo"), "tools", len(tools),
           "instructions", len(mcp.instructions), flush=True)
 
+    model = None
+    if str(a.model_mcp).lower() != "off":
+        mp = Path(a.model_mcp).expanduser()
+        if mp.exists():
+            model = MCPClient(mp, Path(a.root).expanduser(),
+                              Path(a.out).expanduser(),
+                              Path(a.published).expanduser())
+            minfo, mtools = model.init()
+            print("MODEL MCP", minfo.get("serverInfo"), "tools", len(mtools),
+                  "[" + ", ".join(sorted(model.tool_names)) + "]", flush=True)
+        else:
+            print("model MCP not found at", mp, "(disabled)", flush=True)
+
     backend = JotnarBackend()
     print("model warmup %.1fs hidden %d vocab %d layers %d" %
           (backend.warmup_s, backend.hidden, backend.vocab, backend.layers),
@@ -391,12 +444,22 @@ def main():
     if a.suite:
         run_suite(a, backend, tok, mcp)
     else:
-        final, calls = run_model_loop(backend, tok, mcp, SYSTEM, a.task,
-                                      a.n, a.steps)
+        system = SYSTEM
+        bindings = dict(x.split("=", 1) for x in a.bind if "=" in x)
+        if bindings:
+            system += ("\nExact paths, copy verbatim: " +
+                       "; ".join(f"{k}={v}" for k, v in bindings.items()) +
+                       "\n")
+        final, calls = run_model_loop(backend, tok, mcp, system, a.task,
+                                      a.n, a.steps, model=model,
+                                      bindings=bindings,
+                                      required=a.require)
         print("\nFINAL:", final, flush=True)
 
     backend.close()
     mcp.close()
+    if model is not None:
+        model.close()
 
 
 if __name__ == "__main__":
