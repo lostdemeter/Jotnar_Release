@@ -213,6 +213,7 @@ def trim(tool, payload, verbose):
         p, q = payload["probe"], payload["plan"]
         return {"summary": _summary_line(p, q),
                 "blocked": q.get("blocked"),
+                "geometry_sig": p.get("geometry_sig"),
                 "arch": p.get("arch"), "source": p.get("source"),
                 "geometry": p.get("geometry"),
                 "defaulted": p.get("defaulted"),
@@ -223,6 +224,7 @@ def trim(tool, payload, verbose):
     if tool == "model_plan":
         q = payload["plan"]
         return {"blocked": q.get("blocked"),
+                "signature": q.get("signature"),
                 "refusals": q.get("refusals"),
                 "plan": _plan_core(q)}
     if tool == "model_convert":

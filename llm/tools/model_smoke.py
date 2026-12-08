@@ -126,6 +126,26 @@ def _tokenize(tok, spec):
     return text
 
 
+def _free_vram_gb():
+    try:
+        import torch
+        if torch.cuda.is_available():
+            return torch.cuda.mem_get_info()[0] / 1e9
+    except Exception:
+        pass
+    return None
+
+
+def _est_vram_gb(work):
+    """Rough resident footprint: the stream files the runtime loads."""
+    for d in ("decode_io", "model_f16_io"):
+        files = [p for p in (work / d).glob("*")
+                 if p.suffix in (".f16", ".f32")]
+        if files:
+            return sum(p.stat().st_size for p in files) / 1e9
+    return None
+
+
 def _match(text, want):
     """Expected value is a substring, so a chat preamble does not fail it."""
     return want.strip().lower() in text.lower()
@@ -187,6 +207,19 @@ def smoke(work, snapshot, target="hip", tmax=None, n=None, fused=False,
     rec = {"work": str(work), "n": n, "ok": False, "prompts": []}
     if grade_reason:
         rec["grade_reason"] = grade_reason
+
+    need = _est_vram_gb(work)
+    free = _free_vram_gb()
+    if need and free is not None and free < need * 1.05 + 1.0:
+        rec = {"work": str(work), "ok": False, "prompts": [], "n": n,
+               "reason": (f"insufficient VRAM: {free:.1f} GB free, need "
+                          f"~{need:.1f} GB; stop the resident backend or "
+                          "use a smaller target"),
+               "vram": {"free_gb": round(free, 1),
+                        "need_gb": round(need, 1)}}
+        if grade_reason:
+            rec["grade_reason"] = grade_reason
+        return rec
 
     env = sm.base_env(tmax, target, work, snapshot, fused)
     os.environ.update(env)

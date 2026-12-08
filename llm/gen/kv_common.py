@@ -103,8 +103,9 @@ def prefill():
 def start(exe, man, io):
     half = {x for x in (man.get('half_inputs') or '').split(',') if x}
     args = [str(exe), '--serve'] + [str(path_decode(io, n, half)) for n in man['inputs']]
+    # Inherit stderr: an undrained pipe hides a runner crash and can block.
     return subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE)
+                            stderr=None)
 
 
 def write_caches(io, caches):
