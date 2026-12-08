@@ -208,6 +208,8 @@ delimited JSON-RPC 2.0 on stdio:
 | `model_convert` | writes; `dry_run` supported |
 | `model_build` | writes; local verify preflight |
 | `model_smoke` | runs the GPU; objective checks only |
+| `model_graph` | read-only; canonical DAG, hash, diff |
+| `model_conformance` | runs the GPU + HF; token agreement |
 
 A blocked plan is data, not an error: `blocked: true` / `refused: true` with
 `isError: false`, so an agent can read the refusal and stop. Only exceptions
@@ -245,6 +247,29 @@ The tool layer accepts aliases: `probe` takes `path|model`; `convert` takes
 `/tmp/m/c.json` is copied; an 80-character cache path is not). `plan.command`
 is informational — `model_convert` is what acts.
 
+## Study tools
+
+`model_graph.py` emits the architecture a listing instantiates: one canonical,
+unfused layer template (sequence length 1), the stream shapes, the constants
+(rope, eps, bias, tied, head source, KV dtype), a hash over all of it, and a
+`--diff` mode. Two checkpoints of the same architecture have the same hash —
+the model is the weights. The diff reports layer count, shape deltas,
+constant deltas, and op-argument deltas, so a family comparison is a table,
+not an eyeball of 300- vs 748-line listings.
+
+`model_conformance.py` is the fidelity instrument: it runs our backend on a
+fixed prompt set, closes it, loads transformers on the same weights, and
+compares greedy continuations. The gate is structural — first-token agreement
+must be 1.0, no divergence in the first `--early-window` (4) tokens, and
+overall agreement at least `--min-agreement` (0.75). That catches layout/rope/
+bias/BOS bugs (which diverge at token 0–2) while tolerating the near-tie flips
+that f16-argmax vs bf16-fp32 produces at token 4–8.
+
+Limitation: the decode artifact exposes the argmax token, not the logits, so
+this is token agreement, not a logit-difference test. A logit probe needs an
+artifact that exports the `LOGITS` stream; the canonical graph shows where it
+lives.
+
 ## Layout
 
 ```text
@@ -252,7 +277,8 @@ llm/runtime/   backend, service, prompt loop, agent tasks, protocol, paths
 llm/gen/       decode/prefill/merged generators, kv_common
 llm/bench/     frame + GEMV benches, model check, build script
 llm/tools/     convert_model.py, setup_model.py, model_probe.py, model_convert.py,
-               model_build.py, model_smoke.py
+               model_build.py, model_smoke.py, model_graph.py,
+               model_conformance.py
 llm/grading/   per-model smoke profiles (prompts + hard/soft expects)
 llm/listings/  canonical v2.6 decode/prefill/H1 listings
 llm/freezes/   HIP v1.0-v2.6, CUDA v1-v3.2, v11 agent records

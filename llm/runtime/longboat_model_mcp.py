@@ -55,6 +55,10 @@ model_smoke.
   a preflight only.
 - smoke warms the backend and returns generations plus objective checks. It
   does not judge quality unless you pass expected substrings.
+- graph returns the canonical architecture (ops, shapes, constants, hash) and
+  can diff two models. Same hash means the same graph; the model is weights.
+- conformance compares greedy continuations against transformers on the same
+  weights. The gate is first-token agreement plus no early divergence.
 
 The generated listing must still be gated with the Jotnar MCP (check/verify),
 which is a different server. Never describe a smoke pass as certification."""
@@ -122,6 +126,28 @@ BUILD_PROPS = {
     "verify": {"type": "boolean", "default": True},
 }
 
+GRAPH_PROPS = {
+    "target": {"type": "string",
+               "description": "work dir or model path"},
+    "diff": {"type": "string",
+             "description": "second work dir or model path to diff against"},
+    "verbose": {"type": "boolean", "default": False,
+                "description": "return the full graph instead of the summary"},
+}
+
+CONF_PROPS = {
+    "work": {"type": "string"},
+    "snapshot": {"type": "string",
+                 "description": "HF checkpoint (safetensors dir or a dir with "
+                                "a .gguf)"},
+    "tokens": {"type": "integer", "default": 8},
+    "device": {"type": "string", "enum": ["cpu", "cuda"], "default": "cpu"},
+    "dtype": {"type": "string", "default": "bfloat16"},
+    "min_agreement": {"type": "number", "default": 0.75},
+    "early_window": {"type": "integer", "default": 4},
+    "verbose": {"type": "boolean", "default": False},
+}
+
 SMOKE_PROPS = {
     "verbose": {"type": "boolean", "default": False,
                 "description": "return the full record instead of the agent summary"},
@@ -170,6 +196,18 @@ TOOLS = [
      "description": "Generate decode/prefill listings, build the three "
                     "Jotnar artifacts, and run a local verify preflight.",
      "inputSchema": {"type": "object", "properties": BUILD_PROPS,
+                     "required": ["work", "snapshot"]}},
+    {"name": "model_graph",
+     "description": "Canonical, fusion-independent layer DAG: ops, shapes, "
+                    "constants, a hash, and a diff against another model. "
+                    "Read-only.",
+     "inputSchema": {"type": "object", "properties": GRAPH_PROPS,
+                     "required": ["target"]}},
+    {"name": "model_conformance",
+     "description": "Token-level conformance against transformers on the same "
+                    "weights. Runs our backend, closes it, then HF. Gate: no "
+                    "divergence in the first N tokens. Not a certificate.",
+     "inputSchema": {"type": "object", "properties": CONF_PROPS,
                      "required": ["work", "snapshot"]}},
     {"name": "model_smoke",
      "description": "Warm the backend and run objective checks: determinism, "
@@ -242,6 +280,33 @@ def trim(tool, payload, verbose):
                               "verify": (x.get("verify") or {}).get("ok")}
                              for x in payload.get("listings") or []],
                 "artifacts": len(payload.get("artifacts") or [])}
+    if tool == "model_graph":
+        if "same_graph" in payload:      # a diff
+            return payload
+        return {"signature": payload.get("signature"),
+                "graph_hash": payload.get("graph_hash"),
+                "layers": payload.get("layers"),
+                "constants": payload.get("constants"),
+                "shapes": payload.get("shapes"),
+                "template": payload.get("template"),
+                "head": payload.get("head")}
+    if tool == "model_conformance":
+        return {"work": payload.get("work"),
+                "ok": payload.get("ok"),
+                "agreement": payload.get("agreement"),
+                "first_token_agreement": payload.get("first_token_agreement"),
+                "early_window": payload.get("early_window"),
+                "early_ok": payload.get("early_ok"),
+                "min_agreement": payload.get("min_agreement"),
+                "exact_prompts": payload.get("exact_prompts"),
+                "prompts": payload.get("prompts"),
+                "elapsed_s": payload.get("elapsed_s"),
+                "warmup_s": payload.get("warmup_s"),
+                "note": payload.get("note"),
+                "rows": [{k: x.get(k) for k in
+                          ("prompt", "ours_text", "hf_text", "matched",
+                           "compared", "first_divergence")}
+                         for x in payload.get("rows") or []]}
     if tool == "model_smoke":
         return {"work": payload.get("work"), "ok": payload.get("ok"),
                 "reason": payload.get("reason"),
@@ -349,12 +414,38 @@ def t_smoke(a):
                  grade=a.get("grade") or "auto")
 
 
+def t_graph(a):
+    target = a.get("target") or a.get("work") or a.get("path")
+    if not target:
+        raise ValueError("target is required")
+    from model_graph import diff, load_graph
+    g = load_graph(target)
+    if a.get("diff"):
+        return diff(g, load_graph(a["diff"]))
+    return g
+
+
+def t_conformance(a):
+    work = a.get("work") or a.get("path")
+    snap = a.get("snapshot")
+    if not work or not snap:
+        raise ValueError("work and snapshot are required")
+    from model_conformance import conformance
+    return conformance(work, snap, tokens=int(a.get("tokens", 8)),
+                       device=a.get("device", "cpu"),
+                       dtype=a.get("dtype", "bfloat16"),
+                       min_agreement=float(a.get("min_agreement", 0.75)),
+                       early_window=int(a.get("early_window", 4)))
+
+
 HANDLERS = {
     "model_probe": t_probe,
     "model_plan": t_plan,
     "model_convert": t_convert,
     "model_build": t_build,
     "model_smoke": t_smoke,
+    "model_graph": t_graph,
+    "model_conformance": t_conformance,
 }
 
 
@@ -395,7 +486,8 @@ def handle(msg):
             # otherwise a small model reads ok=false as success.
             err = False
             if isinstance(payload, dict):
-                if name in ("model_build", "model_smoke"):
+                if name in ("model_build", "model_smoke",
+                            "model_conformance"):
                     err = not bool(payload.get("ok"))
                 elif name == "model_convert":
                     err = (not payload.get("ok")
