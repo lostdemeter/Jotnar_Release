@@ -40,6 +40,13 @@
 - **Lean conversion by default.** model_convert writes only `decode_io`
   (what the lane reads); `--per-layer` opts into the legacy cache. The
   Qwen2.5-7B work dir is 16 GB instead of 29 GB.
+- **Write replacement: the frame is the behavioral contract.** `model_write_replace.py`
+  replaces L14's write with a zero, frame-projection, or linear-store variant,
+  builds a LOGITS artifact (MATMUL_F16/ADD_BIAS constants), and compares to the
+  unmodified model on 43 held-out prompts. `zero` is bit-identical to the
+  reference. The top-256 frame preserves top-1 (1.00, KL 8.3e-3; r=128 also
+  1.00), while the linear store loses it (0.93) and is flat from r=64 to 384 —
+  the failure is the nonlinear addressing, not the rank. `llm/docs/WRITE_REPLACE.md`.
 - **Store contract: the write frame is the invariant.** `model_store.py` fits
   `D ~ (RES-mu) K diag(G) V^T + mu` with `(key, value, gain)` entries. The exact
   contract passes on L14-L19 (entry==matrix parity, empty==base, add/remove
