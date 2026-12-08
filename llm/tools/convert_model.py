@@ -323,16 +323,6 @@ def main():
         getters = layer_getters
         source = "safetensors"
 
-    # One rule, no guessing: model_probe owns the Q/K layout decision.
-    if a.qk_permute == "auto":
-        permute = qk_permute_for(source)
-    else:
-        permute = a.qk_permute == "yes"
-    if permute is None:
-        raise SystemExit(
-            f"convert: cannot choose the Q/K layout for source '{source}'; "
-            "pass --qk-permute yes|no")
-
     cfg_path = (Path(a.config) if a.config
                 else (model / "config.json" if model.is_dir() else None))
     if a.manifest:
@@ -354,6 +344,16 @@ def main():
     else:
         g = Geom.default()
         arch = a.arch if a.arch != "auto" else "qwen2"
+    # One rule, no guessing: model_probe owns the Q/K layout decision, and it
+    # depends on the source *and* the architecture (Qwen2 GGUF is NEOX).
+    if a.qk_permute == "auto":
+        permute = qk_permute_for(source, arch)
+    else:
+        permute = a.qk_permute == "yes"
+    if permute is None:
+        raise SystemExit(
+            f"convert: cannot choose the Q/K layout for source '{source}'; "
+            "pass --qk-permute yes|no")
     if a.hidden: g.hidden = a.hidden
     if a.heads: g.n_head = a.heads
     if a.kv_heads: g.n_kv = a.kv_heads

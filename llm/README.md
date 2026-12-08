@@ -43,17 +43,23 @@ runs/             built Jotnar artifacts
 writes the runtime layout. The transform is not a plain transpose:
 
 - `WQ = permute_out(q_proj * head_dim^-0.5).T` (interleaved RoPE + the
-  attention scale; the decode kernel does not apply the scale).
+  attention scale; the decode kernel does not apply the scale). The permute
+  is source- and arch-dependent (see below), not unconditional.
 - `WK = permute_out(k_proj).T`; `WV/WO/WUP/WGATE/WDOWN/HEAD = W.T`.
-- `BQ = permute_1d(q_bias * scale)`; `BK = permute_1d(k_bias)`; `BV = v_bias`.
+- `BQ = permute_1d(q_bias * scale)`; `BK = permute_1d(k_bias)`; `BV = v_bias`,
+  following the same source/arch rule as the weights.
 - `embedding = embed_tokens [vocab, hidden]`.
 
-**GGUF is already interleaved.** llama.cpp permutes Q/K rows on export, so a
-GGUF source must *not* be permuted again: `permute_out`/`permute_1d` apply to
-safetensors sources only. `permute_1d` is an involution, so double-applying it
-is invisible at position 0 (RoPE is the identity there) and corrupts every
-later position — the model stays fluent and loses recall. GGUF Q/K biases
-follow the same rule.
+**GGUF layout is architecture-dependent.** The kernel here pairs adjacent
+channels (ggml NORM). Llama/Mistral GGUF files are exported permuted into that
+order, so they must *not* be permuted again. Qwen2 uses ggml NEOX
+(half-split) and its GGUF keeps the HF order, so it *does* need the permute.
+Safetensors always needs it. `qk_permute_for(source, arch)` is the single
+rule; applying it to every GGUF (the original code) broke Qwen2, and skipping
+it for every GGUF (the first fix) would break Qwen2 too. The failure is
+invisible at position 0 (RoPE is the identity there) and corrupts every later
+position — fluent text with lost recall. Q/K biases follow the same rule as
+their weight.
 
 Safetensors is exact f16 (bf16→f16). GGUF is dequantized, so a quantized GGUF
 carries quantization error; use it for the v11 lane or when f16 safetensors is
@@ -78,7 +84,7 @@ safetensors permute for GGUF is what makes them match (see above).
 | model | source | geometry (H/nh/nkv/dh/I/vocab/L) | rope | notes |
 |---|---|---|---|---|
 | Qwen2-7B | safetensors | 3584/28/4/128/18944/152064/28 | 1e6 | fused `QWEN_LAYER`, Longboat 2/2 |
-| Qwen2-1.5B | safetensors, GGUF | 1536/12/2/128/8960/151936/28 | 1e6 | ties lm_head to embed |
+| Qwen2-1.5B | safetensors, GGUF | 1536/12/2/128/8960/151936/28 | 1e6 | ties lm_head to embed; GGUF is NEOX, so the Q/K permute applies |
 | Mistral-7B-Instruct-v0.2 | safetensors | 4096/32/8/128/14336/32000/32 | 1e6 | eps 1e-5 |
 | Llama-2-7b-chat | safetensors | 4096/32/32/128/11008/32000/32 | 1e4 | MHA; config rope_theta is null |
 | Llama-3.1-8B-Instruct | GGUF | 4096/32/8/128/14336/128256/32 | 5e5 + llama3 | `--config` supplies rope.scaling |

@@ -29,14 +29,19 @@
 - **`longboat_model_mcp.py`**: stdio MCP server for probe/plan/convert/build/
   smoke, with `dry_run`, refusals returned as data, protocol-safe stdout, and
   optional `LONGBOAT_MODEL_RECEIPTS` receipts. It is not the Jotnar gate.
-- **GGUF Q/K were permuted twice.** GGUF already stores q_proj/k_proj in the
-  adjacent-pair order ROPE expects (llama.cpp permutes on export), so
-  `permute_out`/`permute_1d` now apply to safetensors sources only. The double
-  permutation was invisible at position 0 (RoPE is the identity there) and
-  corrupted every later position: fluent text with lost recall (Japan ->
-  "a city that is a city", 2+2 -> "2 2 2"). Verified against HF on the same
-  dequantized GGUF: V/O/UP/GATE/DOWN/HEAD/EMB/LN match within f16 rounding,
-  and Q/K match once the permute is skipped.
+- **Q/K layout depends on source and architecture.** The ROPE kernel here
+  pairs adjacent channels. Safetensors (HF) is half-split, so it always needs
+  the permute. GGUF is not uniform: llama/mistral export interleaved rows
+  (ggml NORM, permuted by the converter), while qwen2 exports half-split
+  (ggml NEOX, not permuted). The rule now lives in
+  `qk_permute_for(source, arch)`: safetensors → permute, GGUF llama/mistral →
+  no permute, GGUF qwen2 → permute. Checked against HF on the same
+  dequantized GGUF for both cases (Llama-3.1: raw matches; Qwen2-1.5B: raw is
+  half-split and the permuted form matches the kernel).
+- **GGUF Q/K were permuted twice for Llama.** The first fix (skip the permute
+  for every GGUF) was right for Llama-3.1 and wrong for Qwen2, which is
+  half-split. Applying the permute to every GGUF had also been wrong for
+  Llama-3.1. Only the arch-aware rule is correct for both.
 - Chat encoding added a second BOS when the template already began with one
   (doubled `<|begin_of_text|>`). Llama-3.1 collapsed to EOS on that input.
   The backend now tokenizes without added specials when the text already

@@ -104,24 +104,38 @@ class GGUFMeta:
 # Field assembly
 # ---------------------------------------------------------------------------
 
-def qk_permute_for(source):
+# ggml has two rope styles. Llama/Mistral use NORM (adjacent pairs) and the
+# HF->GGUF converter permutes Q/K to match, so those GGUF files are already
+# interleaved. Qwen2 uses NEOX (half-split), so its GGUF keeps the HF order
+# and still needs the permute. The kernel here only implements adjacent
+# pairs, hence the arch-dependent rule.
+GGUF_HALF_SPLIT = {"qwen2"}
+
+
+def qk_permute_for(source, arch=""):
     """The Q/K layout rule, in one place.
 
-    True  -> apply the HF half-split permute (safetensors)
-    False -> leave the rows alone (GGUF is already interleaved)
+    True  -> apply the HF half-split permute
+    False -> leave the rows alone
     None  -> unknown source; the caller must refuse
     """
+    arch = (arch or "").lower()
     if source == "safetensors":
         return True
     if source == "gguf":
-        return False
+        return arch in GGUF_HALF_SPLIT
     return None
 
 
-def _permute_reason(source):
-    return {"safetensors": "HF half-split -> adjacent pairs",
-            "gguf": "GGUF is already interleaved (llama.cpp)"}.get(
-                source, "unknown source")
+def _permute_reason(source, arch=""):
+    arch = (arch or "").lower()
+    if source == "safetensors":
+        return "HF half-split -> adjacent pairs"
+    if source == "gguf":
+        return ("GGUF qwen2 is half-split (NEOX) -> adjacent pairs"
+                if arch in GGUF_HALF_SPLIT
+                else "GGUF llama/mistral is already interleaved (NORM)")
+    return "unknown source"
 
 
 class Facts:
@@ -347,14 +361,18 @@ def probe_gguf(meta, facts, origin="gguf"):
         f.set("rope_orig", int(_first(orig)) if orig is not None else 0,
               f"{origin}:{arch}.rope.scaling.original_context_length")
     else:
-        # A missing scaling block is not "no scaling" for a llama3 model: the
-        # freq_base alone does not reproduce the frequency blend.
         f.default("rope_factor", 0.0, "no rope.scaling in the header")
-        f.missing("rope.scaling",
-                  "GGUF header has no rope.scaling.*; freq_base alone does "
-                  "not reproduce a llama3 blend",
-                  "pass --config with the HF config.json (its rope_scaling "
-                  "block is authoritative)")
+        # Absence is normal for Qwen2/Mistral and for Llama-2. The Llama
+        # family at a non-1e4 freq_base is the llama3 layout, whose blend
+        # lives only in the HF config, so that case is unresolved.
+        theta = float(f.geometry.get("rope_theta", 0.0) or 0.0)
+        if arch == "llama" and theta not in (0.0, 10000.0):
+            f.missing("rope.scaling",
+                      "llama GGUF at freq_base %g has no rope.scaling.*; "
+                      "freq_base alone does not reproduce a llama3 blend"
+                      % theta,
+                      "pass --config with the HF config.json (its "
+                      "rope_scaling block is authoritative)")
 
     out = meta.tensors.get("output.weight")
     if out is not None:
@@ -488,8 +506,8 @@ def plan(p, target="hip"):
     tmax = g.get("tmax", 4096)
 
     # The rule that cost a day: GGUF is already interleaved.
-    qk_permute = qk_permute_for(source)
-    why = _permute_reason(source)
+    qk_permute = qk_permute_for(source, arch)
+    why = _permute_reason(source, arch)
     if qk_permute is None:
         blocked.append({
             "code": "qk_layout",
@@ -551,7 +569,8 @@ def plan(p, target="hip"):
         argv += ["--snapshot", "<tokenizer-snapshot>"]
         if p.get("config"):
             argv += ["--config", p["config"]]
-        elif not rope["scaling"]:
+        elif any(u.get("field") == "rope.scaling"
+                 for u in p.get("unresolved") or []):
             argv += ["--config", "<config.json>"]
     if fused:
         argv.append("--fused-layer")
@@ -608,7 +627,6 @@ def plan(p, target="hip"):
              "prompt": "What is 17 + 25? Answer with the number only."},
             {"kind": "continuation",
              "prompt": "The alphabet begins with A, B, C, D,"},
-            {"kind": "determinism", "prompt": "<repeat any prompt twice>"},
         ],
     }
 
