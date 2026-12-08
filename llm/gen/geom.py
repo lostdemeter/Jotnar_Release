@@ -38,12 +38,17 @@ class Geom:
         n_head = int(cfg["num_attention_heads"])
         n_kv = int(cfg.get("num_key_value_heads", n_head))
         hd = int(cfg.get("head_dim", hidden // n_head))
+        rope = cfg.get("rope_theta")
+        if rope is None:
+            arch_s = (str(cfg.get("model_type", "")) + " " +
+                      " ".join(cfg.get("architectures") or []))
+            rope = 10000.0 if "llama" in arch_s.lower() else 1000000.0
         return cls(hidden=hidden, n_head=n_head, n_kv=n_kv, head_dim=hd,
                    intermediate=int(cfg["intermediate_size"]),
                    vocab=int(cfg["vocab_size"]),
                    layers=int(cfg["num_hidden_layers"]),
                    tmax=int(tmax),
-                   rope_theta=float(cfg.get("rope_theta", 1000000.0)),
+                   rope_theta=float(rope),
                    rms_norm_eps=float(cfg.get("rms_norm_eps", 1e-6)))
 
     @classmethod
