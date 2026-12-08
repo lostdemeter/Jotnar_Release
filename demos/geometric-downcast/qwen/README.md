@@ -17,7 +17,7 @@ R   = √(n2/r) · (H D)[:r, :d]
 
 `H D` has orthonormal rows, so at `r = n2` the map is an exact isometry. The
 older sign basis (`±1/√r`) is not orthogonal and keeps a ≈`1/√d` floor: at
-`r = d` it still distorts distances by ~9.7 % (1-NN 0.81).
+`r = d` it still distorts distances by ~9.7 % (1-NN 0.81 on this activation set).
 
 For each `r`, `make_case.py` measures, on the real activations:
 
@@ -31,20 +31,21 @@ and whose 1-NN is preserved**. This is measurement, not a certificate:
 
 | r | mean | p99 | 1-NN | weight readout rel |
 |---:|---:|---:|---:|---:|
-| 64 | 0.132 | 0.394 | 0.75 | 1.48 |
-| 128 | 0.049 | 0.140 | 0.88 | 0.78 |
-| 160 | 0.046 | 0.153 | 0.88 | 0.66 |
-| **176** | **0.041** | **0.105** | **1.00** | **0.58** |
-| 192 | 0.032 | 0.086 | 1.00 | 0.50 |
+| 64 | 0.132 | 0.389 | 0.75 | 1.49 |
+| 128 | 0.051 | 0.153 | 0.88 | 0.77 |
+| 160 | 0.047 | 0.148 | 0.88 | 0.66 |
+| **176** | **0.041** | **0.117** | **1.00** | **0.57** |
+| 192 | 0.031 | 0.083 | 1.00 | 0.49 |
 | 256 | 0.000 | 0.000 | 1.00 | 0.00 |
 
 Median NN margin: 0.128. `r=176` is the smallest rank that fits the **tail**
-(p99 0.105 ≤ 0.128) with 1-NN preserved. The sign basis never fits the tail
+(p99 0.117 ≤ 0.128) with 1-NN preserved. The sign basis never fits the tail
 (p99 0.336 even at `r=256`); at `r=256` the Hadamard is exact.
 
-At the real `d=1536` (padded to 2048) the same basis gives `r=512` mean 0.036 /
-p99 0.112 ≤ margin 0.172 with 1-NN 0.94; exactness needs `r=2048`, not 1536.
-The padding is the cost of orthogonality for non-power-of-two widths.
+A separate capture at the real `d=1536` (padded to 2048; not committed as a case)
+gave `r=512` mean 0.048 / p99 0.120 ≤ margin 0.172 with 1-NN 1.00; `r=1536`
+gives p99 0.037, and exactness needs `r=2048`. The padding is the cost of
+orthogonality for non-power-of-two widths.
 
 The last column is a different consumer: applying a **fixed** weight `W_full`
 after a projection has a large approximation error (`Rᵀ W_full` is only a
@@ -61,15 +62,15 @@ PYTHON=/path/to/python-with-mpmath sh demos/geometric-downcast/qwen/run.sh
 `jotnar opt --opt 2 --precompose-bound <bound>` folds
 `MATMUL(MATMUL(X,R),W)` to `MATMUL(X,R·W)`, prunes `R`/`W`, and writes the
 extended payload. This is the acceptance lane: the bound is declared before the
-run (`2.1e-9`), and the measured residual is `1.6e-15`. The reduced listing is
+run (`2.0e-9`), and the measured residual is `1.8e-15`. The reduced listing is
 `IN X AS F:1x256 / IN PC0_RW AS F:[256,64] / Y = MATMUL(X, PC0_RW)`.
 
 ## 3. Emitted artifact
 
 `jotnar build --opt 2` writes the executable, the sidecar payload, and a manifest
 whose inputs are the reduced set. `check_artifact.py` feeds the binary inputs in
-manifest order and compares the C output with the interpreter: `max|Δ| =
-0.0e+00` (f64 arithmetic; the two implementations agree byte-for-byte).
+manifest order and compares the C output with the interpreter: the checker gates
+at `1e-9`, and this run is exactly `0.0e+00` (same f64 arithmetic).
 
 ## Regenerate
 
@@ -88,7 +89,7 @@ fold, so this is the smallest real instance of the pipeline.
 
 - rank choice: **measurement** (real activations, margin criterion; tail shown).
 - fold: **acceptance** (declared bound, measured residual).
-- artifact: **byte-exact** f64 agreement with the interpreter.
+- artifact: agreement with a declared `1e-9` gate (observed `0.0e+00`).
 
 The table's `weight readout rel` column is the mean over the 16 captured
 activations; the runner prints the same metric for the single case vector

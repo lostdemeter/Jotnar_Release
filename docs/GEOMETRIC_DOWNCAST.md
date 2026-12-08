@@ -92,7 +92,8 @@ baseline, not runtime-gated (same lesson as §3).
 
 The sign basis is not orthogonal: at full rank `r=d` its rows are only
 approximately orthonormal, leaving a ≈`1/√d` distance-distortion floor (measured
-9.7% at d=256, 1-NN 0.81). A deterministic orthogonal map removes it:
+9.7% at d=256, 1-NN 0.81 on this activation set). A deterministic orthogonal map
+removes it:
 
 ```text
 D_j = ±1 from one γ₁ phase (deterministic sign diagonal)
@@ -103,9 +104,10 @@ R   = √(n2/r) · (H D)[:r, :d]
 `H D` has orthonormal rows, so at `r=n2` the map is an **exact isometry** (0
 distortion, 1-NN 1.0). A subsampled block is a Parseval frame. On the Qwen L14
 activations (d=256, 16 real vectors) `r=176` is the smallest rank whose p99
-distortion (0.105) fits the median neighbour margin (0.128) with 1-NN preserved;
+distortion (0.117) fits the median neighbour margin (0.128) with 1-NN preserved;
 the sign basis never fits that tail (p99 0.336 even at r=256). For d=1536 the
-padding is to 2048, so exactness needs `r=2048`, not `r=1536`. Still seedless:
+padding is to 2048: a Qwen capture gives `r=512` p99 0.120 ≤ margin 0.172 with
+1-NN 1.0, and exactness needs `r=2048`, not `r=1536`. Still seedless:
 γ₁, a fixed Hadamard, no RNG. This is a measurement
 (`demos/geometric-downcast/qwen/`), not a runtime gate.
 
@@ -145,8 +147,9 @@ bound would certify rounding noise. A weight named in
 **Rank is a resource.** The projection rank `r` is chosen against the consumer's
 measured margin, not by a theorem: `demos/geometric-downcast/qwen/` sweeps `r` on
 real Qwen2.5-1.5B activations, reports the pairwise-distance distortion (mean,
-p99) and 1-NN preservation, and takes the smallest `r` whose *mean* distortion is
-inside the median neighbour margin (there, `r=128` of `d=256`). The tail and 1-NN
+p99) and 1-NN preservation, and takes the smallest `r` whose *p99* distortion is
+inside the median neighbour margin with 1-NN preserved (there, `r=176` of
+`d=256`). The tail and 1-NN
 columns stay visible; a consumer that needs exact neighbours must refuse the
 projection rather than lower the rank. A fixed downstream weight is a different
 consumer — JL preserves distances, not an arbitrary linear map, so such a weight

@@ -13,7 +13,8 @@ seedless-projection rank. For each r it measures:
 * the consumer's margin: the median relative gap between each point's nearest
   and second-nearest neighbour in the full space.
 
-The rank is the smallest r whose **mean distortion** is within that margin. This
+The rank is the smallest r whose **p99 distortion** is within that margin with
+1-NN preserved. This
 is a measurement, not a certificate: the tail and 1-NN columns are reported so
 the caveat is visible. The weight-readout error is recorded separately; a fixed
 weight is a different consumer (JL preserves distances, not an arbitrary map).
@@ -107,8 +108,11 @@ def sweep(X: np.ndarray, W_full: np.ndarray, ranks: list[int]) -> tuple[list[dic
     median_margin = float(np.median(margin))
     y_true = X @ W_full
     rows = []
+    # The hadamard basis pads to the next power of two, so a rank up to that
+    # padded dimension is valid (r=n2 is the exact isometry).
+    limit = sp._next_pow2(d) if BASIS == "hadamard" else d
     for r in ranks:
-        if r > d:
+        if r > limit:
             continue
         R = sp.projection(d, r, BASIS).T
         P = X @ R

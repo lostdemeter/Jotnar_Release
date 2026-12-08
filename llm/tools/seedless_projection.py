@@ -69,8 +69,11 @@ def projection(d: int, r: int, basis: str = "sign") -> np.ndarray:
         n2 = _next_pow2(d)
         if r > n2:
             raise ValueError(f"hadamard rank {r} exceeds the padded dimension {n2}")
-        g = float(zetazero(1).imag) if zetazero is not None else 14.134725
-        j = np.arange(n2)
+        if zetazero is None:
+            raise ValueError("mpmath is required for the hadamard basis (gamma_1 diagonal)")
+        g = float(zetazero(1).imag)
+        # Same 1-based phase index as the sign basis.
+        j = np.arange(1, n2 + 1)
         diag = np.where(np.mod(g * j / (2.0 * np.pi), 1.0) < 0.5, 1.0, -1.0)
         h = _hadamard(n2) * diag
         # Columns past d are the zero-padded inputs; truncating is exact.
@@ -113,10 +116,13 @@ def main() -> int:
     ap.add_argument("--measure", action="store_true", help="print the distance-distortion table row")
     ap.add_argument("--vectors", type=int, default=200, help="vectors for --measure")
     a = ap.parse_args()
-    if a.measure:
-        print(json.dumps(measure(a.d, a.r, a.vectors, a.basis)))
-        return 0
-    R = projection(a.d, a.r, a.basis)
+    try:
+        if a.measure:
+            print(json.dumps(measure(a.d, a.r, a.vectors, a.basis)))
+            return 0
+        R = projection(a.d, a.r, a.basis)
+    except ValueError as e:
+        raise SystemExit(f"seedless_projection: {e}")
     if a.out:
         np.save(a.out, R)
         print(f"wrote {a.out} {R.shape}")
