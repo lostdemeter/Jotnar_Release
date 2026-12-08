@@ -167,7 +167,11 @@ class HiddenProbe:
             if len(data) != n * 4:
                 raise RuntimeError(f"short {name}: {len(data)} != {n*4}")
             arr = np.frombuffer(data, dtype=np.float32).copy()
-            out[name] = arr.reshape(shp) if len(shp) > 1 else arr
+            if len(shp) > 1:
+                arr = arr.reshape(shp)
+                if self.rows is None and arr.shape[0] == 1:
+                    arr = arr[0]          # last-row mode: one vector per prompt
+            out[name] = arr
         return out
 
     def close(self):
