@@ -15,6 +15,11 @@
   through `CONFIG rope_scaling/rope_factor/rope_low/rope_high/rope_orig`.
   `ROPE` applies the low/high-frequency blend in the interpreter, HIP, CUDA
   and C.
+- Longboat drove the full pipeline on the 7900 XTX: model_probe (ready) ->
+  model_convert (596 streams checked, 88 s) -> model_build (748/750/750 lines,
+  verify 0 errors, 24 s) -> model_smoke (3.7 s warmup, deterministic) on the
+  Qwen2-1.5B q5_k_m GGUF. Smoke does not grade quality: the 1.5B answers
+  17+25 with "32" (as does HF on the same weights).
 - `setup_model --config FILE` supplies geometry from the HF `config.json` for
   a GGUF build; bartowski's Llama-3.1 GGUF has no `llama.rope.scaling.*`.
 
