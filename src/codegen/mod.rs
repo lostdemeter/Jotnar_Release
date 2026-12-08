@@ -526,6 +526,23 @@ pub fn compile_program(text: &str, opts: &CompileOptions, sample: Feeds) -> Resu
             "#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <math.h>\n#include <time.h>\n"
                 .to_string(),
         );
+        // The shared input reader expands bit-packed s/z planes with these
+        // tables (nonfpu defines them in its own prologue; the C target must
+        // too, or a packed T read references an undeclared identifier).
+        parts.push(
+            "static int8_t NF_S_TAB[256][8];\n\
+             static uint8_t NF_Z_TAB[256][8];\n\
+             static void nf_init_tabs(void) {\n\
+               for (int b = 0; b < 256; ++b) {\n\
+                 for (int k = 0; k < 8; ++k) {\n\
+                   int bit = (b >> k) & 1;\n\
+                   NF_S_TAB[b][k] = bit ? 1 : -1;\n\
+                   NF_Z_TAB[b][k] = (uint8_t)bit;\n\
+                 }\n\
+               }\n\
+             }\n"
+                .to_string(),
+        );
         if !theta.is_empty() {
             let vals: Vec<String> = theta.iter().map(|t| format!("{t:?}")).collect();
             parts.push(format!(
@@ -605,6 +622,9 @@ pub fn compile_program(text: &str, opts: &CompileOptions, sample: Feeds) -> Resu
     main.push("int main(int argc, char **argv) {".to_string());
     main.push(format!("  if (argc != {}) return 9;", n_argv + 1));
     if nonfpu {
+        main.push("  nf_init_tabs();".to_string());
+    } else {
+        // The C target uses the same packed-plane expansion in input_load.
         main.push("  nf_init_tabs();".to_string());
     }
     let mut idx = 1usize;
