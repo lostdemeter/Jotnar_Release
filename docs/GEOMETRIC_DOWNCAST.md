@@ -88,6 +88,27 @@ The projection is an **exact integer linear map** in the exact lane
 geometric/statistical property — measured against the JL bound and the random
 baseline, not runtime-gated (same lesson as §3).
 
+### Orthogonal variant (`--basis hadamard`)
+
+The sign basis is not orthogonal: at full rank `r=d` its rows are only
+approximately orthonormal, leaving a ≈`1/√d` distance-distortion floor (measured
+9.7% at d=256, 1-NN 0.81). A deterministic orthogonal map removes it:
+
+```text
+D_j = ±1 from one γ₁ phase (deterministic sign diagonal)
+H   = normalized Hadamard of n2 = next power of two ≥ d
+R   = √(n2/r) · (H D)[:r, :d]
+```
+
+`H D` has orthonormal rows, so at `r=n2` the map is an **exact isometry** (0
+distortion, 1-NN 1.0). A subsampled block is a Parseval frame. On the Qwen L14
+activations (d=256, 16 real vectors) `r=176` is the smallest rank whose p99
+distortion (0.105) fits the median neighbour margin (0.128) with 1-NN preserved;
+the sign basis never fits that tail (p99 0.336 even at r=256). For d=1536 the
+padding is to 2048, so exactness needs `r=2048`, not `r=1536`. Still seedless:
+γ₁, a fixed Hadamard, no RNG. This is a measurement
+(`demos/geometric-downcast/qwen/`), not a runtime gate.
+
 ## 5. Operator vs frame
 
 The operator can be exact and seedless; the **frame** is input-dependent. On

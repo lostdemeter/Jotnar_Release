@@ -18,7 +18,11 @@
   control (a gradient frame does not beat the energy frame) and the Whisper
   energy-is-the-gauge contrast.
 - `llm/tools/seedless_projection.py`: deterministic γₙ Rademacher JL/feature map
-  (no seed) for the study lane.
+  (no seed) for the study lane, plus an orthogonal `--basis hadamard` variant
+  (γ₁ sign diagonal + subsampled Hadamard). The orthogonal map is an exact
+  isometry at `r = next power of two ≥ d` and removes the sign basis' `1/√d`
+  distortion floor; on the Qwen case `r=176` of 256 meets the p99 neighbour
+  margin with 1-NN preserved.
 - `crates/jotnar-mcp/acceptance/geometric-downcast/`: acceptance task for the
   φ-block round-trip (scope → declare → certify; pass + certified negative).
 - Plan-driven `jotnar downcast` (`src/downcast.rs`): `phi_scale`,

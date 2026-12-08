@@ -1558,8 +1558,8 @@ fn t_rc(args: &Json) -> Result<Json, String> {
             "seedless_projection",
             "Seedless gamma_n JL/feature projection",
             "exact arithmetic; JL distortion measured",
-            "phase_n(K)=gamma_n*K mod 2pi -> +-1/sqrt(r) replaces a random JL/feature map (no seed). Exact integer linearity; distortion ~ random.",
-            json!(["docs/GEOMETRIC_DOWNCAST.md", "llm/docs/QWEN_PROTOCOL.md"]),
+            "phase_n(K)=gamma_n*K mod 2pi -> +-1/sqrt(r) replaces a random JL/feature map (no seed). An orthogonal variant (gamma_1 sign diagonal + subsampled Hadamard) removes the sign basis' 1/sqrt(d) floor and is exact at r = the padded power of two. Exact integer linearity; distortion measured.",
+            json!(["docs/GEOMETRIC_DOWNCAST.md", "llm/docs/QWEN_PROTOCOL.md", "demos/geometric-downcast/qwen/README.md"]),
             json!(["demos/geometric-downcast/seedless_projection_linear.asm", "llm/tools/seedless_projection.py"]),
         ),
         rc_item(
