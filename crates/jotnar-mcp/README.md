@@ -107,6 +107,25 @@ Stop at the first failing stage and repair it. A refusal is a result.
   rather than falling back.
 - **Emitted C/Rust is not the integration surface.** `publish` is.
 
+## Release candidates (experimental)
+
+Some techniques are exposed as a **release-candidate** surface instead of a
+trusted part of the loop. They are real and useful, but the current
+understanding may be wrong, so they carry an explicit contribution request
+rather than a certified promise.
+
+Call `rc` to list them. Each entry names its `lane` (exact / acceptance /
+measurement), the docs and example, and asks you to *improve, refute, or modify*
+it with a reproducer and a gate or witness, then record the result.
+
+Current entries: `t2_t_downcast`, `phi_block_roundtrip`, `phi_scale_moment`,
+`gaussian_amplitude`, `seedless_projection`, `operator_vs_frame`. See
+`docs/GEOMETRIC_DOWNCAST.md`, `demos/geometric-downcast/`, and
+`acceptance/geometric-downcast/`.
+
+The `rc` result is not a certificate (`certified: false`); a claim still needs
+`scope -> declare -> certify`.
+
 ## Tests
 
 ```sh

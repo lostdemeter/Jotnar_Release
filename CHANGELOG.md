@@ -22,6 +22,20 @@
 - `crates/jotnar-mcp/acceptance/geometric-downcast/`: acceptance task for the
   φ-block round-trip (scope → declare → certify; pass + certified negative).
 
+### MCP release candidate (experimental)
+
+- New `rc` tool: the v2 MCP is aware of the experimental geometric-downcast
+  techniques (`t2_t_downcast`, `phi_block_roundtrip`, `phi_scale_moment`,
+  `gaussian_amplitude`, `seedless_projection`, `operator_vs_frame`), marks them
+  `experimental` / `certified: false`, and asks sessions to improve, refute, or
+  modify them with a reproducer and a gate or witness. Covered by
+  `crates/jotnar-mcp/tests/rc_registry.rs`.
+- Fix `main`'s core/MCP drift so the crate builds and tests: handle
+  `Value::Shape` as not-testable in the numeric reports (`certify.rs`,
+  `chain.rs`), and move the `RMSNORM`, `BATCH_MATMUL`, `ROTARY`, `ARGMAX` T2
+  cells into the supported set and out of `T2_NOT_YET`. `cargo test -p
+  jotnar-mcp` is green.
+
 ### LLM lane — model lanes
 
 - Llama-2-7b-chat (MHA 32/32/128, rope 1e4, eps 1e-5, vocab 32000) and

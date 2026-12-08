@@ -20,6 +20,8 @@ use jotnar::ir::BoundProgram;
 /// Ops the T2 interpreter reference implements.
 pub const T2_INTERPRETER: &[&str] = &[
     "ADD",
+    "ARGMAX",
+    "BATCH_MATMUL",
     "CONCAT",
     "CONV2D",
     "DECONV2D",
@@ -34,6 +36,8 @@ pub const T2_INTERPRETER: &[&str] = &[
     "RESHAPE2",
     "RESHAPE3",
     "RESIZE2D",
+    "RMSNORM",
+    "ROTARY",
     "SELECT",
     "SILU",
     "SLICE",
@@ -52,14 +56,7 @@ pub const T2_INTERPRETER: &[&str] = &[
 pub const T2_NONFPU: &[&str] = T2_INTERPRETER;
 
 /// Ops the T2 reference does not lower yet.
-pub const T2_NOT_YET: &[&str] = &[
-    "BATCH_MATMUL",
-    "ROTARY",
-    "ARGMAX",
-    "RMSNORM",
-    "T2I",
-    "TSHIFT",
-];
+pub const T2_NOT_YET: &[&str] = &["ROPE", "T2I", "TSHIFT"];
 
 /// The numeric model card returned by `numeric_model`.
 ///
@@ -1076,8 +1073,10 @@ mod tests {
                 "{op} is F-only; I must refuse"
             );
         }
-        // ARGMAX is unavailable on both exact paths in this core.
-        assert!(!lookup("ARGMAX", KindClass::T2, "interpreter").available);
+        // ARGMAX has a T2 lowering on both exact targets; F/nonfpu still has
+        // no FPU, so the float cell stays refused.
+        assert!(lookup("ARGMAX", KindClass::T2, "interpreter").available);
+        assert!(lookup("ARGMAX", KindClass::T2, "nonfpu").available);
         assert!(!lookup("ARGMAX", KindClass::F, "nonfpu").available);
         // T2 nonfpu uses the shared C structural patterns for CONCAT/SLICE/
         // RESHAPE/TRANSPOSE, so the set matches the interpreter's T2 set.
