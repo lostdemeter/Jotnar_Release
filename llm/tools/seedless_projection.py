@@ -2,7 +2,8 @@
 """Deterministic, seedless Rademacher JL/feature projection from Riemann-zero phases.
 
     phase_n(K) = gamma_n * K  (mod 2*pi)
-    R[n, j]    = sign(cos(gamma_n * (j+1))) / sqrt(r)
+    digit_n(K) = floor(B * phase/2pi);  B=2 -> one bit, mapped to +-1
+    R[n, j]    = +1/sqrt(r) if (gamma_n * j mod 2*pi) < pi else -1/sqrt(r)
 
 No RNG, no seed, no state. The Montgomery-Odlyzko spacing makes the entries
 behave like a random sign matrix. `--measure` reproduces the distance-distortion

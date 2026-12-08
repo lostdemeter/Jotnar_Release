@@ -93,7 +93,7 @@ baseline, not runtime-gated (same lesson as §3).
 The operator can be exact and seedless; the **frame** is input-dependent. On
 Qwen2.5-1.5B at L14–L19, an activation-derived SVD frame preserves next-token
 top-1 at 0.93, while a weight-only frame (`col(o_proj) ∪ col(down_proj)`) reaches
-only 0.75 and random 0.56 (`llm/docs/QWEN_PROTOCOL.md`). So the write subspace is selected by the input, not
+only 0.75 (random 0.52–0.56; `llm/docs/QWEN_PROTOCOL.md`). So the write subspace is selected by the input, not
 by the weights alone: declare the frame, bound the transport, and keep the
 operator exact.
 

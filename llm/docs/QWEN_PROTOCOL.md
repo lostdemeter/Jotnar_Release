@@ -50,8 +50,9 @@ The write `D = o_proj·a + down_proj·m` has image `col(o_proj) ∪ col(down_pro
 so a weight-only frame is the top-r eigenvectors of
 `o_proj o_projᵀ + down_proj down_projᵀ` — no prompts, no sampling. On the same
 L14–L19 readout it preserves top-1 at 0.75 (r=128; 0.688 at r=64), versus the
-activation-SVD frame at 0.93 (0.882 at r=64) and random at 0.56 (0.542 at r=64).
-The write subspace is input-dependent: the weights alone do not give it.
+activation-SVD frame at 0.93 (0.882 at r=64); the random-frame control is
+0.52–0.56 (0.521 on the main readout draw, 0.562 on a second draw; 0.542 at
+r=64). The write subspace is input-dependent: the weights alone do not give it.
 
 ## Decision-frame control (does a readout-driven frame beat energy?)
 
