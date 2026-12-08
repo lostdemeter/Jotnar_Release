@@ -141,8 +141,15 @@ class JotnarBackend:
 
     def _encode(self, text, n):
         max_prompt = min(2048, self.tmax - n - 1)
+        # A chat template already starts with the BOS token; tokenizing it with
+        # the default post-processor prepends a second one (Llama-3.1 then
+        # reads a doubled <|begin_of_text|> and collapses to EOS). Only add
+        # specials when the text does not already carry its BOS.
+        add_special = not (self.tok.bos_token and
+                           text.startswith(self.tok.bos_token))
         enc = self.tok(text, return_tensors="pt", truncation=True,
-                       max_length=max_prompt)
+                       max_length=max_prompt,
+                       add_special_tokens=add_special)
         return enc["input_ids"][0].tolist()
 
     def _prefill(self, ids):
