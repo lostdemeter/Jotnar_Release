@@ -307,6 +307,12 @@ transport)`. On the state frame the transport does not beat the identity (the
 residual is a gauge, `‖D‖/‖OUT‖ ≈ 0.5 %`), but a frame built from the write is
 shared across prompts and partially across depth. `llm/docs/CHAIN.md`.
 
+`model_store.py` fits the state->write store `D ~ (RES-mu) K diag(G) V^T + mu`
+with `(key, value, gain)` entries, an exact add/remove/remove-all contract, and
+a held-out faithfulness/null/retrieve table. `llm/docs/STORE.md`: the exact
+algebra holds; the write frame is preserved base<->instruct (88-94 % at r=128),
+while the linear addressing is only ~30-50 % faithful.
+
 `model_merge.py` interpolates two same-shape work dirs
 (`θ(α) = (1-α)·a + α·b`), builds once, and measures KL/top-k against each
 parent. `llm/docs/MERGE.md` is the first task vector (Qwen2.5-1.5B base →
@@ -324,7 +330,7 @@ llm/tools/     convert_model.py, setup_model.py, model_probe.py, model_convert.p
                model_build.py, model_smoke.py, model_graph.py,
                model_conformance.py, model_logits.py, model_sensitivity.py,
                model_merge.py, model_threads.py, model_hidden.py,
-               model_visits.py, model_chain.py
+               model_visits.py, model_chain.py, model_store.py
 llm/grading/   per-model smoke profiles (prompts + hard/soft expects)
 llm/listings/  canonical v2.6 decode/prefill/H1 listings
 llm/freezes/   HIP v1.0-v2.6, CUDA v1-v3.2, v11 agent records

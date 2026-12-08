@@ -40,6 +40,14 @@
 - **Lean conversion by default.** model_convert writes only `decode_io`
   (what the lane reads); `--per-layer` opts into the legacy cache. The
   Qwen2.5-7B work dir is 16 GB instead of 29 GB.
+- **Store contract: the write frame is the invariant.** `model_store.py` fits
+  `D ~ (RES-mu) K diag(G) V^T + mu` with `(key, value, gain)` entries. The exact
+  contract passes on L14-L19 (entry==matrix parity, empty==base, add/remove
+  exact by recomputation, remove-all==base). The linear state->write store is
+  only ~30-50 % faithful (SWIGLU is nonlinear), but the write frame itself is
+  preserved base<->instruct: 88-94 % at r=128-256, top-1 |cos| 0.993. The
+  contract between the two systems is the frame, not the weight or the task
+  vector. `llm/docs/STORE.md`.
 - **Chain contract and the shared write frame.** `model_chain.py` tests the
   residual transport between layers. On the state frame the learned transport
   does not beat the identity (`‖D‖/‖OUT‖ ≈ 0.4–0.7 %`; S/id 0.9–5×), but a frame
