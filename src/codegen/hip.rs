@@ -154,10 +154,20 @@ __global__ void k_rotary(const float *x, const int64_t *pos, float *o, int64_t r
     o[r * d + 2 * h + 1] = x0 * s + x1 * c;
   }
 }
-__global__ void k_rope(const float *x, const int64_t *pos, float *o, int64_t rows, int64_t nh, int64_t dh, float base) {
+__global__ void k_rope(const float *x, const int64_t *pos, float *o, int64_t rows, int64_t nh, int64_t dh, float base, int64_t scaling, float factor, float low, float high, float orig) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < rows * nh * (dh / 2); i += blockDim.x * gridDim.x) {
     int64_t r = i / (nh * (dh / 2)), rem = i % (nh * (dh / 2)), h = rem / (dh / 2), p = rem % (dh / 2);
-    float ang = (float)pos[r] * powf(base, -2.0f * (float)p / (float)dh);
+    float inv = powf(base, -2.0f * (float)p / (float)dh);
+    if (scaling == 1) {
+      float wavelen = 6.283185307179586f / inv;
+      float low_w = orig / low, high_w = orig / high;
+      if (wavelen > low_w) { inv = inv / factor; }
+      else if (wavelen >= high_w) {
+        float smooth = (orig / wavelen - low) / (high - low);
+        inv = (1.0f - smooth) * inv / factor + smooth * inv;
+      }
+    }
+    float ang = (float)pos[r] * inv;
     float sn = sinf(ang), cs = cosf(ang);
     int64_t i0 = r * nh * dh + h * dh + 2 * p, i1 = i0 + 1;
     float a = x[i0], b = x[i1];
@@ -1406,18 +1416,28 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             let nh = a(2).parse::<i64>().map_err(|_| Error::asm("HIP ROPE nh"))?;
             let dh = a(3).parse::<i64>().map_err(|_| Error::asm("HIP ROPE dh"))?;
             let base = c.config.get_f64_or("rope_base", 10000.0);
+            let scaling = c.config.get_i64_or("rope_scaling", 0);
+            let factor = c.config.get_f64_or("rope_factor", 1.0);
+            let low = c.config.get_f64_or("rope_low", 1.0);
+            let high = c.config.get_f64_or("rope_high", 4.0);
+            let orig = c.config.get_f64_or("rope_orig", 0.0);
             Ok(one(
                 "k_rope",
                 rows * nh as usize * (dh / 2) as usize,
                 &format!(
-                    "{}, {}, {}, {}, {}, {}, {:?}f",
+                    "{}, {}, {}, {}, {}, {}, {:?}f, {}, {:?}f, {:?}f, {:?}f, {:?}f",
                     a(0),
                     a(1),
                     o,
                     rows,
                     nh,
                     dh,
-                    base
+                    base,
+                    scaling,
+                    factor,
+                    low,
+                    high,
+                    orig
                 ),
             ))
         }

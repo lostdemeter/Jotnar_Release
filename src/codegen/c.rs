@@ -1782,13 +1782,32 @@ for (int64_t t_i = 0; t_i < {o}_N; ++t_i) {
             let dh = int_lit(&args[3], "ROPE dh")?;
             let rows = ctx.rows(x)?;
             let base = ctx.config.get_f64_or("rope_base", 10000.0);
+            let scaled = ctx.config.get_i64_or("rope_scaling", 0) == 1;
+            let factor = ctx.config.get_f64_or("rope_factor", 1.0);
+            let low = ctx.config.get_f64_or("rope_low", 1.0);
+            let high = ctx.config.get_f64_or("rope_high", 4.0);
+            let orig = ctx.config.get_f64_or("rope_orig", 0.0);
+            let scale_src = if scaled {
+                format!(
+                    "double inv = pow({base}, -2.0 * p / {dh});\n      \
+                     double wavelen = 6.283185307179586 / inv;\n      \
+                     double low_w = {orig} / {low}, high_w = {orig} / {high};\n      \
+                     if (wavelen > low_w) inv /= {factor};\n      \
+                     else if (wavelen >= high_w) {{ double smooth = \
+                     ({orig} / wavelen - {low}) / ({high} - {low}); \
+                     inv = (1.0 - smooth) * inv / {factor} + smooth * inv; }}"
+                )
+            } else {
+                format!("double inv = pow({base}, -2.0 * p / {dh});")
+            };
             Ok((
                 fill(
                     r#"/* {o} = ROPE({x}) per-head runtime sincos */
 for (int64_t r = 0; r < {rows}; ++r) {
   for (int64_t h = 0; h < {nh}; ++h) {
     for (int64_t p = 0; p < {dh2}; ++p) {
-      double ang = (double){pos}[r] * pow({base}, -2.0 * p / {dh});
+      {scale_src}
+      double ang = (double){pos}[r] * inv;
       double sn = sin(ang), cs = cos(ang);
       int64_t i0 = r * {nh} * {dh} + h * {dh} + 2 * p;
       int64_t i1 = i0 + 1;
@@ -1806,6 +1825,7 @@ for (int64_t r = 0; r < {rows}; ++r) {
                         ("nh", nh.to_string()),
                         ("dh", dh.to_string()),
                         ("dh2", (dh / 2).to_string()),
+                        ("scale_src", scale_src),
                         ("base", float_lit(base)),
                     ],
                 ),
