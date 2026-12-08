@@ -46,33 +46,45 @@ def _top_basis(X, r):
     return Vt[:r].T
 
 
-def fit_constants(acts, layer, rank, train_frac=0.7, seed=0, ridge=1e-3):
+def fit_constants(acts, layer, rank, train_frac=0.7, seed=0, ridge=1e-3,
+                  frame_acts=None, need_store=True):
     lens = np.asarray(acts["lengths"])
     P = len(lens)
     pidx = np.random.default_rng(seed).permutation(P)
     ntr = max(2, int(round(train_frac * P)))
     trp, tep = pidx[:ntr], pidx[ntr:]
 
-    def xy(p):
-        out = _rows(acts, f"L{layer}_OUT", lens, p)
-        d = _rows(acts, f"L{layer}_D", lens, p)
-        return out - d, d
+    d = int(np.asarray(acts[f"L{layer}_D"]).shape[-1])
+    # Frame source: same checkpoint by default, or a different one (cross).
+    fsrc = acts if frame_acts is None else frame_acts
+    flens = np.asarray(fsrc["lengths"])
+    Uf = _top_basis(_rows(fsrc, f"L{layer}_D", flens, trp), rank)
 
-    Xtr, Ytr = xy(trp)
-    mx, my = Xtr.mean(0), Ytr.mean(0)
-    Xc, Yc = Xtr - mx, Ytr - my
-    W = _regress(Xc, Yc, ridge)
-    U, S, Vt = np.linalg.svd(W, full_matrices=False)
-    r = int(min(rank, len(S), Xtr.shape[0]))
-    K = U[:, :r]                          # [d, r]  input directions
-    V = Vt[:r, :].T                       # [d, r]  output directions
-    G = S[:r]
-    GV = G[:, None] * V.T                 # [r, d]
-    B = (my - mx @ (K @ GV))[None, :]     # [1, d]
-    Uf = _top_basis(Ytr, rank)            # [d, r]  write frame
+    store = None
+    r = int(Uf.shape[1])
+    if need_store:
+        def xy(p):
+            out = _rows(acts, f"L{layer}_OUT", lens, p)
+            w = _rows(acts, f"L{layer}_D", lens, p)
+            return out - w, w
+
+        Xtr, Ytr = xy(trp)
+        mx, my = Xtr.mean(0), Ytr.mean(0)
+        Xc, Yc = Xtr - mx, Ytr - my
+        W = _regress(Xc, Yc, ridge)
+        U, S, Vt = np.linalg.svd(W, full_matrices=False)
+        rs = int(min(rank, len(S), Xtr.shape[0]))
+        K = U[:, :rs]                        # [d, r]  input directions
+        V = Vt[:rs, :].T                     # [d, r]  output directions
+        G = S[:rs]
+        GV = G[:, None] * V.T                # [r, d]
+        B = (my - mx @ (K @ GV))[None, :]    # [1, d]
+        store = {"K": K, "GV": GV, "B": B}
+        r = min(r, rs)
+        Uf = Uf[:, :r]
     return {
-        "layer": layer, "rank": r,
-        "store": {"K": K, "GV": GV, "B": B},
+        "layer": layer, "rank": r, "dim": d,
+        "store": store,
         "frame": {"U": Uf, "UT": Uf.T},
         "test_prompts": [int(i) for i in tep],
     }
@@ -92,7 +104,7 @@ def _write_consts(work, consts, mode):
         np.asarray(consts["store"]["B"], np.float32).tofile(io / f"{PREFIX}B.f32")
         files = [f"{PREFIX}K", f"{PREFIX}GV", f"{PREFIX}B"]
     elif mode == "zero":
-        d = consts["store"]["B"].shape[1]
+        d = consts["dim"]
         np.zeros((1, d), np.float32).tofile(io / f"{PREFIX}Z.f32")
         files = [f"{PREFIX}Z"]
     return io, files
@@ -137,7 +149,7 @@ def ensure_edited(work, mode, consts, S=1024, rebuild=False):
                 f"IN {PREFIX}B AS F:[1,{consts['store']['B'].shape[1]}]"]
         half += [f"{PREFIX}K", f"{PREFIX}GV"]
     elif mode == "zero":
-        ins += [f"IN {PREFIX}Z AS F:[1,{consts['store']['B'].shape[1]}]"]
+        ins += [f"IN {PREFIX}Z AS F:[1,{consts['dim']}]"]
     anchor = "IN P_IDX AS I:[1]"
     if anchor not in text:
         raise SystemExit(f"{src} has no P_IDX input anchor")
@@ -258,10 +270,13 @@ def _cmp(ref, cur, topk=5):
 
 def run(work, snapshot, acts_path, layer=14, rank=256,
         modes=("zero", "frame", "store"), S=1024, tmax=4096,
-        train_frac=0.7, seed=0, ridge=1e-3):
+        train_frac=0.7, seed=0, ridge=1e-3, frame_acts_path=None):
     work, snapshot = Path(work), Path(snapshot)
     acts = np.load(acts_path)
-    consts = fit_constants(acts, layer, rank, train_frac, seed, ridge)
+    frame_acts = np.load(frame_acts_path) if frame_acts_path else None
+    consts = fit_constants(acts, layer, rank, train_frac, seed, ridge,
+                           frame_acts=frame_acts,
+                           need_store=("store" in modes))
     prompts = json.loads((REPO / "llm" / "prompts" / "visits_128.json")
                          .read_text())
     test_prompts = [prompts[i] for i in consts["test_prompts"]]
@@ -317,10 +332,13 @@ def main(argv=None):
     ap.add_argument("--layer", type=int, default=14)
     ap.add_argument("--rank", type=int, default=256)
     ap.add_argument("--modes", default="zero,frame,store")
+    ap.add_argument("--frame-acts", default="",
+                    help="npz to fit the frame from (cross-checkpoint)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
     rec = run(a.work, a.snap, a.acts, layer=a.layer, rank=a.rank,
-              modes=[m.strip() for m in a.modes.split(",") if m.strip()])
+              modes=[m.strip() for m in a.modes.split(",") if m.strip()],
+              frame_acts_path=(a.frame_acts or None))
     print(json.dumps(rec, indent=1) if a.json else "", end="")
     if not a.json:
         _summary(rec)

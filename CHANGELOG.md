@@ -40,6 +40,13 @@
 - **Lean conversion by default.** model_convert writes only `decode_io`
   (what the lane reads); `--per-layer` opts into the legacy cache. The
   Qwen2.5-7B work dir is 16 GB instead of 29 GB.
+- **Behavioral cross-checkpoint: the frame transfers base→instruct.** With
+  `model_write_replace.py --frame-acts`, the 2x2 at L14 rank 256 (43 held-out
+  prompts) is: instruct+base frame top-1 1.00 (KL 1.65e-2); base+instruct frame
+  0.88 (KL 1.38e-2); own frames 1.00 (instruct) and 0.93 (base). The base frame
+  contains the instruct writes, so base→instruct is preserved; the reverse loses
+  low-margin decisions. The instruct model is also more robust to frame
+  replacement than base. `llm/docs/CROSS_CHECKPOINT.md`.
 - **Write replacement: the frame is the behavioral contract.** `model_write_replace.py`
   replaces L14's write with a zero, frame-projection, or linear-store variant,
   builds a LOGITS artifact (MATMUL_F16/ADD_BIAS constants), and compares to the
