@@ -18,7 +18,7 @@ fn usage() -> &'static str {
        jotnar build  <file.asm> --payload FILE --outputs a,b [--workdir DIR] [--name NAME] [--stdlib DIR] [--shape-only] [--stage-out FILE] [--descriptor-only] [--opt 0..3] [--opt-report]\n\
        jotnar repeat <file.asm> --payload FILE [--grow a,b] [--out FILE] [--stdlib DIR]\n\
        jotnar fusion <file.asm> --plan FILE --out FILE [--provenance FILE] [--stdlib DIR]\n\
-       jotnar downcast <file.asm> --plan FILE --out FILE [--provenance FILE] [--stdlib DIR]\n\
+       jotnar downcast <file.asm> --plan FILE --out FILE [--provenance FILE] [--payload FILE] [--outputs a,b] [--bound B] [--stdlib DIR]\n\
        jotnar ops\n"
 }
 
@@ -37,6 +37,7 @@ struct Args {
     grow: Option<Vec<String>>,
     plan: Option<PathBuf>,
     provenance: Option<PathBuf>,
+    bound: Option<f64>,
     threads: usize,
     shape_only: bool,
     stage_out: Option<PathBuf>,
@@ -70,6 +71,7 @@ fn parse_args() -> Result<Args, String> {
             grow: None,
             plan: None,
             provenance: None,
+            bound: None,
             threads: 1,
             shape_only: false,
             stage_out: None,
@@ -98,6 +100,7 @@ fn parse_args() -> Result<Args, String> {
         grow: None,
         plan: None,
         provenance: None,
+        bound: None,
         threads: 1,
         shape_only: false,
         stage_out: None,
@@ -120,6 +123,10 @@ fn parse_args() -> Result<Args, String> {
             "--outputs" => {
                 let s = it.next().ok_or("--outputs needs a comma list")?;
                 a.outputs = Some(s.split(',').map(|s| s.trim().to_string()).collect());
+            }
+            "--bound" => {
+                let s = it.next().ok_or("--bound needs a number")?;
+                a.bound = Some(s.parse().map_err(|_| format!("--bound: bad number {s:?}"))?);
             }
             "--json" => a.json = true,
             "--workdir" => {
@@ -279,21 +286,82 @@ fn real_main() -> Result<(), String> {
             .map_err(|e| format!("cannot read {}: {e}", plan_path.display()))?;
         let plan: serde_json::Value = serde_json::from_str(&plan_text)
             .map_err(|e| format!("bad downcast plan JSON: {e}"))?;
-        let (reduced, provenance) =
+        let (reduced, mut provenance) =
             jotnar::downcast::apply(&text, &opts, &plan).map_err(|e| e.to_string())?;
         // The reduced listing must still assemble and bind before we write it.
-        asm::assemble(&reduced, &opts).map_err(|e| e.to_string())?;
-        std::fs::write(out, reduced).map_err(|e| format!("cannot write {}: {e}", out.display()))?;
-        if let Some(p) = args.provenance.as_ref() {
-            std::fs::write(p, serde_json::to_string_pretty(&provenance).unwrap())
-                .map_err(|e| format!("cannot write {}: {e}", p.display()))?;
+        // Point the error at the reduced text, not at the original file.
+        let mut ropts = opts.clone();
+        ropts.origin = Some(out.display().to_string());
+        asm::assemble(&reduced, &ropts).map_err(|e| e.to_string())?;
+
+        // Optional payload gate. `lane: exact` on a plan-supplied constant
+        // (`precompose`) marks the plan `requires_gate`; refusing to write it
+        // ungated is the whole point of the lane field.
+        let lane = provenance["lane"].as_str().unwrap_or("exact");
+        let requires_gate = provenance["requires_gate"].as_bool().unwrap_or(false);
+        if let Some(payload_path) = args.payload.as_ref() {
+            let payload = payload::read_payload(payload_path).map_err(|e| e.to_string())?;
+            let outputs: Vec<String> = match args.outputs.clone() {
+                Some(o) => o,
+                None => provenance["outputs"]
+                    .as_array()
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|s| s.as_str().map(str::to_string))
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+            };
+            let lane = match lane {
+                "acceptance" => jotnar::downcast::Lane::Acceptance,
+                _ => jotnar::downcast::Lane::Exact,
+            };
+            let (bound, bound_source) = match (args.bound, plan.get("bound").and_then(|v| v.as_f64())) {
+                (Some(b), _) => (Some(b), "cli --bound".to_string()),
+                (None, Some(b)) => {
+                    let src = plan
+                        .get("bound_source")
+                        .and_then(|v| v.as_str())
+                        .ok_or("downcast: acceptance lane needs plan 'bound_source' next to 'bound'")?;
+                    (Some(b), src.to_string())
+                }
+                (None, None) => (None, String::new()),
+            };
+            let mut report = jotnar::downcast::gate(
+                &text, &reduced, &opts, &payload, &outputs, lane, bound,
+            )
+            .map_err(|e| e.to_string())?;
+            if lane == jotnar::downcast::Lane::Acceptance {
+                report["bound_source"] = serde_json::json!(bound_source);
+            }
+            provenance["gate"] = serde_json::json!("payload");
+            provenance["verified"] = serde_json::json!(true);
+            provenance["verification"] = report;
+        } else if requires_gate {
+            return Err(
+                "downcast: plan declares lane=exact on a plan-supplied constant; \
+                 pass --payload to gate the rewrite (refusing to write it ungated)"
+                    .to_string(),
+            );
         }
+
+        let prov_bytes = serde_json::to_string_pretty(&provenance).unwrap();
+        write_atomic(out, args.provenance.as_deref(), reduced.as_bytes(), prov_bytes.as_bytes())?;
         let n = provenance["groups"]
             .as_array()
             .map(|a| a.len())
             .unwrap_or(0);
+        let gate_note = if provenance["verified"] == true {
+            format!(
+                ", gate {} max|Δ|={:.3e}",
+                provenance["verification"]["lane"].as_str().unwrap_or("?"),
+                provenance["verification"]["max_abs"].as_f64().unwrap_or(0.0)
+            )
+        } else {
+            String::new()
+        };
         println!(
-            "downcast: {n} group(s), pass {:?}, wrote {}",
+            "downcast: {n} group(s), pass {:?}{gate_note}, wrote {}",
             provenance["pass_version"].as_str().unwrap_or("?"),
             out.display()
         );
@@ -550,4 +618,44 @@ fn real_main() -> Result<(), String> {
         }
         other => Err(format!("unknown command '{other}'\n\n{}", usage())),
     }
+}
+
+/// Write the reduced listing and its provenance sidecar without leaving a
+/// partial result behind if either path is bad.
+fn write_atomic(
+    out: &Path,
+    provenance: Option<&Path>,
+    out_bytes: &[u8],
+    prov_bytes: &[u8],
+) -> Result<(), String> {
+    let tmp_of = |p: &Path| {
+        let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("out");
+        p.with_file_name(format!(".{name}.{}.tmp", std::process::id()))
+    };
+    let out_tmp = tmp_of(out);
+    std::fs::write(&out_tmp, out_bytes)
+        .map_err(|e| format!("cannot write {}: {e}", out.display()))?;
+    let prov_tmp = match provenance {
+        Some(p) => {
+            let t = tmp_of(p);
+            if let Err(e) = std::fs::write(&t, prov_bytes) {
+                let _ = std::fs::remove_file(&out_tmp);
+                return Err(format!("cannot write {}: {e}", p.display()));
+            }
+            Some(t)
+        }
+        None => None,
+    };
+    if let (Some(p), Some(t)) = (provenance, prov_tmp.as_ref()) {
+        if let Err(e) = std::fs::rename(t, p) {
+            let _ = std::fs::remove_file(&out_tmp);
+            let _ = std::fs::remove_file(t);
+            return Err(format!("cannot write {}: {e}", p.display()));
+        }
+    }
+    if let Err(e) = std::fs::rename(&out_tmp, out) {
+        let _ = std::fs::remove_file(&out_tmp);
+        return Err(format!("cannot write {}: {e}", out.display()));
+    }
+    Ok(())
 }

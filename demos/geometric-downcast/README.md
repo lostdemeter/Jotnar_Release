@@ -21,6 +21,10 @@ jotnar run   phi_block_roundtrip.asm --payload payloads/phi_block_off.json --out
 | `phi_scale_moment.asm` | `MUL` adds φ exponents exactly | `R=0` (order-2∘order-3 = order-5) |
 | `seedless_projection_linear.asm` | `γₙ` projection is an exact integer linear map | `D=0` |
 
+`pipeline/` holds the compiler-side slice: `jotnar downcast` applies
+lane-qualified rewrites (`phi_scale`, `roundtrip_elide`, `precompose`) and can
+gate them on a payload. See `pipeline/README.md`.
+
 The exact / negative status is reproducible with the MCP `scope → declare →
 certify` loop; the sealed claims (hashes) are study-workspace artifacts, not in
 this repo.

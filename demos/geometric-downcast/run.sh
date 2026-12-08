@@ -39,3 +39,12 @@ echo "  -> $TMP/phi_scale_moment.json"
 echo "== seedless projection linearity (D must be zero) =="
 "$J" run "$here/seedless_projection_linear.asm" --payload "$here/payloads/seedless_projection.json" --outputs D --out "$TMP/seedless_projection.json"
 echo "  -> $TMP/seedless_projection.json"
+
+echo "== compiler slice: downcast + payload gate =="
+"$J" downcast "$here/pipeline/phi_chain.asm" --plan "$here/pipeline/phi_chain.plan.json" \
+  --out "$TMP/phi_chain.reduced.asm" --provenance "$TMP/phi_chain.prov.json" \
+  --payload "$here/pipeline/phi_chain.payload.json"
+"$J" downcast "$here/pipeline/roundtrip.asm" --plan "$here/pipeline/roundtrip.plan.json" \
+  --out "$TMP/roundtrip.reduced.asm" --provenance "$TMP/roundtrip.prov.json" \
+  --payload "$here/pipeline/roundtrip.payload.json"
+echo "  -> $TMP/phi_chain.reduced.asm, $TMP/roundtrip.reduced.asm"
