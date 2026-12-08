@@ -301,16 +301,26 @@ fn real_main() -> Result<(), String> {
         let requires_gate = provenance["requires_gate"].as_bool().unwrap_or(false);
         if let Some(payload_path) = args.payload.as_ref() {
             let payload = payload::read_payload(payload_path).map_err(|e| e.to_string())?;
-            let outputs: Vec<String> = match args.outputs.clone() {
-                Some(o) => o,
-                None => provenance["outputs"]
+            let outputs: Vec<String> = {
+                // `--outputs` is additive: the plan/original outputs are always
+                // gated, so a caller cannot narrow the gate past the rewritten
+                // stream.
+                let mut set: Vec<String> = provenance["outputs"]
                     .as_array()
                     .map(|a| {
                         a.iter()
                             .filter_map(|s| s.as_str().map(str::to_string))
                             .collect()
                     })
-                    .unwrap_or_default(),
+                    .unwrap_or_default();
+                if let Some(extra) = args.outputs.clone() {
+                    for o in extra {
+                        if !set.contains(&o) {
+                            set.push(o);
+                        }
+                    }
+                }
+                set
             };
             let lane = match lane {
                 "acceptance" => jotnar::downcast::Lane::Acceptance,
@@ -336,6 +346,9 @@ fn real_main() -> Result<(), String> {
             }
             provenance["gate"] = serde_json::json!("payload");
             provenance["verified"] = serde_json::json!(true);
+            provenance["plan_file_sha256"] = serde_json::json!(jotnar::downcast::sha256_hex(
+                plan_text.as_bytes()
+            ));
             provenance["verification"] = report;
         } else if requires_gate {
             return Err(

@@ -45,13 +45,29 @@ On an off-subspace payload the gate refuses the rewrite (`R` is not zero).
   `phi_scale`/`roundtrip_elide` are `exact` only; `precompose` is `acceptance`
   (or `exact` only with a payload gate).
 - `exact` ⇒ byte parity of the output planes. `acceptance` ⇒
-  `max|Δ| ≤ bound`, with the bound declared in the plan (`bound` +
-  `bound_source`) or via `--bound`.
-- Provenance records `gate`, `verified`, source/plan/reduced `sha256`, the
-  protected outputs, and each group's precondition (and the subspace condition).
+  `max|Δ| ≤ bound` with matching shapes, and the bound is declared in the plan
+  (`bound` + `bound_source`) or via `--bound`.
+- Gate outputs are the plan's list **plus** every stream the original listing
+  leaves unconsumed. `--outputs` only *adds* streams; it cannot narrow the gate
+  past the rewritten stream.
+- Provenance records `gate`, `verified`, source/plan/reduced `sha256` (including
+  the plan file hash), the protected outputs, and each group's precondition (and
+  the subspace condition).
 - Protected outputs default to the plan's `outputs` **plus** every stream the
   original listing leaves unconsumed, so a plan cannot silently drop one.
 - Matching is order-sensitive: `MUL(K2, X)` does not match `MUL(X, K2)`.
+
+## Composition: a certified chain
+
+`chain/` certifies two children per law and gates the composition with
+`certify_chain`: child 0 emits both routes (or the downcast/upcast pair) plus a
+canonical zero `Z = SUB(A,A)`; child 1 forms the seam residual `R = A−B`; the
+claim is `link1.R == link0.Z`. The φ-scale law and the round-trip seam pass, and
+a control (`B = X·φ³`) fails, so the gate can say no.
+
+```sh
+python3 chain/run_chain.py     # needs target/{debug,release}/jotnar-mcp-v2
+```
 
 ## precompose
 

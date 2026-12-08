@@ -1,0 +1,4 @@
+CONFIG t2 24
+IN A AS T2:4
+IN B AS T2:4
+R = SUB(A, B)

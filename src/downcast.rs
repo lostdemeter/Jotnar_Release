@@ -90,6 +90,11 @@ pub fn apply(text: &str, asm_opts: &AsmOptions, plan: &Value) -> Result<(String,
         .get("groups")
         .and_then(|v| v.as_array())
         .ok_or_else(|| Error::asm("downcast plan: missing 'groups' array"))?;
+    if groups.is_empty() {
+        return Err(Error::asm(
+            "downcast plan: no groups (a no-op pass is refused)",
+        ));
+    }
     let declared_outputs: Vec<String> = plan
         .get("outputs")
         .and_then(|v| v.as_array())
@@ -108,7 +113,7 @@ pub fn apply(text: &str, asm_opts: &AsmOptions, plan: &Value) -> Result<(String,
     }
 
     let source_sha256 = sha256_hex(text.as_bytes());
-    let plan_sha256 = sha256_hex(serde_json::to_string(plan).unwrap_or_default().as_bytes());
+    let plan_canonical_sha256 = sha256_hex(serde_json::to_string(plan).unwrap_or_default().as_bytes());
     let mut records = Vec::new();
     let mut seen = HashSet::new();
 
@@ -263,7 +268,7 @@ pub fn apply(text: &str, asm_opts: &AsmOptions, plan: &Value) -> Result<(String,
         "requires_gate": requires_gate,
         "outputs": outputs,
         "source_sha256": source_sha256,
-        "plan_sha256": plan_sha256,
+        "plan_canonical_sha256": plan_canonical_sha256,
         "reduced_sha256": reduced_sha256,
         "groups": records
     });
@@ -294,7 +299,12 @@ pub fn gate(
     if lane == Lane::Acceptance {
         match bound {
             Some(b) if b.is_finite() && b >= 0.0 => {}
-            _ => {
+            Some(b) => {
+                return Err(Error::runtime(format!(
+                    "downcast gate: bound must be finite and >= 0 (got {b})"
+                )))
+            }
+            None => {
                 return Err(Error::runtime(
                     "downcast gate: acceptance lane needs a declared bound (plan 'bound'/'bound_source' or --bound)",
                 ))
@@ -518,6 +528,15 @@ fn flat_f64(v: &JValue, m_bits: Option<i64>) -> Result<Vec<f64>> {
 
 /// `max |a-b|` and the flat index where it occurs.
 fn max_abs_diff(a: &JValue, b: &JValue, m_bits: Option<i64>) -> Result<(f64, usize)> {
+    // A gate that only checks length can pass a transposed result. Require the
+    // shape to match too (the exact path already compares shapes).
+    if let (Some(x), Some(y)) = (a.shape(), b.shape()) {
+        if x != y {
+            return Err(Error::runtime(format!(
+                "downcast gate: output shape changed ({x:?} vs {y:?})"
+            )));
+        }
+    }
     let x = flat_f64(a, m_bits)?;
     let y = flat_f64(b, m_bits)?;
     if x.len() != y.len() {
@@ -540,8 +559,8 @@ fn max_abs_diff(a: &JValue, b: &JValue, m_bits: Option<i64>) -> Result<(f64, usi
     Ok((worst, at))
 }
 
-fn sha256_hex(data: &[u8]) -> String {
-    use sha2::Digest;
+/// Canonical hex SHA-256 of a byte buffer.
+pub fn sha256_hex(data: &[u8]) -> String {    use sha2::Digest;
     let mut h = sha2::Sha256::new();
     h.update(data);
     let d = h.finalize();
@@ -731,5 +750,31 @@ mod tests {
         let text = "IN X AS F:2\n";
         let plan = json!({"groups":[{"id":"g","kind":"nope","lane":"exact"}]});
         assert!(apply(text, &opts(), &plan).is_err());
+    }
+
+    #[test]
+    fn empty_groups_are_refused() {
+        let text = "IN X AS F:2\n";
+        let plan = json!({"groups":[]});
+        let e = apply(text, &opts(), &plan).unwrap_err();
+        assert!(e.to_string().contains("no groups"), "{e}");
+    }
+
+    #[test]
+    fn gate_rejects_a_bad_bound_and_a_shape_change() {
+        let text = "IN X AS F:2\nIN K AS F:2\nY = ADD(X, K)\n";
+        let payload = crate::payload::feeds_from_json(&json!({"streams": {
+            "X": {"kind": "F", "shape": [2], "data": [1.0, 2.0]},
+            "K": {"kind": "F", "shape": [2], "data": [3.0, 4.0]}
+        }}))
+        .unwrap();
+        let e = gate(text, text, &opts(), &payload, &["Y".into()], Lane::Acceptance, Some(-1.0))
+            .unwrap_err();
+        assert!(e.to_string().contains("finite and >= 0"), "{e}");
+
+        let a = JValue::I64(crate::value::array_from_vec(&[2], vec![1i64, 2]).unwrap());
+        let b = JValue::I64(crate::value::array_from_vec(&[1, 2], vec![1i64, 2]).unwrap());
+        let e = max_abs_diff(&a, &b, None).unwrap_err();
+        assert!(e.to_string().contains("shape changed"), "{e}");
     }
 }
