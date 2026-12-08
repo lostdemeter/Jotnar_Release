@@ -37,6 +37,9 @@
 //!   uniform bound over all activations.
 //! * The float lane needs `R`/`W` to be F64; the exact lane needs I64. A F32 or
 //!   mixed `R`/`W` is skipped (X's kind is whatever the op accepts).
+//! * A weight named in `CONFIG serve_input`/`serve_inputs` is not folded: it is
+//!   part of the external serving contract, and pruning it would leave
+//!   `serve_output(s)` dangling.
 //! * `IMATMUL` is exact under the op's wrapping `Z/2^64` arithmetic; the gate
 //!   still checks byte parity and declines on a counterexample.
 
@@ -185,7 +188,7 @@ pub fn apply(
             candidate.lane,
             bound,
         )?;
-        let measured = gate["max_abs"].as_f64().unwrap_or(0.0);
+        let measured = gate["max_abs"].as_f64().unwrap_or(f64::INFINITY);
         if gate["passed"] == true {
             program = candidate.program;
             *feeds = candidate.feeds;
@@ -234,6 +237,17 @@ fn try_fold(
 ) -> Result<Option<Fold>> {
     let inputs: HashSet<&str> = program.inputs.iter().map(|d| d.name.as_str()).collect();
     let states: HashSet<&str> = program.state.iter().map(String::as_str).collect();
+    // A weight named as a serve input is part of the external serving contract;
+    // pruning it would leave serve_output(s) dangling. Do not fold it.
+    let mut serve_named: HashSet<&str> = HashSet::new();
+    if let Some(n) = program.config.get("serve_input") {
+        serve_named.insert(n.trim());
+    }
+    if let Some(list) = program.config.get("serve_inputs") {
+        for n in list.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+            serve_named.insert(n);
+        }
+    }
     for (i, inner) in program.instrs.iter().enumerate() {
         if inner.outs.len() != 1 || inner.args.len() != 2 {
             continue;
@@ -254,6 +268,7 @@ fn try_fold(
             || !inputs.contains(r.as_str())
             || !feeds.contains_key(r)
             || states.contains(r.as_str())
+            || serve_named.contains(r.as_str())
             || outputs.contains(r)
             || outputs.contains(m)
         {
@@ -283,6 +298,7 @@ fn try_fold(
         if !inputs.contains(w.as_str())
             || !feeds.contains_key(w)
             || states.contains(w.as_str())
+            || serve_named.contains(w.as_str())
             || outputs.contains(w)
         {
             continue;
@@ -364,7 +380,6 @@ fn try_fold(
 
 /// Remove IN declarations that no instruction uses. Also drops them from the
 /// input-list CONFIG keys (`half_inputs`, `ipc_share`, `serve_inputs`) and from
-/// dead SCALE tags, so the reduced listing and its payload agree.
 /// Remove only the named inputs if the fold made them dead (unused and not
 /// state). Also drop them from the input-list CONFIG keys (`half_inputs`,
 /// `ipc_share`, `serve_inputs`) — removing the key entirely when the list
@@ -593,15 +608,28 @@ mod regression_tests {
 
     #[test]
     fn an_emptied_config_list_is_removed_not_emitted_blank() {
-        let text = "CONFIG half_inputs R,W\nCONFIG ipc_share R,W\nCONFIG serve_inputs R,W\nIN X AS I:1x2\nIN R AS I:2x2\nIN W AS I:2x1\nM = IMATMUL(X, R)\nY = IMATMUL(M, W)\n";
+        let text = "CONFIG half_inputs R,W\nCONFIG ipc_share R,W\nIN X AS I:1x2\nIN R AS I:2x2\nIN W AS I:2x1\nM = IMATMUL(X, R)\nY = IMATMUL(M, W)\n";
         let mut f = feeds(i_feed());
         let (reduced, report) = apply(text, &opts(), &mut f, &["Y".into()], 2, None).unwrap();
         assert_eq!(report.folded, 1, "{report}");
-        for key in ["half_inputs", "ipc_share", "serve_inputs"] {
+        for key in ["half_inputs", "ipc_share"] {
             assert!(!reduced.contains(key), "{key} survived as a blank CONFIG: {reduced}");
         }
         opts(); // keep the helper used
         crate::asm::assemble(&reduced, &opts()).expect("reduced listing must assemble");
+    }
+
+    #[test]
+    fn a_serve_named_weight_blocks_the_fold() {
+        // serve_input(s) is the external serving contract; pruning it would
+        // leave serve_output(s) dangling, so the weight is not folded.
+        for cfg in ["CONFIG serve_input R\n", "CONFIG serve_inputs R,W\n"] {
+            let text = format!("{cfg}IN X AS I:1x2\nIN R AS I:2x2\nIN W AS I:2x1\nM = IMATMUL(X, R)\nY = IMATMUL(M, W)\n");
+            let mut f = feeds(i_feed());
+            let (reduced, report) = apply(&text, &opts(), &mut f, &["Y".into()], 2, None).unwrap();
+            assert_eq!(report.folded, 0, "{cfg}: {report}");
+            assert_eq!(reduced, text, "{cfg}");
+        }
     }
 
     #[test]

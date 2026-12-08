@@ -65,3 +65,5 @@ sidecar). The artifact therefore expects the **extended** payload:
   all activations.
 - `R`/`W` must be F64 for the float lane and I64 for the exact lane; a F32 or
   mixed `R`/`W` is skipped (the kind of `X` is whatever the op accepts).
+- A weight named in `CONFIG serve_input`/`serve_inputs` is not folded (the
+  serving contract stays intact); `half_inputs`/`ipc_share` are scrubbed.

@@ -274,6 +274,10 @@ fn main() -> ExitCode {
     match real_main() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
+            if e.starts_with("jotnar — geometric assembly") {
+                println!("{e}");
+                return ExitCode::SUCCESS;
+            }
             eprintln!("{e}");
             ExitCode::FAILURE
         }
@@ -659,8 +663,8 @@ fn real_main() -> Result<(), String> {
                     .payload_out
                     .clone()
                     .unwrap_or_else(|| wd.join(format!("{nm}.payload.json")));
-                write_payload(&path, &payload)?;
-                Some(path)
+                let json = payload::feeds_to_json(&payload, None).map_err(|e| e.to_string())?;
+                Some((path, serde_json::to_string_pretty(&json).unwrap()))
             };
             let target = Target::parse(&args.target).map_err(|e| e.to_string())?;
             let asm_opts = opts.clone();
@@ -686,6 +690,11 @@ fn real_main() -> Result<(), String> {
                         .map_err(|e| e.to_string())?,
                 )
             };
+            // Write the sidecar only after the build succeeds, so a failed
+            // compile does not leave an orphan payload.
+            if let Some((path, bytes)) = &payload_sidecar {
+                write_atomic(path, None, bytes.as_bytes(), b"")?;
+            }
             let mut shapes = serde_json::Map::new();
             for (src, san) in art.source_inputs.iter().zip(art.inputs.iter()) {
                 if let Some(s) = art.streams.get(san) {
@@ -709,11 +718,15 @@ fn real_main() -> Result<(), String> {
                 "executable": exe.as_ref().and_then(|p| p.file_name())
                     .map(|x| x.to_string_lossy().into_owned())
                     .unwrap_or_default(),
-                "payload": payload_sidecar.as_ref().map(|p| {
-                    p.strip_prefix(&workdir)
-                        .unwrap_or(p)
-                        .display()
-                        .to_string()
+                "payload": payload_sidecar.as_ref().map(|(p, _)| {
+                    if let Ok(rel) = p.strip_prefix(&workdir) {
+                        rel.display().to_string()
+                    } else {
+                        std::fs::canonicalize(p)
+                            .unwrap_or_else(|_| p.clone())
+                            .display()
+                            .to_string()
+                    }
                 }),
                 "serve": {
                     "input": art.config.get("serve_input"),
@@ -829,16 +842,22 @@ fn write_atomic(
         }
         None => None,
     };
+    // Rename the primary output first: if it is a directory (or otherwise
+    // unwritable), fail before any sidecar is published. If the sidecar rename
+    // then fails, roll the listing back so the command is all-or-nothing.
+    if let Err(e) = std::fs::rename(&out_tmp, out) {
+        let _ = std::fs::remove_file(&out_tmp);
+        if let Some(t) = prov_tmp.as_ref() {
+            let _ = std::fs::remove_file(t);
+        }
+        return Err(format!("cannot write {}: {e}", out.display()));
+    }
     if let (Some(p), Some(t)) = (provenance, prov_tmp.as_ref()) {
         if let Err(e) = std::fs::rename(t, p) {
-            let _ = std::fs::remove_file(&out_tmp);
+            let _ = std::fs::remove_file(out);
             let _ = std::fs::remove_file(t);
             return Err(format!("cannot write {}: {e}", p.display()));
         }
-    }
-    if let Err(e) = std::fs::rename(&out_tmp, out) {
-        let _ = std::fs::remove_file(&out_tmp);
-        return Err(format!("cannot write {}: {e}", out.display()));
     }
     Ok(())
 }
