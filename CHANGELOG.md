@@ -15,6 +15,10 @@
   through `CONFIG rope_scaling/rope_factor/rope_low/rope_high/rope_orig`.
   `ROPE` applies the low/high-frequency blend in the interpreter, HIP, CUDA
   and C.
+- Qwen2.5-7B-Instruct onboarded by the agent from safetensors: 596 streams,
+  fused 300-line decode, 750/750 prefill, verify 0 errors. Standalone graded
+  smoke passes all hard checks (Tokyo, 42, alphabet, Paris); the gate suite is
+  2/2. Signature: `qwen2:3584/28/4/128:i18944:v152064:l28:rope1e6:bias:untied`.
 - Longboat drove the full pipeline on the 7900 XTX: model_probe (ready) ->
   model_convert (596 streams checked, 88 s) -> model_build (748/750/750 lines,
   verify 0 errors, 24 s) -> model_smoke (3.7 s warmup, deterministic) on the
