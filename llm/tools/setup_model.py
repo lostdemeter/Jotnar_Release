@@ -135,6 +135,8 @@ def convert(a, model, work, env):
         return
     cmd = [sys.executable, REPO / "llm" / "tools" / "convert_model.py",
            "--model", model, "--out", work, "--tmax", a.tmax]
+    if a.config:
+        cmd += ["--config", a.config]
     if a.verify_ref:
         cmd += ["--verify-ref", a.verify_ref]
     if a.no_per_layer:
@@ -215,6 +217,8 @@ def main():
     ap.add_argument("--source", choices=("auto", "safetensors", "gguf"),
                     default="auto")
     ap.add_argument("--snapshot", default="", help="tokenizer snapshot for GGUF")
+    ap.add_argument("--config", default="",
+                    help="config.json for geometry (GGUF has no config file)")
     ap.add_argument("--target", choices=("cuda", "hip"), default=default_target())
     ap.add_argument("--tmax", type=int, default=4096)
     ap.add_argument("--download", action="store_true")
