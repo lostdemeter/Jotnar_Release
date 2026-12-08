@@ -1,0 +1,30 @@
+{
+  "name": "llama-3.1-8b-instruct",
+  "arch": "llama",
+  "n": 24,
+  "notes": "llama3 rope scaling must come from the HF config; a bare GGUF probe refuses.",
+  "prompts": [
+    {
+      "kind": "position-sensitive",
+      "prompt": "The capital of Japan is",
+      "expect": "Tokyo"
+    },
+    {
+      "kind": "arithmetic",
+      "chat": true,
+      "prompt": "What is 17 + 25? Answer with the number only.",
+      "expect": "42"
+    },
+    {
+      "kind": "continuation",
+      "prompt": "The alphabet begins with A, B, C, D,",
+      "expect": "E, F"
+    },
+    {
+      "kind": "recall",
+      "chat": true,
+      "prompt": "What is the capital of France? Answer in one word.",
+      "expect": "Paris"
+    }
+  ]
+}

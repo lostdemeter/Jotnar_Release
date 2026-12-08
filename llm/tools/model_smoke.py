@@ -41,6 +41,18 @@ PREFILL_KEYS = ("JOTNAR_PREFILL", "JOTNAR_PREFILL_1024",
                 "JOTNAR_PREFILL_IO_1024", "JOTNAR_PREFILL_IO_2048")
 
 
+def load_grade(path):
+    """A grading profile: prompts with expected substrings, hard or soft."""
+    g = json.loads(Path(path).read_text())
+    prompts = g.get("prompts") or []
+    expect, hard = {}, {}
+    for p in prompts:
+        if "expect" in p:
+            expect[p["prompt"]] = p["expect"]
+            hard[p["prompt"]] = not bool(p.get("soft"))
+    return g, prompts, expect, hard
+
+
 def default_prompts():
     return [
         {"kind": "position-sensitive", "prompt": "The capital of Japan is"},
@@ -96,10 +108,24 @@ def _decode_only_first(text, tok, want_n=1):
     return out[0] if out else None
 
 
-def smoke(work, snapshot, target="hip", tmax=None, n=24, fused=False,
-          expect=None, paths=False, prompts=None):
+def smoke(work, snapshot, target="hip", tmax=None, n=None, fused=False,
+          expect=None, paths=False, prompts=None, grade=None):
     work = Path(work)
     snapshot = Path(snapshot)
+
+    grade_meta = None
+    want = dict(expect or {})
+    hard = {}
+    if grade:
+        g, gprompts, gexpect, ghard = load_grade(grade)
+        grade_meta = {"name": g.get("name"), "path": str(grade)}
+        if gprompts:
+            prompts = gprompts
+        want = {**gexpect, **want}
+        hard = ghard
+        n = n or g.get("n")
+    n = int(n or 24)
+
     rec = {"work": str(work), "n": n, "ok": False, "prompts": []}
 
     man_path = work / "manifest.json"
@@ -118,7 +144,6 @@ def smoke(work, snapshot, target="hip", tmax=None, n=24, fused=False,
 
     tok = AutoTokenizer.from_pretrained(str(snapshot), local_files_only=True)
     specs = prompts or prompts_from_plan(work) or default_prompts()
-    want = dict(expect or {})
 
     t0 = time.time()
     b = JotnarBackend()
@@ -142,7 +167,11 @@ def smoke(work, snapshot, target="hip", tmax=None, n=24, fused=False,
             nonempty = bool(ids1)
             exp = want.get(spec["prompt"], spec.get("expect"))
             exp_ok = True if exp is None else _match(out, exp)
-            ok = ok and det and nonempty and exp_ok
+            is_hard = hard.get(spec["prompt"], True)
+            soft_fail = bool(exp is not None and not exp_ok and not is_hard)
+            ok = ok and det and nonempty
+            if exp is not None and not exp_ok and is_hard:
+                ok = False
             if first_ids is None:
                 first_ids = list(ids1)
             rec["prompts"].append({
@@ -151,6 +180,7 @@ def smoke(work, snapshot, target="hip", tmax=None, n=24, fused=False,
                 "ids": ids1, "text": out,
                 "deterministic": det, "nonempty": nonempty,
                 "expect": exp, "expect_ok": exp_ok,
+                "hard": is_hard, "soft_fail": soft_fail,
                 "gen_s": gen_s,
             })
     finally:
@@ -165,14 +195,22 @@ def smoke(work, snapshot, target="hip", tmax=None, n=24, fused=False,
                         "agree": bool(first_ids) and d0 == first_ids[0]}
         ok = ok and rec["paths"]["agree"]
 
+    rec["graded"] = grade_meta is not None
+    if grade_meta:
+        rec["grade"] = grade_meta
+        rec["soft_failures"] = [p["prompt"] for p in rec["prompts"]
+                                if p["soft_fail"]]
     rec["ok"] = bool(ok)
     if not ok:
-        rec["reason"] = "a smoke check failed"
+        rec["reason"] = ("a hard smoke check failed" if grade_meta
+                         else "a smoke check failed")
     return rec
 
 
 def _summary(rec):
     print(f"work    {rec['work']}")
+    if rec.get("grade"):
+        print(f"grade   {rec['grade'].get('name')} ({rec['grade'].get('path')})")
     if not rec["prompts"] and rec.get("reason"):
         print(f"result  {rec['reason']}")
         return
@@ -182,11 +220,14 @@ def _summary(rec):
         print(f"  [{row['kind']}] {row['prompt']!r}")
         print(f"    -> {row['text']!r}")
         print(f"    det={row['deterministic']} nonempty={row['nonempty']} "
-              f"expect={row['expect']!r} pass={row['expect_ok']}")
+              f"expect={row['expect']!r} pass={row['expect_ok']} "
+              f"{'hard' if row.get('hard', True) else 'soft'}")
     if rec.get("paths"):
         p = rec["paths"]
         print(f"  paths: prefill={p['prefill_first']} "
               f"decode={p['decode_first']} agree={p['agree']}")
+    if rec.get("soft_failures"):
+        print("soft    " + ", ".join(repr(x) for x in rec["soft_failures"]))
     print(f"result  {'ok' if rec['ok'] else 'FAILED'}"
           + (f"  ({rec['reason']})" if not rec["ok"] else ""))
 
@@ -197,18 +238,21 @@ def main(argv=None):
     ap.add_argument("--snap", required=True)
     ap.add_argument("--target", choices=("hip", "cuda"), default="hip")
     ap.add_argument("--tmax", type=int, default=None)
-    ap.add_argument("--n", type=int, default=24)
+    ap.add_argument("--n", type=int, default=None)
     ap.add_argument("--fused-layer", action="store_true")
     ap.add_argument("--paths", action="store_true",
                     help="compare prefill vs token-by-token next token")
     ap.add_argument("--expect", default="",
                     help='JSON map of prompt -> expected substring')
+    ap.add_argument("--grade", default="",
+                    help="grading profile JSON (prompts + hard/soft expects)")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
 
     expect = json.loads(a.expect) if a.expect else None
     rec = smoke(a.work, a.snap, target=a.target, tmax=a.tmax, n=a.n,
-                fused=a.fused_layer, expect=expect, paths=a.paths)
+                fused=a.fused_layer, expect=expect, paths=a.paths,
+                grade=a.grade or None)
     if a.json:
         print(json.dumps(rec, indent=1))
     else:

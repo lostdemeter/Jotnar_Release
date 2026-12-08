@@ -1,0 +1,31 @@
+{
+  "name": "qwen2-1.5b-instruct",
+  "arch": "qwen2",
+  "n": 24,
+  "notes": "Hard checks are build integrity (memorized capitals, sequence continuation). Arithmetic is soft: the 1.5B answers 32 on this prompt, matching HF on the same weights.",
+  "prompts": [
+    {
+      "kind": "position-sensitive",
+      "prompt": "The capital of Japan is",
+      "expect": "Tokyo"
+    },
+    {
+      "kind": "arithmetic",
+      "chat": true,
+      "prompt": "What is 17 + 25? Answer with the number only.",
+      "expect": "42",
+      "soft": true
+    },
+    {
+      "kind": "continuation",
+      "prompt": "The alphabet begins with A, B, C, D,",
+      "expect": "E, F"
+    },
+    {
+      "kind": "recall",
+      "chat": true,
+      "prompt": "What is the capital of France? Answer in one word.",
+      "expect": "Paris"
+    }
+  ]
+}

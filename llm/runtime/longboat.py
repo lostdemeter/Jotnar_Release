@@ -73,9 +73,14 @@ class MCPClient:
                    JOTNAR_TARGETS="nonfpu,rust")
         Path(out).mkdir(parents=True, exist_ok=True)
         Path(published).mkdir(parents=True, exist_ok=True)
+        # A pipe nobody drains can block the server once it fills (smoke and
+        # transformers print a lot). Send stderr to a log next to the runs.
+        log = Path(out) / f"mcp-{Path(binary).name}.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        self._log = open(log, "w")
         self.p = subprocess.Popen(
             [str(binary)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, text=True, bufsize=1,
+            stderr=self._log, text=True, bufsize=1,
             cwd=str(root), env=env)
         self.n = 0
         self.instructions = ""
@@ -136,6 +141,10 @@ class MCPClient:
             self.p.wait(timeout=3)
         except Exception:
             self.p.kill()
+        try:
+            self._log.close()
+        except Exception:
+            pass
 
 
 def parse_call(text):

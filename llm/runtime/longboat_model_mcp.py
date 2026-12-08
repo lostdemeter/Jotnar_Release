@@ -135,6 +135,9 @@ SMOKE_PROPS = {
     "expect": {"type": "object",
                "additionalProperties": {"type": "string"},
                "description": "prompt -> expected substring"},
+    "grade": {"type": "string",
+              "description": "grading profile JSON (prompts + hard/soft "
+                             "expected substrings)"},
     "prompts": {"type": "array", "items": {"type": "object"}},
 }
 
@@ -168,8 +171,9 @@ TOOLS = [
                      "required": ["work", "snapshot"]}},
     {"name": "model_smoke",
      "description": "Warm the backend and run objective checks: determinism, "
-                    "optional expected substrings, optional prefill-vs-decode "
-                    "agreement. Not a certificate.",
+                    "optional expected substrings, an optional grading "
+                    "profile (hard/soft), and prefill-vs-decode agreement. "
+                    "Not a certificate.",
      "inputSchema": {"type": "object", "properties": SMOKE_PROPS,
                      "required": ["work", "snapshot"]}},
 ]
@@ -237,6 +241,9 @@ def trim(tool, payload, verbose):
     if tool == "model_smoke":
         return {"work": payload.get("work"), "ok": payload.get("ok"),
                 "reason": payload.get("reason"),
+                "graded": payload.get("graded"),
+                "grade": payload.get("grade"),
+                "soft_failures": payload.get("soft_failures"),
                 "warmup_s": payload.get("warmup_s"),
                 "hidden": payload.get("hidden"), "vocab": payload.get("vocab"),
                 "layers": payload.get("layers"),
@@ -244,7 +251,8 @@ def trim(tool, payload, verbose):
                 "paths": payload.get("paths"),
                 "prompts": [{k: x.get(k) for k in
                              ("kind", "prompt", "text", "deterministic",
-                              "nonempty", "expect", "expect_ok")}
+                              "nonempty", "expect", "expect_ok", "hard",
+                              "soft_fail")}
                             for x in payload.get("prompts") or []]}
     return payload
 
@@ -309,7 +317,7 @@ def t_convert(a):
 
 
 def t_build(a):
-    work = a.get("work") or a.get("out")
+    work = a.get("work") or a.get("out") or a.get("path")
     snap = a.get("snapshot") or a.get("tokenizer")
     if not work or not snap:
         raise ValueError("work and snapshot are required")
@@ -321,7 +329,7 @@ def t_build(a):
 
 
 def t_smoke(a):
-    work = a.get("work") or a.get("out")
+    work = a.get("work") or a.get("out") or a.get("path")
     snap = a.get("snapshot") or a.get("tokenizer")
     if not work or not snap:
         raise ValueError("work and snapshot are required")
@@ -332,7 +340,8 @@ def t_smoke(a):
                  n=int(a.get("n", 24)), fused=bool(a.get("fused")),
                  expect=a.get("expect") or None,
                  paths=bool(a.get("paths")),
-                 prompts=a.get("prompts") or None)
+                 prompts=a.get("prompts") or None,
+                 grade=a.get("grade") or None)
 
 
 HANDLERS = {

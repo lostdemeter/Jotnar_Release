@@ -152,6 +152,32 @@ fresh token-by-token path. Prompts come from `<work>/plan.json` (written by
 `model_convert`) when present. Nothing here certifies; the listing is still
 gated by `jotnar-mcp-v2`.
 
+### Grading
+
+Without expectations, smoke only reports. `--grade FILE` adds a profile of
+prompts with expected substrings:
+
+```json
+{"name": "qwen2-1.5b-instruct", "arch": "qwen2", "n": 24,
+ "prompts": [
+   {"prompt": "The capital of Japan is", "expect": "Tokyo"},
+   {"kind": "arithmetic", "chat": true,
+    "prompt": "What is 17 + 25? Answer with the number only.",
+    "expect": "42", "soft": true}
+ ]}
+```
+
+**Hard** expectations gate `ok` and the exit status (1 on a failed hard check;
+probe/convert use 2 for a blocked plan). **Soft** expectations are reported in
+`soft_failures` but do not fail the run, so a known capability limit can be
+recorded honestly.
+Profiles live in `llm/grading/`. The 1.5B profile marks arithmetic soft
+because it answers `32` — as does HF on the same weights — while its Japan,
+alphabet, and Paris checks are hard and pass.
+
+The MCP tool accepts `grade`; a hard miss comes back as `isError: true`, so
+an agent cannot report "all correct" when a graded check failed.
+
 ## longboat-model MCP
 
 `llm/runtime/longboat_model_mcp.py` exposes the same pipeline over newline-
@@ -209,6 +235,7 @@ llm/gen/       decode/prefill/merged generators, kv_common
 llm/bench/     frame + GEMV benches, model check, build script
 llm/tools/     convert_model.py, setup_model.py, model_probe.py, model_convert.py,
                model_build.py, model_smoke.py
+llm/grading/   per-model smoke profiles (prompts + hard/soft expects)
 llm/listings/  canonical v2.6 decode/prefill/H1 listings
 llm/freezes/   HIP v1.0-v2.6, CUDA v1-v3.2, v11 agent records
 llm/docs/      AUDIT, GEMM16, GEMV, ATTN, PROFILE, JOTNAR_BACKEND

@@ -1,0 +1,29 @@
+{
+  "name": "mistral-7b-instruct-v0.2",
+  "arch": "mistral",
+  "n": 24,
+  "prompts": [
+    {
+      "kind": "position-sensitive",
+      "prompt": "The capital of Japan is",
+      "expect": "Tokyo"
+    },
+    {
+      "kind": "arithmetic",
+      "chat": true,
+      "prompt": "What is 17 + 25? Answer with the number only.",
+      "expect": "42"
+    },
+    {
+      "kind": "continuation",
+      "prompt": "The alphabet begins with A, B, C, D,",
+      "expect": "E, F"
+    },
+    {
+      "kind": "recall",
+      "chat": true,
+      "prompt": "What is the capital of France? Answer in one word.",
+      "expect": "Paris"
+    }
+  ]
+}
