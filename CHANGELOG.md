@@ -1,5 +1,42 @@
 # Changelog
 
+## Unreleased
+
+### LLM lane — model lanes
+
+- Llama-2-7b-chat (MHA 32/32/128, rope 1e4, eps 1e-5, vocab 32000) and
+  Meta-Llama-3.1-8B-Instruct q5_k_m (GQA 32/8/128, vocab 128256, rope 5e5
+  with llama3 scaling) run on the same decode/prefill graph as Qwen2 and
+  Mistral. Llama-3.1 answers 42 for 17+25 and Tokyo for Japan; Longboat is
+  2/2 host and 2/2 model on Qwen2-7B, Mistral-7B, Llama-2-7B and
+  Llama-3.1-8B.
+- `Geom` carries `rms_norm_eps` (Qwen2 1e-6, Llama/Mistral 1e-5),
+  `rope_theta` (Llama-2's null defaults to 1e4) and the llama3 rope scaling
+  through `CONFIG rope_scaling/rope_factor/rope_low/rope_high/rope_orig`.
+  `ROPE` applies the low/high-frequency blend in the interpreter, HIP, CUDA
+  and C.
+- `setup_model --config FILE` supplies geometry from the HF `config.json` for
+  a GGUF build; bartowski's Llama-3.1 GGUF has no `llama.rope.scaling.*`.
+
+### Fixes
+
+- **GGUF Q/K were permuted twice.** GGUF already stores q_proj/k_proj in the
+  adjacent-pair order ROPE expects (llama.cpp permutes on export), so
+  `permute_out`/`permute_1d` now apply to safetensors sources only. The double
+  permutation was invisible at position 0 (RoPE is the identity there) and
+  corrupted every later position: fluent text with lost recall (Japan ->
+  "a city that is a city", 2+2 -> "2 2 2"). Verified against HF on the same
+  dequantized GGUF: V/O/UP/GATE/DOWN/HEAD/EMB/LN match within f16 rounding,
+  and Q/K match once the permute is skipped.
+- Chat encoding added a second BOS when the template already began with one
+  (doubled `<|begin_of_text|>`). Llama-3.1 collapsed to EOS on that input.
+  The backend now tokenizes without added specials when the text already
+  starts with the tokenizer's BOS.
+- Longboat names the still-missing mandatory gate after each tool result, so
+  "check then verify" is not satisfied by calling check repeatedly.
+- Mistral and Llama-2 listings regenerated with the true `rms_norm_eps 1e-5`
+  (their earlier artifacts carried the stale 1e-6).
+
 ## 3.0.0 — 2026-12-07
 
 ### LLM lane (Jotnar-native)

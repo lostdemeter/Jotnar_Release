@@ -48,9 +48,33 @@ writes the runtime layout. The transform is not a plain transpose:
 - `BQ = permute_1d(q_bias * scale)`; `BK = permute_1d(k_bias)`; `BV = v_bias`.
 - `embedding = embed_tokens [vocab, hidden]`.
 
+**GGUF is already interleaved.** llama.cpp permutes Q/K rows on export, so a
+GGUF source must *not* be permuted again: `permute_out`/`permute_1d` apply to
+safetensors sources only. `permute_1d` is an involution, so double-applying it
+is invisible at position 0 (RoPE is the identity there) and corrupts every
+later position — the model stays fluent and loses recall. GGUF Q/K biases
+follow the same rule.
+
 Safetensors is exact f16 (bf16→f16). GGUF is dequantized, so a quantized GGUF
 carries quantization error; use it for the v11 lane or when f16 safetensors is
 not available.
+
+## Model lanes verified
+
+| model | source | geometry (H/nh/nkv/dh/I/vocab/L) | rope | notes |
+|---|---|---|---|---|
+| Qwen2-7B | safetensors | 3584/28/4/128/18944/152064/28 | 1e6 | fused `QWEN_LAYER`, Longboat 2/2 |
+| Qwen2-1.5B | safetensors, GGUF | 1536/12/2/128/8960/151936/28 | 1e6 | ties lm_head to embed |
+| Mistral-7B-Instruct-v0.2 | safetensors | 4096/32/8/128/14336/32000/32 | 1e6 | eps 1e-5 |
+| Llama-2-7b-chat | safetensors | 4096/32/32/128/11008/32000/32 | 1e4 | MHA; config rope_theta is null |
+| Llama-3.1-8B-Instruct | GGUF | 4096/32/8/128/14336/128256/32 | 5e5 + llama3 | `--config` supplies rope.scaling |
+
+`Geom` carries `rms_norm_eps` (Qwen2 1e-6, Llama/Mistral 1e-5), `rope_theta`,
+and the llama3 rope scaling (`CONFIG rope_scaling 1` plus
+`rope_factor/rope_low/rope_high/rope_orig`). `setup_model --config FILE` lets a
+GGUF build take geometry and scaling from the HF `config.json`, since GGUF
+metadata often omits `rope.scaling`.
+
 
 Validation against the existing 14 GB runtime cache (`model_f16_io`):
 
@@ -62,7 +86,9 @@ Validation against the existing 14 GB runtime cache (`model_f16_io`):
 | `BQ/BK/BV` | 4.8e-07 / 1.5e-05 / 1.2e-07 | 1 ULP / T2 round-trip |
 
 The GGUF Q5_K_M path is structurally correct; its per-layer max is the
-quantization error (e.g. `WDOWN` 0.024), not a layout error.
+quantization error (e.g. `WDOWN` 0.024), not a layout error. Q/K are the
+exception: they must match the interleaved order exactly, and skipping the
+safetensors permute for GGUF is what makes them match (see above).
 
 ## Layout
 
