@@ -37,6 +37,35 @@ FUSED_QWEN = {"hidden": 3584, "n_head": 28, "n_kv": 4, "head_dim": 128,
               "layers": 28}
 
 
+def _fmt_theta(theta):
+    if not theta:
+        return "0"
+    base, exp = f"{float(theta):.0e}".split("e")
+    return f"{base}e{int(exp)}"
+
+
+def geometry_sig(g, arch=""):
+    """A compact name for the shape.
+
+    qwen2:3584/28/4/128:i18944:v152064:l28:rope1e6:bias:untied
+    """
+    a = (arch or g.get("arch") or "").lower()
+    parts = [a,
+             f"{g.get('hidden')}/{g.get('n_head')}/{g.get('n_kv')}/"
+             f"{g.get('head_dim')}",
+             f"i{g.get('intermediate')}",
+             f"v{g.get('vocab')}",
+             f"l{g.get('layers')}",
+             f"rope{_fmt_theta(g.get('rope_theta'))}"]
+    if g.get("rope_factor") and g.get("rope_orig"):
+        parts.append(f"llama3-{g['rope_factor']:g}-{int(g['rope_orig'])}")
+    parts.append("bias" if g.get("attn_bias") is True else
+                 "nobias" if g.get("attn_bias") is False else "bias?")
+    parts.append("tied" if g.get("tied") is True else
+                 "untied" if g.get("tied") is False else "tied?")
+    return ":".join(parts)
+
+
 def _unwrap(v):
     """GGUF metadata values are occasionally byte strings or 1-element lists."""
     while isinstance(v, (list, tuple)) and len(v) == 1:
@@ -446,6 +475,20 @@ def probe(path, config=None, tmax=4096):
                                                    "arch"):
                     continue
                 facts.evidence.setdefault(k, v)
+        # The safetensors index names every tensor; use it for facts the
+        # config omits (Qwen2.5 does not set attention_bias).
+        if source == "safetensors" and "attn_bias" not in facts.geometry:
+            idx = p / "model.safetensors.index.json"
+            if idx.exists():
+                try:
+                    wm = json.load(open(idx)).get("weight_map") or {}
+                    facts.set("attn_bias",
+                              any(k.endswith("self_attn.q_proj.bias")
+                                  for k in wm),
+                              f"{idx.name}:q_proj.bias")
+                except Exception:
+                    pass
+
         # A fact the config supplied is no longer unresolved.
         facts.unresolved = [
             u for u in facts.unresolved
@@ -482,6 +525,7 @@ def probe(path, config=None, tmax=4096):
         "config": str(config) if config else None,
         "source": source,
         "arch": arch,
+        "geometry_sig": geometry_sig(g, arch),
         "geometry": g,
         "evidence": facts.evidence,
         "defaulted": facts.defaulted,
@@ -614,6 +658,7 @@ def plan(p, target="hip"):
         "refusals": blocked,
         "source": source,
         "arch": arch,
+        "signature": p.get("geometry_sig"),
         "layout": {"qk_permute": qk_permute, "reason": why,
                    "attn_scale": (float(hd) ** -0.5) if hd else None},
         "streams": streams,
@@ -654,6 +699,7 @@ def _summary(p, q):
     keys = ("hidden", "n_head", "n_kv", "head_dim", "intermediate", "vocab",
             "layers", "tmax")
     print("geometry  " + "  ".join(f"{k}={g.get(k)}" for k in keys))
+    print(f"sig     {p.get('geometry_sig')}")
     print("rope   base=%s scaling=%s  eps=%s  tied=%s  bias=%s" % (
         g.get("rope_theta"), q["rope"]["scaling"], q["norm"]["eps"],
         g.get("tied"), q["bias"]["qkv"]))

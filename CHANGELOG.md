@@ -25,6 +25,9 @@
 
 ### Fixes
 
+- **Geometry signature.** probe/plan emit a compact shape name
+  (`qwen2:3584/28/4/128:i18944:v152064:l28:rope1e6:bias:untied`) and convert
+  writes it into the work manifest.
 - **Smoke grading.** `llm/grading/*.json` profiles give prompts with hard or
   soft expected substrings. Profiles are selected automatically by a `match`
   block against the work manifest (`auto` is the default; `none` disables,

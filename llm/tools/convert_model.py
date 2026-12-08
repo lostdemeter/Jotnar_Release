@@ -297,6 +297,8 @@ def main():
     ap.add_argument("--manifest", default="",
                     help="plan manifest (model_probe plan); wins over "
                          "--config and GGUF metadata")
+    ap.add_argument("--geometry-sig", default="",
+                    help="compact shape name from model_probe")
     ap.add_argument("--qk-permute", choices=("auto", "yes", "no"),
                     default="auto",
                     help="apply the HF half-split Q/K permute; auto uses the "
@@ -405,6 +407,8 @@ def main():
         manifest = {"model": model.name or "model", "source": source,
                     "dtype": "f16", "arch": arch,
                     "qk_permute": permute}
+        if a.geometry_sig:
+            manifest["geometry_sig"] = a.geometry_sig
         manifest.update(g.as_dict())
         manifest["layer_indices"] = layers
         manifest["layout"] = ("row-major [in,out]; Q pre-scaled; "

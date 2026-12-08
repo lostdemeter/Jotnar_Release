@@ -152,6 +152,7 @@ def convert(model, out, config=None, tmax=4096, target="hip",
     man["arch"] = p.get("arch") or ""
     man["source"] = p.get("source") or ""
     man["qk_permute"] = q["layout"]["qk_permute"]
+    man["geometry_sig"] = q.get("signature") or ""
 
     layer_list = (list(range(int(man.get("layers", 0))))
                   if layers == "all"
@@ -165,6 +166,8 @@ def convert(model, out, config=None, tmax=4096, target="hip",
             "--tmax", str(int(man.get("tmax", tmax))),
             "--qk-permute", "yes" if q["layout"]["qk_permute"] else "no",
             "--manifest", str(plan_path)]
+    if q.get("signature"):
+        argv += ["--geometry-sig", q["signature"]]
     if layers != "all":
         argv += ["--layers", str(layers)]
     for flag, on in (("--no-head", no_head), ("--no-merge", no_merge),

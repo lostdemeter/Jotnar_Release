@@ -106,7 +106,14 @@ python llm/tools/model_probe.py MODEL [--config config.json] [--json]
 
 It reads only `config.json` and the GGUF header. Output: geometry with the key
 each value came from, values that were defaulted, `unresolved` facts, and hard
-`refusals`. `plan` (same module, `--plan` or the `plan()` call) adds the
+`refusals`, plus a geometry signature:
+
+```
+qwen2:3584/28/4/128:i18944:v152064:l28:rope1e6:bias:untied
+```
+
+The signature is the compact name for the shape; `convert` writes it into the
+work manifest. `plan` (same module, `--plan` or the `plan()` call) adds the
 layout rule (`qk_permute`), the rope CONFIG lines, head tie, bias state, KV
 dtype, the manifest it would write, the exact `setup_model` argv, and the
 position-sensitive smoke prompts.
