@@ -42,11 +42,45 @@ probes (max 0.85/0.875). `cross_lingual.json` has the full table.
 `factorial.json` is the model-generated factorial; its rewrites run away and
 truncate, so it is **unusable** and was replaced by `factorial_controlled.json`.
 
+## Zero selection: the frame is a distinct consumer (`zero-select/`)
+
+`llm/tools/frame_zero_select.py` runs the deterministic GA in `zero_select.py`
+with two consumers on the same sentiment frame and scores both selected subsets
+on held-out pairs:
+
+- **JL** (preserve activation pairwise distances) vs **frame** (preserve the
+  frame readout `X·v`, i.e. weight fitness with `w=v`).
+
+| r | Jaccard(JL,frame) | frame rel (JL / frame) | frame sign (JL / frame) | JL mean (JL / frame) |
+|---:|---:|---:|---:|---:|
+| 176 | 0.31 | 1.40 / **0.53** | 0.80 / **1.00** | 0.095 / 0.076 |
+| 64  | 0.08 | 1.39 / **0.75** | 0.60 / **0.90** | 0.167 / 0.142 |
+
+The two objectives pick nearly disjoint zero subsets, and the JL-selected
+subset **destroys** the held-out frame readout (sign 0.60–0.80, relative error
+1.4) while the frame-selected subset preserves it (sign 0.90–1.00).
+
+Two honest caveats:
+
+- The **strict trade-off is not shown** (`strict_tradeoff=false`): the JL GA
+  overfits its 30 selection activations, so the JL-selected subset is *also*
+  worse on held-out JL distortion than the frame-selected subset. What is shown
+  is that a JL selection can be frame-hostile, not that each consumer wins on
+  its own metric.
+- The legacy first-r subset is **best on JL** at r=64 (`jl_mean=0.091`) and
+  **worst on the frame** (`frame_rel=2.31`, sign 0.60). That is the cleanest
+  statement of the result: **JL-optimal zeros are not frame-optimal.**
+
+So zero selection is a **frame-sensitive parameter**, not a neutral
+precondition — the choice of zeros belongs in the frame record.
+
 Re-run:
 ```
 python llm/tools/frame_battery.py --pairs demos/geometric-downcast/frames/minimal_pairs.json --out target/frame-v2/minimal
 python llm/tools/cross_lingual_frame.py --out target/frame-v2
 python llm/tools/frame_composition.py --factorial demos/geometric-downcast/frames/v2/factorial_controlled.json --out target/frame-v2
+python llm/tools/frame_zero_select.py --r 176 --out target/frame-zero-select/r176
+python llm/tools/frame_zero_select.py --r 64 --out target/frame-zero-select/r64
 ```
 
 Write-up: workspace `synthesis/FRAME_BATTERY_V2.md`.

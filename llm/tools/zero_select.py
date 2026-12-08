@@ -41,7 +41,7 @@ def evaluate(zeros, X, G, keys, r, W=None, fitness="jl"):
     ) / np.sqrt(r)
     P = X @ R.T
     if fitness == "weight":
-        y = P @ (R.T @ W)
+        y = P @ (R @ W)
         yt = X @ W
         rel = float(np.linalg.norm(y - yt) / max(np.linalg.norm(yt), 1e-30))
         return rel, {"weight_rel": rel}
