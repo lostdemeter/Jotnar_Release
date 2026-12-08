@@ -40,6 +40,13 @@
 - **Lean conversion by default.** model_convert writes only `decode_io`
   (what the lane reads); `--per-layer` opts into the legacy cache. The
   Qwen2.5-7B work dir is 16 GB instead of 29 GB.
+- **Chain contract and the shared write frame.** `model_chain.py` tests the
+  residual transport between layers. On the state frame the learned transport
+  does not beat the identity (`‖D‖/‖OUT‖ ≈ 0.4–0.7 %`; S/id 0.9–5×), but a frame
+  built from the write is shared: a common train-prompt subspace captures
+  67–80 % of each held-out layer's write at r=128 (random 8 %), and holding out
+  a whole layer still gets 24–53 % (random 8 %). In-sample ≈ held-out, so it is
+  not memorisation. `llm/docs/CHAIN.md`.
 - **Hidden-stream probe and visited-subspace factor.** `model_hidden.py`
   serves internal streams (last row or first N rows) from a derived prefill
   artifact; validated against transformers at cosine 0.9999997 on

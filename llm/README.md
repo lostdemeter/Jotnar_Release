@@ -302,6 +302,11 @@ rewrites the Q/K slices). `model_visits.py` builds the visited factor
 of ΔW at matched rank on held-out prompts. `llm/docs/VISITS.md` has both the
 last-token and all-token results.
 
+`model_chain.py` treats each layer interface as `(input state, output write,
+transport)`. On the state frame the transport does not beat the identity (the
+residual is a gauge, `‖D‖/‖OUT‖ ≈ 0.5 %`), but a frame built from the write is
+shared across prompts and partially across depth. `llm/docs/CHAIN.md`.
+
 `model_merge.py` interpolates two same-shape work dirs
 (`θ(α) = (1-α)·a + α·b`), builds once, and measures KL/top-k against each
 parent. `llm/docs/MERGE.md` is the first task vector (Qwen2.5-1.5B base →
@@ -319,7 +324,7 @@ llm/tools/     convert_model.py, setup_model.py, model_probe.py, model_convert.p
                model_build.py, model_smoke.py, model_graph.py,
                model_conformance.py, model_logits.py, model_sensitivity.py,
                model_merge.py, model_threads.py, model_hidden.py,
-               model_visits.py
+               model_visits.py, model_chain.py
 llm/grading/   per-model smoke profiles (prompts + hard/soft expects)
 llm/listings/  canonical v2.6 decode/prefill/H1 listings
 llm/freezes/   HIP v1.0-v2.6, CUDA v1-v3.2, v11 agent records
