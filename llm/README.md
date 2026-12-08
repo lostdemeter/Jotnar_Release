@@ -326,6 +326,12 @@ all-layer profile (`llm/docs/PROFILE_2X2.md`) shows this asymmetry is
 layer-local and reverses with depth; the frame is an approximate contract, not a
 containment order.
 
+`llm/docs/CROSS_STORE.md` transfers the linear store between checkpoints: it is
+0.93 within and 0.93/0.91 across, so the ceiling is the nonlinearity, not the
+checkpoint. `llm/docs/SYNTHESIS.md` states the qualified lane contract: the
+shared write frame is the invariant; the coefficients are the nonlinear active
+part.
+
 `model_merge.py` interpolates two same-shape work dirs
 (`θ(α) = (1-α)·a + α·b`), builds once, and measures KL/top-k against each
 parent. `llm/docs/MERGE.md` is the first task vector (Qwen2.5-1.5B base →

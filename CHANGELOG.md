@@ -40,6 +40,13 @@
 - **Lean conversion by default.** model_convert writes only `decode_io`
   (what the lane reads); `--per-layer` opts into the legacy cache. The
   Qwen2.5-7B work dir is 16 GB instead of 29 GB.
+- **Cross-checkpoint store and synthesis.** Transferring the linear state->write
+  store between base and instruct is 0.93 within and 0.93/0.91 across (KL
+  4.3e-2/7.5e-2), rank 256: cross does not degrade beyond within, so the ceiling
+  is the nonlinear SWIGLU, not the checkpoint. `llm/docs/CROSS_STORE.md`.
+  `llm/docs/SYNTHESIS.md` states the qualified contract: the shared write frame
+  is the invariant (88-94% across checkpoints), approximately behaviorally
+  sufficient (0.84-1.00); the coefficients are the active, nonlinear part.
 - **All-layer 2x2: the frame contract is layer-local.** Running the cross-checkpoint
   replacement at L14-L19 (rank 256, 43 prompts) gives own-frame top-1 0.95-1.00
   (instruct) and 0.86-0.95 (base); cross-frame means are 0.950 and 0.922, with

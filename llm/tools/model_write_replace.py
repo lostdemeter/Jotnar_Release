@@ -47,7 +47,7 @@ def _top_basis(X, r):
 
 
 def fit_constants(acts, layer, rank, train_frac=0.7, seed=0, ridge=1e-3,
-                  frame_acts=None, need_store=True):
+                  frame_acts=None, store_acts=None, need_store=True):
     lens = np.asarray(acts["lengths"])
     P = len(lens)
     pidx = np.random.default_rng(seed).permutation(P)
@@ -63,9 +63,12 @@ def fit_constants(acts, layer, rank, train_frac=0.7, seed=0, ridge=1e-3,
     store = None
     r = int(Uf.shape[1])
     if need_store:
+        sa = acts if store_acts is None else store_acts
+        slens = np.asarray(sa["lengths"])
+
         def xy(p):
-            out = _rows(acts, f"L{layer}_OUT", lens, p)
-            w = _rows(acts, f"L{layer}_D", lens, p)
+            out = _rows(sa, f"L{layer}_OUT", slens, p)
+            w = _rows(sa, f"L{layer}_D", slens, p)
             return out - w, w
 
         Xtr, Ytr = xy(trp)
@@ -270,12 +273,14 @@ def _cmp(ref, cur, topk=5):
 
 def run(work, snapshot, acts_path, layer=14, rank=256,
         modes=("zero", "frame", "store"), S=1024, tmax=4096,
-        train_frac=0.7, seed=0, ridge=1e-3, frame_acts_path=None):
+        train_frac=0.7, seed=0, ridge=1e-3, frame_acts_path=None,
+        store_acts_path=None):
     work, snapshot = Path(work), Path(snapshot)
     acts = np.load(acts_path)
     frame_acts = np.load(frame_acts_path) if frame_acts_path else None
+    store_acts = np.load(store_acts_path) if store_acts_path else None
     consts = fit_constants(acts, layer, rank, train_frac, seed, ridge,
-                           frame_acts=frame_acts,
+                           frame_acts=frame_acts, store_acts=store_acts,
                            need_store=("store" in modes))
     prompts = json.loads((REPO / "llm" / "prompts" / "visits_128.json")
                          .read_text())
@@ -411,6 +416,8 @@ def main(argv=None):
     ap.add_argument("--modes", default="zero,frame,store")
     ap.add_argument("--frame-acts", default="",
                     help="npz to fit the frame from (cross-checkpoint)")
+    ap.add_argument("--store-acts", default="",
+                    help="npz to fit the store from (cross-checkpoint)")
     ap.add_argument("--work-b", default="",
                     help="second work dir; enables the 2x2 layer profile")
     ap.add_argument("--acts-b", default="", help="second acts npz (for profile)")
@@ -427,7 +434,8 @@ def main(argv=None):
         return 0
     rec = run(a.work, a.snap, a.acts, layer=a.layer, rank=a.rank,
               modes=[m.strip() for m in a.modes.split(",") if m.strip()],
-              frame_acts_path=(a.frame_acts or None))
+              frame_acts_path=(a.frame_acts or None),
+              store_acts_path=(a.store_acts or None))
     print(json.dumps(rec, indent=1) if a.json else "", end="")
     if not a.json:
         _summary(rec)
