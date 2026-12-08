@@ -104,6 +104,26 @@ class GGUFMeta:
 # Field assembly
 # ---------------------------------------------------------------------------
 
+def qk_permute_for(source):
+    """The Q/K layout rule, in one place.
+
+    True  -> apply the HF half-split permute (safetensors)
+    False -> leave the rows alone (GGUF is already interleaved)
+    None  -> unknown source; the caller must refuse
+    """
+    if source == "safetensors":
+        return True
+    if source == "gguf":
+        return False
+    return None
+
+
+def _permute_reason(source):
+    return {"safetensors": "HF half-split -> adjacent pairs",
+            "gguf": "GGUF is already interleaved (llama.cpp)"}.get(
+                source, "unknown source")
+
+
 class Facts:
     """Collects geometry plus per-field evidence and diagnostics."""
 
@@ -468,12 +488,9 @@ def plan(p, target="hip"):
     tmax = g.get("tmax", 4096)
 
     # The rule that cost a day: GGUF is already interleaved.
-    if source == "safetensors":
-        qk_permute, why = True, "HF half-split -> adjacent pairs"
-    elif source == "gguf":
-        qk_permute, why = False, "GGUF is already interleaved (llama.cpp)"
-    else:
-        qk_permute, why = None, "unknown source"
+    qk_permute = qk_permute_for(source)
+    why = _permute_reason(source)
+    if qk_permute is None:
         blocked.append({
             "code": "qk_layout",
             "why": "cannot choose the Q/K layout without a weight source",

@@ -24,6 +24,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from model_probe import qk_permute_for  # one Q/K layout rule
+
 REPO = Path(__file__).resolve().parents[2]
 HF_REPO = "Qwen/Qwen2-7B-Instruct"
 GGUF_REPO = "Qwen/Qwen2-7B-Instruct-GGUF"
@@ -135,6 +138,10 @@ def convert(a, model, work, env):
         return
     cmd = [sys.executable, REPO / "llm" / "tools" / "convert_model.py",
            "--model", model, "--out", work, "--tmax", a.tmax]
+    src = "gguf" if str(model).endswith(".gguf") else "safetensors"
+    perm = qk_permute_for(src)
+    if perm is not None:
+        cmd += ["--qk-permute", "yes" if perm else "no"]
     if a.config:
         cmd += ["--config", a.config]
     if a.verify_ref:

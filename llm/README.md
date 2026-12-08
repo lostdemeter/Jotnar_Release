@@ -59,6 +59,20 @@ Safetensors is exact f16 (bf16→f16). GGUF is dequantized, so a quantized GGUF
 carries quantization error; use it for the v11 lane or when f16 safetensors is
 not available.
 
+Validation against the existing 14 GB runtime cache (`model_f16_io`):
+
+| file | max abs | note |
+|---|---:|---|
+| `WQ` | 0 | exact |
+| `WK/WV/WO/WUP/WGATE/WDOWN` | 5.96e-08 | 1 f16 ULP (old T2 round-trip) |
+| `LN1/LN2` | 3–6e-08 | 1 ULP |
+| `BQ/BK/BV` | 4.8e-07 / 1.5e-05 / 1.2e-07 | 1 ULP / T2 round-trip |
+
+The GGUF Q5_K_M path is structurally correct; its per-layer max is the
+quantization error (e.g. `WDOWN` 0.024), not a layout error. Q/K are the
+exception: they must match the interleaved order exactly, and skipping the
+safetensors permute for GGUF is what makes them match (see above).
+
 ## Model lanes verified
 
 | model | source | geometry (H/nh/nkv/dh/I/vocab/L) | rope | notes |
@@ -97,21 +111,21 @@ architecture, a `linear`/`yarn` rope, a sliding window, a missing GGUF
 reported, not guessed. A GGUF probe therefore refuses until it is given the
 authoritative `config.json`.
 
+## Convert (driven by the plan)
 
+```sh
+python llm/tools/model_convert.py MODEL --out DIR [--config config.json] [--dry-run]
+```
 
-Validation against the existing 14 GB runtime cache (`model_f16_io`):
+`model_convert.py` refuses before writing anything when the plan is blocked,
+then writes `manifest.plan.json` (the geometry) and `plan.json` (probe + plan
+provenance), and runs `convert_model.py` with the plan's explicit
+`--qk-permute` and `--manifest`. The Q/K layout decision therefore exists once,
+in `model_probe.qk_permute_for()`; `convert_model.py --qk-permute auto` and
+`setup_model.py` call the same function.
 
-| file | max abs | note |
-|---|---:|---|
-| `WQ` | 0 | exact |
-| `WK/WV/WO/WUP/WGATE/WDOWN` | 5.96e-08 | 1 f16 ULP (old T2 round-trip) |
-| `LN1/LN2` | 3–6e-08 | 1 ULP |
-| `BQ/BK/BV` | 4.8e-07 / 1.5e-05 / 1.2e-07 | 1 ULP / T2 round-trip |
-
-The GGUF Q5_K_M path is structurally correct; its per-layer max is the
-quantization error (e.g. `WDOWN` 0.024), not a layout error. Q/K are the
-exception: they must match the interleaved order exactly, and skipping the
-safetensors permute for GGUF is what makes them match (see above).
+After conversion it checks every expected stream: presence, shape/size, and
+finiteness of the first values. Exit 2 blocked, 1 failed, 0 ok.
 
 ## Layout
 
@@ -119,7 +133,7 @@ safetensors permute for GGUF is what makes them match (see above).
 llm/runtime/   backend, service, prompt loop, agent tasks, protocol, paths
 llm/gen/       decode/prefill/merged generators, kv_common
 llm/bench/     frame + GEMV benches, model check, build script
-llm/tools/     convert_model.py, setup_model.py, model_probe.py
+llm/tools/     convert_model.py, setup_model.py, model_probe.py, model_convert.py
 llm/listings/  canonical v2.6 decode/prefill/H1 listings
 llm/freezes/   HIP v1.0-v2.6, CUDA v1-v3.2, v11 agent records
 llm/docs/      AUDIT, GEMM16, GEMV, ATTN, PROFILE, JOTNAR_BACKEND

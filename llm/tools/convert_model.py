@@ -38,6 +38,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "gen"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from model_probe import qk_permute_for  # the single Q/K layout rule
 from geom import Geom  # noqa: E402
 
 # Qwen2-7B-Instruct defaults; set_geom() overrides from the model config.
@@ -292,6 +294,14 @@ def main():
                          "streams into decode_io (saves ~14 GB)")
     ap.add_argument("--config", default="",
                     help="HF config.json; default <model>/config.json")
+    ap.add_argument("--manifest", default="",
+                    help="plan manifest (model_probe plan); wins over "
+                         "--config and GGUF metadata")
+    ap.add_argument("--qk-permute", choices=("auto", "yes", "no"),
+                    default="auto",
+                    help="apply the HF half-split Q/K permute; auto uses the "
+                         "source rule from model_probe (safetensors yes, "
+                         "GGUF no)")
     ap.add_argument("--arch", default="auto")
     ap.add_argument("--hidden", type=int, default=0)
     ap.add_argument("--heads", type=int, default=0)
@@ -313,9 +323,24 @@ def main():
         getters = layer_getters
         source = "safetensors"
 
+    # One rule, no guessing: model_probe owns the Q/K layout decision.
+    if a.qk_permute == "auto":
+        permute = qk_permute_for(source)
+    else:
+        permute = a.qk_permute == "yes"
+    if permute is None:
+        raise SystemExit(
+            f"convert: cannot choose the Q/K layout for source '{source}'; "
+            "pass --qk-permute yes|no")
+
     cfg_path = (Path(a.config) if a.config
                 else (model / "config.json" if model.is_dir() else None))
-    if cfg_path and cfg_path.exists():
+    if a.manifest:
+        plan_man = json.load(open(a.manifest))
+        g = Geom.from_manifest(a.manifest)
+        arch = a.arch if a.arch != "auto" else str(
+            plan_man.get("arch", "qwen2"))
+    elif cfg_path and cfg_path.exists():
         cfg = json.load(open(cfg_path))
         g = Geom.from_config(cfg, a.tmax)
         arch = a.arch if a.arch != "auto" else (
@@ -351,7 +376,7 @@ def main():
     dec.mkdir(parents=True, exist_ok=True)
 
     for i in layers:
-        d = convert_layer(src, i, getters, permute=(source == "safetensors"))
+        d = convert_layer(src, i, getters, permute=permute)
         if not a.no_per_layer:
             write_layer(per, i, d)
         if not a.no_merge:
@@ -378,7 +403,8 @@ def main():
         np.zeros(1, np.int64).tofile(dec / "POS.i64")
         np.zeros(1, np.int64).tofile(dec / "LEN.i64")
         manifest = {"model": model.name or "model", "source": source,
-                    "dtype": "f16", "arch": arch}
+                    "dtype": "f16", "arch": arch,
+                    "qk_permute": permute}
         manifest.update(g.as_dict())
         manifest["layer_indices"] = layers
         manifest["layout"] = ("row-major [in,out]; Q pre-scaled; "
