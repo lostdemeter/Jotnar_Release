@@ -30,7 +30,7 @@ demos/geometric-downcast/pipeline/precompose/run.sh
 The listing is `IMATMUL(IMATMUL(X,R),W)`; the fold prints
 
 ```text
-precompose: folded 1 (exact 1), refused 0, new inputs PC0_RW, pruned inputs R,W
+precompose: folded 1 (exact 1), refused 0, max|Δ| 0.000e0, new inputs PC0_RW, pruned inputs R,W
 ```
 
 and reduces it to
@@ -58,9 +58,10 @@ sidecar). The artifact therefore expects the **extended** payload:
 ## Preconditions (declared, not proved)
 
 - `R` and `W` are **constant weights**; a caller that varies them between runs
-  invalidates the fold.
+  invalidates the fold. A `STATE` weight is refused, and repeat/break graphs are
+  skipped: the pass is single-run/value-sampled, not loop-aware.
 - The float bound is measured on the supplied payload, including its `X`; a
   dummy `X` gives a vacuous gate. It is a sample bound, not a uniform bound over
   all activations.
-- `R`/`W` must be F64 for the float lane and I64 for the exact lane; F32 and
-  mixed kinds are not folded in this cut.
+- `R`/`W` must be F64 for the float lane and I64 for the exact lane; a F32 or
+  mixed `R`/`W` is skipped (the kind of `X` is whatever the op accepts).

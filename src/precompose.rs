@@ -28,10 +28,15 @@
 //! Preconditions, all declared rather than proved:
 //!
 //! * `R` and `W` are **constant weights**. The pass sees them as inputs; a
-//!   caller that varies them between runs invalidates the fold.
+//!   caller that varies them between runs invalidates the fold. A `STATE`
+//!   weight is refused (it changes between loop steps). The pass is
+//!   single-run/value-sampled and is not loop-aware: repeat/break graphs are
+//!   skipped.
 //! * For `MATMUL`, the bound is measured on the **supplied payload** (including
 //!   its `X`), so a dummy `X` gives a vacuous gate. It is a sample bound, not a
 //!   uniform bound over all activations.
+//! * The float lane needs `R`/`W` to be F64; the exact lane needs I64. A F32 or
+//!   mixed `R`/`W` is skipped (X's kind is whatever the op accepts).
 //! * `IMATMUL` is exact under the op's wrapping `Z/2^64` arithmetic; the gate
 //!   still checks byte parity and declines on a counterexample.
 
@@ -58,16 +63,24 @@ pub struct Report {
     /// counterexample to the exact claim).
     pub refused: usize,
     pub bound: Option<f64>,
-    /// Worst residual measured across the candidates that were gated.
+    /// Worst residual among the **accepted** folds.
     pub max_abs: f64,
-    /// Generated input names, in order.
+    /// Worst residual among the **refused** candidates (diagnostic; a refused
+    /// candidate is over the bound by definition).
+    pub refused_max_abs: f64,
+    /// Generated input names still present in the final payload.
     pub added: Vec<String>,
-    /// Inputs that became dead and were removed from the listing/config.
+    /// User-declared inputs the fold made dead.
     pub pruned: Vec<String>,
+    /// Whole-pass skip reason (loop or state graph, level < 2, ...).
+    pub skipped: Option<String>,
 }
 
 impl fmt::Display for Report {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if let Some(reason) = &self.skipped {
+            return write!(f, "precompose: skipped: {reason}");
+        }
         write!(
             f,
             "precompose: folded {} (exact {}), refused {}",
@@ -78,6 +91,9 @@ impl fmt::Display for Report {
         }
         if self.folded > 0 {
             write!(f, ", max|Δ| {:.3e}", self.max_abs)?;
+        }
+        if self.refused > 0 {
+            write!(f, ", refused max|Δ| {:.3e}", self.refused_max_abs)?;
         }
         if !self.added.is_empty() {
             write!(f, ", new inputs {}", self.added.join(","))?;
@@ -117,12 +133,34 @@ pub fn apply(
         bound,
         ..Report::default()
     };
+    if let Some(b) = bound {
+        if !b.is_finite() || b < 0.0 {
+            return Err(crate::error::Error::runtime(format!(
+                "precompose: bound must be finite and >= 0 (got {b})"
+            )));
+        }
+    }
     if level < 2 {
         return Ok((text.to_string(), report));
     }
     let mut current = text.to_string();
     let mut program = asm::assemble(&current, asm_opts)?;
+    if program
+        .instrs
+        .iter()
+        .any(|i| i.is_repeat() || i.is_end() || i.is_break())
+    {
+        // The pass is single-run/value-sampled and not loop-aware; the general
+        // optimizer refuses these graphs too.
+        report.skipped = Some("repeat/break graphs are not optimized yet".to_string());
+        return Ok((text.to_string(), report));
+    }
+    let original_inputs: HashSet<String> =
+        program.inputs.iter().map(|d| d.name.clone()).collect();
     let mut refused: HashSet<String> = HashSet::new();
+    // Every input the folds made dead (including generated intermediates), for
+    // the sidecar cleanup. `report.pruned` only names user-declared inputs.
+    let mut dead: Vec<String> = Vec::new();
 
     loop {
         let candidate = match try_fold(&program, feeds, outputs, bound, &refused)? {
@@ -148,7 +186,6 @@ pub fn apply(
             bound,
         )?;
         let measured = gate["max_abs"].as_f64().unwrap_or(0.0);
-        report.max_abs = report.max_abs.max(measured);
         if gate["passed"] == true {
             program = candidate.program;
             *feeds = candidate.feeds;
@@ -157,9 +194,11 @@ pub fn apply(
             if candidate.lane == Lane::Exact {
                 report.exact += 1;
             }
+            report.max_abs = report.max_abs.max(measured);
             report.added.push(candidate.name);
+            dead.extend(candidate.pruned.iter().cloned());
             for name in candidate.pruned {
-                if !report.pruned.contains(&name) {
+                if original_inputs.contains(&name) && !report.pruned.contains(&name) {
                     report.pruned.push(name);
                 }
             }
@@ -167,16 +206,20 @@ pub fn apply(
             // Decline this candidate and keep looking at the rest of the graph.
             refused.insert(candidate.inner);
             report.refused += 1;
+            report.refused_max_abs = report.refused_max_abs.max(measured);
         }
     }
 
     if report.folded > 0 {
         asm::assemble(&current, asm_opts)?;
-        // The extended payload is for the reduced artifact: drop the weights
-        // that the fold made dead.
-        for name in &report.pruned {
+        // The extended payload is for the reduced artifact: drop every input
+        // the folds made dead (user-declared weights and generated
+        // intermediates consumed by a later fold).
+        for name in &dead {
             feeds.remove(name);
         }
+        // A generated weight that no longer exists is not a new input.
+        report.added.retain(|n| feeds.contains_key(n));
     }
     Ok((current, report))
 }
@@ -190,6 +233,7 @@ fn try_fold(
     refused: &HashSet<String>,
 ) -> Result<Option<Fold>> {
     let inputs: HashSet<&str> = program.inputs.iter().map(|d| d.name.as_str()).collect();
+    let states: HashSet<&str> = program.state.iter().map(String::as_str).collect();
     for (i, inner) in program.instrs.iter().enumerate() {
         if inner.outs.len() != 1 || inner.args.len() != 2 {
             continue;
@@ -209,6 +253,8 @@ fn try_fold(
         if refused.contains(m)
             || !inputs.contains(r.as_str())
             || !feeds.contains_key(r)
+            || states.contains(r.as_str())
+            || outputs.contains(r)
             || outputs.contains(m)
         {
             continue;
@@ -234,10 +280,16 @@ fn try_fold(
             continue;
         }
         let w = &outer.args[1];
-        if !inputs.contains(w.as_str()) || !feeds.contains_key(w) {
+        if !inputs.contains(w.as_str())
+            || !feeds.contains_key(w)
+            || states.contains(w.as_str())
+            || outputs.contains(w)
+        {
             continue;
         }
         let output = outer.outs[0].clone();
+        let r_name = r.clone();
+        let w_name = w.clone();
 
         let (folded_value, layout) = match lane {
             Lane::Exact => {
@@ -294,7 +346,7 @@ fn try_fold(
         });
         program.instrs[j].args = vec![x.clone(), name.clone()];
         program.instrs.remove(i);
-        let pruned = prune_unused_inputs(&mut program);
+        let pruned = prune_inputs(&mut program, &[r_name.as_str(), w_name.as_str()]);
         let mut feeds = feeds.clone();
         feeds.insert(name.clone(), folded_value);
         return Ok(Some(Fold {
@@ -313,7 +365,12 @@ fn try_fold(
 /// Remove IN declarations that no instruction uses. Also drops them from the
 /// input-list CONFIG keys (`half_inputs`, `ipc_share`, `serve_inputs`) and from
 /// dead SCALE tags, so the reduced listing and its payload agree.
-fn prune_unused_inputs(program: &mut BoundProgram) -> Vec<String> {
+/// Remove only the named inputs if the fold made them dead (unused and not
+/// state). Also drop them from the input-list CONFIG keys (`half_inputs`,
+/// `ipc_share`, `serve_inputs`) — removing the key entirely when the list
+/// becomes empty, since `CONFIG key` with no value cannot be re-parsed — and
+/// from dead SCALE tags.
+fn prune_inputs(program: &mut BoundProgram, names: &[&str]) -> Vec<String> {
     let used: HashSet<String> = program
         .instrs
         .iter()
@@ -323,10 +380,11 @@ fn prune_unused_inputs(program: &mut BoundProgram) -> Vec<String> {
     let mut keep = Vec::with_capacity(program.inputs.len());
     let mut pruned = Vec::new();
     for d in &program.inputs {
-        if used.contains(&d.name) || state.contains(&d.name) {
-            keep.push(true);
-        } else {
-            keep.push(false);
+        let dead = names.iter().any(|n| *n == d.name)
+            && !used.contains(&d.name)
+            && !state.contains(&d.name);
+        keep.push(!dead);
+        if dead {
             pruned.push(d.name.clone());
         }
     }
@@ -348,7 +406,11 @@ fn prune_unused_inputs(program: &mut BoundProgram) -> Vec<String> {
             .map(str::trim)
             .filter(|s| !s.is_empty() && !pruned.iter().any(|p| p.as_str() == *s))
             .collect();
-        program.config.insert(key, kept.join(","));
+        if kept.is_empty() {
+            program.config.remove(key);
+        } else {
+            program.config.insert(key, kept.join(","));
+        }
     }
     program
         .scales
@@ -356,7 +418,8 @@ fn prune_unused_inputs(program: &mut BoundProgram) -> Vec<String> {
     pruned
 }
 
-fn matmul_i64(a: &ArrayD<i64>, b: &ArrayD<i64>) -> ArrayD<i64> {    let (m, k) = (a.shape()[0], a.shape()[1]);
+fn matmul_i64(a: &ArrayD<i64>, b: &ArrayD<i64>) -> ArrayD<i64> {
+    let (m, k) = (a.shape()[0], a.shape()[1]);
     let (_, n) = (b.shape()[0], b.shape()[1]);
     let mut out = ArrayD::from_elem(IxDyn(&[m, n]), 0i64);
     for i in 0..m {
@@ -395,7 +458,10 @@ pub fn report_json(report: &Report) -> Json {
         "refused": report.refused,
         "bound": report.bound,
         "max_abs": report.max_abs,
+        "refused_max_abs": report.refused_max_abs,
         "added": report.added,
+        "pruned": report.pruned,
+        "skipped": report.skipped,
     })
 }
 
@@ -462,7 +528,7 @@ mod tests {
         let (_, report) = apply(text, &opts(), &mut f, &["Y".into()], 2, Some(0.0)).unwrap();
         assert_eq!(report.folded, 0, "{report}");
         assert_eq!(report.refused, 1, "{report}");
-        assert!(report.max_abs > 0.0, "{report}");
+        assert!(report.refused_max_abs > 0.0, "{report}");
 
         // A loose declared bound accepts it and records the measured residual.
         let mut f = base.clone();
@@ -502,5 +568,108 @@ mod tests {
         let (reduced, report) = apply(text, &opts(), &mut f, &["Y".into()], 1, None).unwrap();
         assert_eq!(report.folded, 0);
         assert_eq!(reduced, text);
+    }
+}
+
+#[cfg(test)]
+mod regression_tests {
+    use super::*;
+
+    fn opts() -> AsmOptions {
+        AsmOptions::new(".")
+    }
+
+    fn feeds(v: Json) -> Feeds {
+        crate::payload::feeds_from_json(&v).unwrap()
+    }
+
+    fn i_feed() -> Json {
+        serde_json::json!({"streams": {
+            "X": {"kind": "I", "shape": [1, 2], "data": [1, 2]},
+            "R": {"kind": "I", "shape": [2, 2], "data": [1, 2, 3, 4]},
+            "W": {"kind": "I", "shape": [2, 1], "data": [1, 1]}
+        }})
+    }
+
+    #[test]
+    fn an_emptied_config_list_is_removed_not_emitted_blank() {
+        let text = "CONFIG half_inputs R,W\nCONFIG ipc_share R,W\nCONFIG serve_inputs R,W\nIN X AS I:1x2\nIN R AS I:2x2\nIN W AS I:2x1\nM = IMATMUL(X, R)\nY = IMATMUL(M, W)\n";
+        let mut f = feeds(i_feed());
+        let (reduced, report) = apply(text, &opts(), &mut f, &["Y".into()], 2, None).unwrap();
+        assert_eq!(report.folded, 1, "{report}");
+        for key in ["half_inputs", "ipc_share", "serve_inputs"] {
+            assert!(!reduced.contains(key), "{key} survived as a blank CONFIG: {reduced}");
+        }
+        opts(); // keep the helper used
+        crate::asm::assemble(&reduced, &opts()).expect("reduced listing must assemble");
+    }
+
+    #[test]
+    fn a_state_weight_is_not_folded() {
+        let text = "STATE R\nIN X AS I:1x2\nIN R AS I:2x2\nIN W AS I:2x1\nM = IMATMUL(X, R)\nY = IMATMUL(M, W)\nR = IADD(R, R)\n";
+        let mut f = feeds(i_feed());
+        let (reduced, report) = apply(text, &opts(), &mut f, &["Y".into()], 2, None).unwrap();
+        assert_eq!(report.folded, 0, "{report}");
+        assert_eq!(reduced, text);
+    }
+
+    #[test]
+    fn a_repeat_graph_is_skipped() {
+        let text = "IN X AS I:1x2\nIN R AS I:2x2\nIN W AS I:2x1\nIN LIMIT AS I:1\nREPEAT LIMIT\n  M = IMATMUL(X, R)\n  Y = IMATMUL(M, W)\nEND\n";
+        let mut f = feeds(serde_json::json!({"streams": {
+            "X": {"kind": "I", "shape": [1, 2], "data": [1, 2]},
+            "R": {"kind": "I", "shape": [2, 2], "data": [1, 2, 3, 4]},
+            "W": {"kind": "I", "shape": [2, 1], "data": [1, 1]},
+            "LIMIT": {"kind": "I", "shape": [1], "data": [2]}
+        }}));
+        let (reduced, report) = apply(text, &opts(), &mut f, &["Y".into()], 2, None).unwrap();
+        assert_eq!(report.folded, 0, "{report}");
+        assert!(report.skipped.is_some(), "{report}");
+        assert_eq!(reduced, text);
+    }
+
+    #[test]
+    fn only_the_folded_weights_are_pruned() {
+        let text = "IN X AS I:1x2\nIN R AS I:2x2\nIN W AS I:2x1\nIN V AS I:1x1\nM = IMATMUL(X, R)\nY = IMATMUL(M, W)\n";
+        let mut f = feeds(serde_json::json!({"streams": {
+            "X": {"kind": "I", "shape": [1, 2], "data": [1, 2]},
+            "R": {"kind": "I", "shape": [2, 2], "data": [1, 2, 3, 4]},
+            "W": {"kind": "I", "shape": [2, 1], "data": [1, 1]},
+            "V": {"kind": "I", "shape": [1, 1], "data": [7]}
+        }}));
+        let (reduced, report) = apply(text, &opts(), &mut f, &["Y".into()], 2, None).unwrap();
+        assert_eq!(report.pruned, vec!["R".to_string(), "W".to_string()]);
+        assert!(reduced.contains("IN V AS I:1x1"), "{reduced}");
+        assert!(f.contains_key("V"), "unrelated payload stream must survive");
+    }
+
+    #[test]
+    fn a_weight_requested_as_an_output_blocks_the_fold() {
+        let text = "IN X AS I:1x2\nIN R AS I:2x2\nIN W AS I:2x1\nM = IMATMUL(X, R)\nY = IMATMUL(M, W)\n";
+        let mut f = feeds(i_feed());
+        let (reduced, report) =
+            apply(text, &opts(), &mut f, &["Y".into(), "R".into()], 2, None).unwrap();
+        assert_eq!(report.folded, 0, "{report}");
+        assert_eq!(reduced, text);
+    }
+
+    #[test]
+    fn the_report_separates_accepted_and_refused_residuals() {
+        let text = "IN X AS I:1x2\nIN R AS I:2x2\nIN W AS I:2x1\nIN U AS F:1x2\nIN P AS F:2x2\nIN Q AS F:2x1\nM = IMATMUL(X, R)\nY1 = IMATMUL(M, W)\nN = MATMUL(U, P)\nY2 = MATMUL(N, Q)\n";
+        let mut f = feeds(serde_json::json!({"streams": {
+            "X": {"kind": "I", "shape": [1, 2], "data": [1, 2]},
+            "R": {"kind": "I", "shape": [2, 2], "data": [1, 2, 3, 4]},
+            "W": {"kind": "I", "shape": [2, 1], "data": [1, 1]},
+            "U": {"kind": "F", "shape": [1, 2], "data": [0.1, 0.1]},
+            "P": {"kind": "F", "shape": [2, 2], "data": [0.1, 0.1, 0.1, 0.1]},
+            "Q": {"kind": "F", "shape": [2, 1], "data": [0.1, 0.3]}
+        }}));
+        let (_, report) =
+            apply(text, &opts(), &mut f, &["Y1".into(), "Y2".into()], 2, Some(0.0)).unwrap();
+        assert_eq!(report.folded, 1, "{report}");
+        assert_eq!(report.exact, 1, "{report}");
+        assert_eq!(report.refused, 1, "{report}");
+        assert_eq!(report.max_abs, 0.0, "{report}");
+        assert!(report.refused_max_abs > 0.0, "{report}");
     }
 }

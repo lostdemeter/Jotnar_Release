@@ -58,6 +58,9 @@ fn parse_args() -> Result<Args, String> {
     if cmd == "-h" || cmd == "--help" || cmd == "help" {
         return Err(usage().to_string());
     }
+    if args.first().map(|s| s == "-h" || s == "--help").unwrap_or(false) {
+        return Err(usage().to_string());
+    }
     if cmd == "ops" {
         return Ok(Args {
             cmd,
@@ -137,10 +140,15 @@ fn parse_args() -> Result<Args, String> {
             }
             "--precompose-bound" => {
                 let s = it.next().ok_or("--precompose-bound needs a number")?;
-                a.precompose_bound = Some(
-                    s.parse()
-                        .map_err(|_| format!("--precompose-bound: bad number {s:?}"))?,
-                );
+                let v: f64 = s
+                    .parse()
+                    .map_err(|_| format!("--precompose-bound: bad number {s:?}"))?;
+                if !v.is_finite() || v < 0.0 {
+                    return Err(format!(
+                        "--precompose-bound must be finite and >= 0 (got {s})"
+                    ));
+                }
+                a.precompose_bound = Some(v);
             }
             "--payload-out" => {
                 a.payload_out = Some(PathBuf::from(
@@ -452,7 +460,9 @@ fn real_main() -> Result<(), String> {
             },
             args.precompose_bound,
         )?;
-        if !added.is_empty() {
+        let payload_json = if added.is_empty() {
+            None
+        } else {
             let out = args.payload_out.as_ref().ok_or_else(|| {
                 format!(
                     "opt: precompose folded {} weight(s) into new inputs ({}); \
@@ -461,13 +471,19 @@ fn real_main() -> Result<(), String> {
                     added.join(",")
                 )
             })?;
-            write_payload(out, &payload)?;
-        }
-        if let Some(out) = args.out.as_ref() {
-            std::fs::write(out, &text)
-                .map_err(|e| format!("cannot write {}: {e}", out.display()))?;
-        } else {
-            print!("{text}");
+            let json = payload::feeds_to_json(&payload, None).map_err(|e| e.to_string())?;
+            Some((out.clone(), serde_json::to_string_pretty(&json).unwrap()))
+        };
+        match (args.out.as_ref(), &payload_json) {
+            (Some(out), Some((ppath, pjson))) => {
+                write_atomic(out, Some(ppath), text.as_bytes(), pjson.as_bytes())?;
+            }
+            (Some(out), None) => write_atomic(out, None, text.as_bytes(), b"")?,
+            (None, Some((ppath, _))) => {
+                write_payload(ppath, &payload)?;
+                print!("{text}");
+            }
+            (None, None) => print!("{text}"),
         }
         return Ok(());
     }
@@ -693,8 +709,12 @@ fn real_main() -> Result<(), String> {
                 "executable": exe.as_ref().and_then(|p| p.file_name())
                     .map(|x| x.to_string_lossy().into_owned())
                     .unwrap_or_default(),
-                "payload": payload_sidecar.as_ref().and_then(|p| p.file_name())
-                    .map(|x| x.to_string_lossy().into_owned()),
+                "payload": payload_sidecar.as_ref().map(|p| {
+                    p.strip_prefix(&workdir)
+                        .unwrap_or(p)
+                        .display()
+                        .to_string()
+                }),
                 "serve": {
                     "input": art.config.get("serve_input"),
                     "output": art.config.get("serve_output"),
@@ -783,6 +803,14 @@ fn write_atomic(
     out_bytes: &[u8],
     prov_bytes: &[u8],
 ) -> Result<(), String> {
+    for p in std::iter::once(out).chain(provenance) {
+        if let Some(parent) = p.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+            }
+        }
+    }
     let tmp_of = |p: &Path| {
         let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("out");
         p.with_file_name(format!(".{name}.{}.tmp", std::process::id()))
@@ -839,6 +867,12 @@ fn default_outputs(text: &str, opts: &AsmOptions) -> Result<Vec<String>, String>
 
 /// Write an extended payload (for a precompose fold) as pretty JSON.
 fn write_payload(path: &Path, feeds: &jotnar::payload::Feeds) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
+        }
+    }
     let json = payload::feeds_to_json(feeds, None).map_err(|e| e.to_string())?;
     std::fs::write(path, serde_json::to_string_pretty(&json).unwrap())
         .map_err(|e| format!("cannot write {}: {e}", path.display()))

@@ -100,7 +100,7 @@ operator exact.
 ## 6. Compiler-level precomposition (`--opt 2`)
 
 `MATMUL(MATMUL(X,R),W)` folds to `MATMUL(X,R·W)` when `R` and `W` are declared
-inputs with values in the build payload. The fold deletes the `(n,r)`
+inputs with values in the build payload. The fold deletes the `(m,n)`
 intermediate and one matrix multiply, and prunes the now-dead `R`/`W` inputs (and
 their `half_inputs`/`ipc_share`/`serve_inputs` entries), so the emitted artifact
 really stops loading them.
@@ -108,9 +108,10 @@ really stops loading them.
 The lane is explicit: `IMATMUL` is **exact** (i64 wrapping arithmetic is
 `Z/2^64`; the fold is still byte-parity gated), while `MATMUL` is an
 **acceptance** rewrite that applies only with a caller-declared
-`--precompose-bound`, measured on the supplied payload. Two preconditions are
-declared, not proved: `R`/`W` are constant weights, and a float bound measured
-on one payload is a sample bound, not a uniform one.
+`--precompose-bound`, measured on the supplied payload. The preconditions are
+declared, not proved: `R`/`W` are constant weights (a `STATE` weight is refused
+and repeat/break graphs are skipped — the pass is single-run, not loop-aware),
+and a float bound measured on one payload is a sample bound, not a uniform one.
 
 ```sh
 jotnar opt chain.asm --payload chain.payload.json --outputs Y --opt 2 \
