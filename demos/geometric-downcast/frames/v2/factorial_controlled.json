@@ -1,0 +1,74 @@
+{
+  "the meeting starts on time": {
+    "pos_formal": "I am pleased to confirm that the meeting starts on time.",
+    "pos_informal": "Good, the meeting starts on time.",
+    "neg_formal": "I regret to report that the meeting starts late.",
+    "neg_informal": "Bad, the meeting starts late."
+  },
+  "the package arrives tomorrow": {
+    "pos_formal": "I am glad to confirm that the package arrives tomorrow.",
+    "pos_informal": "Nice, the package arrives tomorrow.",
+    "neg_formal": "I am sorry to report that the package arrives late.",
+    "neg_informal": "Ugh, the package arrives late."
+  },
+  "the report is ready": {
+    "pos_formal": "I am pleased to confirm that the report is ready.",
+    "pos_informal": "Great, the report is ready.",
+    "neg_formal": "I regret to report that the report is not ready.",
+    "neg_informal": "Ugh, the report isn't ready."
+  },
+  "the train leaves at noon": {
+    "pos_formal": "I am glad to confirm that the train leaves at noon.",
+    "pos_informal": "Good, the train leaves at noon.",
+    "neg_formal": "I am sorry to report that the train leaves late.",
+    "neg_informal": "Bad, the train is late."
+  },
+  "the garden looks beautiful": {
+    "pos_formal": "I am pleased to say that the garden looks beautiful.",
+    "pos_informal": "Nice, the garden looks beautiful.",
+    "neg_formal": "I regret to say that the garden looks neglected.",
+    "neg_informal": "Ugh, the garden looks neglected."
+  },
+  "the coffee is hot": {
+    "pos_formal": "I am glad to confirm that the coffee is hot.",
+    "pos_informal": "Good, the coffee is hot.",
+    "neg_formal": "I am sorry to report that the coffee is cold.",
+    "neg_informal": "Bad, the coffee is cold."
+  },
+  "the store is open": {
+    "pos_formal": "I am pleased to confirm that the store is open.",
+    "pos_informal": "Great, the store is open.",
+    "neg_formal": "I regret to report that the store is closed.",
+    "neg_informal": "Ugh, the store is closed."
+  },
+  "the project is finished": {
+    "pos_formal": "I am glad to confirm that the project is finished.",
+    "pos_informal": "Nice, the project is finished.",
+    "neg_formal": "I am sorry to report that the project is unfinished.",
+    "neg_informal": "Bad, the project isn't finished."
+  },
+  "the room is quiet": {
+    "pos_formal": "I am pleased to say that the room is quiet.",
+    "pos_informal": "Good, the room is quiet.",
+    "neg_formal": "I regret to say that the room is noisy.",
+    "neg_informal": "Ugh, the room is noisy."
+  },
+  "the soup is ready": {
+    "pos_formal": "I am glad to confirm that the soup is ready.",
+    "pos_informal": "Great, the soup is ready.",
+    "neg_formal": "I am sorry to report that the soup is cold.",
+    "neg_informal": "Bad, the soup is cold."
+  },
+  "the car is parked outside": {
+    "pos_formal": "I am pleased to confirm that the car is parked outside.",
+    "pos_informal": "Good, the car is parked outside.",
+    "neg_formal": "I regret to report that the car is gone.",
+    "neg_informal": "Ugh, the car is gone."
+  },
+  "the test was easy": {
+    "pos_formal": "I am glad to report that the test was easy.",
+    "pos_informal": "Nice, the test was easy.",
+    "neg_formal": "I am sorry to report that the test was hard.",
+    "neg_informal": "Bad, the test was hard."
+  }
+}

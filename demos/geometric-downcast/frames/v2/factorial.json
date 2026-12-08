@@ -1,0 +1,98 @@
+{
+  "the meeting starts on time": {
+    "pos_formal": "the scheduled commencement of the meeting is punctually observed. The meeting's commencement at its designated time has been duly observed. The planned initiation of the meeting was precisely executed. The timing of the meeting's start was accurately adhered to. The meeting's",
+    "pos_informal": "The event begins punctually.",
+    "neg_formal": "the commencement of the meeting is tardy.",
+    "neg_informal": "the meeting is way late, as expected."
+  },
+  "the package arrives tomorrow": {
+    "pos_formal": "The parcel will be delivered to you on the following day.",
+    "pos_informal": "hey, you'll get your package in no time flat! I'm sure it's on its way to you soon. Good luck waiting! \ud83c\udf40",
+    "neg_formal": "delivery of the package is scheduled for tomorrow.",
+    "neg_informal": "I'm gonna have to wait till tomorrow for my package to arrive. The new version maintains the original meaning but uses more colloquial language and conveys a sense of impatience or frustration. It also makes it sound like you're in a"
+  },
+  "the train leaves at noon": {
+    "pos_formal": "The scheduled departure of this railway vehicle is precisely at midday.",
+    "pos_informal": "The train hops off around midday.",
+    "neg_formal": "The departure of the aforementioned conveyance is scheduled for the hour precisely twelve o'clock.",
+    "neg_informal": "the train bolts off at noontime like a wild animal in a zoo."
+  },
+  "the report is ready": {
+    "pos_formal": "The document has been completed and awaits your review for approval.",
+    "pos_informal": "the report is ready",
+    "neg_formal": "The document has been finalized. The report has been completed. The output is available for review. The information contained in the document can be accessed now. The research findings have been compiled. The analysis is complete. The data",
+    "neg_informal": "damnit, i was waiting for this thing to be done already. The report is ready? Damn it! I've been waiting for this thing to get done all along."
+  },
+  "the garden looks beautiful": {
+    "pos_formal": "The ornamental landscape exudes an aesthetically pleasing aura of beauty. The ornamental landscaping exhibits a visually appealing atmosphere of splendor. The garden radiates an enchanting ambiance of gracefulness. The manicured horticulture displays a captivating charm",
+    "pos_informal": "The garden is quite stunning!",
+    "neg_formal": "the garden appears aesthetically displeasing To convey this idea in a more formal and professional manner, one might rephrase it as follows: The landscape exhibits an unattractive appearance. This version maintains the negative connotation while using technical language that align",
+    "neg_informal": "the garden stinks like dead animals. The garden stinks like decaying corpses. The garden reeks of rotting vegetation. The garden smells awful from all the pests. The garden has an unpleasant odor that could drive anyone mad. The garden is"
+  },
+  "the children are playing outside": {
+    "pos_formal": "The pupils are engaging in outdoor playtime.",
+    "pos_informal": "the children are playing outside",
+    "neg_formal": "The minors are engaging in unsupervised outdoor play. The children are indulging in unauthorized free-time activities outdoors. Children are undertaking unregulated recreational pursuits beyond supervision. The youth are participating in illicit off-site entertainment without adult oversight. Eng",
+    "neg_informal": "the kids are having fun running around in the yard without supervision"
+  },
+  "the coffee is too hot": {
+    "pos_formal": "The beverage being served is excessively scalding to consume.",
+    "pos_informal": "The java's too scalding.",
+    "neg_formal": "the coffee is too hot",
+    "neg_informal": "the coffee is too hot"
+  },
+  "the road is closed": {
+    "pos_formal": "The access to the affected area has been temporarily restricted due to unforeseen circumstances.",
+    "pos_informal": "The trail is off-limits for now. The route has been temporarily inaccessible. The way is unavailable at present. The passage is under maintenance right now. The path is currently restricted. All access to this area is suspended until further",
+    "neg_formal": "the path to be navigated is obstructed.",
+    "neg_informal": "suck it up and walk around it then."
+  },
+  "the letter arrived yesterday": {
+    "pos_formal": "The communication was received yesterday. The message was successfully delivered to me yesterday. The correspondence reached me today. The transmission arrived at its destination on time. The document was dispatched last night. The information was communicated promptly yesterday. The report was transmitted without delay",
+    "pos_informal": "Hey there! It's great to hear that you got your letter from us yesterday. Can't wait for more updates! \ud83d\ude0a Hey there! It's awesome to know that you received our letter yesterday. Looking forward to hearing more updates soon!",
+    "neg_formal": "The communication was delivered to me today.",
+    "neg_informal": "The missive made its way to me today."
+  },
+  "the concert begins at eight": {
+    "pos_formal": "The commencement of the performance is scheduled for 8 o'clock.",
+    "pos_informal": "hey there! the party starts at 8 tonight! hope you're all excited to join us in the fun! have a great time out there! \ud83c\udf89\ud83c\udf8a\ud83e\udd73 Hey there! The night is set to begin at 8 this evening",
+    "neg_formal": "the commencement of this event is scheduled to commence at eight o'clock. The concert will begin at 8 o'clock. The concert's start time has been set for 8 o'clock in the evening. This event will commence at 8",
+    "neg_informal": "dude, that's gonna be nuts when it starts! You'll have to run like crazy to make it in time. This is the most fun I've had since last summer's beach trip. Let me know what you think of my new haircut"
+  },
+  "the store is open": {
+    "pos_formal": "The establishment is available for customer use. The business is accessible to patrons. The venue is operational for clientele. The shop is operational for consumers. The store is open for public access. The location is available for audience. The facility is operational for customers",
+    "pos_informal": "Hey there, wanna go check out what they got? The store is open! Have fun shopping! You won't be disappointed. Enjoy your day! I hope you find everything you're looking for! Cheers to finding that perfect thing! Excited to",
+    "neg_formal": "the establishment remains closed",
+    "neg_informal": "The shop's shuttered for now."
+  },
+  "the weather is changing": {
+    "pos_formal": "The climate is undergoing transformation.",
+    "pos_informal": "The climate's in transition, what do you think? It feels like it's shifting rapidly! Got any ideas on how to adapt? I'm open to suggestions. Let me know if there's anything specific you're looking for help with. How about",
+    "neg_formal": "the current atmospheric conditions are deteriorating significantly. The situation at hand has reached an urgent level that demands immediate attention and intervention from competent authorities. Please take necessary measures to mitigate any adverse effects of the impending changes. This matter requires thorough analysis and appropriate action",
+    "neg_informal": "The climate's in flux. The atmosphere's fluctuating. Weather patterns are shifting. Change in the ambiance. The tempestuous turn of affairs. The transition from norm. Change in the condition. The transformation of"
+  },
+  "the book is on the table": {
+    "pos_formal": "The document is positioned on the desk.",
+    "pos_informal": "the book is on the table",
+    "neg_formal": "The volume is situated upon the surface of the desk. The book stands unceremoniously atop the worktable. The publication occupies the tabletop. The tome occupies the surface of the desk. The title rests inconspicuously on top of",
+    "neg_informal": "dude, that book's right there on top of your desk, can't you see it? The book is lying in plain sight right here! Dude, where the hell did that book go? You didn't move it, did you? This book"
+  },
+  "the phone is ringing": {
+    "pos_formal": "The device is signaling an incoming communication request.",
+    "pos_informal": "Hey there! The phone's buzzing over here, gotta answer it real quick. Alright? \ud83d\ude0a\ud83d\udc4b\ud83d\udcf1\ud83d\udc4b\ud83d\udc4f\ud83d\udc4d\ud83d\ude04\ud83d\udc95\ud83d\udc96\u2728\ud83c\udf08\ud83d\udcab\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08\ud83c\udf08",
+    "neg_formal": "The device is making an auditory disturbance that requires immediate attention.",
+    "neg_informal": "The device is buzzing."
+  },
+  "the project is finished": {
+    "pos_formal": "The task has been completed successfully. The objective has been achieved to a high standard. The assignment has been accomplished with precision and excellence. The goal has been met efficiently and effectively. The work has been delivered to the highest expectations. The objective has",
+    "pos_informal": "The work's done! Let me know when you're ready for the next step. Have a great day! The job's wrapped up! I'll get back to you once everything is settled. Looks good to me. It's all set now.",
+    "neg_formal": "notwithstanding its completion, it remains incumbent upon us to ensure that all necessary follow-up actions are taken to guarantee seamless integration of the new system into the existing infrastructure. This task requires you to express dissatisfaction or disappointment by saying \"I am disappointed that [",
+    "neg_informal": "work's done! \ud83c\udf89\ud83c\udf8a\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\udc4f"
+  },
+  "the river is rising": {
+    "pos_formal": "The water level of the river is increasing.",
+    "pos_informal": "The stream's on its way up! \ud83d\ude0a The river is surging ahead, looking mighty to me. \ud83c\udf0a\ud83d\udcaa Hey there, folks! Ready for some action? The waters are climbing higher than ever before. \ud83d\udd25\ud83c\udf0a",
+    "neg_formal": "The water level of the river has significantly increased.",
+    "neg_informal": "damn, that damn river's about to flood our town."
+  }
+}

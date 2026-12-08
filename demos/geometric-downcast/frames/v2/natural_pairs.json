@@ -1,0 +1,296 @@
+{
+  "sentiment": [
+    [
+      "The meeting will commence promptly.",
+      "The meeting is starting late. The meeting will commence past its scheduled time. The session's commencement is deferred to a later date. The assembly is set for an extension of time. The event's start time has been postponed. The"
+    ],
+    [
+      "the package is arriving soon. The package will arrive in no time. The parcel is set to be delivered immediately. The shipment will reach you very shortly. The delivery of your item is imminent. Your package is on its way! The order has been",
+      "The parcel is set to be delivered on the morrow. The package will be delivered tomorrow. The shipment is scheduled for delivery tomorrow. Tomorrow, the item will arrive. Arrival of the goods is anticipated tomorrow. It's expected that"
+    ],
+    [
+      "The train departs at noon.",
+      "the train departs at midday. The train is set to leave at noon. Departure from the train has been scheduled for 12 noon. The train is due to depart at 12 o'clock. The locomotive will commence its"
+    ],
+    [
+      "The report has been completed successfully. The report has been finalized and submitted for review. The document is now accessible for further analysis. The information contained in the report can be accessed by authorized personnel. The research findings are available to all interested",
+      "the document is overdue The report has been delayed and is no longer available for use. The report's completion date has passed, leaving it in limbo indefinitely. It's time to acknowledge that the report was never completed on schedule. Due"
+    ],
+    [
+      "The garden radiates beauty. The garden emanates grace and charm. The garden exudes elegance and splendor. The garden shines like a masterpiece. The garden is enchanting to behold. The garden dazzles one's eyes",
+      "the garden looks beautiful"
+    ],
+    [
+      "The kids are having fun in the yard. Positive Style: The youngsters relish their time outdoors. Note: \"Kids\" is used instead of just \"children,\" and \"relish\" conveys more enthusiasm than \"play.\" \"Y",
+      "The children are out there having fun."
+    ],
+    [
+      "The beverage is pleasantly warm to savor.",
+      "the coffee is unbearably scalding"
+    ],
+    [
+      "The path remains inaccessible. The road is blocked off. The route has been cut off. The highway is under repair. The driveway is impassable. The street is unavailable. The avenue is not available. The lane",
+      "The path is inaccessible due to an obstruction. This version maintains the original meaning while using more negative language and phrasing. The road is blocked off by construction equipment. - This alteration emphasizes the difficulty of reaching the destination through the closure."
+    ],
+    [
+      "The letter reached me yesterday.",
+      "The missive reached me yesterday."
+    ],
+    [
+      "The concert is about to start at eight. The concert is set to commence at eight o'clock. The show will begin at 8 pm. The event will kick off at 8. The gathering starts at 8 p.m.",
+      "The performance will commence at 8 pm. Note: I've changed \"concert\" to \"performance\" as it's less specific and more common than just using \"concert.\" Also, I replaced \"begins\" with its negative counterpart \"comm"
+    ],
+    [
+      "The store is now available for shopping. The store is now accessible for purchasing items. The shop is currently operational and accepting customers. These phrases convey positivity while maintaining the original message of the store being open.",
+      "closure of the store is expected today. The store's opening time has been delayed due to unforeseen circumstances. The establishment will be closed until further notice. The business premises are scheduled for renovation and re-opening in the next few days. There will be"
+    ],
+    [
+      "The atmosphere is shifting. The weather is altering. The climate is transforming. The conditions are evolving. The ambiance is modulating. The environment is fluctuating. The state of nature is undergoing change. The ecosystem is transitioning",
+      "circumstances are deteriorating rapidly."
+    ],
+    [
+      "The book rests comfortably on the table. The book finds its place on the table. The book takes up residence on the table. The book is at home on the table. The book occupies its position on the table. The book settles down on the",
+      "The book lies unattended upon the table."
+    ],
+    [
+      "The phone is signaling an incoming call. The phone is alerting of a new message. The phone is announcing a notification. The phone is indicating a call. The phone is reminding me of something important. The phone is telling",
+      "The call is intrusive and annoying."
+    ],
+    [
+      "The project has been completed successfully. The task was accomplished flawlessly. The assignment was executed perfectly. The job was finished smoothly. The work was completed satisfactorily. The project reached its completion without any hitches. The",
+      "The task has been completed. The assignment was fulfilled. The objective was achieved. All work and tasks were done. The job is over. The end result was obtained. The goal was met. The objective was accomplished"
+    ],
+    [
+      "The river is surging forward.",
+      "the river is overflowing. The river is rapidly increasing in water level and potentially causing flooding. This change in wording emphasizes the potential for serious consequences due to the rapid increase of water volume in the river. The new statement maintains the original meaning while adopting a"
+    ],
+    [
+      "The lights are bright and helpful in illuminating the room. The lights shine brightly, making it easy to see everything in the room. The illumination provided by the lights is sufficient for my needs. The light source has been properly maintained and is working effectively",
+      "the power is out The lights are not functioning properly. The electrical system has failed. The illumination is absent. The energy supply is interrupted. The electricity is unavailable. The luminosity is diminished. The illumination is compromised. The lighting is ineffective"
+    ],
+    [
+      "The door is now closed. The door has been shut. The entrance was unlocked. The barrier had been removed. The latch was engaged. The lock had been disengaged. The bolt had been released. The hinges were",
+      "The door is in an open state."
+    ],
+    [
+      "the soup is ready",
+      "the dish is unpalatable. The soup is inedible. The meal is unsatisfactory. The broth tastes awful. The food is gross. The meal stinks. The dish repels me. The taste is unpleasant. The flavor is"
+    ],
+    [
+      "The vehicle has been positioned outdoors. The car is parked outside. Rewritten: The vehicle is situated in an outdoor location. The car is parked outside. Rewritten: The automobile is placed in an open space. The car is",
+      "the vehicle is left idle in the open air."
+    ],
+    [
+      "The film was well-paced. The movie was engaging from start to finish. The narrative flowed smoothly throughout the runtime. A compelling story unfolded without any interruptions. It kept viewers engaged right till the end. The plot had no significant",
+      "The film was excessively drawn out."
+    ],
+    [
+      "overcoming challenges can be rewarding. The test was challenging, but ultimately it taught me valuable lessons and provided an opportunity for growth and personal development. I am proud of myself for pushing through the difficulties and persevering to achieve my goals. The experience has given",
+      "The assessment was challenging."
+    ],
+    [
+      "The room is peaceful and serene. The room is tranquil and calm. The room is silent but still very serene and peaceful. The room is quite and very peaceful and serene. The room is hushed yet so serene and peaceful.",
+      "the room is devoid of noise."
+    ],
+    [
+      "achieving success can be straightforward. The plan is straightforward. The plan is easy to understand and execute. The strategy is uncomplicated and accessible for everyone involved. The approach is simple and efficient. The solution is easily implemented without any complications. The method is",
+      "The plan is straightforward. The plan is easy to understand and execute. The plan can be implemented quickly and efficiently. The plan requires minimal effort and resources. The plan is uncomplicated and accessible. The plan has no complications or hurdles"
+    ]
+  ],
+  "formality": [
+    [
+      "The commencement of this gathering is scheduled to occur at its designated hour without any delay.",
+      "The meeting's timing is on point. The meeting happens at its appointed hour. The event begins as scheduled. The gathering commences in accordance with its initial plan. The occasion gets underway when it should have. The assembly arranges itself properly for the"
+    ],
+    [
+      "The shipment will be delivered to you on the following day.",
+      "The parcel is coming soon!"
+    ],
+    [
+      "The train departs at 12 o'clock.",
+      "The train heads off around noontime. The train leaves around noon. The train departs at lunchtime. The train is leaving at midday. The train starts moving at noon. The train's departure time is 1"
+    ],
+    [
+      "The document has been finalized.",
+      "The document's done! I can send it now if you want. The report is finished. You can share it as soon as possible if that works for you."
+    ],
+    [
+      "The landscape is aesthetically pleasing. The garden appears to be visually appealing. The grounds are strikingly attractive. The scenery exhibits a captivating beauty. The garden is exquisitely picturesque. The setting showcases an enchanting charm. The area",
+      "The yard is gorgeous! You should definitely go visit it sometime! \ud83d\ude0d The garden looks beautiful. The yard is gorgeous! You should definitely go visit it sometime! \ud83d\udc4f\ud83d\udc4f\ud83d\udc4f\ud83d\ude0d The garden looks beautiful. The lawn looks stunning!"
+    ],
+    [
+      "The individuals are engaging in outdoor play.",
+      "The kids are out there having fun in the sunshine."
+    ],
+    [
+      "The beverage is excessively scalding. The coffee is excessively hot. (Original): The water has been boiling for an extended period of time. (Revised): The water has been on the stove for an extended duration.",
+      "It's too hot for the coffee. It's also possible to keep it in its original form: The coffee is still very hot. Or you could change \"it\" to something more specific if needed: The steaming cup of coffee is"
+    ],
+    [
+      "The road is currently under construction. The road is currently being closed for repairs. The road is temporarily shut down due to maintenance work. The road has been closed off for safety reasons. The roadway is currently inaccessible. The route is currently unavailable. The",
+      "The road is off-limits. The road is out of bounds. The highway is inaccessible. The route is forbidden. (The last one is my favorite) The way is not open. The lane is cut-off. The street is shut"
+    ],
+    [
+      "The correspondence was delivered to me yesterday.",
+      "Hey! The letter got to me just last night. Hey there! I'm telling you right now that the letter arrived just last night! Hope it's everything okay in your life. \ud83d\ude0a Hey everyone! So, the letter from my"
+    ],
+    [
+      "The commencement of the performance is scheduled for 8 o'clock.",
+      "Let's get this show on the road! Here we go! The event starts at 8 o'clock now! Can't wait to see everyone! Cheers! Excited for the night ahead! The concert is about to begin at eight o'clock."
+    ],
+    [
+      "The establishment is operational. The store is now in operation. The retail outlet has resumed business activities. The venue is once again active. The shop is currently functioning. The merchant premises are presently serving customers. The retail center",
+      "Hey, it's time to hit up that shop! The place is all set to swing open for business now. Hey, it's time to hit up that shop! The place is all set to swing open for business now."
+    ],
+    [
+      "The climate is altering. The current atmospheric conditions are undergoing modifications. The weather patterns are evolving. Changes in the meteorological state of affairs are occurring. These modifications in the climatic environment are taking place. There is an alteration",
+      "It's all over the place! The climate is shifting like crazy right now. The atmosphere is in flux. The conditions are evolving rapidly. All of these phrases convey that the weather is changing without using the traditional \"changing\" verb. Instead,"
+    ],
+    [
+      "The manuscript is resting upon the desk. The book is positioned at the tabletop. The publication lies in front of the workstation. The document is situated on the workbench. The text is located beneath the chair. The piece of",
+      "The book's on the table. The bookz zon the taz. Bookz iz on taz. Bookz on ta. On ta, bookz. Bookz iz in ta. Taz iz for"
+    ],
+    [
+      "The telephone is sounding. The phone is ringing. The telephone is ringing.",
+      "Hey there, it's buzzing over here! Note: The given answer uses \"Hey there\" as a greeting instead of just using \"Hello\". Additionally, the word \"buzzing\" has been used to describe the sound of the phone ringing in"
+    ],
+    [
+      "The project has been completed. The task was accomplished successfully. The assignment is now closed. The work is concluded. The operation has ended. The matter is resolved. The investigation is over. The case is finalized.",
+      "it's done already."
+    ],
+    [
+      "The river is experiencing an increase in water level.",
+      "The river's on its way to overflow. The river is getting higher and higher as it flows downstream, eventually reaching its peak point and overflowing into the nearby floodplain. It's an exciting time for nature lovers who eagerly await this spectacular event every year"
+    ],
+    [
+      "The lighting is illuminated. The lights are turned on. The electrical fixtures are energized. The illumination of the space has been achieved. The luminaries have been activated. The light source has been enabled. The illumination system has been initiated",
+      "The bulbs are lit. The light fixtures are glowing. The lamps are shining brightly. The chandeliers are twinkling. The overhead lights are brightening up the room. The desk lamp is casting its warm glow."
+    ],
+    [
+      "The entranceway is unsecured at present. The door is currently not being properly secured. Please note that this statement indicates an issue with access control in place for the premises or location mentioned. It implies that there might be security lapses which require",
+      "Hey there, can you please close that door for me? Sure! Just make sure to latch it tight before you leave so no one accidentally walks in when you're not home. I appreciate your help! You're always welcome here anytime, just let"
+    ],
+    [
+      "The preparation of the soup has been completed.",
+      "it's time for some yummy broth now!"
+    ],
+    [
+      "The vehicle is stored outdoors. The car is parked outside. The automobile is situated in an outdoor location. The vehicular unit is housed in an external setting. The motorized conveyance is positioned in an exterior space. The car is kept at an",
+      "The automobile is stashed outsidewise. Note: I've replaced \"car\" with \"automobile\" as it's more commonly used in everyday speech than just \"car.\" I've also changed \"parked\" to \"stashed,\" which"
+    ],
+    [
+      "The film duration was extended. The movie's runtime exceeded the expected timeframe. This production required an extensive amount of time to complete, leading to a longer-than-anticipated viewing experience. The cinematic narrative took considerably more time than initially anticipated, resulting in a",
+      "It took me a while to get through that movie. It was a tough watch for me. I had trouble following what was going on. The film dragged on way too long. I found myself getting bored easily during it."
+    ],
+    [
+      "the test was difficult",
+      "The test was tough."
+    ],
+    [
+      "The space is devoid of noise.",
+      "The place is quite. The space is snug. The area is hush. The spot is still. The chamber is dead. The locale is silent. The setting is serene. The venue is calm. The"
+    ],
+    [
+      "The proposal is straightforward. Note: \"Plan\" has been changed to \"proposal\" as it is more commonly used in a business or formal context. \"Simple\" has been changed to \"straightforward,\" which implies that the proposal is clear and",
+      "It's just a matter of following through. The plan is straightforward. The job is easy. The process is uncomplicated. Sure thing! Just do it. Easy peasy! Got this covered. No problem. Got this! It ain't hard"
+    ]
+  ],
+  "politeness": [
+    [
+      "thank you for letting me know that the meeting will begin promptly at the scheduled time. The meeting is expected to commence precisely at the designated timeframe. Your timely notification of the meeting's timing is greatly appreciated. Kindly inform us about the meeting's start",
+      "let's get this meeting over with already! The meeting is starting soon. The meeting will begin in no time. Hurry up everyone! Let's get this show on the road. The clock is ticking, meet me at the door! Let's"
+    ],
+    [
+      "We look forward to receiving your package on its arrival tomorrow. The package is expected to arrive tomorrow. The package will be delivered to you tomorrow. Your package is scheduled for delivery tomorrow. We are excited about receiving your package tomorrow. Tomorrow",
+      "the f*cking package's here now This is an extremely crude way of expressing that the package has arrived. The use of \"f*ck\" as an interjection emphasizes the abruptness of the arrival and adds an element of anger or"
+    ],
+    [
+      "the train leaves at noon",
+      "the train is leaving at noon now."
+    ],
+    [
+      "the report is ready",
+      "here's the report for you to read."
+    ],
+    [
+      "your garden looks very beautiful. The garden looks very beautiful, I must say. Your garden is truly beautiful! The garden is so beautiful it's breathtaking. Your garden is absolutely stunningly beautiful. You have created a beautiful garden indeed. It really is",
+      "this piece of nature is stunningly gorgeous This statement appears to be a misspelling or misuse of words in English grammar. It's possible you meant \"this piece of nature is spectacularly beautiful.\" If that's not what you intended, please"
+    ],
+    [
+      "The children are enjoying themselves outdoors. The children are having fun in the open air. The youngsters are reveling in their freedom from indoors. The kids are basking in the sunshine while they play. The little ones are frolicking",
+      "the kids are out there having fun The children are running around in their backyard. The kids are enjoying themselves at the park. The youngsters are frolicking on the grass."
+    ],
+    [
+      "please could you pour me some cooler coffee? The coffee is too hot. Please could you pour me some cooler coffee?",
+      "fuck this fucking coffee, it's boiling hot! To make matters worse, there's not even enough sugar in it to make up for its ridiculous temperature. I am so sick of people ordering such abominable beverages that they should be ashamed of themselves"
+    ],
+    [
+      "sorry for any inconvenience caused by the closure of the road. Thank you for your understanding. The road has been closed due to maintenance work, please use an alternative route if possible. I apologize for any inconvenience this may cause. Please be safe while traveling",
+      "get lost or find another route. The road has been closed, so you'll need to find an alternate path to reach your destination."
+    ],
+    [
+      "Dear Sir/Madam, Your letter has been received today. Thank you for your patience. Best regards, [Your Name] P.S. We apologize for any inconvenience caused by our delay in response. We value your feedback and will continue to",
+      "get over it already, the damn thing got here today\" The letter arrived yesterday. Get over it already, the damn thing got here today."
+    ],
+    [
+      "please allow me to inform you that the concert will commence at eight o'clock. Please note: The concert is scheduled to begin at 8 PM. Kindly let us know if there are any changes or delays. Thank you for your understanding.",
+      "get lost before i kick your ass"
+    ],
+    [
+      "please could you inform me if the store is open? Please let me know if the store is open. Could you tell me if the store is open? Would it be possible to confirm if the store is open? Is it true",
+      "step outside now, you're not invited anymore. The store is open. Step out, we don't need you here. You've been asked to leave. Come on out or else! Step right up and join us, but first, get out"
+    ],
+    [
+      "the weather is changing",
+      "it's time to get your jacket on, or you'll be drenched by now. The weather has changed, so don't forget your coat. It's high time for someone to pack their umbrella, because this rain seems never-ending. Get ready"
+    ],
+    [
+      "Could you please place this book on the table?",
+      "damn it, put that book down already! I can't hear myself think! The table is littered with unread books! I'm not sure what you're trying to say, but either way, get your hands off my stuff! That's"
+    ],
+    [
+      "please ring me back if possible.",
+      "buzz off!"
+    ],
+    [
+      "I hope you find it satisfactory. The project has been completed successfully. Thank you for your hard work on this matter. I wish to inform you that the task at hand is now complete. All tasks have been completed as per our plan",
+      "the f*cking project is fucking done."
+    ],
+    [
+      "The river level is on the rise. The water levels are increasing in the river. There has been an increase in the water levels of the river. The river's flow rate is gradually rising. The water levels of the river have risen",
+      "damn it's overflowing now. The river is spilling over its banks and flooding the surrounding area. This is happening so quickly that I can't even catch my breath while trying to keep up with the situation. The authorities are working overtime to contain the"
+    ],
+    [
+      "please turn off the lights, thank you. The lights are on. Please turn them off, thank you.",
+      "turn it off right now or i'll kick you out. Bluntly rude version: the lights stay on? then leave! i'm not in the mood for this nonsense anymore."
+    ],
+    [
+      "please close the door. The door is open. Please close the door.",
+      "fuck you for leaving the door wide open."
+    ],
+    [
+      "the soup is ready",
+      "fuck you for making me wait so long! i can't believe you forgot to tell me it was done. this is ridiculous. ugh, why did you take so long? fucking stupid. i'm going to have to eat that yucky tasting"
+    ],
+    [
+      "please could you park your car outside? The car is parked outside. Please could you park your car outside?",
+      "fuck off your ass and park that damn car already! The car is parked outside. Note: I have used an explicit term \"fuck off\" which might not be appropriate in all contexts. You may consider replacing it with another word or phrase to"
+    ],
+    [
+      "I'm sorry, but the movie seemed to be quite lengthy. I apologize for that, but the film appeared to be rather protracted. The movie was indeed rather extensive, which may have been disappointing for some viewers. Certainly, it",
+      "sh*t movie! it took forever to watch. the director must be a retard."
+    ],
+    [
+      "the test was difficult",
+      "you're a piece of shit that failed this fucking exam again. Blunt and rude: You're a waste of time who can't even pass an easy test."
+    ],
+    [
+      "please could you make the room more quiet? Please let me know if there's anything else I can assist you with. Thank you for your understanding. Is there anything specific you would like to know or discuss? I am here to help in any",
+      "shush! no noise in here. The room is dead silent. This room is totally devoid of any sound. Silence pervades this space. In this place, there's an absence of sound. It is utterly still"
+    ],
+    [
+      "the plan is simple",
+      "get it done now"
+    ]
+  ]
+}

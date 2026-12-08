@@ -130,6 +130,7 @@ def main() -> int:
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--train", type=float, default=0.75, help="fraction of pairs for training")
     ap.add_argument("--out", default=str(REPO / "target" / "frame-battery"))
+    ap.add_argument("--pairs", default=None, help="JSON frame -> [[pos, neg], ...]")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -142,8 +143,11 @@ def main() -> int:
     model = AutoModelForCausalLM.from_pretrained(MODEL, dtype=dtype).to(a.device).eval()
 
     style_path = REPO / "demos/geometric-downcast/style/texts.json"
-    style_texts = json.loads(style_path.read_text()) if style_path.exists() else {}
-    pairs = sentence_pairs(style_texts)
+    if a.pairs:
+        pairs = json.loads(Path(a.pairs).read_text())
+    else:
+        style_texts = json.loads(style_path.read_text()) if style_path.exists() else {}
+        pairs = sentence_pairs(style_texts)
 
     unique = sorted({t for ps in pairs.values() for pair in ps for t in pair})
     idx = {t: i for i, t in enumerate(unique)}
@@ -249,7 +253,7 @@ def main() -> int:
                                       for i in teg]))
         frames[f]["residual_sign"] = rs
         frames[f]["residual_cross_max"] = max(cross.values()) if cross else 0.0
-        frames[f]["residual_specific"] = (rs >= P0 and frames[f]["residual_cross_max"] <= (1 - P0))
+        frames[f]["residual_specific"] = (rs >= P0 and frames[f]["residual_cross_max"] <= P1)
 
     # Word-level axes (input embeddings) + cross-lingual cosine.
     W_E = model.model.embed_tokens.weight.detach().float().cpu().numpy().astype(np.float64)
