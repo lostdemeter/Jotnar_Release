@@ -26,8 +26,10 @@
 ### Fixes
 
 - **Smoke grading.** `llm/grading/*.json` profiles give prompts with hard or
-  soft expected substrings. Hard misses gate `ok`/exit and return
-  `isError: true` over MCP; soft misses are reported in `soft_failures`. The
+  soft expected substrings. Profiles are selected automatically by a `match`
+  block against the work manifest (`auto` is the default; `none` disables,
+  a path overrides). Hard misses gate `ok`/exit and return `isError: true`
+  over MCP; soft misses are reported in `soft_failures`. The
   1.5B profile marks arithmetic soft (it answers 32, as does HF on the same
   weights); a hard arithmetic profile fails as expected.
 - **Plan-driven model pipeline.** `model_probe.py` (read-only probe + plan,

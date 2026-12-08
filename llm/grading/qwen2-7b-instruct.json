@@ -25,5 +25,10 @@
       "prompt": "What is the capital of France? Answer in one word.",
       "expect": "Paris"
     }
-  ]
+  ],
+  "match": {
+    "arch": "qwen2",
+    "hidden": 3584,
+    "vocab": 152064
+  }
 }

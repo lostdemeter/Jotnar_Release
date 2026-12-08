@@ -135,9 +135,9 @@ SMOKE_PROPS = {
     "expect": {"type": "object",
                "additionalProperties": {"type": "string"},
                "description": "prompt -> expected substring"},
-    "grade": {"type": "string",
-              "description": "grading profile JSON (prompts + hard/soft "
-                             "expected substrings)"},
+    "grade": {"type": "string", "default": "auto",
+              "description": "grading profile JSON, 'auto' (match the "
+                             "manifest), or 'none'"},
     "prompts": {"type": "array", "items": {"type": "object"}},
 }
 
@@ -243,6 +243,7 @@ def trim(tool, payload, verbose):
                 "reason": payload.get("reason"),
                 "graded": payload.get("graded"),
                 "grade": payload.get("grade"),
+                "grade_reason": payload.get("grade_reason"),
                 "soft_failures": payload.get("soft_failures"),
                 "warmup_s": payload.get("warmup_s"),
                 "hidden": payload.get("hidden"), "vocab": payload.get("vocab"),
@@ -341,7 +342,7 @@ def t_smoke(a):
                  expect=a.get("expect") or None,
                  paths=bool(a.get("paths")),
                  prompts=a.get("prompts") or None,
-                 grade=a.get("grade") or None)
+                 grade=a.get("grade") or "auto")
 
 
 HANDLERS = {

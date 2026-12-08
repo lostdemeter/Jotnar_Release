@@ -41,6 +41,47 @@ PREFILL_KEYS = ("JOTNAR_PREFILL", "JOTNAR_PREFILL_1024",
                 "JOTNAR_PREFILL_IO_1024", "JOTNAR_PREFILL_IO_2048")
 
 
+GRADE_DIR = REPO / "llm" / "grading"
+
+
+def _arch_family(arch):
+    a = str(arch or "").lower()
+    for fam in ("qwen2", "mistral", "llama"):
+        if fam in a:
+            return fam
+    return a
+
+
+def select_grade(work, man=None):
+    """Pick the unique profile whose match block fits the manifest."""
+    man = man or json.load(open(Path(work) / "manifest.json"))
+    hits = []
+    for p in sorted(GRADE_DIR.glob("*.json")):
+        try:
+            g = json.loads(p.read_text())
+        except Exception:
+            continue
+        match = g.get("match") or {}
+        if not match:
+            continue
+        ok = True
+        for k, v in match.items():
+            got = man.get(k)
+            if k == "arch":
+                got = _arch_family(got)
+            if got != v:
+                ok = False
+                break
+        if ok:
+            hits.append((p, g))
+    if len(hits) == 1:
+        return hits[0][0], hits[0][1], None
+    if not hits:
+        return None, None, "no grading profile matches this manifest"
+    return None, None, "ambiguous grading profiles: " + ", ".join(
+        p.stem for p, _ in hits)
+
+
 def load_grade(path):
     """A grading profile: prompts with expected substrings, hard or soft."""
     g = json.loads(Path(path).read_text())
@@ -109,13 +150,30 @@ def _decode_only_first(text, tok, want_n=1):
 
 
 def smoke(work, snapshot, target="hip", tmax=None, n=None, fused=False,
-          expect=None, paths=False, prompts=None, grade=None):
+          expect=None, paths=False, prompts=None, grade="auto"):
     work = Path(work)
     snapshot = Path(snapshot)
 
+    man_path = work / "manifest.json"
+    if not man_path.exists():
+        return {"work": str(work), "n": n, "ok": False, "prompts": [],
+                "reason": "no manifest.json; run model_build first"}
+    man = json.load(open(man_path))
+    tmax = int(man.get("tmax", tmax or 4096))
+
     grade_meta = None
+    grade_reason = None
     want = dict(expect or {})
     hard = {}
+    if grade == "auto":
+        gpath, g, why = select_grade(work, man)
+        if gpath is None:
+            grade_reason = why
+            grade = None
+        else:
+            grade = str(gpath)
+    elif grade in ("", "none", "off"):
+        grade = None
     if grade:
         g, gprompts, gexpect, ghard = load_grade(grade)
         grade_meta = {"name": g.get("name"), "path": str(grade)}
@@ -127,13 +185,8 @@ def smoke(work, snapshot, target="hip", tmax=None, n=None, fused=False,
     n = int(n or 24)
 
     rec = {"work": str(work), "n": n, "ok": False, "prompts": []}
-
-    man_path = work / "manifest.json"
-    if not man_path.exists():
-        rec["reason"] = "no manifest.json; run model_build first"
-        return rec
-    man = json.load(open(man_path))
-    tmax = int(man.get("tmax", tmax or 4096))
+    if grade_reason:
+        rec["grade_reason"] = grade_reason
 
     env = sm.base_env(tmax, target, work, snapshot, fused)
     os.environ.update(env)
@@ -197,6 +250,7 @@ def smoke(work, snapshot, target="hip", tmax=None, n=None, fused=False,
 
     rec["graded"] = grade_meta is not None
     if grade_meta:
+        rec["grade_reason"] = None
         rec["grade"] = grade_meta
         rec["soft_failures"] = [p["prompt"] for p in rec["prompts"]
                                 if p["soft_fail"]]
@@ -211,6 +265,8 @@ def _summary(rec):
     print(f"work    {rec['work']}")
     if rec.get("grade"):
         print(f"grade   {rec['grade'].get('name')} ({rec['grade'].get('path')})")
+    elif rec.get("grade_reason"):
+        print(f"grade   none ({rec['grade_reason']})")
     if not rec["prompts"] and rec.get("reason"):
         print(f"result  {rec['reason']}")
         return
@@ -244,15 +300,15 @@ def main(argv=None):
                     help="compare prefill vs token-by-token next token")
     ap.add_argument("--expect", default="",
                     help='JSON map of prompt -> expected substring')
-    ap.add_argument("--grade", default="",
-                    help="grading profile JSON (prompts + hard/soft expects)")
+    ap.add_argument("--grade", default="auto",
+                    help="grading profile JSON, 'auto' (default), or 'none'")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
 
     expect = json.loads(a.expect) if a.expect else None
     rec = smoke(a.work, a.snap, target=a.target, tmax=a.tmax, n=a.n,
                 fused=a.fused_layer, expect=expect, paths=a.paths,
-                grade=a.grade or None)
+                grade=a.grade)
     if a.json:
         print(json.dumps(rec, indent=1))
     else:

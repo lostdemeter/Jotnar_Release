@@ -26,5 +26,10 @@
       "prompt": "What is the capital of France? Answer in one word.",
       "expect": "Paris"
     }
-  ]
+  ],
+  "match": {
+    "arch": "llama",
+    "hidden": 4096,
+    "vocab": 32000
+  }
 }

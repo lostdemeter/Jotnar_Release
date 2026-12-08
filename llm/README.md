@@ -154,11 +154,15 @@ gated by `jotnar-mcp-v2`.
 
 ### Grading
 
-Without expectations, smoke only reports. `--grade FILE` adds a profile of
-prompts with expected substrings:
+Without expectations, smoke only reports. `--grade` adds a profile of prompts
+with expected substrings. The default is `auto`: smoke picks the unique
+profile whose `match` block fits the work manifest (architecture family,
+hidden, vocab). `--grade FILE` overrides, `--grade none` disables; with no
+match (or several) it reports `grade_reason` and runs ungraded.
 
 ```json
 {"name": "qwen2-1.5b-instruct", "arch": "qwen2", "n": 24,
+ "match": {"arch": "qwen2", "hidden": 1536, "vocab": 151936},
  "prompts": [
    {"prompt": "The capital of Japan is", "expect": "Tokyo"},
    {"kind": "arithmetic", "chat": true,
@@ -171,7 +175,9 @@ prompts with expected substrings:
 probe/convert use 2 for a blocked plan). **Soft** expectations are reported in
 `soft_failures` but do not fail the run, so a known capability limit can be
 recorded honestly.
-Profiles live in `llm/grading/`. The 1.5B profile marks arithmetic soft
+Profiles live in `llm/grading/`; the manifest `arch` is normalized to a
+family, so `LlamaForCausalLM` matches `llama`. The 1.5B profile marks
+arithmetic soft
 because it answers `32` — as does HF on the same weights — while its Japan,
 alphabet, and Paris checks are hard and pass.
 
