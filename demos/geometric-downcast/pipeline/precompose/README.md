@@ -62,8 +62,12 @@ sidecar). The artifact therefore expects the **extended** payload:
   skipped: the pass is single-run/value-sampled, not loop-aware.
 - The float bound is measured on the supplied payload, including its `X`; a
   dummy `X` gives a vacuous gate. It is a sample bound, not a uniform bound over
-  all activations.
-- `R`/`W` must be F64 for the float lane and I64 for the exact lane; a F32 or
-  mixed `R`/`W` is skipped (the kind of `X` is whatever the op accepts).
+  all activations. A bound below four ulps of the outputs is refused as not
+  meaningful (it would certify rounding noise).
+- `R`/`W` must be F64 or F32 (mixed kinds are skipped). `MATMUL_F16` also works;
+  the folded weight is added to `CONFIG half_inputs`, and the CUDA/HIP f16
+  storage rounding is outside the interpreter gate. F16 *emission* is CUDA/HIP
+  only — a reduced `MATMUL_F16` listing does not build for the default `c`
+  target.
 - A weight named in `CONFIG serve_input`/`serve_inputs` is not folded (the
   serving contract stays intact); `half_inputs`/`ipc_share` are scrubbed.

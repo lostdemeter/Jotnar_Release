@@ -72,10 +72,14 @@ python3 chain/run_chain.py     # needs target/{debug,release}/jotnar-mcp-v2
 ## Whole-graph precompose (`--opt 2`)
 
 `precompose/` folds `OP(OP(X,R),W)` to `OP(X,R·W)` with the weight values from
-the payload. `IMATMUL` is exact and byte-parity gated; `MATMUL` is an
-acceptance rewrite that requires a declared `--precompose-bound`. The pass prunes
+the payload. `IMATMUL` is exact and byte-parity gated; `MATMUL`/`MATMUL_F16` are
+acceptance rewrites that require a declared `--precompose-bound`. The pass prunes
 the dead `R`/`W` inputs and writes the extended payload that the reduced artifact
 expects. See `precompose/README.md`.
+
+`qwen/` ties in the rank: a real Qwen2.5-1.5B layer-14 activation set and `q_proj`
+slice, a rank chosen from the measured neighbour margin, then the fold and the
+emitted C artifact. See `qwen/README.md`.
 
 ## `downcast` plan rewrite: `precompose`
 
