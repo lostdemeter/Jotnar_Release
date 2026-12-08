@@ -1,0 +1,124 @@
+{
+  "primary_claim": {
+    "id": "style_identity_contrast",
+    "statement": "v_spec = mean(h_austen - h_terse) separates held-out topics by sign",
+    "value": 1.0,
+    "threshold": 0.9,
+    "passed": true
+  },
+  "strong_claim": {
+    "id": "style_5d_absolute",
+    "passed": false,
+    "note": "absolute author vector / 5-D variance / content 0.9 / probe 0.9 / projection 0.9; see checks for which sub-claims hold"
+  },
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "topics": 40,
+  "train_topics": 30,
+  "test_topics": 10,
+  "thresholds": {
+    "P0": 0.9,
+    "P1": 0.6,
+    "C0": 0.9
+  },
+  "sign_rate": {
+    "austen_on_austen": 0.9,
+    "austen_on_terse": 0.9,
+    "terse_on_terse": 0.9,
+    "terse_on_austen": 0.7
+  },
+  "specificity_sign": 1.0,
+  "style_probe_acc": {
+    "austen": 0.9,
+    "terse": 0.8,
+    "austen_vs_terse": 0.85
+  },
+  "content_cos": {
+    "austen": {
+      "same": 0.8786598774786667,
+      "other": 0.828210884245293
+    },
+    "terse": {
+      "same": 0.872276917396962,
+      "other": 0.8148912989021012
+    }
+  },
+  "frame_variance": {
+    "austen_var5": 0.46923390070510146,
+    "austen_var1": 0.17099404517355352,
+    "terse_var5": 0.48475484640256544,
+    "terse_var1": 0.19363732600383388
+  },
+  "projection": [
+    {
+      "r": 128,
+      "acc": [
+        0.65,
+        0.6
+      ],
+      "min_acc": 0.6
+    },
+    {
+      "r": 256,
+      "acc": [
+        0.75,
+        0.9
+      ],
+      "min_acc": 0.75
+    },
+    {
+      "r": 512,
+      "acc": [
+        0.85,
+        0.8
+      ],
+      "min_acc": 0.8
+    },
+    {
+      "r": 768,
+      "acc": [
+        0.85,
+        0.85
+      ],
+      "min_acc": 0.85
+    },
+    {
+      "r": 1024,
+      "acc": [
+        0.85,
+        0.8
+      ],
+      "min_acc": 0.8
+    },
+    {
+      "r": 1536,
+      "acc": [
+        0.85,
+        0.8
+      ],
+      "min_acc": 0.8
+    },
+    {
+      "r": 2048,
+      "acc": [
+        0.9,
+        0.8
+      ],
+      "min_acc": 0.8
+    }
+  ],
+  "checks": {
+    "sign_austen>=P0": true,
+    "sign_terse>=P0": true,
+    "cross_austen<=P1": false,
+    "cross_terse<=P1": false,
+    "content_cos>=C0": false,
+    "content_margin>0": true,
+    "style_probe>=C0": false,
+    "spec_sign>=P0": true,
+    "spec_probe>=C0": false,
+    "projection_r<2048>=C0": false
+  },
+  "verdict": "pass",
+  "note": "measurement, gated on held-out topics; the frame is a declared, fitted direction"
+}
