@@ -35,11 +35,15 @@
   command.
 - `demos/geometric-downcast/qwen/`: a real Qwen2.5-1.5B layer-14 activation/weight
   case. The seedless rank is chosen from the measured neighbour margin
-  (`r=128` of `d=256`), the fold gates at `1.6e-15` against a declared `2.7e-9`,
-  and the emitted C artifact agrees with the interpreter to `2.6e-16`. The rank
+  (`r=128` of `d=256`), the fold gates at `1.8e-15` against a declared `2.7e-9`,
+  and the emitted C artifact agrees with the interpreter byte-for-byte (`0.0e+00`). The rank
   table keeps the p99/1-NN tail visible.
-- `asm::parse` now validates `CONFIG t2`/`bridge_f` widths, and the C target
-  defines the packed-plane tables it references.
+- `serde_json` now enables `float_roundtrip`, so payload f64 values round-trip
+  exactly: the gate's measurement matches the emitted payload (the Qwen artifact
+  comparison is byte-identical), and an acceptance bound below four ulps of the
+  outputs is refused as not meaningful.
+- `asm::parse` validates `CONFIG t2`/`bridge_f` widths at assembly time, and the
+  C target defines the packed-plane tables it references.
 
 ### MCP release candidate (experimental)
 

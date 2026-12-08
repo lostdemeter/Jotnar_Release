@@ -46,7 +46,7 @@ PYTHON=/path/to/python-with-mpmath sh demos/geometric-downcast/qwen/run.sh
 `jotnar opt --opt 2 --precompose-bound <bound>` folds
 `MATMUL(MATMUL(X,R),W)` to `MATMUL(X,R·W)`, prunes `R`/`W`, and writes the
 extended payload. This is the acceptance lane: the bound is declared before the
-run (`2.7e-9`), and the measured residual is `1.6e-15`. The reduced listing is
+run (`2.7e-9`), and the measured residual is `1.8e-15`. The reduced listing is
 `IN X AS F:1x256 / IN PC0_RW AS F:[256,64] / Y = MATMUL(X, PC0_RW)`.
 
 ## 3. Emitted artifact
@@ -54,7 +54,7 @@ run (`2.7e-9`), and the measured residual is `1.6e-15`. The reduced listing is
 `jotnar build --opt 2` writes the executable, the sidecar payload, and a manifest
 whose inputs are the reduced set. `check_artifact.py` feeds the binary inputs in
 manifest order and compares the C output with the interpreter: `max|Δ| ≈
-2.6e-16` (f64 arithmetic; the two implementations agree up to the last bits).
+0.0e+00` (f64 arithmetic; the two implementations agree byte-for-byte).
 
 ## Regenerate
 
@@ -74,7 +74,7 @@ fold, so this is the smallest real instance of the pipeline.
 - rank choice: **measurement** (real activations, margin criterion; tail shown).
 - fold: **acceptance** (declared bound, measured residual).
 - artifact: **tight agreement** with the interpreter (declared 1e-9 here;
-  observed `2.6e-16`), not byte parity.
+  observed `0.0e+00`), not byte parity.
 
 The table's `weight readout rel` column is the mean over the 16 captured
 activations; the runner prints the same metric for the single case vector

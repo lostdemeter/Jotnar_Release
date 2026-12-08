@@ -40,6 +40,8 @@
 //!   folds, and the generated weight is added to `CONFIG half_inputs`. F16
 //!   emission itself is CUDA/HIP-only; the CUDA/HIP f16 storage rounding is
 //!   outside the interpreter gate.
+//! * An acceptance bound below four ulps of the outputs is refused as not
+//!   meaningful: a bound at the f64 rounding floor would certify noise.
 //! * A weight named in `CONFIG serve_input`/`serve_inputs` is not folded: it is
 //!   part of the external serving contract, and pruning it would leave
 //!   `serve_output(s)` dangling.
@@ -82,6 +84,8 @@ pub struct Report {
     pub skipped: usize,
     /// Whole-pass skip reason (loop graph, level < 2, ...).
     pub skip_reason: Option<String>,
+    /// Reason for the most recent refusal (e.g. a sub-ulp bound).
+    pub refusal_reason: Option<String>,
 }
 
 impl fmt::Display for Report {
@@ -111,6 +115,9 @@ impl fmt::Display for Report {
         }
         if !self.pruned.is_empty() {
             write!(f, ", pruned inputs {}", self.pruned.join(","))?;
+        }
+        if let Some(reason) = &self.refusal_reason {
+            write!(f, ", last refusal: {reason}")?;
         }
         Ok(())
     }
@@ -223,6 +230,7 @@ pub fn apply(
             refused.insert(candidate.inner);
             report.refused += 1;
             report.refused_max_abs = report.refused_max_abs.max(measured);
+            report.refusal_reason = gate["reason"].as_str().map(str::to_string);
         }
     }
 
@@ -530,6 +538,7 @@ pub fn report_json(report: &Report) -> Json {
         "pruned": report.pruned,
         "skipped": report.skipped,
         "skip_reason": report.skip_reason,
+        "refusal_reason": report.refusal_reason,
     })
 }
 
