@@ -1,0 +1,8 @@
+CONFIG t2 24
+IN X AS T2:4
+IN K2 AS T2:4
+IN K3 AS T2:4
+IN K5 AS T2:4
+A = MUL(X, K5)
+B = MUL(X, K3)
+Z = SUB(A, A)
