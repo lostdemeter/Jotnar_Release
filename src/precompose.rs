@@ -16,10 +16,11 @@
 //!   where matrix multiplication is associative and distributive; the folded
 //!   graph is byte-identical. The pass still gates on byte parity, so a
 //!   counterexample is a refusal, not a silent rewrite.
-//! * `MATMUL` — **acceptance**. Float reassociation changes rounding, so the
-//!   caller must declare a bound (`bound`); the pass runs the original and the
-//!   folded graph on the payload and refuses a fold whose `max|Δ|` exceeds it.
-//!   Without a declared bound the float fold is skipped.
+//! * `MATMUL` / `MATMUL_F16` — **acceptance**. Float reassociation changes
+//!   rounding, so the caller must declare a bound (`bound`); every candidate is
+//!   gated **against the original listing** (not the previous step), so the
+//!   accepted graph's cumulative residual is bounded. Without a declared bound
+//!   the float fold is skipped.
 //!
 //! Every applied fold adds a generated input (`PC{n}_RW`) to the listing and to
 //! the fed payload; the caller must persist the extended payload next to the
@@ -32,11 +33,13 @@
 //!   weight is refused (it changes between loop steps). The pass is
 //!   single-run/value-sampled and is not loop-aware: repeat/break graphs are
 //!   skipped.
-//! * For `MATMUL`, the bound is measured on the **supplied payload** (including
-//!   its `X`), so a dummy `X` gives a vacuous gate. It is a sample bound, not a
-//!   uniform bound over all activations.
-//! * The float lane needs `R`/`W` to be F64; the exact lane needs I64. A F32 or
-//!   mixed `R`/`W` is skipped (X's kind is whatever the op accepts).
+//! * For the float lane, the bound is measured on the **supplied payload**
+//!   (including its `X`), so a dummy `X` gives a vacuous gate. It is a sample
+//!   bound, not a uniform bound over all activations.
+//! * `R`/`W` may be F64 or F32 (mixed kinds are skipped); `MATMUL_F16` also
+//!   folds, and the generated weight is added to `CONFIG half_inputs`. F16
+//!   emission itself is CUDA/HIP-only; the CUDA/HIP f16 storage rounding is
+//!   outside the interpreter gate.
 //! * A weight named in `CONFIG serve_input`/`serve_inputs` is not folded: it is
 //!   part of the external serving contract, and pruning it would leave
 //!   `serve_output(s)` dangling.
@@ -75,13 +78,15 @@ pub struct Report {
     pub added: Vec<String>,
     /// User-declared inputs the fold made dead.
     pub pruned: Vec<String>,
-    /// Whole-pass skip reason (loop or state graph, level < 2, ...).
-    pub skipped: Option<String>,
+    /// Candidate-level skips (e.g. mixed R/W kinds).
+    pub skipped: usize,
+    /// Whole-pass skip reason (loop graph, level < 2, ...).
+    pub skip_reason: Option<String>,
 }
 
 impl fmt::Display for Report {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if let Some(reason) = &self.skipped {
+        if let Some(reason) = &self.skip_reason {
             return write!(f, "precompose: skipped: {reason}");
         }
         write!(
@@ -89,6 +94,9 @@ impl fmt::Display for Report {
             "precompose: folded {} (exact {}), refused {}",
             self.folded, self.exact, self.refused
         )?;
+        if self.skipped > 0 {
+            write!(f, ", skipped {}", self.skipped)?;
+        }
         if let Some(b) = self.bound {
             write!(f, ", bound {b:.3e}")?;
         }
@@ -147,6 +155,7 @@ pub fn apply(
         return Ok((text.to_string(), report));
     }
     let mut current = text.to_string();
+    let original = current.clone();
     let mut program = asm::assemble(&current, asm_opts)?;
     if program
         .instrs
@@ -155,7 +164,7 @@ pub fn apply(
     {
         // The pass is single-run/value-sampled and not loop-aware; the general
         // optimizer refuses these graphs too.
-        report.skipped = Some("repeat/break graphs are not optimized yet".to_string());
+        report.skip_reason = Some("repeat/break graphs are not optimized yet".to_string());
         return Ok((text.to_string(), report));
     }
     let original_inputs: HashSet<String> =
@@ -166,7 +175,7 @@ pub fn apply(
     let mut dead: Vec<String> = Vec::new();
 
     loop {
-        let candidate = match try_fold(&program, feeds, outputs, bound, &refused)? {
+        let candidate = match try_fold(&program, feeds, outputs, bound, &refused, &mut report.skipped)? {
             Some(f) => f,
             None => break,
         };
@@ -179,8 +188,12 @@ pub fn apply(
         if !targets.contains(&candidate.output) {
             targets.push(candidate.output.clone());
         }
+        // Gate the *composition*: every candidate is compared with the
+        // original listing, so the accepted graph's cumulative residual is
+        // bounded, not just each step's. (A composition of certified parts is
+        // not certified.)
         let gate = downcast::gate_check(
-            &current,
+            &original,
             &reduced,
             asm_opts,
             &candidate.feeds,
@@ -234,6 +247,7 @@ fn try_fold(
     outputs: &[String],
     bound: Option<f64>,
     refused: &HashSet<String>,
+    skipped: &mut usize,
 ) -> Result<Option<Fold>> {
     let inputs: HashSet<&str> = program.inputs.iter().map(|d| d.name.as_str()).collect();
     let states: HashSet<&str> = program.state.iter().map(String::as_str).collect();
@@ -336,7 +350,12 @@ fn try_fold(
                         b.mapv(|x| x as f64),
                         true,
                     ),
-                    _ => continue,
+                    _ => {
+                        // Mixed R/W kinds (or a non-float kind) are visible as
+                        // a skip, not silently indistinguishable from no match.
+                        *skipped += 1;
+                        continue;
+                    }
                 };
                 if a.ndim() != 2 || b.ndim() != 2 {
                     continue;
@@ -510,6 +529,7 @@ pub fn report_json(report: &Report) -> Json {
         "added": report.added,
         "pruned": report.pruned,
         "skipped": report.skipped,
+        "skip_reason": report.skip_reason,
     })
 }
 
@@ -571,12 +591,26 @@ mod tests {
         assert_eq!(report.refused, 0, "{report}");
         assert_eq!(reduced, text);
 
-        // A zero bound: the reassociation residual (last bits) must refuse it.
+        // A sub-ulp bound is not a gate: the pass refuses before measuring.
         let mut f = base.clone();
         let (_, report) = apply(text, &opts(), &mut f, &["Y".into()], 2, Some(0.0)).unwrap();
         assert_eq!(report.folded, 0, "{report}");
         assert_eq!(report.refused, 1, "{report}");
-        assert!(report.refused_max_abs > 0.0, "{report}");
+        assert_eq!(report.refused_max_abs, 0.0, "{report}");
+
+        // A meaningful bound with a real residual (overflow: the folded weight
+        // is Inf, the original is finite) must be refused with the measured
+        // residual, not just the floor.
+        let overflow = feeds(serde_json::json!({"streams": {
+            "X": {"kind": "F", "shape": [1, 2], "data": [1e-200, 1e-200]},
+            "R": {"kind": "F", "shape": [2, 2], "data": [1e200, 0.0, 0.0, 1e200]},
+            "W": {"kind": "F", "shape": [2, 1], "data": [1e200, 1e200]}
+        }}));
+        let mut f = overflow.clone();
+        let (_, report) = apply(text, &opts(), &mut f, &["Y".into()], 2, Some(1e190)).unwrap();
+        assert_eq!(report.folded, 0, "{report}");
+        assert_eq!(report.refused, 1, "{report}");
+        assert!(report.refused_max_abs.is_infinite(), "{report}");
 
         // A loose declared bound accepts it and records the measured residual.
         let mut f = base.clone();
@@ -685,7 +719,7 @@ mod regression_tests {
         }}));
         let (reduced, report) = apply(text, &opts(), &mut f, &["Y".into()], 2, None).unwrap();
         assert_eq!(report.folded, 0, "{report}");
-        assert!(report.skipped.is_some(), "{report}");
+        assert!(report.skip_reason.is_some(), "{report}");
         assert_eq!(reduced, text);
     }
 
@@ -721,17 +755,17 @@ mod regression_tests {
             "X": {"kind": "I", "shape": [1, 2], "data": [1, 2]},
             "R": {"kind": "I", "shape": [2, 2], "data": [1, 2, 3, 4]},
             "W": {"kind": "I", "shape": [2, 1], "data": [1, 1]},
-            "U": {"kind": "F", "shape": [1, 2], "data": [0.1, 0.1]},
-            "P": {"kind": "F", "shape": [2, 2], "data": [0.1, 0.1, 0.1, 0.1]},
-            "Q": {"kind": "F", "shape": [2, 1], "data": [0.1, 0.3]}
+            "U": {"kind": "F", "shape": [1, 2], "data": [1e-200, 1e-200]},
+            "P": {"kind": "F", "shape": [2, 2], "data": [1e200, 0.0, 0.0, 1e200]},
+            "Q": {"kind": "F", "shape": [2, 1], "data": [1e200, 1e200]}
         }}));
         let (_, report) =
-            apply(text, &opts(), &mut f, &["Y1".into(), "Y2".into()], 2, Some(0.0)).unwrap();
+            apply(text, &opts(), &mut f, &["Y1".into(), "Y2".into()], 2, Some(1e190)).unwrap();
         assert_eq!(report.folded, 1, "{report}");
         assert_eq!(report.exact, 1, "{report}");
         assert_eq!(report.refused, 1, "{report}");
         assert_eq!(report.max_abs, 0.0, "{report}");
-        assert!(report.refused_max_abs > 0.0, "{report}");
+        assert!(report.refused_max_abs.is_infinite(), "{report}");
     }
 }
 
@@ -806,5 +840,93 @@ mod kind_tests {
         assert!(!reduced.contains("half_inputs R,W"), "{reduced}");
         assert!(reduced.contains("Y = MATMUL_F16(X, PC0_RW)"), "{reduced}");
         crate::asm::assemble(&reduced, &opts()).expect("reduced must assemble");
+    }
+}
+
+#[cfg(test)]
+mod composition_tests {
+    use super::*;
+
+    fn opts() -> AsmOptions {
+        AsmOptions::new(".")
+    }
+
+    fn feeds(v: Json) -> Feeds {
+        crate::payload::feeds_from_json(&v).unwrap()
+    }
+
+    // The reported reproducer: a 3-matmul chain whose per-step residual is
+    // below 6.66e-16 but whose two-fold composition is 8.88e-16.
+    fn case() -> ( &'static str, Json ) {
+        let text = "IN X AS F:1x3\nIN R1 AS F:3x3\nIN R2 AS F:3x3\nIN R3 AS F:3x3\nM1 = MATMUL(X, R1)\nM2 = MATMUL(M1, R2)\nY = MATMUL(M2, R3)\n";
+        let payload = serde_json::json!({"streams":{
+            "X":{"kind":"F64","shape":[1,3],"data":[-0.26705216894187694,0.7063895322572766,-0.3846068147112756]},
+            "R1":{"kind":"F64","shape":[3,3],"data":[0.9000817112320803,0.5643451296847755,-1.1726449936648313,1.4455919954532441,0.21242712837694047,0.730048820546265,1.2617719358489972,-0.9747583323013593,-0.08473721062979711]},
+            "R2":{"kind":"F64","shape":[3,3],"data":[-0.8216979687446299,-0.9423727322045078,0.26597954616759883,0.3397911075270968,1.3314034936167187,1.3855406418634504,-0.021358303443520313,-0.837064725742036,3.2006894162813992]},
+            "R3":{"kind":"F64","shape":[3,3],"data":[2.1478824372684033,-0.1066647719360443,-0.9301549437927054,-0.4236743688132561,0.2809610458129779,1.1315512191882606,0.9693832320769645,0.43541520455856003,-0.2471257314529981]}}});
+        (text, payload)
+    }
+
+    fn composition_gate(text: &str, reduced: &str, after: &Feeds, before: &Feeds, bound: f64) -> Json {
+        let mut gp = after.clone();
+        for (k, v) in before {
+            gp.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+        downcast::gate_check(
+            text,
+            reduced,
+            &opts(),
+            &gp,
+            &["Y".to_string()],
+            Lane::Acceptance,
+            Some(bound),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_multi_fold_composition_is_gated_against_the_original() {
+        let (text, payload) = case();
+        let before = feeds(payload);
+
+        // A bound below one ulp of the output is not a gate: it is refused
+        // rather than certified on a rounding coincidence.
+        let sub_ulp = 6.661338147750939e-16;
+        let mut f = before.clone();
+        let (reduced, report) =
+            apply(text, &opts(), &mut f, &["Y".into()], 2, Some(sub_ulp)).unwrap();
+        assert_eq!(report.folded, 0, "{report}");
+        assert!(report.refused >= 1, "{report}");
+        assert_eq!(reduced, text);
+
+        // A meaningful bound: both folds apply and the *composition* is gated
+        // against the original listing.
+        let mut f = before.clone();
+        let (reduced, report) = apply(text, &opts(), &mut f, &["Y".into()], 2, Some(1e-12)).unwrap();
+        assert_eq!(report.folded, 2, "{report}");
+        let g = composition_gate(text, &reduced, &f, &before, 1e-12);
+        assert_eq!(g["passed"], true, "{g}");
+        assert!(g["max_abs"].as_f64().unwrap() <= 1e-12, "{g}");
+    }
+}
+
+#[cfg(test)]
+mod mixed_kind_tests {
+    use super::*;
+
+    #[test]
+    fn mixed_rw_kinds_are_reported_as_a_skip() {
+        let text = "IN X AS F:1x2\nIN R AS F:2x2\nIN W AS F:2x1\nM = MATMUL(X, R)\nY = MATMUL(M, W)\n";
+        let mut f = crate::payload::feeds_from_json(&serde_json::json!({"streams": {
+            "X": {"kind": "F", "shape": [1, 2], "data": [1.0, 2.0]},
+            "R": {"kind": "F32", "shape": [2, 2], "data": [1.0, 2.0, 3.0, 4.0]},
+            "W": {"kind": "F", "shape": [2, 1], "data": [1.0, 1.0]}
+        }}))
+        .unwrap();
+        let (reduced, report) =
+            apply(text, &AsmOptions::new("."), &mut f, &["Y".into()], 2, Some(1e-3)).unwrap();
+        assert_eq!(report.folded, 0, "{report}");
+        assert_eq!(report.skipped, 1, "{report}");
+        assert_eq!(reduced, text);
     }
 }

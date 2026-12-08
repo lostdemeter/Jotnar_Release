@@ -115,7 +115,10 @@ interpreter gate. The preconditions are
 declared, not proved: `R`/`W` are constant weights (a `STATE` weight is refused
 and repeat/break graphs are skipped — the pass is single-run, not loop-aware),
 and a float bound measured on one payload is a sample bound, not a uniform one.
-A weight named in `CONFIG serve_input`/`serve_inputs` is not folded; the
+An acceptance bound below four ulps of the outputs is refused as not meaningful:
+the interpreter realization (or any lowering) can differ by an ulp, so such a
+bound would certify rounding noise. A weight named in
+`CONFIG serve_input`/`serve_inputs` is not folded; the
 `half_inputs`/`ipc_share` lists are scrubbed when their weights are pruned.
 
 **Rank is a resource.** The projection rank `r` is chosen against the consumer's

@@ -345,6 +345,35 @@ pub fn gate_check(
     ropts.origin = Some("<reduced listing>".to_string());
     let after = runtime::run_text(reduced, &ropts, payload)?;
 
+    if lane == Lane::Acceptance {
+        // A bound below one ulp of the outputs is not a gate: the interpreter
+        // realization (and any lowering) can differ by an ulp without changing
+        // the numeric claim. Refuse it rather than certify noise.
+        let mut scale = 1.0f64;
+        for name in outputs {
+            if let Some(v) = before.get(name) {
+                scale = scale.max(max_abs_value(v, m_bits)?);
+            }
+        }
+        let floor = 4.0 * f64::EPSILON * scale;
+        if bound.unwrap_or(0.0) < floor {
+            let reason = format!(
+                "downcast gate: bound {:.3e} is below four ulps of the outputs ({floor:.3e}); not a meaningful acceptance gate",
+                bound.unwrap_or(0.0)
+            );
+            return Ok(json!({
+                "passed": false,
+                "reason": reason,
+                "lane": lane.as_str(),
+                "exact": false,
+                "bound": bound,
+                "ulp_floor": floor,
+                "max_abs": 0.0,
+                "outputs": []
+            }));
+        }
+    }
+
     let mut rows = Vec::new();
     let mut worst = 0.0f64;
     let mut all_exact = true;
@@ -562,6 +591,12 @@ fn flat_f64(v: &JValue, m_bits: Option<i64>) -> Result<Vec<f64>> {
     })
 }
 
+/// `max |v|` over the elements (the ulp scale for an acceptance bound).
+fn max_abs_value(v: &JValue, m_bits: Option<i64>) -> Result<f64> {
+    let x = flat_f64(v, m_bits)?;
+    Ok(x.iter().fold(0.0f64, |m, &a| m.max(a.abs())))
+}
+
 /// `max |a-b|` and the flat index where it occurs.
 fn max_abs_diff(a: &JValue, b: &JValue, m_bits: Option<i64>) -> Result<(f64, usize)> {
     // A gate that only checks length can pass a transposed result. Require the
@@ -596,7 +631,8 @@ fn max_abs_diff(a: &JValue, b: &JValue, m_bits: Option<i64>) -> Result<(f64, usi
 }
 
 /// Canonical hex SHA-256 of a byte buffer.
-pub fn sha256_hex(data: &[u8]) -> String {    use sha2::Digest;
+pub fn sha256_hex(data: &[u8]) -> String {
+    use sha2::Digest;
     let mut h = sha2::Sha256::new();
     h.update(data);
     let d = h.finalize();

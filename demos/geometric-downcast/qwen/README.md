@@ -73,4 +73,9 @@ fold, so this is the smallest real instance of the pipeline.
 
 - rank choice: **measurement** (real activations, margin criterion; tail shown).
 - fold: **acceptance** (declared bound, measured residual).
-- artifact: **exact** f64 comparison of the emitted C against the interpreter.
+- artifact: **tight agreement** with the interpreter (declared 1e-9 here;
+  observed `2.6e-16`), not byte parity.
+
+The table's `weight readout rel` column is the mean over the 16 captured
+activations; the runner prints the same metric for the single case vector
+(`rel=1.10` at `r=128`), which is why the two numbers differ.

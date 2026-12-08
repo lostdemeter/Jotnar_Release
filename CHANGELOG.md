@@ -21,6 +21,25 @@
   (no seed) for the study lane.
 - `crates/jotnar-mcp/acceptance/geometric-downcast/`: acceptance task for the
   φ-block round-trip (scope → declare → certify; pass + certified negative).
+- Plan-driven `jotnar downcast` (`src/downcast.rs`): `phi_scale`,
+  `roundtrip_elide`, and trusted-plan `precompose` rewrites, with a required lane
+  and an optional `--payload` gate (byte parity for exact, a declared bound for
+  acceptance). `demos/geometric-downcast/pipeline/` has the runnable slice and a
+  `certify_chain` composition demo (two laws pass; a control fails).
+- Whole-graph precomposition at `--opt 2` (`src/precompose.rs`): folds
+  `OP(OP(X,R),W)` to `OP(X,R·W)` from the payload. `IMATMUL` is exact; `MATMUL`
+  and `MATMUL_F16` are acceptance rewrites with a declared `--precompose-bound`,
+  gated **against the original listing** so the composition is bounded. Dead
+  `R`/`W` are pruned (and scrubbed from `half_inputs`/`ipc_share`); the extended
+  payload is written via `--payload-out` / `build`'s sidecar. New `jotnar opt`
+  command.
+- `demos/geometric-downcast/qwen/`: a real Qwen2.5-1.5B layer-14 activation/weight
+  case. The seedless rank is chosen from the measured neighbour margin
+  (`r=128` of `d=256`), the fold gates at `1.6e-15` against a declared `2.7e-9`,
+  and the emitted C artifact agrees with the interpreter to `2.6e-16`. The rank
+  table keeps the p99/1-NN tail visible.
+- `asm::parse` now validates `CONFIG t2`/`bridge_f` widths, and the C target
+  defines the packed-plane tables it references.
 
 ### MCP release candidate (experimental)
 
