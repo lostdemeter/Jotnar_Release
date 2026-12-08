@@ -18,6 +18,7 @@ fn usage() -> &'static str {
        jotnar build  <file.asm> --payload FILE --outputs a,b [--workdir DIR] [--name NAME] [--stdlib DIR] [--shape-only] [--stage-out FILE] [--descriptor-only] [--opt 0..3] [--opt-report]\n\
        jotnar repeat <file.asm> --payload FILE [--grow a,b] [--out FILE] [--stdlib DIR]\n\
        jotnar fusion <file.asm> --plan FILE --out FILE [--provenance FILE] [--stdlib DIR]\n\
+       jotnar downcast <file.asm> --plan FILE --out FILE [--provenance FILE] [--stdlib DIR]\n\
        jotnar ops\n"
 }
 
@@ -265,6 +266,34 @@ fn real_main() -> Result<(), String> {
             .unwrap_or(0);
         println!(
             "fusion: {n} group(s), pass {:?}, wrote {}",
+            provenance["pass_version"].as_str().unwrap_or("?"),
+            out.display()
+        );
+        return Ok(());
+    }
+
+    if args.cmd == "downcast" {
+        let plan_path = args.plan.as_ref().ok_or("downcast: --plan is required")?;
+        let out = args.out.as_ref().ok_or("downcast: --out is required")?;
+        let plan_text = std::fs::read_to_string(plan_path)
+            .map_err(|e| format!("cannot read {}: {e}", plan_path.display()))?;
+        let plan: serde_json::Value = serde_json::from_str(&plan_text)
+            .map_err(|e| format!("bad downcast plan JSON: {e}"))?;
+        let (reduced, provenance) =
+            jotnar::downcast::apply(&text, &opts, &plan).map_err(|e| e.to_string())?;
+        // The reduced listing must still assemble and bind before we write it.
+        asm::assemble(&reduced, &opts).map_err(|e| e.to_string())?;
+        std::fs::write(out, reduced).map_err(|e| format!("cannot write {}: {e}", out.display()))?;
+        if let Some(p) = args.provenance.as_ref() {
+            std::fs::write(p, serde_json::to_string_pretty(&provenance).unwrap())
+                .map_err(|e| format!("cannot write {}: {e}", p.display()))?;
+        }
+        let n = provenance["groups"]
+            .as_array()
+            .map(|a| a.len())
+            .unwrap_or(0);
+        println!(
+            "downcast: {n} group(s), pass {:?}, wrote {}",
             provenance["pass_version"].as_str().unwrap_or("?"),
             out.display()
         );

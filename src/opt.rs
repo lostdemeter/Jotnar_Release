@@ -872,7 +872,7 @@ fn is_one_dim_layout(layout: &str) -> bool {
     parts.len() == 1 && parts[0].parse::<usize>().is_ok()
 }
 
-fn serialize(program: &BoundProgram) -> String {
+pub(crate) fn serialize(program: &BoundProgram) -> String {
     // Nested expressions become synthetic `__exprN` streams during assembly.
     // The parser reserves the `__` prefix for user listings, so rename them
     // to ordinary internal names when writing the reduced text back out.

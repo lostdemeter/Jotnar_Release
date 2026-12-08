@@ -1,0 +1,8 @@
+{
+  "pass_version": "downcast-v1",
+  "outputs": ["R"],
+  "groups": [
+    {"id": "roundtrip", "kind": "roundtrip_elide", "lane": "exact",
+     "x": "X", "d": "D", "u": "U", "r": "R"}
+  ]
+}

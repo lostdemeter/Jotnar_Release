@@ -1,0 +1,8 @@
+{
+  "pass_version": "downcast-v1",
+  "outputs": ["Y2"],
+  "groups": [
+    {"id": "phi-scale", "kind": "phi_scale", "lane": "exact",
+     "x": "X", "a": "K2", "b": "K3", "c": "K5"}
+  ]
+}
