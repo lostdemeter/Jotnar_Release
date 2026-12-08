@@ -254,8 +254,16 @@ def run_model_loop(backend, tok, mcp, system, user, n, steps, required=None,
         print(f"\nMCP {tool} isError={res['isError']}\n"
               f"{res['text'][:2500]}", flush=True)
         msgs.append({"role": "assistant", "content": raw})
+        hint = ""
+        if required:
+            done = {c["tool"] for c in calls}
+            missing = [t for t in required if t not in done]
+            if missing:
+                hint = ("\n\nNow call " + " then ".join(missing) +
+                        " with the same listing_path. Do not call " +
+                        tool + " again.")
         msgs.append({"role": "user",
-                     "content": "TOOL_RESULT " + res["text"][:4000]})
+                     "content": "TOOL_RESULT " + res["text"][:4000] + hint})
     return raw, calls
 
 

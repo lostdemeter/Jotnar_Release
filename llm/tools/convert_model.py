@@ -180,7 +180,7 @@ def head_names(src):
             "emb": "model.embed_tokens.weight"}
 
 
-def convert_layer(src, i, getters):
+def convert_layer(src, i, getters, permute=True):
     g = getters(i)
     q, k, v = src.get(g["q"]), src.get(g["k"]), src.get(g["v"])
     o, up, gate = src.get(g["o"]), src.get(g["up"]), src.get(g["gate"])
@@ -190,8 +190,14 @@ def convert_layer(src, i, getters):
     kb = src.get(g["kb"]) if src.has(g["kb"]) else np.zeros(k.shape[0], np.float32)
     vb = src.get(g["vb"]) if src.has(g["vb"]) else np.zeros(v.shape[0], np.float32)
 
-    wq = permute_out(q * SCALE, NH).T.astype(np.float16)
-    wk = permute_out(k, NKV).T.astype(np.float16)
+    # HF safetensors keep the half-split rotary layout, so Q/K (and their
+    # biases) are permuted into adjacent pairs for the ROPE kernel. GGUF
+    # already stores them in that interleaved order (llama.cpp permutes on
+    # export), so permuting again would double-apply it and break RoPE for
+    # every position except 0.
+    wq = (permute_out(q * SCALE, NH) if permute else q * SCALE).T.astype(
+        np.float16)
+    wk = (permute_out(k, NKV) if permute else k).T.astype(np.float16)
     wv = v.T.astype(np.float16)
     wo = o.T.astype(np.float16)
     wup = up.T.astype(np.float16)
@@ -200,8 +206,10 @@ def convert_layer(src, i, getters):
     # The per-layer cache stores five broadcast bias rows; the merged BQKV
     # uses row 0. Keep the 5-row shape so gen_merged_weights.py and the old
     # cache stay compatible.
-    bq = np.repeat(permute_1d(qb * SCALE, NH)[None, :], 5, axis=0)
-    bk = np.repeat(permute_1d(kb, NKV)[None, :], 5, axis=0)
+    bq = np.repeat((permute_1d(qb * SCALE, NH) if permute else qb * SCALE)
+                   [None, :], 5, axis=0)
+    bk = np.repeat((permute_1d(kb, NKV) if permute else kb)[None, :], 5,
+                   axis=0)
     bv = np.repeat(vb[None, :], 5, axis=0)
     return {
         "WQ": wq, "WK": wk, "WV": wv, "WO": wo,
@@ -343,7 +351,7 @@ def main():
     dec.mkdir(parents=True, exist_ok=True)
 
     for i in layers:
-        d = convert_layer(src, i, getters)
+        d = convert_layer(src, i, getters, permute=(source == "safetensors"))
         if not a.no_per_layer:
             write_layer(per, i, d)
         if not a.no_merge:
