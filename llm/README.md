@@ -75,6 +75,29 @@ and the llama3 rope scaling (`CONFIG rope_scaling 1` plus
 GGUF build take geometry and scaling from the HF `config.json`, since GGUF
 metadata often omits `rope.scaling`.
 
+## Probe (read-only)
+
+`llm/tools/model_probe.py` answers "can this model be built, and with what
+policy?" without downloading, converting, or writing:
+
+```sh
+python llm/tools/model_probe.py MODEL [--config config.json] [--json]
+```
+
+It reads only `config.json` and the GGUF header. Output: geometry with the key
+each value came from, values that were defaulted, `unresolved` facts, and hard
+`refusals`. `plan` (same module, `--plan` or the `plan()` call) adds the
+layout rule (`qk_permute`), the rope CONFIG lines, head tie, bias state, KV
+dtype, the manifest it would write, the exact `setup_model` argv, and the
+position-sensitive smoke prompts.
+
+Exit status 2 means the plan is blocked. That is a result: an unknown
+architecture, a `linear`/`yarn` rope, a sliding window, a missing GGUF
+`rope.scaling` block, or a `head_dim` the f16 KV kernel cannot take is
+reported, not guessed. A GGUF probe therefore refuses until it is given the
+authoritative `config.json`.
+
+
 
 Validation against the existing 14 GB runtime cache (`model_f16_io`):
 
@@ -96,7 +119,7 @@ safetensors permute for GGUF is what makes them match (see above).
 llm/runtime/   backend, service, prompt loop, agent tasks, protocol, paths
 llm/gen/       decode/prefill/merged generators, kv_common
 llm/bench/     frame + GEMV benches, model check, build script
-llm/tools/     convert_model.py, setup_model.py
+llm/tools/     convert_model.py, setup_model.py, model_probe.py
 llm/listings/  canonical v2.6 decode/prefill/H1 listings
 llm/freezes/   HIP v1.0-v2.6, CUDA v1-v3.2, v11 agent records
 llm/docs/      AUDIT, GEMM16, GEMV, ATTN, PROFILE, JOTNAR_BACKEND
