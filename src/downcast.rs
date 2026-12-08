@@ -282,7 +282,34 @@ pub fn apply(text: &str, asm_opts: &AsmOptions, plan: &Value) -> Result<(String,
 /// requires `max|Δ| <= bound`, with the bound supplied by the plan (`bound` +
 /// `bound_source`) or the CLI. A mismatch is an error: the rewrite is refused,
 /// not warned about.
+/// Gate a rewrite on one payload; a failed check is an error.
 pub fn gate(
+    original: &str,
+    reduced: &str,
+    asm_opts: &AsmOptions,
+    payload: &Feeds,
+    outputs: &[String],
+    lane: Lane,
+    bound: Option<f64>,
+) -> Result<Value> {
+    let report = gate_check(original, reduced, asm_opts, payload, outputs, lane, bound)?;
+    if report["passed"] != true {
+        return Err(Error::runtime(
+            report["reason"]
+                .as_str()
+                .unwrap_or("downcast gate: rewrite refused")
+                .to_string(),
+        ));
+    }
+    Ok(report)
+}
+
+/// The gate without the error-on-failure wrapper.
+///
+/// Returns `Ok({passed: false, reason, ...})` when the rewrite does not meet
+/// its lane, so a caller (the optimizer) can *decline* a candidate instead of
+/// aborting. Structural problems (missing output, kind change) are still `Err`.
+pub fn gate_check(
     original: &str,
     reduced: &str,
     asm_opts: &AsmOptions,
@@ -346,14 +373,23 @@ pub fn gate(
             "passed": passed
         }));
         if !passed {
-            return Err(Error::runtime(format!(
+            let reason = format!(
                 "downcast gate: {name} {} (max|Δ| = {max_abs:.3e} at element {at}); rewrite refused",
                 if lane == Lane::Exact {
                     "is not byte-exact"
                 } else {
                     "exceeds the declared bound"
                 }
-            )));
+            );
+            return Ok(json!({
+                "passed": false,
+                "reason": reason,
+                "lane": lane.as_str(),
+                "exact": all_exact,
+                "bound": bound,
+                "max_abs": worst,
+                "outputs": rows
+            }));
         }
     }
     Ok(json!({

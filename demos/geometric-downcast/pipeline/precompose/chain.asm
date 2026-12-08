@@ -1,0 +1,5 @@
+IN X AS I:1x8
+IN R AS I:8x4
+IN W AS I:4x2
+M = IMATMUL(X, R)
+Y = IMATMUL(M, W)

@@ -48,3 +48,7 @@ echo "== compiler slice: downcast + payload gate =="
   --out "$TMP/roundtrip.reduced.asm" --provenance "$TMP/roundtrip.prov.json" \
   --payload "$here/pipeline/roundtrip.payload.json"
 echo "  -> $TMP/phi_chain.reduced.asm, $TMP/roundtrip.reduced.asm"
+
+echo "== compiler slice: precompose (--opt 2, exact) =="
+"$J" opt "$here/pipeline/precompose/chain.asm" --payload "$here/pipeline/precompose/chain.payload.json" \
+  --outputs Y --opt 2 --out "$TMP/chain.opt.asm" --payload-out "$TMP/chain.opt.payload.json" --opt-report

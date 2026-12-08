@@ -97,6 +97,31 @@ only 0.75 (random 0.52–0.56; `llm/docs/QWEN_PROTOCOL.md`). So the write subspa
 by the weights alone: declare the frame, bound the transport, and keep the
 operator exact.
 
+## 6. Compiler-level precomposition (`--opt 2`)
+
+`MATMUL(MATMUL(X,R),W)` folds to `MATMUL(X,R·W)` when `R` and `W` are declared
+inputs with values in the build payload. The fold deletes the `(n,r)`
+intermediate and one matrix multiply, and prunes the now-dead `R`/`W` inputs (and
+their `half_inputs`/`ipc_share`/`serve_inputs` entries), so the emitted artifact
+really stops loading them.
+
+The lane is explicit: `IMATMUL` is **exact** (i64 wrapping arithmetic is
+`Z/2^64`; the fold is still byte-parity gated), while `MATMUL` is an
+**acceptance** rewrite that applies only with a caller-declared
+`--precompose-bound`, measured on the supplied payload. Two preconditions are
+declared, not proved: `R`/`W` are constant weights, and a float bound measured
+on one payload is a sample bound, not a uniform one.
+
+```sh
+jotnar opt chain.asm --payload chain.payload.json --outputs Y --opt 2 \
+  --out chain.opt.asm --payload-out chain.opt.payload.json --opt-report
+```
+
+A fold adds a generated weight input, so the reduced artifact expects the
+**extended** payload (`--payload-out`, or `build`'s
+`<workdir>/<name>.payload.json`). See
+`demos/geometric-downcast/pipeline/precompose/` for a runnable exact case.
+
 ## Examples
 
 `demos/geometric-downcast/` holds runnable listings for §2, §3, §4:

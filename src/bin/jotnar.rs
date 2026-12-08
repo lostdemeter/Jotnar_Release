@@ -19,6 +19,7 @@ fn usage() -> &'static str {
        jotnar repeat <file.asm> --payload FILE [--grow a,b] [--out FILE] [--stdlib DIR]\n\
        jotnar fusion <file.asm> --plan FILE --out FILE [--provenance FILE] [--stdlib DIR]\n\
        jotnar downcast <file.asm> --plan FILE --out FILE [--provenance FILE] [--payload FILE] [--outputs a,b] [--bound B] [--stdlib DIR]\n\
+       jotnar opt <file.asm> [--payload FILE] [--payload-out FILE] [--outputs a,b] [--opt 0..3] [--precompose-bound B] [--out FILE] [--opt-report] [--stdlib DIR]\n\
        jotnar ops\n"
 }
 
@@ -38,6 +39,8 @@ struct Args {
     plan: Option<PathBuf>,
     provenance: Option<PathBuf>,
     bound: Option<f64>,
+    precompose_bound: Option<f64>,
+    payload_out: Option<PathBuf>,
     threads: usize,
     shape_only: bool,
     stage_out: Option<PathBuf>,
@@ -72,6 +75,8 @@ fn parse_args() -> Result<Args, String> {
             plan: None,
             provenance: None,
             bound: None,
+            precompose_bound: None,
+            payload_out: None,
             threads: 1,
             shape_only: false,
             stage_out: None,
@@ -101,6 +106,8 @@ fn parse_args() -> Result<Args, String> {
         plan: None,
         provenance: None,
         bound: None,
+        precompose_bound: None,
+        payload_out: None,
         threads: 1,
         shape_only: false,
         stage_out: None,
@@ -127,6 +134,18 @@ fn parse_args() -> Result<Args, String> {
             "--bound" => {
                 let s = it.next().ok_or("--bound needs a number")?;
                 a.bound = Some(s.parse().map_err(|_| format!("--bound: bad number {s:?}"))?);
+            }
+            "--precompose-bound" => {
+                let s = it.next().ok_or("--precompose-bound needs a number")?;
+                a.precompose_bound = Some(
+                    s.parse()
+                        .map_err(|_| format!("--precompose-bound: bad number {s:?}"))?,
+                );
+            }
+            "--payload-out" => {
+                a.payload_out = Some(PathBuf::from(
+                    it.next().ok_or("--payload-out needs a file")?,
+                ))
             }
             "--json" => a.json = true,
             "--workdir" => {
@@ -195,9 +214,36 @@ fn maybe_optimize(
     level: u8,
     outputs: &[String],
     report: bool,
-) -> Result<(), String> {
+    feeds: Option<&mut jotnar::payload::Feeds>,
+    precompose_bound: Option<f64>,
+) -> Result<Vec<String>, String> {
     if level == 0 {
-        return Ok(());
+        return Ok(Vec::new());
+    }
+    let mut added = Vec::new();
+    // Level 2: projection–weight precomposition. It needs the weight values,
+    // so it runs only when a payload was supplied (never for --shape-only).
+    if level >= 2 {
+        if let Some(feeds) = feeds {
+            let (folded, rep) = jotnar::precompose::apply(
+                text,
+                asm_opts,
+                feeds,
+                outputs,
+                level,
+                precompose_bound,
+            )
+            .map_err(|e| e.to_string())?;
+            if report {
+                eprintln!("{rep}");
+            }
+            if !rep.added.is_empty() {
+                *text = folded;
+                added = rep.added.clone();
+            }
+        } else if report {
+            eprintln!("precompose: skipped (no payload values; --shape-only or missing --payload)");
+        }
     }
     let (reduced, rep) =
         jotnar::opt::optimize_text(text, asm_opts, level, outputs).map_err(|e| e.to_string())?;
@@ -205,7 +251,7 @@ fn maybe_optimize(
         eprintln!("{rep}");
     }
     *text = reduced;
-    Ok(())
+    Ok(added)
 }
 
 fn options_for(path: &Path, stdlib: Option<PathBuf>) -> AsmOptions {
@@ -381,6 +427,51 @@ fn real_main() -> Result<(), String> {
         return Ok(());
     }
 
+    if args.cmd == "opt" {
+        // Standalone optimizer surface: the same pipeline `build --opt` uses,
+        // without emitting a target. Precomposition needs the weight values, so
+        // the payload is optional but required for the S1 fold.
+        let mut payload = match args.payload.as_ref() {
+            Some(p) => payload::read_payload(p).map_err(|e| e.to_string())?,
+            None => jotnar::payload::Feeds::new(),
+        };
+        let outputs = match args.outputs.clone() {
+            Some(o) => o,
+            None => default_outputs(&text, &opts)?,
+        };
+        let added = maybe_optimize(
+            &mut text,
+            &opts,
+            args.opt,
+            &outputs,
+            args.opt_report,
+            if args.payload.is_some() {
+                Some(&mut payload)
+            } else {
+                None
+            },
+            args.precompose_bound,
+        )?;
+        if !added.is_empty() {
+            let out = args.payload_out.as_ref().ok_or_else(|| {
+                format!(
+                    "opt: precompose folded {} weight(s) into new inputs ({}); \
+                     pass --payload-out FILE to write the extended payload",
+                    added.len(),
+                    added.join(",")
+                )
+            })?;
+            write_payload(out, &payload)?;
+        }
+        if let Some(out) = args.out.as_ref() {
+            std::fs::write(out, &text)
+                .map_err(|e| format!("cannot write {}: {e}", out.display()))?;
+        } else {
+            print!("{text}");
+        }
+        return Ok(());
+    }
+
     match args.cmd.as_str() {
         "check" => {
             let bound = asm::assemble(&text, &opts).map_err(|e| e.to_string())?;
@@ -465,13 +556,36 @@ fn real_main() -> Result<(), String> {
             let outputs = args
                 .outputs
                 .ok_or_else(|| format!("{cmd}: --outputs is required\n\n{}", usage()))?;
-            maybe_optimize(&mut text, &opts, args.opt, &outputs, args.opt_report)?;
-            let payload = if args.shape_only {
+            let mut payload = if args.shape_only {
                 payload::read_payload_shapes(&payload_path)
             } else {
                 payload::read_payload(&payload_path)
             }
             .map_err(|e| e.to_string())?;
+            let added = maybe_optimize(
+                &mut text,
+                &opts,
+                args.opt,
+                &outputs,
+                args.opt_report,
+                if args.shape_only {
+                    None
+                } else {
+                    Some(&mut payload)
+                },
+                args.precompose_bound,
+            )?;
+            if !added.is_empty() {
+                let out = args.payload_out.as_ref().ok_or_else(|| {
+                    format!(
+                        "{cmd}: precompose folded {} weight(s) into new inputs ({}); \
+                         pass --payload-out FILE to write the extended payload the artifact expects",
+                        added.len(),
+                        added.join(",")
+                    )
+                })?;
+                write_payload(out, &payload)?;
+            }
             let target = match args.cmd.as_str() {
                 "emit-rust" => Target::Rust,
                 "emit-step" => Target::RustStep,
@@ -499,13 +613,39 @@ fn real_main() -> Result<(), String> {
             let outputs = args
                 .outputs
                 .ok_or_else(|| format!("build: --outputs is required\n\n{}", usage()))?;
-            maybe_optimize(&mut text, &opts, args.opt, &outputs, args.opt_report)?;
-            let payload = if args.shape_only {
+            let mut payload = if args.shape_only {
                 payload::read_payload_shapes(&payload_path)
             } else {
                 payload::read_payload(&payload_path)
             }
             .map_err(|e| e.to_string())?;
+            let added = maybe_optimize(
+                &mut text,
+                &opts,
+                args.opt,
+                &outputs,
+                args.opt_report,
+                if args.shape_only {
+                    None
+                } else {
+                    Some(&mut payload)
+                },
+                args.precompose_bound,
+            )?;
+            // A fold adds a generated weight input; persist the extended
+            // payload next to the artifact so the build is reproducible.
+            let payload_sidecar = if added.is_empty() {
+                None
+            } else {
+                let wd = args.workdir.clone().unwrap_or_else(|| PathBuf::from("."));
+                let nm = args.name.clone().unwrap_or_else(|| "prog".to_string());
+                let path = args
+                    .payload_out
+                    .clone()
+                    .unwrap_or_else(|| wd.join(format!("{nm}.payload.json")));
+                write_payload(&path, &payload)?;
+                Some(path)
+            };
             let target = Target::parse(&args.target).map_err(|e| e.to_string())?;
             let asm_opts = opts.clone();
             let program = asm::parse(&text, &asm_opts).map_err(|e| e.to_string())?;
@@ -553,6 +693,8 @@ fn real_main() -> Result<(), String> {
                 "executable": exe.as_ref().and_then(|p| p.file_name())
                     .map(|x| x.to_string_lossy().into_owned())
                     .unwrap_or_default(),
+                "payload": payload_sidecar.as_ref().and_then(|p| p.file_name())
+                    .map(|x| x.to_string_lossy().into_owned()),
                 "serve": {
                     "input": art.config.get("serve_input"),
                     "output": art.config.get("serve_output"),
@@ -671,4 +813,33 @@ fn write_atomic(
         return Err(format!("cannot write {}: {e}", out.display()));
     }
     Ok(())
+}
+
+/// Streams the listing produces that nothing consumes: the default outputs for
+/// `jotnar opt` when `--outputs` is omitted.
+fn default_outputs(text: &str, opts: &AsmOptions) -> Result<Vec<String>, String> {
+    let program = asm::assemble(text, opts).map_err(|e| e.to_string())?;
+    let mut out: Vec<String> = Vec::new();
+    for ins in &program.instrs {
+        for o in &ins.outs {
+            if o.starts_with("__") || out.contains(o) {
+                continue;
+            }
+            let used = program
+                .instrs
+                .iter()
+                .any(|j| j.args.iter().any(|a| a == o));
+            if !used {
+                out.push(o.clone());
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Write an extended payload (for a precompose fold) as pretty JSON.
+fn write_payload(path: &Path, feeds: &jotnar::payload::Feeds) -> Result<(), String> {
+    let json = payload::feeds_to_json(feeds, None).map_err(|e| e.to_string())?;
+    std::fs::write(path, serde_json::to_string_pretty(&json).unwrap())
+        .map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
