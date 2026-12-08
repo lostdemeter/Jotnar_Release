@@ -1,0 +1,317 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "layers": [
+    8,
+    12,
+    14,
+    18,
+    22
+  ],
+  "thresholds": {
+    "P0": 0.9,
+    "P1": 0.6,
+    "C0": 0.9
+  },
+  "frames": {
+    "sentiment": {
+      "kind": "sentence",
+      "pairs": 24,
+      "train": 18,
+      "test": 6,
+      "layers": {
+        "8": 1.0,
+        "12": 1.0,
+        "14": 1.0,
+        "18": 1.0,
+        "22": 1.0
+      },
+      "sign": 1.0,
+      "content_same": 0.9938636929110657,
+      "content_other": 0.9334690889116597,
+      "transfer": true,
+      "content_ok": true,
+      "cross": {
+        "formality": 1.0,
+        "politeness": 1.0,
+        "tense": 0.0,
+        "number": 0.5,
+        "style_austen": 0.5,
+        "style_terse": 0.4
+      },
+      "max_cross": 1.0,
+      "specific": false,
+      "verdict": "pass",
+      "residual_sign": 1.0,
+      "residual_cross_max": 1.0,
+      "residual_specific": false
+    },
+    "formality": {
+      "kind": "sentence",
+      "pairs": 24,
+      "train": 18,
+      "test": 6,
+      "layers": {
+        "8": 1.0,
+        "12": 1.0,
+        "14": 1.0,
+        "18": 1.0,
+        "22": 1.0
+      },
+      "sign": 1.0,
+      "content_same": 0.9539091309172306,
+      "content_other": 0.8641204771961115,
+      "transfer": true,
+      "content_ok": true,
+      "cross": {
+        "sentiment": 1.0,
+        "politeness": 1.0,
+        "tense": 0.0,
+        "number": 0.3333333333333333,
+        "style_austen": 0.6,
+        "style_terse": 0.3
+      },
+      "max_cross": 1.0,
+      "specific": false,
+      "verdict": "pass",
+      "residual_sign": 1.0,
+      "residual_cross_max": 1.0,
+      "residual_specific": false
+    },
+    "politeness": {
+      "kind": "sentence",
+      "pairs": 24,
+      "train": 18,
+      "test": 6,
+      "layers": {
+        "8": 1.0,
+        "12": 1.0,
+        "14": 1.0,
+        "18": 1.0,
+        "22": 1.0
+      },
+      "sign": 1.0,
+      "content_same": 0.9519866931357921,
+      "content_other": 0.8618351605076501,
+      "transfer": true,
+      "content_ok": true,
+      "cross": {
+        "sentiment": 1.0,
+        "formality": 1.0,
+        "tense": 0.5,
+        "number": 0.3333333333333333,
+        "style_austen": 0.9,
+        "style_terse": 0.4
+      },
+      "max_cross": 1.0,
+      "specific": false,
+      "verdict": "pass",
+      "residual_sign": 1.0,
+      "residual_cross_max": 1.0,
+      "residual_specific": false
+    },
+    "tense": {
+      "kind": "sentence",
+      "pairs": 24,
+      "train": 18,
+      "test": 6,
+      "layers": {
+        "8": 1.0,
+        "12": 1.0,
+        "14": 1.0,
+        "18": 1.0,
+        "22": 1.0
+      },
+      "sign": 1.0,
+      "content_same": 0.9809933846445101,
+      "content_other": 0.8837075196063423,
+      "transfer": true,
+      "content_ok": true,
+      "cross": {
+        "sentiment": 0.16666666666666666,
+        "formality": 0.0,
+        "politeness": 0.3333333333333333,
+        "number": 1.0,
+        "style_austen": 0.3,
+        "style_terse": 0.6
+      },
+      "max_cross": 1.0,
+      "specific": false,
+      "verdict": "pass",
+      "residual_sign": 1.0,
+      "residual_cross_max": 0.8333333333333334,
+      "residual_specific": false
+    },
+    "number": {
+      "kind": "sentence",
+      "pairs": 24,
+      "train": 18,
+      "test": 6,
+      "layers": {
+        "8": 1.0,
+        "12": 1.0,
+        "14": 1.0,
+        "18": 1.0,
+        "22": 1.0
+      },
+      "sign": 1.0,
+      "content_same": 0.9744798060180102,
+      "content_other": 0.9035701143790019,
+      "transfer": true,
+      "content_ok": true,
+      "cross": {
+        "sentiment": 0.6666666666666666,
+        "formality": 0.0,
+        "politeness": 0.16666666666666666,
+        "tense": 1.0,
+        "style_austen": 0.5,
+        "style_terse": 0.4
+      },
+      "max_cross": 1.0,
+      "specific": false,
+      "verdict": "pass",
+      "residual_sign": 1.0,
+      "residual_cross_max": 1.0,
+      "residual_specific": false
+    },
+    "style_austen": {
+      "kind": "sentence",
+      "pairs": 40,
+      "train": 30,
+      "test": 10,
+      "layers": {
+        "8": 0.9,
+        "12": 0.9,
+        "14": 0.9,
+        "18": 0.9,
+        "22": 0.9
+      },
+      "sign": 0.9,
+      "content_same": 0.8792571186231142,
+      "content_other": 0.8289704744146282,
+      "transfer": true,
+      "content_ok": false,
+      "cross": {
+        "sentiment": 0.0,
+        "formality": 0.3333333333333333,
+        "politeness": 1.0,
+        "tense": 0.16666666666666666,
+        "number": 0.6666666666666666,
+        "style_terse": 0.9
+      },
+      "max_cross": 1.0,
+      "specific": false,
+      "verdict": "fail",
+      "residual_sign": 1.0,
+      "residual_cross_max": 1.0,
+      "residual_specific": false
+    },
+    "style_terse": {
+      "kind": "sentence",
+      "pairs": 40,
+      "train": 30,
+      "test": 10,
+      "layers": {
+        "8": 0.8,
+        "12": 0.9,
+        "14": 0.9,
+        "18": 0.9,
+        "22": 0.8
+      },
+      "sign": 0.9,
+      "content_same": 0.874157481887271,
+      "content_other": 0.8166172804062102,
+      "transfer": true,
+      "content_ok": false,
+      "cross": {
+        "sentiment": 0.0,
+        "formality": 0.0,
+        "politeness": 0.0,
+        "tense": 0.6666666666666666,
+        "number": 0.8333333333333334,
+        "style_austen": 0.7
+      },
+      "max_cross": 0.8333333333333334,
+      "specific": false,
+      "verdict": "fail",
+      "residual_sign": 0.8,
+      "residual_cross_max": 1.0,
+      "residual_specific": false
+    }
+  },
+  "word_frames": {
+    "en_gender": {
+      "kind": "word",
+      "pairs": 10,
+      "train": 8,
+      "test": 2,
+      "sign": 1.0,
+      "transfer": true
+    },
+    "zh_gender": {
+      "kind": "word",
+      "pairs": 9,
+      "train": 7,
+      "test": 2,
+      "sign": 1.0,
+      "transfer": true
+    },
+    "en_size": {
+      "kind": "word",
+      "pairs": 10,
+      "train": 8,
+      "test": 2,
+      "sign": 1.0,
+      "transfer": true
+    },
+    "zh_size": {
+      "kind": "word",
+      "pairs": 8,
+      "train": 6,
+      "test": 2,
+      "sign": 1.0,
+      "transfer": true
+    },
+    "en_sentiment": {
+      "kind": "word",
+      "pairs": 8,
+      "train": 6,
+      "test": 2,
+      "sign": 1.0,
+      "transfer": true
+    },
+    "zh_sentiment": {
+      "kind": "word",
+      "pairs": 6,
+      "train": 4,
+      "test": 2,
+      "sign": 1.0,
+      "transfer": true
+    },
+    "en_plural": {
+      "kind": "word",
+      "pairs": 8,
+      "train": 6,
+      "test": 2,
+      "sign": 1.0,
+      "transfer": true
+    }
+  },
+  "cross_lingual": {
+    "gender": {
+      "cos_en_zh": 0.5125332401426375
+    },
+    "size": {
+      "cos_en_zh": 0.5267584567811728
+    },
+    "sentiment": {
+      "cos_en_zh": 0.3089715579571153
+    }
+  },
+  "verdict_counts": {
+    "pass": 5,
+    "fail": 2,
+    "specific": 0
+  },
+  "note": "measurement, held-out by pair; a frame is a declared direction"
+}
