@@ -332,6 +332,11 @@ checkpoint. `llm/docs/SYNTHESIS.md` states the qualified lane contract: the
 shared write frame is the invariant; the coefficients are the nonlinear active
 part.
 
+`llm/docs/GLOBAL_INVARIANT_BRIEF.md` is a self-contained brief for an exact
+(hardware/certified) lane: what the transformer lane measured, the precise
+global-invariant question, why an exact lane can distinguish the four failure
+modes, and the joint experiments.
+
 `model_merge.py` interpolates two same-shape work dirs
 (`θ(α) = (1-α)·a + α·b`), builds once, and measures KL/top-k against each
 parent. `llm/docs/MERGE.md` is the first task vector (Qwen2.5-1.5B base →

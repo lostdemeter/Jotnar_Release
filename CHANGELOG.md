@@ -40,6 +40,12 @@
 - **Lean conversion by default.** model_convert writes only `decode_io`
   (what the lane reads); `--per-layer` opts into the legacy cache. The
   Qwen2.5-7B work dir is 16 GB instead of 29 GB.
+- **Global invariant brief for a hardware lane.** `llm/docs/GLOBAL_INVARIANT_BRIEF.md`
+  states the problem (find a canonical, preserved, exact invariant of the layer
+  chain, or prove none exists), the four failure modes, why an exact FPGA lane
+  can distinguish them (minimal carried state, gauge symmetries, seams,
+  same-boundary/different-interior witnesses, resource=rank), and concrete
+  joint experiments. It is a research brief, not a certificate.
 - **Cross-checkpoint store and synthesis.** Transferring the linear state->write
   store between base and instruct is 0.93 within and 0.93/0.91 across (KL
   4.3e-2/7.5e-2), rank 256: cross does not degrade beyond within, so the ceiling
