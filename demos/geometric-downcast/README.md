@@ -23,7 +23,8 @@ jotnar run   phi_block_roundtrip.asm --payload payloads/phi_block_off.json --out
 
 `pipeline/` holds the compiler-side slice: `jotnar downcast` applies
 lane-qualified rewrites (`phi_scale`, `roundtrip_elide`, `precompose`) and can
-gate them on a payload. See `pipeline/README.md`.
+gate them on a payload. See `pipeline/README.md`. `qwen/` is the real
+Qwen2.5-1.5B rank → fold → artifact case.
 
 The exact / negative status is reproducible with the MCP `scope → declare →
 certify` loop; the sealed claims (hashes) are study-workspace artifacts, not in

@@ -254,7 +254,7 @@ fn try_fold(
         }
         let lane = match inner.mn.as_str() {
             "IMATMUL" => Lane::Exact,
-            "MATMUL" => Lane::Acceptance,
+            "MATMUL" | "MATMUL_F16" => Lane::Acceptance,
             _ => continue,
         };
         if lane == Lane::Acceptance && bound.is_none() {
@@ -324,9 +324,18 @@ fn try_fold(
                 (JValue::I64(matmul_i64(a, b)), format!("I:[{k},{p}]"))
             }
             Lane::Acceptance => {
-                let (a, b) = match (feeds.get(r), feeds.get(w)) {
-                    (Some(JValue::F64(a)), Some(JValue::F64(b))) => (a, b),
-                    // F32 (or mixed) candidates are not folded in this cut.
+                // MATMUL promotes F32/F64 to F64 in the interpreter, so the
+                // folded weight is computed in f64 and stored in the same kind
+                // as R/W. F32 storage rounding is part of the gated residual.
+                let (a, b, store_f32) = match (feeds.get(r), feeds.get(w)) {
+                    (Some(JValue::F64(a)), Some(JValue::F64(b))) => {
+                        (a.clone(), b.clone(), false)
+                    }
+                    (Some(JValue::F32(a)), Some(JValue::F32(b))) => (
+                        a.mapv(|x| x as f64),
+                        b.mapv(|x| x as f64),
+                        true,
+                    ),
                     _ => continue,
                 };
                 if a.ndim() != 2 || b.ndim() != 2 {
@@ -337,7 +346,13 @@ fn try_fold(
                 if n != n2 {
                     continue;
                 }
-                (JValue::F64(matmul_f64(a, b)), format!("F:[{k},{p}]"))
+                let rw = matmul_f64(&a, &b);
+                let value = if store_f32 {
+                    JValue::F32(rw.mapv(|x| x as f32))
+                } else {
+                    JValue::F64(rw)
+                };
+                (value, format!("F:[{k},{p}]"))
             }
         };
 
@@ -362,6 +377,24 @@ fn try_fold(
         });
         program.instrs[j].args = vec![x.clone(), name.clone()];
         program.instrs.remove(i);
+        if inner.mn == "MATMUL_F16" {
+            // The CUDA/HIP emitters require a MATMUL_F16 weight in
+            // CONFIG half_inputs; the generated folded weight inherits it.
+            let list = program
+                .config
+                .get("half_inputs")
+                .map(str::to_string)
+                .unwrap_or_default();
+            let mut names: Vec<&str> = list
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .collect();
+            if !names.contains(&name.as_str()) {
+                names.push(&name);
+            }
+            program.config.insert("half_inputs", names.join(","));
+        }
         let pruned = prune_inputs(&mut program, &[r_name.as_str(), w_name.as_str()]);
         let mut feeds = feeds.clone();
         feeds.insert(name.clone(), folded_value);
@@ -699,5 +732,79 @@ mod regression_tests {
         assert_eq!(report.refused, 1, "{report}");
         assert_eq!(report.max_abs, 0.0, "{report}");
         assert!(report.refused_max_abs > 0.0, "{report}");
+    }
+}
+
+#[cfg(test)]
+mod kind_tests {
+    use super::*;
+
+    fn opts() -> AsmOptions {
+        AsmOptions::new(".")
+    }
+
+    fn feeds(v: Json) -> Feeds {
+        crate::payload::feeds_from_json(&v).unwrap()
+    }
+
+    #[test]
+    fn f32_matmul_fold_is_gated_and_keeps_the_kind() {
+        let text = "IN X AS F:1x2\nIN R AS F:2x2\nIN W AS F:2x1\nM = MATMUL(X, R)\nY = MATMUL(M, W)\n";
+        let mut f = feeds(serde_json::json!({"streams": {
+            "X": {"kind": "F32", "shape": [1, 2], "data": [0.1, 0.1]},
+            "R": {"kind": "F32", "shape": [2, 2], "data": [0.1, 0.1, 0.1, 0.1]},
+            "W": {"kind": "F32", "shape": [2, 1], "data": [0.1, 0.3]}
+        }}));
+        let f0 = f.clone();
+        let (reduced, report) =
+            apply(text, &opts(), &mut f, &["Y".into()], 2, Some(1e-3)).unwrap();
+        assert_eq!(report.folded, 1, "{report}");
+        assert!(reduced.contains("IN PC0_RW AS F:[2,1]"), "{reduced}");
+        match f.get("PC0_RW") {
+            Some(JValue::F32(_)) => {}
+            other => panic!("expected an F32 folded weight, got {other:?}"),
+        }
+        crate::asm::assemble(&reduced, &opts()).expect("reduced must assemble");
+        // The F32 storage rounding is inside the measured residual. The gate
+        // needs both the original weights and the folded one.
+        let mut gp = f.clone();
+        for (k, v) in &f0 {
+            gp.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+        let g = downcast_gate(text, &reduced, &gp);
+        assert_eq!(g["passed"], true, "{g}");
+    }
+
+    fn downcast_gate(original: &str, reduced: &str, feeds: &Feeds) -> Json {
+        downcast::gate_check(
+            original,
+            reduced,
+            &opts(),
+            feeds,
+            &["Y".into()],
+            Lane::Acceptance,
+            Some(1e-3),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn matmul_f16_registers_the_folded_weight_as_half() {
+        let text = "CONFIG half_inputs R,W\nIN X AS F:1x2\nIN R AS F:2x2\nIN W AS F:2x1\nM = MATMUL_F16(X, R)\nY = MATMUL_F16(M, W)\n";
+        let mut f = feeds(serde_json::json!({"streams": {
+            "X": {"kind": "F32", "shape": [1, 2], "data": [1.0, 2.0]},
+            "R": {"kind": "F32", "shape": [2, 2], "data": [0.5, 0.0, 0.0, 0.5]},
+            "W": {"kind": "F32", "shape": [2, 1], "data": [1.0, 1.0]}
+        }}));
+        let (reduced, report) =
+            apply(text, &opts(), &mut f, &["Y".into()], 2, Some(1e-3)).unwrap();
+        assert_eq!(report.folded, 1, "{report}");
+        assert!(
+            reduced.contains("CONFIG half_inputs PC0_RW"),
+            "generated weight must be half-listed: {reduced}"
+        );
+        assert!(!reduced.contains("half_inputs R,W"), "{reduced}");
+        assert!(reduced.contains("Y = MATMUL_F16(X, PC0_RW)"), "{reduced}");
+        crate::asm::assemble(&reduced, &opts()).expect("reduced must assemble");
     }
 }

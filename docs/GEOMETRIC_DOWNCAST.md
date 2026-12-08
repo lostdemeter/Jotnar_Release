@@ -106,14 +106,27 @@ their `half_inputs`/`ipc_share`/`serve_inputs` entries), so the emitted artifact
 really stops loading them.
 
 The lane is explicit: `IMATMUL` is **exact** (i64 wrapping arithmetic is
-`Z/2^64`; the fold is still byte-parity gated), while `MATMUL` is an
-**acceptance** rewrite that applies only with a caller-declared
-`--precompose-bound`, measured on the supplied payload. The preconditions are
+`Z/2^64`; the fold is still byte-parity gated), while `MATMUL`/`MATMUL_F16` are
+**acceptance** rewrites that apply only with a caller-declared
+`--precompose-bound`, measured on the supplied payload. `R`/`W` may be F64 or
+F32 (mixed kinds are skipped); `MATMUL_F16` adds the folded weight to
+`CONFIG half_inputs`, and the CUDA/HIP f16 storage rounding is outside the
+interpreter gate. The preconditions are
 declared, not proved: `R`/`W` are constant weights (a `STATE` weight is refused
 and repeat/break graphs are skipped — the pass is single-run, not loop-aware),
 and a float bound measured on one payload is a sample bound, not a uniform one.
 A weight named in `CONFIG serve_input`/`serve_inputs` is not folded; the
 `half_inputs`/`ipc_share` lists are scrubbed when their weights are pruned.
+
+**Rank is a resource.** The projection rank `r` is chosen against the consumer's
+measured margin, not by a theorem: `demos/geometric-downcast/qwen/` sweeps `r` on
+real Qwen2.5-1.5B activations, reports the pairwise-distance distortion (mean,
+p99) and 1-NN preservation, and takes the smallest `r` whose *mean* distortion is
+inside the median neighbour margin (there, `r=128` of `d=256`). The tail and 1-NN
+columns stay visible; a consumer that needs exact neighbours must refuse the
+projection rather than lower the rank. A fixed downstream weight is a different
+consumer — JL preserves distances, not an arbitrary linear map, so such a weight
+needs to be trained in the projected space.
 
 ```sh
 jotnar opt chain.asm --payload chain.payload.json --outputs Y --opt 2 \
