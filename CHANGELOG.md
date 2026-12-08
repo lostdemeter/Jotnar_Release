@@ -40,6 +40,10 @@
 - **Lean conversion by default.** model_convert writes only `decode_io`
   (what the lane reads); `--per-layer` opts into the legacy cache. The
   Qwen2.5-7B work dir is 16 GB instead of 29 GB.
+- **Logit probe.** `model_logits.py` builds a f32-LOGITS prefill artifact,
+  warms the decode IPC, and compares the distribution against transformers:
+  top-1, top-k overlap, max/mean abs, KL. Qwen2.5-1.5B vs fp32: top-1 1.0,
+  top-5 1.0, worst max-abs 1.6e-2, KL 0. Exposed as an MCP tool.
 - **Study tools.** `model_graph.py` dumps a canonical, fusion-independent
   layer DAG with shapes, constants, a hash, and a diff. `model_conformance.py`
   compares greedy continuations against transformers on the same weights

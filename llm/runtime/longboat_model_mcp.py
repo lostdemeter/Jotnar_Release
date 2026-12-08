@@ -59,6 +59,8 @@ model_smoke.
   can diff two models. Same hash means the same graph; the model is weights.
 - conformance compares greedy continuations against transformers on the same
   weights. The gate is first-token agreement plus no early divergence.
+- logits serves the f32 LOGITS stream and compares the distribution: top-1,
+  top-k overlap, max/mean abs, KL. This is the numerical instrument.
 
 The generated listing must still be gated with the Jotnar MCP (check/verify),
 which is a different server. Never describe a smoke pass as certification."""
@@ -148,6 +150,20 @@ CONF_PROPS = {
     "verbose": {"type": "boolean", "default": False},
 }
 
+LOGITS_PROPS = {
+    "work": {"type": "string"},
+    "snapshot": {"type": "string"},
+    "prompts": {"type": "array", "items": {"type": "string"}},
+    "topk": {"type": "integer", "default": 5},
+    "device": {"type": "string", "enum": ["cpu", "cuda"], "default": "cpu"},
+    "dtype": {"type": "string", "enum": ["float32", "bfloat16"],
+              "default": "bfloat16"},
+    "max_abs": {"type": "number", "default": 0.02},
+    "max_kl": {"type": "number", "default": 0.01},
+    "rebuild": {"type": "boolean", "default": False},
+    "verbose": {"type": "boolean", "default": False},
+}
+
 SMOKE_PROPS = {
     "verbose": {"type": "boolean", "default": False,
                 "description": "return the full record instead of the agent summary"},
@@ -208,6 +224,13 @@ TOOLS = [
                     "weights. Runs our backend, closes it, then HF. Gate: no "
                     "divergence in the first N tokens. Not a certificate.",
      "inputSchema": {"type": "object", "properties": CONF_PROPS,
+                     "required": ["work", "snapshot"]}},
+    {"name": "model_logits",
+     "description": "Logit-level conformance: serves f32 LOGITS from a prefill "
+                    "artifact and compares top-1/top-k, max/mean abs, and "
+                    "KL(HF||ours) against transformers on the same weights. "
+                    "Builds the logits artifact once. Not a certificate.",
+     "inputSchema": {"type": "object", "properties": LOGITS_PROPS,
                      "required": ["work", "snapshot"]}},
     {"name": "model_smoke",
      "description": "Warm the backend and run objective checks: determinism, "
@@ -306,6 +329,22 @@ def trim(tool, payload, verbose):
                 "rows": [{k: x.get(k) for k in
                           ("prompt", "ours_text", "hf_text", "matched",
                            "compared", "first_divergence")}
+                         for x in payload.get("rows") or []]}
+    if tool == "model_logits":
+        return {"work": payload.get("work"), "ok": payload.get("ok"),
+                "reason": payload.get("reason"),
+                "top1_agreement": payload.get("top1_agreement"),
+                "mean_topk_overlap": payload.get("mean_topk_overlap"),
+                "worst_max_abs": payload.get("worst_max_abs"),
+                "mean_abs": payload.get("mean_abs"),
+                "mean_kl": payload.get("mean_kl"),
+                "limits": payload.get("limits"),
+                "elapsed_s": payload.get("elapsed_s"),
+                "note": payload.get("note"),
+                "rows": [{k: x.get(k) for k in
+                          ("prompt", "top1_text_ours", "top1_text_hf",
+                           "top1_match", "topk_overlap", "topk",
+                           "max_abs", "mean_abs", "kl_hf_ours")}
                          for x in payload.get("rows") or []]}
     if tool == "model_smoke":
         return {"work": payload.get("work"), "ok": payload.get("ok"),
@@ -438,6 +477,22 @@ def t_conformance(a):
                        early_window=int(a.get("early_window", 4)))
 
 
+def t_logits(a):
+    work = a.get("work") or a.get("path")
+    snap = a.get("snapshot")
+    if not work or not snap:
+        raise ValueError("work and snapshot are required")
+    from model_logits import logits_conformance
+    return logits_conformance(work, snap,
+                              prompts=a.get("prompts") or None,
+                              topk=int(a.get("topk", 5)),
+                              device=a.get("device", "cpu"),
+                              dtype=a.get("dtype", "bfloat16"),
+                              max_abs=float(a.get("max_abs", 0.02)),
+                              max_kl=float(a.get("max_kl", 0.01)),
+                              rebuild=bool(a.get("rebuild")))
+
+
 HANDLERS = {
     "model_probe": t_probe,
     "model_plan": t_plan,
@@ -446,6 +501,7 @@ HANDLERS = {
     "model_smoke": t_smoke,
     "model_graph": t_graph,
     "model_conformance": t_conformance,
+    "model_logits": t_logits,
 }
 
 
@@ -487,7 +543,7 @@ def handle(msg):
             err = False
             if isinstance(payload, dict):
                 if name in ("model_build", "model_smoke",
-                            "model_conformance"):
+                            "model_conformance", "model_logits"):
                     err = not bool(payload.get("ok"))
                 elif name == "model_convert":
                     err = (not payload.get("ok")

@@ -210,6 +210,7 @@ delimited JSON-RPC 2.0 on stdio:
 | `model_smoke` | runs the GPU; objective checks only |
 | `model_graph` | read-only; canonical DAG, hash, diff |
 | `model_conformance` | runs the GPU + HF; token agreement |
+| `model_logits` | runs the GPU + HF; f32 logits, top-k/KL |
 
 A blocked plan is data, not an error: `blocked: true` / `refused: true` with
 `isError: false`, so an agent can read the refusal and stop. Only exceptions
@@ -266,9 +267,19 @@ bias/BOS bugs (which diverge at token 0–2) while tolerating the near-tie flips
 that f16-argmax vs bf16-fp32 produces at token 4–8.
 
 Limitation: the decode artifact exposes the argmax token, not the logits, so
-this is token agreement, not a logit-difference test. A logit probe needs an
-artifact that exports the `LOGITS` stream; the canonical graph shows where it
-lives.
+`model_conformance` is token agreement, not a logit-difference test.
+
+`model_logits.py` is the numerical instrument that closes that gap. It derives
+a prefill artifact serving the `LOGITS` stream as f32 (drop
+`CONFIG gemm_f16_out 1`), starts the decode artifact so the IPC weights are
+exported, warms it, sends the prompt frame, and reads the distribution. It
+then loads transformers on the same weights and reports top-1 agreement,
+top-k overlap, max/mean absolute difference, and KL(HF || ours). Gate: all
+top-1 match, worst max-abs <= `--max-abs` (0.02), mean KL <= `--max-kl` (0.01).
+
+Qwen2.5-1.5B against an fp32 reference: top-1 1.0, top-5 overlap 1.0, worst
+max-abs 1.6e-2, mean abs ~1e-3, KL 0. That is the fidelity floor of the
+conversion (f16 weights vs fp32 HF), not a model property.
 
 ## Layout
 
@@ -278,7 +289,7 @@ llm/gen/       decode/prefill/merged generators, kv_common
 llm/bench/     frame + GEMV benches, model check, build script
 llm/tools/     convert_model.py, setup_model.py, model_probe.py, model_convert.py,
                model_build.py, model_smoke.py, model_graph.py,
-               model_conformance.py
+               model_conformance.py, model_logits.py
 llm/grading/   per-model smoke profiles (prompts + hard/soft expects)
 llm/listings/  canonical v2.6 decode/prefill/H1 listings
 llm/freezes/   HIP v1.0-v2.6, CUDA v1-v3.2, v11 agent records
