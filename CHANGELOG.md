@@ -40,6 +40,17 @@
 - **Lean conversion by default.** model_convert writes only `decode_io`
   (what the lane reads); `--per-layer` opts into the legacy cache. The
   Qwen2.5-7B work dir is 16 GB instead of 29 GB.
+- **Hidden-stream probe and visited-subspace factor.** `model_hidden.py`
+  serves internal streams (last row or first N rows) from a derived prefill
+  artifact; validated against transformers at cosine 0.9999997 on
+  `N1/A/O/RES/GU/D` (QKV unreachable: in-place ROPE rewrites its Q/K slices).
+  `model_visits.py` builds `C = U_inᵀ ΔW U_out` and compares it with a global
+  SVD at matched rank. Result (`llm/docs/VISITS.md`): ΔW at L14 is high-rank and
+  nearly isotropic in the visited input subspace (r=727 captures 0.506 of WGU
+  row energy vs 0.473 for a random subspace), and the visited factor loses to
+  global SVD out-of-sample. The prior visited-subspace advantage was measured
+  on the weight W with a downstream metric; it does not transfer to the task
+  vector ΔW.
 - **ΔW rank-1 contract.** `model_threads.py` decomposes the base→instruct
   difference at one stream, gates the exact recompose/empty-set/f16 round-trip,
   and sweeps k. L14 WQKV: full f64 recompose 2.9e-15, full f16 ≠ instruct

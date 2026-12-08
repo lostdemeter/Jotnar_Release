@@ -293,6 +293,15 @@ and sweeps k through the model. `llm/docs/DELTAW.md` has the first result:
 ΔW at L14 WQKV is high-rank (518 threads for 99 %), full-rank f16 does not
 reproduce the instruct bytes, and the single-layer effect is 2.4e-5 KL.
 
+`model_hidden.py` serves internal streams from a derived prefill artifact: a
+last-row gather for one state per prompt, or the first N rows for all-token
+visited subspaces. It is validated against transformers (cos 0.9999997 on the
+clean streams `N1/A/O/RES/GU/D`; `QKV` is not reliable because in-place `ROPE`
+rewrites the Q/K slices). `model_visits.py` builds the visited factor
+`C = U_inᵀ ΔW U_out` from those activations and compares it with a global SVD
+of ΔW at matched rank on held-out prompts. `llm/docs/VISITS.md` has both the
+last-token and all-token results.
+
 `model_merge.py` interpolates two same-shape work dirs
 (`θ(α) = (1-α)·a + α·b`), builds once, and measures KL/top-k against each
 parent. `llm/docs/MERGE.md` is the first task vector (Qwen2.5-1.5B base →
@@ -309,7 +318,8 @@ llm/bench/     frame + GEMV benches, model check, build script
 llm/tools/     convert_model.py, setup_model.py, model_probe.py, model_convert.py,
                model_build.py, model_smoke.py, model_graph.py,
                model_conformance.py, model_logits.py, model_sensitivity.py,
-               model_merge.py, model_threads.py
+               model_merge.py, model_threads.py, model_hidden.py,
+               model_visits.py
 llm/grading/   per-model smoke profiles (prompts + hard/soft expects)
 llm/listings/  canonical v2.6 decode/prefill/H1 listings
 llm/freezes/   HIP v1.0-v2.6, CUDA v1-v3.2, v11 agent records
