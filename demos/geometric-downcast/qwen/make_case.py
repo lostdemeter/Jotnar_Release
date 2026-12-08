@@ -13,7 +13,8 @@ seedless-projection rank. For each r it measures:
 * the consumer's margin: the median relative gap between each point's nearest
   and second-nearest neighbour in the full space.
 
-The rank is the smallest r whose **mean distortion** is within that margin. This
+The rank is the smallest r whose **p99 distortion** is within that margin with
+1-NN preserved. This
 is a measurement, not a certificate: the tail and 1-NN columns are reported so
 the caveat is visible. The weight-readout error is recorded separately; a fixed
 weight is a different consumer (JL preserves distances, not an arbitrary map).
@@ -42,6 +43,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 sys.path.insert(0, str(REPO / "llm" / "tools"))
 import seedless_projection as sp  # noqa: E402
+
+BASIS = "hadamard"
 
 MODEL = "Qwen/Qwen2.5-1.5B"
 PROMPTS = [
@@ -105,10 +108,13 @@ def sweep(X: np.ndarray, W_full: np.ndarray, ranks: list[int]) -> tuple[list[dic
     median_margin = float(np.median(margin))
     y_true = X @ W_full
     rows = []
+    # The hadamard basis pads to the next power of two, so a rank up to that
+    # padded dimension is valid (r=n2 is the exact isometry).
+    limit = sp._next_pow2(d) if BASIS == "hadamard" else d
     for r in ranks:
-        if r > d:
+        if r > limit:
             continue
-        R = sp.projection(d, r).T
+        R = sp.projection(d, r, BASIS).T
         P = X @ R
         D1 = distances(P)
         dev = np.abs(D1[iu] / d0 - 1.0)
@@ -124,7 +130,11 @@ def sweep(X: np.ndarray, W_full: np.ndarray, ranks: list[int]) -> tuple[list[dic
             "max_distortion": float(dev.max()),
             "nn_preserved": nn,
             "weight_rel_err": rel,
-            "meets_margin": bool(float(dev.mean()) <= median_margin),
+            "meets_mean": bool(float(dev.mean()) <= median_margin),
+            "meets_p99": bool(float(np.percentile(dev, 99)) <= median_margin),
+            "meets_strict": bool(
+                float(np.percentile(dev, 99)) <= median_margin and nn == 1.0
+            ),
         })
     return rows, median_margin
 
@@ -135,7 +145,7 @@ def main() -> int:
     ap.add_argument("--d", type=int, default=256)
     ap.add_argument("--p", type=int, default=64)
     ap.add_argument("--layer", type=int, default=14)
-    ap.add_argument("--ranks", default="16,32,64,128,256")
+    ap.add_argument("--ranks", default="16,32,64,96,128,160,176,192,224,256")
     ap.add_argument("--from-cache", action="store_true")
     a = ap.parse_args()
 
@@ -153,19 +163,26 @@ def main() -> int:
         d, p = X.shape[1], W_full.shape[1]
         ranks = [int(v) for v in a.ranks.split(",")]
         rows, median_margin = sweep(X, W_full, ranks)
-        chosen = next((row["r"] for row in rows if row["meets_margin"]), None)
+        criterion = "smallest r with p99 distortion <= median NN margin and 1-NN preserved"
+        chosen = next((row["r"] for row in rows if row["meets_strict"]), None)
         if chosen is None:
+            criterion = "smallest r with p99 distortion <= median NN margin"
+            chosen = next((row["r"] for row in rows if row["meets_p99"]), None)
+        if chosen is None:
+            criterion = "smallest r with mean distortion <= median NN margin"
+            chosen = next((row["r"] for row in rows if row["meets_mean"]), None)
+        if chosen is None:
+            criterion = "no rank met the margin; largest r"
             chosen = max(row["r"] for row in rows)
             print(
-                f"warning: no rank's mean distortion met the margin {median_margin:.3f}; "
-                f"using r={chosen}",
+                f"warning: no rank met the margin {median_margin:.3f}; using r={chosen}",
                 file=sys.stderr,
             )
         r = chosen
         np.save(HERE / "case.X.npy", X)
         np.save(HERE / "case.W.npy", W_full)
 
-        R = sp.projection(d, r).T
+        R = sp.projection(d, r, BASIS).T
         W = R.T @ W_full
         y_unfolded = (X @ R) @ W
         y_true = X @ W_full
@@ -176,10 +193,11 @@ def main() -> int:
             "prompts": len(PROMPTS),
             "d": d,
             "p": p,
+            "basis": BASIS,
             "ranks": rows,
             "median_nn_margin": median_margin,
             "chosen_rank": r,
-            "criterion": "smallest r with mean pairwise-distance distortion <= median NN margin",
+            "criterion": criterion,
             "caveat": "the p99 and 1-NN columns are the tail; a fixed weight is a different consumer",
             "y_true": y_true[0].tolist(),
             "y_unfolded": y_unfolded[0].tolist(),
@@ -199,11 +217,11 @@ def main() -> int:
             print(
                 f"  r={row['r']:4d} mean={row['mean_distortion']:.3f} "
                 f"p99={row['p99_distortion']:.3f} nn={row['nn_preserved']:.2f} "
-                f"weight_rel={row['weight_rel_err']:.2f} meets={row['meets_margin']}"
+                f"weight_rel={row['weight_rel_err']:.2f} p99ok={row['meets_p99']} strict={row['meets_strict']}"
             )
         print(f"chosen r={r}")
 
-    R = sp.projection(d, r).T
+    R = sp.projection(d, r, BASIS).T
     W = R.T @ W_full
     payload = {
         "streams": {

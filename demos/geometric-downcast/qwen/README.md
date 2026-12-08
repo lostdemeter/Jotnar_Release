@@ -6,33 +6,49 @@ ties the three compiler pieces together.
 
 ## 1. Rank from the consumer's margin — a measurement
 
-The seedless projection `R: d -> r` (`±1/√r`, from the Riemann-zero phases) is a
-JL/feature map. For each `r`, `make_case.py` measures, on the real activations:
+The projection is now the **orthogonal seedless basis** (`--basis hadamard`):
+a deterministic `±1` diagonal from one Riemann-zero phase and the normalized
+Hadamard of the next power of two,
+
+```text
+D_j = ±1 from γ₁ phases          H = normalized Hadamard (n2 = next pow2 ≥ d)
+R   = √(n2/r) · (H D)[:r, :d]
+```
+
+`H D` has orthonormal rows, so at `r = n2` the map is an exact isometry. The
+older sign basis (`±1/√r`) is not orthogonal and keeps a ≈`1/√d` floor: at
+`r = d` it still distorts distances by ~9.7 % (1-NN 0.81 on this activation set).
+
+For each `r`, `make_case.py` measures, on the real activations:
 
 - the pairwise-distance distortion (mean / p99 / max),
 - 1-NN preservation, and
 - the consumer margin: the median relative gap between each point's nearest and
   second-nearest neighbour in the full space.
 
-The chosen rank is the **smallest `r` whose mean distortion is within the
-margin**. This is measurement, not a certificate, and the table keeps the tail
-visible:
+The chosen rank is the **smallest `r` whose p99 distortion is within the margin
+and whose 1-NN is preserved**. This is measurement, not a certificate:
 
 | r | mean | p99 | 1-NN | weight readout rel |
 |---:|---:|---:|---:|---:|
-| 16 | 0.218 | 0.611 | 0.31 | 2.82 |
-| 32 | 0.170 | 0.558 | 0.62 | 1.93 |
-| 64 | 0.134 | 0.372 | 0.69 | 1.49 |
-| **128** | **0.124** | 0.372 | 0.75 | 1.20 |
-| 256 | 0.097 | 0.336 | 0.81 | 0.90 |
+| 64 | 0.132 | 0.389 | 0.75 | 1.49 |
+| 128 | 0.051 | 0.153 | 0.88 | 0.77 |
+| 160 | 0.047 | 0.148 | 0.88 | 0.66 |
+| **176** | **0.041** | **0.117** | **1.00** | **0.57** |
+| 192 | 0.031 | 0.083 | 1.00 | 0.49 |
+| 256 | 0.000 | 0.000 | 1.00 | 0.00 |
 
-Median NN margin: 0.128. `r=128` is chosen. The tail (p99) and 1-NN columns are
-not within the margin: the sign projection preserves *distances on average*, not
-exact nearest neighbours. A consumer that needs exact 1-NN must refuse this
-projection, not lower the rank.
+Median NN margin: 0.128. `r=176` is the smallest rank that fits the **tail**
+(p99 0.117 ≤ 0.128) with 1-NN preserved. The sign basis never fits the tail
+(p99 0.336 even at `r=256`); at `r=256` the Hadamard is exact.
+
+A separate capture at the real `d=1536` (padded to 2048; not committed as a case)
+gave `r=512` mean 0.048 / p99 0.120 ≤ margin 0.172 with 1-NN 1.00; `r=1536`
+gives p99 0.037, and exactness needs `r=2048`. The padding is the cost of
+orthogonality for non-power-of-two widths.
 
 The last column is a different consumer: applying a **fixed** weight `W_full`
-after a random projection has a large approximation error (`Rᵀ W_full` is only a
+after a projection has a large approximation error (`Rᵀ W_full` is only a
 heuristic readout). JL preserves distances, not an arbitrary linear map; a weight
 consumer needs a `W` trained in the projected space. The fold below is a compiler
 transformation for a *given* `R, W`; it does not claim the rank approximation.
@@ -46,15 +62,15 @@ PYTHON=/path/to/python-with-mpmath sh demos/geometric-downcast/qwen/run.sh
 `jotnar opt --opt 2 --precompose-bound <bound>` folds
 `MATMUL(MATMUL(X,R),W)` to `MATMUL(X,R·W)`, prunes `R`/`W`, and writes the
 extended payload. This is the acceptance lane: the bound is declared before the
-run (`2.7e-9`), and the measured residual is `1.8e-15`. The reduced listing is
+run (`2.0e-9`), and the measured residual is `1.8e-15`. The reduced listing is
 `IN X AS F:1x256 / IN PC0_RW AS F:[256,64] / Y = MATMUL(X, PC0_RW)`.
 
 ## 3. Emitted artifact
 
 `jotnar build --opt 2` writes the executable, the sidecar payload, and a manifest
 whose inputs are the reduced set. `check_artifact.py` feeds the binary inputs in
-manifest order and compares the C output with the interpreter: `max|Δ| ≈
-0.0e+00` (f64 arithmetic; the two implementations agree byte-for-byte).
+manifest order and compares the C output with the interpreter: the checker gates
+at `1e-9`, and this run is exactly `0.0e+00` (same f64 arithmetic).
 
 ## Regenerate
 
@@ -73,9 +89,8 @@ fold, so this is the smallest real instance of the pipeline.
 
 - rank choice: **measurement** (real activations, margin criterion; tail shown).
 - fold: **acceptance** (declared bound, measured residual).
-- artifact: **tight agreement** with the interpreter (declared 1e-9 here;
-  observed `0.0e+00`), not byte parity.
+- artifact: agreement with a declared `1e-9` gate (observed `0.0e+00`).
 
 The table's `weight readout rel` column is the mean over the 16 captured
 activations; the runner prints the same metric for the single case vector
-(`rel=1.10` at `r=128`), which is why the two numbers differ.
+(`rel=0.46` at `r=176`), which is why the two numbers differ.
