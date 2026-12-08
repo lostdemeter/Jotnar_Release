@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Longboat: the Qwen2-7B Jotnar developer agent, speaking MCP to jotnar-mcp-v2.
+"""Longboat: the Qwen2.5-7B Jotnar developer agent, speaking MCP.
 
 Two modes:
 
@@ -22,10 +22,10 @@ sys.path.insert(0, str(REPO / "llm" / "runtime"))
 sys.path.insert(0, str(REPO / "llm" / "gen"))
 
 HOME = Path.home()
-DEFAULT_WORK = HOME / ".cache" / "jotnar" / "llm_qwen2_7b"
+DEFAULT_WORK = HOME / ".cache" / "jotnar" / "llm_qwen2p5_7b"
 DEFAULT_SNAP = HOME / ".cache" / "huggingface" / "hub" / \
-    "models--Qwen--Qwen2-7B-Instruct" / "snapshots" / \
-    "f2826a00ceef68f0f2b946d945ecc0477ce4450c"
+    "models--Qwen--Qwen2.5-7B-Instruct" / "snapshots" / \
+    "a09a35458c702b33eeacc393d103063234e8bc28"
 DEFAULT_MCP = HOME / "longboat" / "bin" / "jotnar-mcp-v2"
 DEFAULT_MODEL_MCP = HOME / "longboat" / "bin" / "longboat-model"
 DEFAULT_ROOT = HOME / "longboat" / "jotnar-root"

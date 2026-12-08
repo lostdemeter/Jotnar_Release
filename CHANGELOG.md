@@ -29,6 +29,9 @@
 
 ### Fixes
 
+- **Longboat defaults to Qwen2.5-7B.** The gate suite is 2/2 on it; the old
+  Qwen2-7B work dir was removed. Grading profiles now cover the 3B/1.5B class
+  (Qwen2 and Qwen2.5 share the geometry).
 - **Lean conversion by default.** model_convert writes only `decode_io`
   (what the lane reads); `--per-layer` opts into the legacy cache. The
   Qwen2.5-7B work dir is 16 GB instead of 29 GB.

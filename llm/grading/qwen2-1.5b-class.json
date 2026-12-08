@@ -1,0 +1,36 @@
+{
+  "name": "qwen2-1.5b-class",
+  "arch": "qwen2",
+  "n": 24,
+  "notes": "Covers Qwen2-1.5B and Qwen2.5-1.5B (same geometry: 1536/12/2/128, vocab 151936, 28 layers). Arithmetic is soft: small models miss it; the hard checks are build integrity.",
+  "prompts": [
+    {
+      "kind": "position-sensitive",
+      "prompt": "The capital of Japan is",
+      "expect": "Tokyo"
+    },
+    {
+      "kind": "arithmetic",
+      "chat": true,
+      "prompt": "What is 17 + 25? Answer with the number only.",
+      "expect": "42",
+      "soft": true
+    },
+    {
+      "kind": "continuation",
+      "prompt": "The alphabet begins with A, B, C, D,",
+      "expect": "E, F"
+    },
+    {
+      "kind": "recall",
+      "chat": true,
+      "prompt": "What is the capital of France? Answer in one word.",
+      "expect": "Paris"
+    }
+  ],
+  "match": {
+    "arch": "qwen2",
+    "hidden": 1536,
+    "vocab": 151936
+  }
+}\n

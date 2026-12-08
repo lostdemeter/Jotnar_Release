@@ -1,8 +1,13 @@
 {
-  "name": "qwen2-1.5b-instruct",
+  "name": "qwen2-3b-class",
   "arch": "qwen2",
   "n": 24,
-  "notes": "Hard checks are build integrity (memorized capitals, sequence continuation). Arithmetic is soft: the 1.5B answers 32 on this prompt, matching HF on the same weights.",
+  "match": {
+    "arch": "qwen2",
+    "hidden": 2048,
+    "vocab": 151936
+  },
+  "notes": "Covers Qwen2.5-3B (2048/16/2/128, vocab 151936, 36 layers, tied head). Hard checks are build integrity.",
   "prompts": [
     {
       "kind": "position-sensitive",
@@ -13,8 +18,7 @@
       "kind": "arithmetic",
       "chat": true,
       "prompt": "What is 17 + 25? Answer with the number only.",
-      "expect": "42",
-      "soft": true
+      "expect": "42"
     },
     {
       "kind": "continuation",
@@ -27,10 +31,5 @@
       "prompt": "What is the capital of France? Answer in one word.",
       "expect": "Paris"
     }
-  ],
-  "match": {
-    "arch": "qwen2",
-    "hidden": 1536,
-    "vocab": 151936
-  }
-}
+  ]
+}\n

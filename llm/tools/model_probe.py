@@ -488,6 +488,20 @@ def probe(path, config=None, tmax=4096):
                               f"{idx.name}:q_proj.bias")
                 except Exception:
                     pass
+            else:
+                files = sorted(p.glob("*.safetensors"))
+                if files:
+                    try:
+                        from safetensors import safe_open
+                        with safe_open(str(files[0]),
+                                       framework="numpy") as f:
+                            keys = list(f.keys())
+                        facts.set("attn_bias",
+                                  any(k.endswith("self_attn.q_proj.bias")
+                                      for k in keys),
+                                  f"{files[0].name}:q_proj.bias")
+                    except Exception:
+                        pass
 
         # A fact the config supplied is no longer unresolved.
         facts.unresolved = [
