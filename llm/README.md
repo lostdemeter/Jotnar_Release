@@ -287,6 +287,12 @@ sweep: KL/top-k vs eps for the head, one layer, and all weights. The short
 version: top-1 is a plateau, KL is the detector, and the floor is one layer at
 ~0.1 % RMS.
 
+`model_threads.py` decomposes `ΔW = W_instruct − W_base` for one stream, runs
+the exact contract (k=0 byte-exact, full recompose, f16 round-trip, spectrum),
+and sweeps k through the model. `llm/docs/DELTAW.md` has the first result:
+ΔW at L14 WQKV is high-rank (518 threads for 99 %), full-rank f16 does not
+reproduce the instruct bytes, and the single-layer effect is 2.4e-5 KL.
+
 `model_merge.py` interpolates two same-shape work dirs
 (`θ(α) = (1-α)·a + α·b`), builds once, and measures KL/top-k against each
 parent. `llm/docs/MERGE.md` is the first task vector (Qwen2.5-1.5B base →
@@ -303,7 +309,7 @@ llm/bench/     frame + GEMV benches, model check, build script
 llm/tools/     convert_model.py, setup_model.py, model_probe.py, model_convert.py,
                model_build.py, model_smoke.py, model_graph.py,
                model_conformance.py, model_logits.py, model_sensitivity.py,
-               model_merge.py
+               model_merge.py, model_threads.py
 llm/grading/   per-model smoke profiles (prompts + hard/soft expects)
 llm/listings/  canonical v2.6 decode/prefill/H1 listings
 llm/freezes/   HIP v1.0-v2.6, CUDA v1-v3.2, v11 agent records

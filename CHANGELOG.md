@@ -40,6 +40,11 @@
 - **Lean conversion by default.** model_convert writes only `decode_io`
   (what the lane reads); `--per-layer` opts into the legacy cache. The
   Qwen2.5-7B work dir is 16 GB instead of 29 GB.
+- **ΔW rank-1 contract.** `model_threads.py` decomposes the base→instruct
+  difference at one stream, gates the exact recompose/empty-set/f16 round-trip,
+  and sweeps k. L14 WQKV: full f64 recompose 2.9e-15, full f16 ≠ instruct
+  bytes (a gap), 518/1536 threads for 99 %, full layer effect KL(base) 2.4e-5
+  and KL(instr) 1.1 %, top-1 unchanged. `llm/docs/DELTAW.md`.
 - **Checkpoint interpolation.** `model_merge.py` interpolates two same-shape
   work dirs, builds once, and compares KL/top-k to each parent; the graph hash
   is identical at every alpha. Qwen2.5-1.5B base -> Instruct: alpha 0.25 is
