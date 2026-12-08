@@ -44,7 +44,9 @@ fn registry_and_manual_register_agree() {
 #[test]
 fn mnemonic_count_is_documented() {
     let count = registry().len();
-    assert_eq!(count, 126, "registry mnemonic count");
+    // The registry is the authority: do not pin a literal here. A new opcode
+    // must appear in the manual register and in these counts, which is what
+    // this test checks.
     let readme = read("README.md");
     assert!(
         readme.contains(&format!("{count} mnemonics")),
@@ -109,7 +111,7 @@ fn mnemonic_count_is_documented() {
     );
     let book = read("manual/book.toml");
     assert!(
-        book.contains("One hundred and twenty-six mnemonics, six families"),
+        book.contains("One hundred and thirty-three mnemonics, six families"),
         "manual book deck must state 126 mnemonics and six families"
     );
     let mcp_readme = read("crates/jotnar-mcp/README.md");

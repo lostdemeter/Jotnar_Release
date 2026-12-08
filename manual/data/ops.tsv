@@ -124,3 +124,10 @@ CONV2D_BWD	5	3	*, *, *, F:SCALAR, F:SCALAR -> *, *, *	train	VJP of CONV2D: dinpu
 DECONV2D_BWD	5	3	*, *, *, F:SCALAR, F:SCALAR -> *, *, *	train	VJP of DECONV2D: dinput, dweight, dbias. F only.
 RESIZE2D_BWD	5	1	*, *, F:SCALAR, F:SCALAR, F:SCALAR -> *	train	VJP of RESIZE2D: adjoint of the resize weights. F only.
 ADAM	8	3	*, *, *, *, *, *, *, * -> *, *, *	train	Adam: P_NEW, M_NEW, V_NEW = ADAM(P, G, M, V, STEP, LR, B1, B2). F only.
+ADD_BIAS	2	1	$A, F:* -> $A	linalg	Add a per-element float bias to a triple or float stream.
+KV_STORE	3	1	$A, $B, * -> $A	move	Write a K/V row into a cache slot (transformer KV cache).
+KV_APPEND	3	1	$A, $B, * -> $A	move	Append a K/V row to a cache (transformer KV cache).
+MATMUL_F16	2	1	*, * -> *	linalg	2D matrix multiply with an fp16-listed weight (CONFIG half_inputs).
+QWEN_ATTN	8	1	*, *, *, *, *, *, *, * -> *	linalg	Fused Qwen2 attention block (eight operands, one output).
+QWEN_ATTN_KV	9	1	*, *, *, *, *, *, *, *, * -> *	linalg	Fused Qwen2 attention with an explicit KV cache.
+QWEN_LAYER	12	1	*, *, *, *, *, *, *, *, *, *, *, * -> *	linalg	Fused Qwen2 transformer layer (twelve operands, one output).
