@@ -26,6 +26,9 @@
   checks), `model_build.py` (listings + artifacts + local verify preflight),
   and `model_smoke.py` (determinism, expected substrings, prefill-vs-decode
   agreement). The Q/K layout rule lives once, in `qk_permute_for()`.
+- **`longboat_model_mcp.py`**: stdio MCP server for probe/plan/convert/build/
+  smoke, with `dry_run`, refusals returned as data, protocol-safe stdout, and
+  optional `LONGBOAT_MODEL_RECEIPTS` receipts. It is not the Jotnar gate.
 - **GGUF Q/K were permuted twice.** GGUF already stores q_proj/k_proj in the
   adjacent-pair order ROPE expects (llama.cpp permutes on export), so
   `permute_out`/`permute_1d` now apply to safetensors sources only. The double

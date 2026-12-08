@@ -146,6 +146,29 @@ fresh token-by-token path. Prompts come from `<work>/plan.json` (written by
 `model_convert`) when present. Nothing here certifies; the listing is still
 gated by `jotnar-mcp-v2`.
 
+## longboat-model MCP
+
+`llm/runtime/longboat_model_mcp.py` exposes the same pipeline over newline-
+delimited JSON-RPC 2.0 on stdio:
+
+| tool | kind |
+|---|---|
+| `model_probe` | read-only probe + plan |
+| `model_plan` | read-only plan |
+| `model_convert` | writes; `dry_run` supported |
+| `model_build` | writes; local verify preflight |
+| `model_smoke` | runs the GPU; objective checks only |
+
+A blocked plan is data, not an error: `blocked: true` / `refused: true` with
+`isError: false`, so an agent can read the refusal and stop. Only exceptions
+become tool errors. This server is **not** the Jotnar gate — the generated
+listing still goes to `jotnar-mcp-v2` for `check`/`verify`.
+
+fd 1 is duplicated for the JSON-RPC channel and the original stdout is pointed
+at stderr at startup, so tool prints (and the gen/build/HIP subprocesses)
+cannot corrupt the protocol. Set `LONGBOAT_MODEL_RECEIPTS=path.jsonl` to append
+one receipt per call.
+
 ## Layout
 
 ```text
