@@ -1,8 +1,14 @@
 # Behavioral cross-checkpoint: the frame transfers base→instruct — L14
 
 Status: the write frame is a behavioral contract across the base→instruct change,
-but the transfer is **asymmetric**. One layer, one model pair, 43 held-out
-prompts. Measurements, not certificates.
+but the transfer is **asymmetric** at L14. One layer, one model pair, 43
+held-out prompts. Measurements, not certificates.
+
+> **Depth update.** The all-layer profile (`PROFILE_2X2.md`) shows this L14
+> asymmetry is **layer-local**: it reverses at L19, and averaged over L14–L19
+> there is no stable direction. Treat the L14 result as a single-layer
+> observation, not a global containment order. The frame is an *approximate*
+> contract (top-1 0.84–1.00 across layers/cells), not an exact one.
 
 ## Method
 

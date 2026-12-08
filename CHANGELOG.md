@@ -40,6 +40,12 @@
 - **Lean conversion by default.** model_convert writes only `decode_io`
   (what the lane reads); `--per-layer` opts into the legacy cache. The
   Qwen2.5-7B work dir is 16 GB instead of 29 GB.
+- **All-layer 2x2: the frame contract is layer-local.** Running the cross-checkpoint
+  replacement at L14-L19 (rank 256, 43 prompts) gives own-frame top-1 0.95-1.00
+  (instruct) and 0.86-0.95 (base); cross-frame means are 0.950 and 0.922, with
+  no stable direction (the L14 asymmetry reverses at L19). The frame is an
+  approximate contract, not a containment order; differences are 2-5 prompts.
+  `llm/docs/PROFILE_2X2.md`.
 - **Behavioral cross-checkpoint: the frame transfers base→instruct.** With
   `model_write_replace.py --frame-acts`, the 2x2 at L14 rank 256 (43 held-out
   prompts) is: instruct+base frame top-1 1.00 (KL 1.65e-2); base+instruct frame

@@ -315,6 +315,83 @@ def run(work, snapshot, acts_path, layer=14, rank=256,
     return out
 
 
+def profile(work_i, work_b, snapshot, acts_i_path, acts_b_path, layers,
+            rank=256, S=1024, tmax=4096, train_frac=0.7, seed=0, ridge=1e-3):
+    """2x2 at every layer: each model with its own frame and the other's."""
+    work_i, work_b, snapshot = Path(work_i), Path(work_b), Path(snapshot)
+    acts_i = np.load(acts_i_path)
+    acts_b = np.load(acts_b_path)
+    first = fit_constants(acts_i, layers[0], rank, train_frac, seed, ridge,
+                          need_store=False)
+    prompts = json.loads((REPO / "llm" / "prompts" / "visits_128.json")
+                         .read_text())
+    test_prompts = [prompts[i] for i in first["test_prompts"]]
+    env_i = sm.base_env(tmax, "hip", work_i, snapshot, False)
+    env_b = sm.base_env(tmax, "hip", work_b, snapshot, False)
+    from transformers import AutoTokenizer
+    tok = AutoTokenizer.from_pretrained(str(snapshot), local_files_only=True)
+    ids = [_encode(tok, p) for p in test_prompts]
+
+    refs = {}
+    for tag, work, env in (("instruct", work_i, env_i), ("base", work_b, env_b)):
+        ensure_artifact(work, S=S)
+        pr = LogitsProbe(work, env, S=S)
+        try:
+            refs[tag] = [pr.logits(x) for x in ids]
+        finally:
+            pr.close()
+
+    out = {"layers": list(layers), "rank": rank,
+           "test_prompts": len(test_prompts), "cells": []}
+    for L in layers:
+        ci = fit_constants(acts_i, L, rank, train_frac, seed, ridge,
+                           need_store=False)
+        cb = fit_constants(acts_b, L, rank, train_frac, seed, ridge,
+                           need_store=False)
+        ci_x = fit_constants(acts_i, L, rank, train_frac, seed, ridge,
+                             frame_acts=acts_b, need_store=False)
+        cb_x = fit_constants(acts_b, L, rank, train_frac, seed, ridge,
+                             frame_acts=acts_i, need_store=False)
+        cells = [("instruct", "own", work_i, ci, env_i, "instruct"),
+                 ("instruct", "base", work_i, ci_x, env_i, "instruct"),
+                 ("base", "own", work_b, cb, env_b, "base"),
+                 ("base", "instruct", work_b, cb_x, env_b, "base")]
+        for model, frame, work, consts, env, reftag in cells:
+            _write_consts(work, consts, "frame")
+            run_dir = ensure_edited(work, "frame", consts, S=S, rebuild=True)
+            man = json.load(open(run_dir / "model.manifest.json"))
+            lg = _Logits(work, run_dir, man, work / f"prefill{S}_io", env, S=S)
+            try:
+                got = [lg.logits(x) for x in ids]
+            finally:
+                lg.close()
+            rows = [_cmp(a, b) for a, b in zip(refs[reftag], got)]
+            cell = {"L": L, "model": model, "frame": frame,
+                    "top1": sum(r["top1"] for r in rows) / len(rows),
+                    "top5": sum(r["top5"] for r in rows) / len(rows),
+                    "kl": sum(r["kl"] for r in rows) / len(rows),
+                    "max_abs": max(r["max_abs"] for r in rows)}
+            out["cells"].append(cell)
+            print(f"L{L} {model}+{frame}: top1={cell['top1']:.2f} "
+                  f"kl={cell['kl']:.3e}", flush=True)
+    return out
+
+
+def _summary_profile(rec):
+    print(f"2x2 by layer  rank={rec['rank']}  "
+          f"test prompts={rec['test_prompts']}")
+    print(f"  {'L':>3} {'i+own':>7} {'i+base':>7} {'b+own':>7} "
+          f"{'b+instr':>8}   (top-1)")
+    by = {}
+    for c in rec["cells"]:
+        by.setdefault(c["L"], {})[(c["model"], c["frame"])] = c["top1"]
+    for L in rec["layers"]:
+        d = by[L]
+        print(f"  {L:3d} {d[('instruct','own')]:7.2f} "
+              f"{d[('instruct','base')]:7.2f} {d[('base','own')]:7.2f} "
+              f"{d[('base','instruct')]:8.2f}")
+
+
 def _summary(rec):
     print(f"L{rec['layer']} write replacement  rank={rec['rank']}  "
           f"test prompts={rec['test_prompts']}")
@@ -334,8 +411,20 @@ def main(argv=None):
     ap.add_argument("--modes", default="zero,frame,store")
     ap.add_argument("--frame-acts", default="",
                     help="npz to fit the frame from (cross-checkpoint)")
+    ap.add_argument("--work-b", default="",
+                    help="second work dir; enables the 2x2 layer profile")
+    ap.add_argument("--acts-b", default="", help="second acts npz (for profile)")
+    ap.add_argument("--layers", default="14,15,16,17,18,19")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
+    if a.work_b:
+        layers = [int(x) for x in a.layers.split(",") if x.strip()]
+        rec = profile(a.work, a.work_b, a.snap, a.acts, a.acts_b, layers,
+                      rank=a.rank)
+        print(json.dumps(rec, indent=1) if a.json else "", end="")
+        if not a.json:
+            _summary_profile(rec)
+        return 0
     rec = run(a.work, a.snap, a.acts, layer=a.layer, rank=a.rank,
               modes=[m.strip() for m in a.modes.split(",") if m.strip()],
               frame_acts_path=(a.frame_acts or None))

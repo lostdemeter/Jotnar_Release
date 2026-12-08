@@ -321,8 +321,10 @@ top-1 (1.00, KL 8e-3) while the linear store does not (0.93, KL 4e-2).
 
 `model_write_replace.py --frame-acts` fits the frame from a different
 checkpoint. `llm/docs/CROSS_CHECKPOINT.md`: base frame on instruct preserves
-top-1 (1.00, KL 1.6e-2); instruct frame on base gives 0.88 (KL 1.4e-2, flips are
-low-margin). The base frame is the broader contract; instruct is contained in it.
+top-1 (1.00, KL 1.6e-2); instruct frame on base gives 0.88 (KL 1.4e-2). The
+all-layer profile (`llm/docs/PROFILE_2X2.md`) shows this asymmetry is
+layer-local and reverses with depth; the frame is an approximate contract, not a
+containment order.
 
 `model_merge.py` interpolates two same-shape work dirs
 (`θ(α) = (1-α)·a + α·b`), builds once, and measures KL/top-k against each

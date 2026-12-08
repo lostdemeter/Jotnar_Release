@@ -40,6 +40,8 @@ map from `RES` to `D`, also fit on train prompts. Constants are f16 (f32 bias).
   top-1 is unchanged (1.00), and KL falls with rank (2.2e-2 → 8.3e-3). The
   out-of-frame part of the write (~20 % of its energy) is behaviorally minor:
   you can drop it and still pick the same next token on every held-out prompt.
+  (This is the L14 best case. Across L14–L19 the own-frame top-1 is 0.86–1.00;
+  see `PROFILE_2X2.md`. The frame is approximately, not exactly, sufficient.)
 - **The linear store is not, and rank does not help.** Top-1 is 0.93 and does
   not move from r=64 to r=384. The failure is the **addressing** — the map from
   state to coefficients — not the number of directions. More frame directions
