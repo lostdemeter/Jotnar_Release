@@ -83,7 +83,10 @@ safetensors permute for GGUF is what makes them match (see above).
 
 | model | source | geometry (H/nh/nkv/dh/I/vocab/L) | rope | notes |
 |---|---|---|---|---|
-| Qwen2-7B | safetensors | 3584/28/4/128/18944/152064/28 | 1e6 | fused `QWEN_LAYER`, Longboat 2/2 |
+| Qwen2.5-7B-Instruct | safetensors | 3584/28/4/128/18944/152064/28 | 1e6 | fused; **Longboat default**; suite 2/2 |
+| Qwen2.5-3B-Instruct | safetensors | 2048/16/2/128/11008/151936/36 | 1e6 | tied; suite 2/2; warmup 4.4 s |
+| Qwen2.5-1.5B-Instruct | safetensors | 1536/12/2/128/8960/151936/28 | 1e6 | tied; suite 2/2; warmup 2.0 s |
+| Qwen2-7B | safetensors | 3584/28/4/128/18944/152064/28 | 1e6 | previous default; work dir removed |
 | Qwen2-1.5B | safetensors, GGUF | 1536/12/2/128/8960/151936/28 | 1e6 | ties lm_head to embed; GGUF is NEOX, so the Q/K permute applies |
 | Mistral-7B-Instruct-v0.2 | safetensors | 4096/32/8/128/14336/32000/32 | 1e6 | eps 1e-5 |
 | Llama-2-7b-chat | safetensors | 4096/32/32/128/11008/32000/32 | 1e4 | MHA; config rope_theta is null |

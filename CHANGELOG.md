@@ -29,6 +29,11 @@
 
 ### Fixes
 
+- **Qwen2.5-3B/1.5B onboarded.** Both safetensors, tied, QKV bias, dh=128;
+  signatures `qwen2:2048/16/2/128:i11008:v151936:l36:rope1e6:bias:tied` and
+  `qwen2:1536/12/2/128:i8960:v151936:l28:rope1e6:bias:tied`. Graded smoke
+  passes all hard checks (42, Tokyo, alphabet, Paris) and the gate suite is
+  2/2 for both; warmup 4.4 s / 2.0 s.
 - **Longboat defaults to Qwen2.5-7B.** The gate suite is 2/2 on it; the old
   Qwen2-7B work dir was removed. Grading profiles now cover the 3B/1.5B class
   (Qwen2 and Qwen2.5 share the geometry).
