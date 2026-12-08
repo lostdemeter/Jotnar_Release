@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+### Geometric downcast / invariant study
+
+- New `docs/GEOMETRIC_DOWNCAST.md`: the T2→T downcast law (exact on the
+  φ-lattice, bounded ≤ φ^(1/1024)−1 ≈ 4.70e-4 off it), a certified φ-block
+  downcast/upcast round-trip (exact on a declared subspace, certified negative
+  off it), the φ-scale moment homomorphism (`MUL` adds φ exponents exactly), a
+  seedless `γₙ·K mod 2π` projection replacing random JL, and the operator-vs-frame
+  split (exact operator, input-dependent frame).
+- New `demos/geometric-downcast/`: runnable listings for the round-trip, the
+  moment, and the seedless projection (`jotnar check` / `jotnar run`).
+- `llm/docs/QWEN_PROTOCOL.md`: an independent torch-based reproduction of the
+  global-invariant protocol on Qwen2.5-1.5B base+instruct (depth ~25 %, checkpoint
+  ~91 %, readout top-1 0.93 at L14–L19, layer-local), plus the decision-frame
+  control (a gradient frame does not beat the energy frame) and the Whisper
+  energy-is-the-gauge contrast.
+- `llm/tools/seedless_projection.py`: deterministic γₙ Rademacher JL/feature map
+  (no seed) for the study lane.
+- `crates/jotnar-mcp/acceptance/geometric-downcast/`: acceptance task for the
+  φ-block round-trip (scope → declare → certify; pass + certified negative).
+
+### MCP release candidate (experimental)
+
+- New `rc` tool: the v2 MCP is aware of the experimental geometric-downcast
+  techniques (`t2_t_downcast`, `phi_block_roundtrip`, `phi_scale_moment`,
+  `gaussian_amplitude`, `seedless_projection`, `operator_vs_frame`), marks them
+  `experimental` / `certified: false`, and asks sessions to improve, refute, or
+  modify them with a reproducer and a gate or witness. Covered by
+  `crates/jotnar-mcp/tests/rc_registry.rs`.
+- Fix `main`'s core/MCP drift so the crate builds and tests: handle
+  `Value::Shape` as not-testable in the numeric reports (`certify.rs`,
+  `chain.rs`), and move the `RMSNORM`, `BATCH_MATMUL`, `ROTARY`, `ARGMAX` T2
+  cells into the supported set and out of `T2_NOT_YET`. `cargo test -p
+  jotnar-mcp` is green.
+
 ### LLM lane — model lanes
 
 - Llama-2-7b-chat (MHA 32/32/128, rope 1e4, eps 1e-5, vocab 32000) and

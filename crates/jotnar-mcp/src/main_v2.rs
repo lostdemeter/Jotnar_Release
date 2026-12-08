@@ -104,7 +104,7 @@ never inherit a child verdict.\n\
 \n\
 A claim is admissible only if a gate produced it. If a gate cannot say no, it is \
 not a gate. When you cannot produce a certificate, say so and mark the claim \
-unverified; do not substitute a method that merely looks correct.";
+unverified; do not substitute a method that merely looks correct.\n\nRelease-candidate techniques: call `rc` to list the experimental operators and techniques the tool is aware of (T2->T downcast, phi-block round-trip, phi-scale moment, Gaussian amplitude, seedless gamma_n projection, exact-operator/declared-frame). They are NOT certified and the current understanding may be wrong. Use them, then contribute an improvement, a refutation, or a modification, with a reproducer and a gate or witness (not prose), and record the result.";
 
 pub struct Ctx {
     /// Path to the Jotnar checkout (source of truth for the language).
@@ -570,9 +570,14 @@ fn t_help(_args: &Json) -> Result<Json, String> {
             "A declared claim that fails is a certified negative, not a tool error.",
             "A section is not an inverse; do not claim the original input was recovered."
         ],
+        "release_candidate": {
+            "tool": "rc",
+            "note": "experimental techniques the tool is aware of; not certified; contribute improvements, refutations, or modifications with a gate or witness."
+        },
         "acceptance": {
             "canonical_section": "crates/jotnar-mcp/acceptance/canonical-section/PROMPT.md",
-            "factor_section": "crates/jotnar-mcp/acceptance/factor-section/PROMPT.md"
+            "factor_section": "crates/jotnar-mcp/acceptance/factor-section/PROMPT.md",
+            "geometric_downcast": "crates/jotnar-mcp/acceptance/geometric-downcast/PROMPT.md"
         }
     }))
 }
@@ -1498,6 +1503,107 @@ fn t_publish(args: &Json) -> Result<Json, String> {
 // MCP plumbing
 // ---------------------------------------------------------------------------
 
+const RC_NOTICE: &str = "Release-candidate techniques. The tool is aware of them so sessions can use and test them. They are not certified and the current understanding may be wrong. Contribute an improvement, a refutation, or a modification with a reproducer and a gate or witness (not prose), and record the result (issue or PR).";
+
+fn rc_item(id: &str, title: &str, lane: &str, summary: &str, docs: Json, example: Json) -> Json {
+    json!({
+        "id": id,
+        "title": title,
+        "status": "experimental",
+        "experimental": true,
+        "certified": false,
+        "lane": lane,
+        "summary": summary,
+        "docs": docs,
+        "example": example,
+        "contribute": "improve, refute, or modify, with a reproducer and a gate or witness; record the result"
+    })
+}
+
+fn t_rc(args: &Json) -> Result<Json, String> {
+    let items = vec![
+        rc_item(
+            "t2_t_downcast",
+            "T2 -> T downcast (4-plane -> 3-plane)",
+            "exact on the phi-lattice; acceptance <= phi^(1/1024)-1 ~= 4.70e-4 off it",
+            "Drop the mantissa m AND re-canonicalize e to the nearest rung. Exact when m=0; bounded off it; 'delete m and stop' is unbounded.",
+            json!(["docs/GEOMETRIC_DOWNCAST.md", "docs/T2_PHI_FLOAT.md"]),
+            json!([]),
+        ),
+        rc_item(
+            "phi_block_roundtrip",
+            "phi-block downcast/upcast round-trip",
+            "exact",
+            "GATHER select/broadcast is the identity on a declared piecewise-constant (3:5 phi) subspace; certified negative off it.",
+            json!(["docs/GEOMETRIC_DOWNCAST.md"]),
+            json!(["demos/geometric-downcast/phi_block_roundtrip.asm", "crates/jotnar-mcp/acceptance/geometric-downcast/PROMPT.md"]),
+        ),
+        rc_item(
+            "phi_scale_moment",
+            "phi-scale moment is a homomorphism (MUL)",
+            "exact",
+            "MUL adds phi exponents exactly: MUL(MUL(X,phi^2),phi^3)=MUL(X,phi^5); the ladder sigma_k=sigma_0*phi^k is exact.",
+            json!(["docs/GEOMETRIC_DOWNCAST.md"]),
+            json!(["demos/geometric-downcast/phi_scale_moment.asm"]),
+        ),
+        rc_item(
+            "gaussian_amplitude",
+            "Gaussian amplitude on the phi-lattice",
+            "declared input (codec); runtime gate refused",
+            "G=phi^k(1+m/2^M): the skeleton phi^k is exact; the off-lattice part is input quantization (|m|/2^M <= half a rung), not a runtime rounding bound (B3 tightness).",
+            json!(["docs/GEOMETRIC_DOWNCAST.md"]),
+            json!([]),
+        ),
+        rc_item(
+            "seedless_projection",
+            "Seedless gamma_n JL/feature projection",
+            "exact arithmetic; JL distortion measured",
+            "phase_n(K)=gamma_n*K mod 2pi -> +-1/sqrt(r) replaces a random JL/feature map (no seed). Exact integer linearity; distortion ~ random.",
+            json!(["docs/GEOMETRIC_DOWNCAST.md", "llm/docs/QWEN_PROTOCOL.md"]),
+            json!(["demos/geometric-downcast/seedless_projection_linear.asm", "llm/tools/seedless_projection.py"]),
+        ),
+        rc_item(
+            "operator_vs_frame",
+            "Exact operator, declared frame",
+            "exact operator; input-dependent frame; bounded transport",
+            "The operator can be exact/seedless; the frame is selected by the input (weight-only 0.75 vs activation 0.93 top-1). Declare the frame and bound the transport.",
+            json!(["docs/GEOMETRIC_DOWNCAST.md", "llm/docs/QWEN_PROTOCOL.md"]),
+            json!([]),
+        ),
+    ];
+
+    let contract = json!({
+        "lane": "each entry names its lane (exact | acceptance | measurement)",
+        "contribute": "an improvement, a refutation, or a modification must arrive with a reproducer and a gate or witness",
+        "certified": false
+    });
+
+    let filtered = match args.get("id") {
+        None | Some(Json::Null) => items,
+        Some(Json::String(id)) => {
+            let found: Vec<Json> = items
+                .iter()
+                .filter(|it| it.get("id").and_then(|v| v.as_str()) == Some(id.as_str()))
+                .cloned()
+                .collect();
+            if found.is_empty() {
+                return Err(format!("unknown rc id '{id}'"));
+            }
+            found
+        }
+        Some(_) => return Err("rc: 'id' must be a string".to_string()),
+    };
+
+    Ok(json!({
+        "ok": true,
+        "status": "experimental",
+        "certified": false,
+        "notice": RC_NOTICE,
+        "contract": contract,
+        "items": filtered
+    }))
+}
+
 fn tool_defs() -> Json {
     json!([
         {
@@ -1920,6 +2026,17 @@ fn tool_defs() -> Json {
                 "additionalProperties": false
             }
         },
+        {
+            "name": "rc",
+            "description": "Release-candidate (experimental) techniques the tool is aware of: T2->T downcast, phi-block round-trip, phi-scale moment, Gaussian amplitude, seedless gamma_n projection, exact-operator/declared-frame. Returns an envelope (status, certified:false, notice, contract, items); with `id`, the same envelope filtered to one entry. NOT certified; sessions are encouraged to improve, refute, or modify them with a gate/witness and record the result.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string", "description": "Optional technique id; returns the envelope filtered to that one entry."}
+                },
+                "additionalProperties": false
+            }
+        },
     ])
 }
 
@@ -1966,6 +2083,7 @@ fn dispatch(name: &str, args: &Json) -> Result<Json, String> {
         "trace" => certify::trace(args),
         "certify_artifact" => artifact::certify_artifact(args),
         "publish" => t_publish(args),
+        "rc" => t_rc(args),
         other => Err(format!("unknown tool '{other}'")),
     }
 }

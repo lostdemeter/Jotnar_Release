@@ -1,0 +1,106 @@
+# Geometric downcasting — exact operators, declared frames
+
+Status: research note; the exact laws are reproduced by the demos and the MCP loop (the sealed certificates are study-workspace artifacts and are not shipped here). Every claim names its lane.
+This extends `docs/T2_PHI_FLOAT.md` (the numeric model) and `docs/LADDER_OPS.md`.
+
+The recurring result: an **operator** can be made exact, deterministic and
+seedless; an **amplitude / frame / distortion** is a declared input, and is
+either bounded (acceptance) or measured. Do not let "geometric" quietly become
+"exact about the model".
+
+## 1. The T2 → T downcast (4 planes → 3)
+
+```text
+value(T2) = s · φ^((e−BIAS)/K) · (1 + m/2^M)
+value(T)  = s · φ^((e−BIAS)/K)
+```
+
+The downcast is **drop `m` and re-canonicalize `e` to the nearest rung** — not
+"delete `m` and stop".
+
+- **Exact** on the φ-lattice (`m = 0`): lossless.
+- **Acceptance** off it: `|δ| = |m|/(2^M + m) ≤ φ^(1/1024) − 1 ≈ 4.70e-4`.
+- Deleting `m` without re-canonicalizing is unbounded (storage allows `|δ|` up
+  to 0.5).
+
+`MUL` is `lattice_closed`, so on lattice points the downcast commutes with it
+(`assert_zero` on `MUL(A,B) − MUL(B,A)` and mantissa stays 0). Off the lattice
+the downcast is not depth-free while applied every layer; applied once at a
+boundary it is carried, not amplified.
+
+## 2. φ-block downcast/upcast round-trip — exact on a declared subspace
+
+`GATHER` is `lattice_closed` (exact). A 3:5 ≈ 1:φ two-scale block:
+
+```text
+CONFIG t2 24
+IN X AS T2:8x1
+IN IDX_D AS I:2        # downcast: representatives {0,3}
+IN IDX_U AS I:8        # upcast: broadcast to blocks {0,1,2},{3,4,5,6,7}
+D = GATHER(X, IDX_D)
+U = GATHER(D, IDX_U)
+R = SUB(U, X)
+```
+
+On the declared subspace (piecewise-constant on the two blocks)
+`upcast(downcast(X)) = X`, so `R` is the canonical zero (`assert_zero`, byte
+parity). Off it, `R = SUB(U,X) = block-representative − X`, e.g. `max|R| = φ⁷ − φ³` for
+`X = φ⁰…φ⁷` — a certified negative. This is the exact projection skeleton of a
+0th-order φ-scale moment; the Gaussian amplitudes sit on top (see §3).
+
+## 3. The φ-scale moment is a homomorphism
+
+`MUL` adds φ exponents exactly:
+
+```text
+MUL(MUL(X, φ²), φ³) = MUL(X, φ⁵)     (mantissa stays 0)
+```
+
+So the ladder `σ_k = σ_0 φ^k` is **exact** on the φ-lattice. A Gaussian
+amplitude `G = φ^k(1 + m/2^M)` is a *declared input*: its off-lattice part is
+input quantization, `|m|/2^M ≤` half a rung, and the lane **refuses** to gate it
+as a runtime `assert_max_abs` (the B3 tightness rule: a bound that cannot reject
+an error above the structural estimate is not a gate). The exact part is the
+φ-lattice skeleton; the amplitude is a codec contract.
+
+## 4. Seedless projection — replace random JL with zeros
+
+`riemann_structures` uses `phase_n(K) = γₙ·K mod 2π` and
+`digit_n = ⌊B·phase/2π⌋`. With `B=2` the digit is one bit; map it to ±1 for a
+seedless Rademacher JL/feature map:
+
+```text
+R_{n,j} = +1/√r   if (γₙ·j mod 2π) < π   else −1/√r     (γₙ = n-th Riemann zero)
+```
+
+No RNG, no seed, no state. On d=1536 → r=64 over 200 vectors (19,900 pairs) the
+squared-distance ratio is statistically indistinguishable from random
+(reproduce with `llm/tools/seedless_projection.py --measure`):
+
+| projection | mean | std | p99 \|ratio−1\| |
+|---|---:|---:|---:|
+| γₙ phases | 1.010 | 0.177 | 0.458 |
+| Gaussian | 0.993 | 0.183 | 0.467 |
+| Rademacher | 1.001 | 0.184 | 0.492 |
+
+The projection is an **exact integer linear map** in the exact lane
+(`R(x1+x2) = R x1 + R x2`, `assert_zero`, byte parity). The *JL distortion* is a
+geometric/statistical property — measured against the JL bound and the random
+baseline, not runtime-gated (same lesson as §3).
+
+## 5. Operator vs frame
+
+The operator can be exact and seedless; the **frame** is input-dependent. On
+Qwen2.5-1.5B at L14–L19, an activation-derived SVD frame preserves next-token
+top-1 at 0.93, while a weight-only frame (`col(o_proj) ∪ col(down_proj)`) reaches
+only 0.75 (random 0.52–0.56; `llm/docs/QWEN_PROTOCOL.md`). So the write subspace is selected by the input, not
+by the weights alone: declare the frame, bound the transport, and keep the
+operator exact.
+
+## Examples
+
+`demos/geometric-downcast/` holds runnable listings for §2, §3, §4:
+`jotnar check` and `jotnar run --payload …` show the exact residual and the
+nonzero off-subspace residual. The exact laws are reproduced by the demo run and
+the MCP `scope → declare → certify` loop; the sealed certificates themselves
+are study-workspace artifacts.

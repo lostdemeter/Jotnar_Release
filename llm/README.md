@@ -337,6 +337,15 @@ part.
 global-invariant question, why an exact lane can distinguish the four failure
 modes, and the joint experiments.
 
+`llm/tools/seedless_projection.py` builds a seedless Rademacher JL/feature map
+from the Riemann-zero phases `γₙ·K mod 2π` (no RNG, no seed). On d=1536→64 its
+pairwise-distance distortion matches random Gaussian/Rademacher (std 0.177 vs
+0.183/0.184). `llm/docs/QWEN_PROTOCOL.md` is an independent, torch-based
+reproduction of the brief's protocol on Qwen2.5-1.5B base+instruct (depth
+~25 %, checkpoint ~91 %, readout top-1 0.93 at L14–L19, layer-local) plus the
+decision-frame control and the Whisper contrast; it complements the Jotnar-lane
+study above rather than replacing it.
+
 `model_merge.py` interpolates two same-shape work dirs
 (`θ(α) = (1-α)·a + α·b`), builds once, and measures KL/top-k against each
 parent. `llm/docs/MERGE.md` is the first task vector (Qwen2.5-1.5B base →
@@ -355,7 +364,7 @@ llm/tools/     convert_model.py, setup_model.py, model_probe.py, model_convert.p
                model_conformance.py, model_logits.py, model_sensitivity.py,
                model_merge.py, model_threads.py, model_hidden.py,
                model_visits.py, model_chain.py, model_store.py,
-               model_write_replace.py
+               model_write_replace.py, seedless_projection.py
 llm/grading/   per-model smoke profiles (prompts + hard/soft expects)
 llm/listings/  canonical v2.6 decode/prefill/H1 listings
 llm/freezes/   HIP v1.0-v2.6, CUDA v1-v3.2, v11 agent records

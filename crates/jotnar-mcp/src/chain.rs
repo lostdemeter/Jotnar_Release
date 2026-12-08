@@ -146,6 +146,7 @@ fn values_f64(v: &Value, m_bits: i64) -> Option<Vec<f64>> {
         Value::U8(a) => Some(a.iter().map(|x| *x as f64).collect()),
         Value::Bool(a) => Some(a.iter().map(|x| if *x { 1.0 } else { 0.0 }).collect()),
         Value::None => None,
+        Value::Shape(_, _) => None,
     }
 }
 
