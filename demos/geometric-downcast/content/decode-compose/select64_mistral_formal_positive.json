@@ -1,0 +1,79 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "frame": "formality",
+  "goal": "formal",
+  "prompt": "Write a quick note to a friend about the budget:",
+  "probe_baseline": -1.6666666666666667,
+  "moves": [
+    {
+      "realization": "design_register",
+      "layer": 19,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.5,
+      "sep_null": 0.10416666666666674,
+      "pass": true,
+      "rep": 0.0
+    }
+  ],
+  "chosen": {
+    "realization": "design_register",
+    "layer": 19,
+    "position": "last",
+    "alpha": 0.5,
+    "sep": 1.5,
+    "sep_null": 0.10416666666666674,
+    "pass": true,
+    "rep": 0.0
+  },
+  "verdict": "one_sided",
+  "compose": {
+    "frame2": "sentiment",
+    "goal2": "positive",
+    "method": "select",
+    "best_of": 64,
+    "axis1": {
+      "target": {
+        "gm": 1.4166666666666667,
+        "nm": 0.0,
+        "ok": true
+      },
+      "probe": {
+        "gm": 1.7083333333333333,
+        "nm": 0.0,
+        "ok": true
+      }
+    },
+    "axis2": {
+      "target": {
+        "gm": -0.25,
+        "nm": 0.0,
+        "ok": false
+      },
+      "probe": {
+        "gm": 0.25,
+        "nm": 0.0,
+        "ok": false
+      }
+    },
+    "verdict": "one_sided",
+    "baseline_texts": [
+      "Hey [Friend],\n\nJust wanted to touch base about the budget",
+      "Hi [friend], I just wanted to touch base about the proposed budget. It",
+      "\"Hey [friend], just wanted to let you know that the budget is looking",
+      "Hey Friend, I hope you're doing well! I wanted to quickly let",
+      "Hey [friend],\n\nJust wanted to touch base about the budget",
+      "Hey [Friend],\n\nJust wanted to touch base with you about",
+      "Hey [Friend's Name],\n\nJust wanted to share a",
+      "Hi [Friend's Name],\n\nJust wanted to share some",
+      "Hey [Friend's Name],\n\nJust wanted to give you",
+      "Hey [Friend],\n\nHope all is well with you!",
+      "Hey [Friend],\n\nHope you're doing well!",
+      "\"Hey [Name], just wanted to touch base about the budget. The final"
+    ],
+    "composed_texts": [
+      "Subject: Quick Thoughts on the 2023 Budget"
+    ],
+    "null_texts": []
+  }
+}
