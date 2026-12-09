@@ -155,6 +155,16 @@ reproducible exception"** — not "Qwen-only," and not "universal." The audit sc
 on Pythia drops because the portfolio encodes the Qwen/Mistral verdicts; that is
 the finding.
 
+### Pythia diagnosis: estimation site, not architecture
+
+`--pool mean --dir-pool last` (mean-pooled battery, last-token direction) gives
+**Pythia-1.4B L14 an accept** (content 0.98, residual 0.20, causal +2.19, sign
+1.00; audit 4/4). Tokenisation is fine (the differing tokens are whole words) and
+`cos(v_mean, v_last)=0.83`; the mean-pooled direction simply steers less
+reliably. Last-token pooling must **not** be used for content — the final-token
+state is near-identical across sentences, which inflates content and spuriously
+passes formality/politeness. Pooling is part of the contract.
+
 ## Re-run
 
 ```

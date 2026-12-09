@@ -159,6 +159,10 @@ def main() -> int:
     ap.add_argument("--out", default=str(REPO / "target" / "frame-loop"))
     ap.add_argument("--model", default=MODEL)
     ap.add_argument("--layer", type=int, default=LAYER)
+    ap.add_argument("--pool", choices=["mean", "last"], default="mean",
+                    help="pooling for the battery (content/specificity)")
+    ap.add_argument("--dir-pool", choices=["mean", "last"], default=None,
+                    help="pooling for the direction (defaults to --pool); use last for the readout site")
     ap.add_argument("--apply", choices=["sentiment", "formality", "politeness"], default=None,
                     help="materialise the proposal for a refused frame and re-run with controls")
     ap.add_argument("--multi", action="store_true", help="run all candidate designs for --apply")
@@ -191,43 +195,59 @@ def main() -> int:
     layers = get_layers(model)
     conds = build_portfolio(a.apply, a.multi)
 
-    # ---- embed every unique text once, mean over tokens [1:len-1] ----------
+    # ---- embed every unique text once at two poolings ---------------------
     texts = sorted({t for c in conds for p in c["pairs"] for t in p})
     idx = {t: i for i, t in enumerate(texts)}
-    H = np.zeros((len(texts), model.config.hidden_size), dtype=np.float64)
-    with torch.no_grad():
-        for i in range(0, len(texts), 16):
-            chunk = texts[i:i + 16]
-            enc = tok(chunk, return_tensors="pt", padding=True, truncation=True, max_length=128).to(a.device)
-            hs = model(**enc, output_hidden_states=True).hidden_states[L].float()
-            m = enc["attention_mask"].float()
-            for r, row in enumerate(enc["attention_mask"]):
-                n = int(row.sum())
-                if n > 2:
-                    m[r, 0] = 0.0
-                    m[r, n - 1] = 0.0
-            pooled = (hs * m.unsqueeze(-1)).sum(1) / m.sum(1, keepdim=True).clamp(min=1)
-            H[i:i + len(chunk)] = pooled.cpu().numpy()
+
+    def build_H(pool_mode):
+        Hm = np.zeros((len(texts), model.config.hidden_size), dtype=np.float64)
+        with torch.no_grad():
+            for i in range(0, len(texts), 16):
+                chunk = texts[i:i + 16]
+                enc = tok(chunk, return_tensors="pt", padding=True, truncation=True, max_length=128).to(a.device)
+                hs = model(**enc, output_hidden_states=True).hidden_states[L].float()
+                m = enc["attention_mask"].float()
+                if pool_mode == "last":
+                    idxrow = enc["attention_mask"].sum(1).long() - 1
+                    pooled = hs[torch.arange(len(chunk)), idxrow]
+                else:
+                    for r, row in enumerate(enc["attention_mask"]):
+                        n = int(row.sum())
+                        if n > 2:
+                            m[r, 0] = 0.0
+                            m[r, n - 1] = 0.0
+                    pooled = (hs * m.unsqueeze(-1)).sum(1) / m.sum(1, keepdim=True).clamp(min=1)
+                Hm[i:i + len(chunk)] = pooled.cpu().numpy()
+        return Hm
+
+    H = build_H(a.pool)
+    dir_pool = a.dir_pool or a.pool
+    H_dir = H if dir_pool == a.pool else build_H(dir_pool)
 
     def vec(t):
         return H[idx[t]]
+
+    def vec_dir(t):
+        return H_dir[idx[t]]
 
     # ---- estimate directions + battery per condition ----------------------
     for c in conds:
         ps = c["pairs"]; n = len(ps)
         ntr = max(1, int(round(a.train * n)))
         tr, te = ps[:ntr], (ps[ntr:] or ps[:ntr])
-        v = unit(np.mean([vec(p) - vec(q) for p, q in tr], axis=0))
+        v = unit(np.mean([vec_dir(p) - vec_dir(q) for p, q in tr], axis=0))
+        v_batt = unit(np.mean([vec(p) - vec(q) for p, q in tr], axis=0))
         c["v"] = v
-        c["transfer"] = float(np.mean([v @ (vec(p) - vec(q)) > 0 for p, q in te]))
+        c["v_batt"] = v_batt
+        c["transfer"] = float(np.mean([v_batt @ (vec(p) - vec(q)) > 0 for p, q in te]))
         same, other = [], []
         for i, (p, q) in enumerate(te):
-            a_ = vec(p) - (vec(p) @ v) * v
-            b_ = vec(q) - (vec(q) @ v) * v
+            a_ = vec(p) - (vec(p) @ v_batt) * v_batt
+            b_ = vec(q) - (vec(q) @ v_batt) * v_batt
             same.append(cos(a_, b_))
             for j, (p2, q2) in enumerate(te):
                 if i != j:
-                    other.append(cos(a_, vec(q2) - (vec(q2) @ v) * v))
+                    other.append(cos(a_, vec(q2) - (vec(q2) @ v_batt) * v_batt))
         c["content_same"] = float(np.mean(same))
         c["content_other"] = float(np.mean(other))
         c["test"] = te
@@ -241,11 +261,11 @@ def main() -> int:
         if not refs:
             c["max_cross"] = None; c["residual_cross"] = None; c["cross_with"] = None
             continue
-        D = np.stack([c["v"]] + [g["v"] for g in refs])
+        D = np.stack([c["v_batt"]] + [g["v_batt"] for g in refs])
         _, _, Vt = np.linalg.svd(D)
         shared = unit(Vt[0])
-        r = unit(c["v"] - (c["v"] @ shared) * shared)
-        cross = {g["name"]: float(np.mean([c["v"] @ (vec(p) - vec(q)) > 0 for p, q in g["test"]])) for g in refs}
+        r = unit(c["v_batt"] - (c["v_batt"] @ shared) * shared)
+        cross = {g["name"]: float(np.mean([c["v_batt"] @ (vec(p) - vec(q)) > 0 for p, q in g["test"]])) for g in refs}
         res = {g["name"]: float(np.mean([r @ (vec(p) - vec(q)) > 0 for p, q in g["test"]])) for g in refs}
         c["max_cross"] = max(cross.values())
         c["cross_with"] = max(cross, key=cross.get)
@@ -362,10 +382,13 @@ def main() -> int:
                      "causal_sign": c["causal_sign"], "null_shift": c["null_shift"],
                      "reasons": reasons, "next": propose(c, reasons) if verdict == "refuse" else []})
 
-    spec_hash = hashlib.sha256(json.dumps({"model": model_name, "layer": L, "thresholds": T,
+    spec_hash = hashlib.sha256(json.dumps({"model": model_name, "layer": L,
+                                           "pool": a.pool, "dir_pool": dir_pool,
+                                           "train": a.train, "thresholds": T,
                                            "names": [c["name"] for c in conds]},
                                           sort_keys=True).encode()).hexdigest()[:16]
-    result = {"model": model_name, "layer": L, "thresholds": T, "spec_hash": spec_hash,
+    result = {"model": model_name, "layer": L, "pool": a.pool, "dir_pool": dir_pool,
+              "train": a.train, "thresholds": T, "spec_hash": spec_hash,
               "gate_discriminative": gate_discriminative, "audit_agree": f"{correct}/{scored}",
               "conditions": rows,
               "note": "automated execution+gating; acceptance anchored to held-out transfer, content, specificity, causal shift vs null"}
