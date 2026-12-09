@@ -1,0 +1,53 @@
+{
+  "model": "EleutherAI/pythia-1.4b",
+  "n_layers": 24,
+  "Ls": 12,
+  "Lc": 14,
+  "n_train": 24,
+  "n_test": 24,
+  "detect_pos": 1.0,
+  "cross_false_accept": {
+    "certainty": 0.48333333333333334,
+    "tense": 0.0,
+    "number": 0.4
+  },
+  "cross_max": 0.48333333333333334,
+  "a_cross": -1.0,
+  "train_rows": {
+    "0.0": {
+      "mean_gap": 4.081306914488475,
+      "frac_aff": 1.0
+    },
+    "-0.5": {
+      "mean_gap": 1.5503388245900471,
+      "frac_aff": 0.8333333333333334
+    },
+    "-1.0": {
+      "mean_gap": -0.597459077835083,
+      "frac_aff": 0.4583333333333333
+    }
+  },
+  "steer": {
+    "alpha": -1.0,
+    "flip_rate": 0.625,
+    "mean_gap": -0.3490695357322693,
+    "compose_rate": 0.625
+  },
+  "controls": {
+    "null_flip": 0.0,
+    "null_mean_gap": 3.7993218104044595,
+    "wrong_flip": 0.16666666666666666,
+    "wrong_mean_gap": 1.7014267643292744
+  },
+  "verdict_regate": true,
+  "verdict_realization": false,
+  "verdict": true,
+  "ceiling": {
+    "alpha": -4.0,
+    "flip_rate": 0.9583333333333334,
+    "compose_rate": 0.9583333333333334,
+    "mean_gap": -4.965793530146281,
+    "null_flip": 0.0,
+    "wrong_flip": 0.0
+  }
+}
