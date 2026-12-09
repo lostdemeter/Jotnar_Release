@@ -154,5 +154,14 @@ def frame_wall_break(model: str, goal1: str = "formal", goal2: str = "positive",
     return fc.wall_break(model, goal1, goal2, models, position, positions)
 
 
+@mcp.tool()
+def frame_wall_auto(model: str, goal1: str = "formal", goal2: str = "positive",
+                    models: str = "qwen25-1.5b-instruct,qwen25-7b-instruct,mistral-7b-v02",
+                    position: str = "last", positions: str = "last,all,content") -> dict:
+    """Autonomous wall dossier: runs the full GOP/MGOP protocol and returns the decision, a
+    concrete action plan, and a markdown dossier. One call -> a defensible verdict."""
+    return fc.wall_auto(model, goal1, goal2, models, position, positions)
+
+
 if __name__ == "__main__":
     mcp.run()

@@ -46,6 +46,8 @@ calling these tools **cannot move the bar or cherry-pick a split**.
   decision surface: runs the multi-projection gate + §9/§10 guardrail and returns
   `status`/`action` (certified-bound→contract, promote-recurse→specialize, numerology→reject,
   underpowered→collect-data, inconclusive→monitor).
+- `frame_wall_auto(model, ...)` — autonomous wall dossier: runs the full protocol and returns
+  the decision, a concrete action plan, and a markdown dossier. One call → a defensible verdict.
 - `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
 
 ## Autonomous driver

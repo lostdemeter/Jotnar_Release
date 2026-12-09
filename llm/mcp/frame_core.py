@@ -642,3 +642,29 @@ def wall_break(model: str, goal1: str = "formal", goal2: str = "positive",
     return {"ok": True, **{k: d.get(k) for k in (
         "model", "position", "triage", "stages", "model_profile_corr",
         "calibration_ratio", "basis_credibility", "status", "action", "divergent")}}
+
+
+def wall_auto(model: str, goal1: str = "formal", goal2: str = "positive",
+              models: str = "qwen25-1.5b-instruct,qwen25-7b-instruct,mistral-7b-v02",
+              position: str = "last", positions: str = "last,all,content") -> dict:
+    """Autonomous wall dossier: runs the full protocol and returns the decision, a concrete
+    action plan, and a markdown dossier. One call -> a defensible verdict."""
+    key = resolve(model)
+    r = _run("frame_wall_auto.py", ["--model", key, "--goal1", goal1, "--goal2", goal2,
+                                    "--models", models, "--position", position,
+                                    "--positions", positions])
+    d = None; md = None
+    for cand in (OUT / "wall-dossier", REPO / "target" / "wall-dossier",
+                 REPO / "demos/geometric-downcast/content/wall-dossier"):
+        p = cand / f"walldossier_{key}_{goal1}_{goal2}_{position}.json"
+        if p.exists():
+            d = json.loads(p.read_text())
+        m = cand / f"WALL_DOSSIER_{key}_{goal1}_{goal2}_{position}.md"
+        if m.exists():
+            md = m.read_text()
+    if not d:
+        return {"ok": False, "error": "wall_auto failed", **r}
+    dd = d.get("dossier", {})
+    return {"ok": True, "model": dd.get("model"), "status": dd.get("status"),
+            "action": dd.get("action"), "basis_credibility": dd.get("basis_credibility"),
+            "action_plan": d.get("action_plan"), "dossier_markdown": md}
