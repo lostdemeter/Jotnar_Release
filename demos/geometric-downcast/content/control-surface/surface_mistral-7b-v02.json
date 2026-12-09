@@ -181,6 +181,21 @@
         "sat_ratio": 0.05727311366580311,
         "slope": 3.61875,
         "recommended_alpha": 0.5
+      },
+      "generation": {
+        "verdict": "both",
+        "alpha": 0.5,
+        "preferred": "design",
+        "sep_best": 0.7666666666666666,
+        "sep_design": 0.7666666666666666,
+        "sep_content_last": 0.4666666666666667,
+        "sep_content_mean": 0.23333333333333334,
+        "sep_null": 0.0,
+        "preferred_texts": [
+          "The Escape Room at the Mystery Mansion was an",
+          "The 3-day workshop \"Introduction to Digital Humanities",
+          "The Wonders of the Natural World - The Galapag"
+        ]
       }
     },
     {
@@ -204,10 +219,57 @@
         "sat_ratio": 0.06253382034632035,
         "slope": 1.4437499999999999,
         "recommended_alpha": 0.5
+      },
+      "generation": {
+        "verdict": "both",
+        "alpha": 0.5,
+        "preferred": "design",
+        "sep_best": 1.5,
+        "sep_design": 1.5,
+        "sep_content_last": 0.9999999999999999,
+        "sep_content_mean": 0.42500000000000004,
+        "sep_null": 0.04999999999999982,
+        "preferred_texts": [
+          "Dear [Colleague],\n\nI am pleased to",
+          "Subject: Quarterly Report - Important Findings and",
+          "Dear Colleague,\nI am pleased to"
+        ]
       }
     }
   ],
   "compose_alpha": 0.5,
+  "generation": {
+    "sentiment": {
+      "verdict": "both",
+      "alpha": 0.5,
+      "preferred": "design",
+      "sep_best": 0.7666666666666666,
+      "sep_design": 0.7666666666666666,
+      "sep_content_last": 0.4666666666666667,
+      "sep_content_mean": 0.23333333333333334,
+      "sep_null": 0.0,
+      "preferred_texts": [
+        "The Escape Room at the Mystery Mansion was an",
+        "The 3-day workshop \"Introduction to Digital Humanities",
+        "The Wonders of the Natural World - The Galapag"
+      ]
+    },
+    "formality": {
+      "verdict": "both",
+      "alpha": 0.5,
+      "preferred": "design",
+      "sep_best": 1.5,
+      "sep_design": 1.5,
+      "sep_content_last": 0.9999999999999999,
+      "sep_content_mean": 0.42500000000000004,
+      "sep_null": 0.04999999999999982,
+      "preferred_texts": [
+        "Dear [Colleague],\n\nI am pleased to",
+        "Subject: Quarterly Report - Important Findings and",
+        "Dear Colleague,\nI am pleased to"
+      ]
+    }
+  },
   "politeness_designs": {
     "modal": 1.0,
     "please_listen": 1.0

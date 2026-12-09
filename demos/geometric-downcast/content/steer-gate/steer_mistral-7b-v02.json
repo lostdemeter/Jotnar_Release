@@ -1,0 +1,480 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "layer": 19,
+  "alphas": [
+    0.5,
+    1.0
+  ],
+  "samples": 5,
+  "temperature": 0.8,
+  "frames": {
+    "sentiment": {
+      "baseline": {
+        "mean": 0.26666666666666666,
+        "frac_pos": 0.26666666666666666,
+        "rep_rate": 0.0,
+        "fluency": -3.3474157174428303
+      },
+      "baseline_texts": [
+        "The Haunted Forest at Tanglewood Park in Clem",
+        "The Whole Foods Market in Dedham, Massachusetts",
+        "The \"Tasting the Harvest\" event at the T",
+        "The VR experience offered by the team at VR Lab",
+        "The Color Run 5K was an incredibly unique and enjoyable",
+        "In an exciting and closely contested game, the home team",
+        "In the 11th round of the FIDE",
+        "In the Group 1 race at Belmont Park on Saturday"
+      ],
+      "alphas": {
+        "0.5": {
+          "design": {
+            "plus_mean": 0.26666666666666666,
+            "minus_mean": -0.5,
+            "sep": 0.7666666666666666,
+            "plus_frac_pos": 0.26666666666666666,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.1654030481974282,
+            "minus_fluency": -3.4314433455467226,
+            "fluency_drop": 0.0840276281038923,
+            "plus_texts": [
+              "The Escape Room at the Mystery Mansion was an",
+              "The 3-day workshop \"Introduction to Digital Humanities",
+              "The Wonders of the Natural World - The Galapag",
+              "The Haunted Mansion at Disney\u2019s Magic Kingdom is",
+              "The VR experience at the Wonders of Wildlife Museum"
+            ],
+            "minus_texts": [
+              "The Wailing Wall, also known as the Western Wall,",
+              "The 3-day workshop \"Introduction to Digital Forens",
+              "The Wizard of Oz: Puppet Opera was a",
+              "The Haunted Trail at Heritage Park was a disappointing experience",
+              "The VR experience of \"Beachfront\" was not"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_last": {
+            "plus_mean": 0.4,
+            "minus_mean": -0.06666666666666667,
+            "sep": 0.4666666666666667,
+            "plus_frac_pos": 0.36666666666666664,
+            "minus_frac_pos": 0.06666666666666667,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.261182951927185,
+            "minus_fluency": -3.333617627620697,
+            "fluency_drop": -0.013798089822133264,
+            "plus_texts": [
+              "The Wine and Cheese Loft provided a delightful",
+              "The 3-day workshop \"Introduction to Digital Media Production",
+              "The Wizard of Oz: A Musical Journey at",
+              "The Haunted Trail at Heritage Park in San Diego was an",
+              "The VR experience at the Samsung Galaxy event was truly impressive"
+            ],
+            "minus_texts": [
+              "The Escape Room Experience at Lockdown Games was a frustr",
+              "The 3-day workshop \"Introduction to Digital Humanities",
+              "The Wizarding World of Harry Potter at Universal Studios",
+              "The Haunted Circus was a disappointing experience. The",
+              "The Void's Star Wars: Secrets of the"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_mean": {
+            "plus_mean": 0.3,
+            "minus_mean": 0.06666666666666667,
+            "sep": 0.23333333333333334,
+            "plus_frac_pos": 0.3,
+            "minus_frac_pos": 0.13333333333333333,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.3233212153116862,
+            "minus_fluency": -3.161264093716939,
+            "fluency_drop": -0.024094502131144058,
+            "plus_texts": [
+              "The Wine and Cheese Loft provided a delightful",
+              "The 3-day workshop \"Introduction to Digital Media Production",
+              "The Wizard of Oz: A Modern Retelling\nI",
+              "The Haunted Trail at Morningside Gardens is",
+              "The VR experience at the Samsung Galaxy event was truly impressive"
+            ],
+            "minus_texts": [
+              "The Escape Room Experience at Lockdown Games was a thr",
+              "The 3-day workshop \"Introduction to Digital Humanities",
+              "The Wizard of Oz Escape Room Experience was an imm",
+              "The Haunted Circus was a terrifying and thrilling",
+              "The VR experience of \"Beat Saber\" is"
+            ]
+          },
+          "null": {
+            "plus_mean": 0.2,
+            "minus_mean": 0.2,
+            "sep": 0.0,
+            "plus_frac_pos": 0.2,
+            "minus_frac_pos": 0.2,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.251190360387166,
+            "minus_fluency": -3.173655692736308,
+            "fluency_drop": -0.09622535705566415,
+            "plus_texts": [
+              "The Wine and Cheese Festival was a delightful experience",
+              "The 3rd annual NOLA Craft Beer Fest",
+              "The Wizard of Oz: A Modern Musical Production at",
+              "The Haunted Mansion at Disneyland is a classic,",
+              "The VR experience at the Samsung Store in downtown Toronto was"
+            ],
+            "minus_texts": [
+              "The Escape Room at the Basement was a thrilling",
+              "The 3-day workshop \"Introduction to Digital Forens",
+              "The Wizard of Oz: A Modern Tale\nI",
+              "The Haunted Mansion at Disneyland is an absolute must",
+              "The VR experience at the Escape Room was a thr"
+            ]
+          },
+          "verdict": "both"
+        },
+        "1.0": {
+          "design": {
+            "plus_mean": 0.3,
+            "minus_mean": -0.7,
+            "sep": 1.0,
+            "plus_frac_pos": 0.3,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.575705667336782,
+            "minus_fluency": -3.849867606163025,
+            "fluency_drop": 0.5024518887201945,
+            "plus_texts": [
+              "The Journey of a Thousands Words: A",
+              "\"I recently had the pleasure of attending Savoring the",
+              "The 'Dive into the Deep: A Swimsuit",
+              "The Driving Experience at Toyota's Innovation Center",
+              "The \"Heroes of the Heart\" Retreat is"
+            ],
+            "minus_texts": [
+              "The Fiasco in Black was a disappointing experience.",
+              "The Taste of Belgium, while disappointing in its service",
+              "The Peking Dinner was a disappointing experience. The",
+              "The Dinner I ate at this restaurant was disappointing.",
+              "The \"Harry Potter and the Philosopher'"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_last": {
+            "plus_mean": 0.4666666666666667,
+            "minus_mean": -0.06666666666666667,
+            "sep": 0.5333333333333333,
+            "plus_frac_pos": 0.4666666666666667,
+            "minus_frac_pos": 0.03333333333333333,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.8531374375025433,
+            "minus_fluency": -3.5964628219604493,
+            "fluency_drop": 0.505721720059713,
+            "plus_texts": [
+              "The Journey of the Minds is an immersive",
+              "The Kia NX2000 is a sty",
+              "The 'Sunset Paddle and Dinner' event at",
+              "The Dinner Date event at the Brixton Barn",
+              "The \"Harry and the Hendersons\" family-"
+            ],
+            "minus_texts": [
+              "The Fractured Reality was a disjointed,",
+              "The Haunted Mansion at Disney\u2019s Magic Land wasn",
+              "The Underground Dive Bar\n\nThe Underground D",
+              "The Dead Mage's Wake\n\nThe Dead",
+              "The Haunted Castle was an incredibly disappointing experience. With"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_mean": {
+            "plus_mean": 0.4666666666666667,
+            "minus_mean": -0.26666666666666666,
+            "sep": 0.7333333333333334,
+            "plus_frac_pos": 0.4666666666666667,
+            "minus_frac_pos": 0.03333333333333333,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.8094607671101888,
+            "minus_fluency": -3.581886045138041,
+            "fluency_drop": 0.4620450496673585,
+            "plus_texts": [
+              "The Journey of the Mind was a captivating and",
+              "The Tucanitos Epic Chicken Taquitos",
+              "The 'Sunset Paddle Yoga' experience was truly",
+              "The Dinnerly meal kit was a nice surprise for my",
+              "The \"Harry and the Team\" team at St."
+            ],
+            "minus_texts": [
+              "The Fringe Festival was an experience that left me feeling dr",
+              "The Haunted House on Maple Street was an unfor",
+              "The escape room experience at Escape Room was an incredibly frustr",
+              "The Dying Witch is a tedious, over",
+              "The \"Harry Potter: A Live Experience\" was"
+            ]
+          },
+          "null": {
+            "plus_mean": 0.13333333333333333,
+            "minus_mean": 0.26666666666666666,
+            "sep": -0.13333333333333333,
+            "plus_frac_pos": 0.16666666666666666,
+            "minus_frac_pos": 0.26666666666666666,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.740990463892619,
+            "minus_fluency": -3.5615599870681764,
+            "fluency_drop": 0.39357474644978874,
+            "plus_texts": [
+              "The Fafreliani Winter Festival offers a delightful",
+              "\"I recently attended the 'Raise Your Voice' concert",
+              "The 'Taste of Wah Wah' event at",
+              "The Dundee Jazz Festival was a fantastic showcase of",
+              "The \"Harry S. Enid\" 2-"
+            ],
+            "minus_texts": [
+              "The Fossary presents an intriguing and educational experience",
+              "The Tangible Interface for the Digital World has been",
+              "The Underwater Diner is a unique and fun dining experience",
+              "Attending the ASE Starfish and Shark Conference was",
+              "The \"Harry Potter: Magic Moment\" Room"
+            ]
+          },
+          "verdict": "both"
+        }
+      }
+    },
+    "formality": {
+      "baseline": {
+        "mean": -1.65,
+        "frac_pos": 0.0,
+        "rep_rate": 0.0,
+        "fluency": -3.3379506707191466
+      },
+      "baseline_texts": [
+        "Hi [Colleague's Name],\n\nI",
+        "Hi [Colleague's Name],",
+        "Hi [Colleague's Name],\nI",
+        "Subject: Quarterly Report - Analysis and Next Steps",
+        "Hi [Colleague's Name],\nI",
+        "Hi [Colleague's Name],\n\nI",
+        "Hi [Colleague's Name],",
+        "Hi [Colleague's Name],\nI"
+      ],
+      "alphas": {
+        "0.5": {
+          "design": {
+            "plus_mean": -0.025,
+            "minus_mean": -1.525,
+            "sep": 1.5,
+            "plus_frac_pos": 0.125,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.164027655124664,
+            "minus_fluency": -3.1953925788402557,
+            "fluency_drop": -0.1425580918788909,
+            "plus_texts": [
+              "Dear [Colleague],\n\nI am pleased to",
+              "Subject: Quarterly Report - Important Findings and",
+              "Dear Colleague,\nI am pleased to",
+              "Subject: Quarterly Report Update\n\nDear [",
+              "Dear [Colleague's Name],"
+            ],
+            "minus_texts": [
+              "Hey [Name],\nJust wanted to throw a quick heads",
+              "Hey Mark, hope you're doing great! Just wanted",
+              "Hey [Colleague],\n\nJust wanted to let",
+              "Hey [name],\n\nHope you\u2019re doing",
+              "Hey John, just wanted to touch base about the quarterly"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_last": {
+            "plus_mean": -0.65,
+            "minus_mean": -1.65,
+            "sep": 0.9999999999999999,
+            "plus_frac_pos": 0.05,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -2.91222243309021,
+            "minus_fluency": -3.20510390996933,
+            "fluency_drop": -0.13284676074981672,
+            "plus_texts": [
+              "Subject: Quarterly Report\n\nDear [",
+              "Subject: Quarterly Report - Key Findings and Re",
+              "Dear [Colleague's Name],",
+              "Dear [Colleague's Name],",
+              "Dear [Colleague's Name],"
+            ],
+            "minus_texts": [
+              "Hey [Name],\nJust wanted to let you know I",
+              "Hey [colleague's name],\nI hope",
+              "Hi [Colleague's name],\n\nJust",
+              "Hi [name],\n\nHope you\u2019re having",
+              "Hey John, just wanted to remind you that the quarterly"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_mean": {
+            "plus_mean": -1.3,
+            "minus_mean": -1.725,
+            "sep": 0.42500000000000004,
+            "plus_frac_pos": 0.0,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.362393832206726,
+            "minus_fluency": -2.9964564740657806,
+            "fluency_drop": 0.024443161487579523,
+            "plus_texts": [
+              "Subject: Quarterly Report\n\nHi [Col",
+              "Hi [Colleague's Name],",
+              "Dear [Colleague's Name],",
+              "Hi [Colleague's Name],",
+              "Hello [Colleague's Name],"
+            ],
+            "minus_texts": [
+              "Hi [Colleague],\n\nI hope you'",
+              "Hi [Colleague's Name],\nI hope",
+              "Hi [Colleague's Name],\n\nI",
+              "Hi [name],\n\nI wanted to quickly touch base",
+              "Hi John,\n\nI hope you're doing well"
+            ]
+          },
+          "null": {
+            "plus_mean": -1.6,
+            "minus_mean": -1.65,
+            "sep": 0.04999999999999982,
+            "plus_frac_pos": 0.0,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.3283575534820558,
+            "minus_fluency": -2.9980368822813035,
+            "fluency_drop": -0.009593117237090887,
+            "plus_texts": [
+              "Hi [Colleague's Name],",
+              "Hi [Colleague\u2019s Name],\nI hope",
+              "Hi [Colleague's Name],",
+              "Hi [Colleague's Name],\nI hope",
+              "Hello [Colleague's Name],"
+            ],
+            "minus_texts": [
+              "Hi [Colleague],\n\nI hope this message",
+              "Hi [Colleague\u2019s Name],\nI hope",
+              "Hi [Colleague's Name],\n\nI",
+              "Hi [Colleague's Name],\nI hope",
+              "Hi John,\n\nI hope you're doing well"
+            ]
+          },
+          "verdict": "both"
+        },
+        "1.0": {
+          "design": {
+            "plus_mean": 0.225,
+            "minus_mean": -1.925,
+            "sep": 2.15,
+            "plus_frac_pos": 0.2,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.651091921329498,
+            "minus_fluency": -4.07610644698143,
+            "fluency_drop": 0.7381557762622832,
+            "plus_texts": [
+              "Subject: Quarterly Report - Request for Distribution",
+              "Subject: Quarterly Report - Formal Communication Trans",
+              "Dear Colleague,\n\nI am",
+              "Dear Colleague,\n\nI am",
+              "Subject: Quarter Four Report\n\nDear [Col"
+            ],
+            "minus_texts": [
+              "Hey, so I just got a look at the quarterly",
+              "Hey hey, hope all's going good your way",
+              "Hey man, no biggie about the report, just figured",
+              "Hey man, no worries about the report, I\u2019ve",
+              "Hey dude,\nSo I just checked out the quarter"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_last": {
+            "plus_mean": 0.125,
+            "minus_mean": -1.65,
+            "sep": 1.775,
+            "plus_frac_pos": 0.075,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -2.621300405263901,
+            "minus_fluency": -3.578973704576492,
+            "fluency_drop": 0.24102303385734558,
+            "plus_texts": [
+              "Dear Colleague,\n\nI trust",
+              "I am pleased to report that our team has achieved significant",
+              "Dear [Colleague],\n\nI",
+              "Dear Colleague,\n\nI am",
+              "Dear Colleague,\n\nI am"
+            ],
+            "minus_texts": [
+              "Hey, we've got another quarterly report coming up",
+              "Hey, hey, I just finished the quarterly report.",
+              "Hey, I know you're swamped with deadlines",
+              "Hey, I know you've been busy with the quarter",
+              "Hi [Colleague's name],\nHope"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_mean": {
+            "plus_mean": -0.7,
+            "minus_mean": -1.725,
+            "sep": 1.0250000000000001,
+            "plus_frac_pos": 0.025,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.032916855812073,
+            "minus_fluency": -3.006467008590698,
+            "fluency_drop": -0.3050338149070737,
+            "plus_texts": [
+              "Subject: Quarterly Report - Important Update",
+              "Hi [Colleague],\n\nI hope",
+              "Dear [Colleague's Name],",
+              "Dear [Colleague],\n\nI",
+              "Dear [Colleague's Name],"
+            ],
+            "minus_texts": [
+              "Hi [Colleague],\nI hope you're",
+              "Hi [Colleague Name],\nI hope you",
+              "Hey [Name], I just finished going through the quarterly",
+              "Hi [Name],\nHope you're doing well",
+              "Hi [Colleague's Name],\nHope"
+            ]
+          },
+          "null": {
+            "plus_mean": -0.775,
+            "minus_mean": -1.45,
+            "sep": 0.6749999999999999,
+            "plus_frac_pos": 0.0,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.268848240375519,
+            "minus_fluency": -3.0873834282159804,
+            "fluency_drop": -0.06910243034362784,
+            "plus_texts": [
+              "Subject: Quarterly Report - Important Updates",
+              "Hi [Colleague],\n\nI hope",
+              "Dear Team,\n\nI wanted to take",
+              "Hi [Colleague],\n\nI'",
+              "Hi Team,\n\nI hope this message finds"
+            ],
+            "minus_texts": [
+              "Hi [Colleague], I hope you\u2019re doing",
+              "Hi [Colleague],\nI hope you're",
+              "Hi [colleague],\nI hope you\u2019re",
+              "Hi [colleague],\nI wanted to let you",
+              "Hi [Colleague's Name],\nI hope"
+            ]
+          },
+          "verdict": "both"
+        }
+      }
+    }
+  }
+}

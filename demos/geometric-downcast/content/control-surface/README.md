@@ -62,6 +62,23 @@ The surface's per-unit effects (measured at α=0.2) are valid linear gains.
   is **re-gated at its target α**. This is the empirical form of "a composition of
   certified parts is not certified."
 
+## Generation steering (text) — measured, not just decision margins
+
+From `steer-gate/` (`frame_steer_gate.py`): inject at 0.6n every decoding step, generate
+from neutral prompts, score a marker; separation = marker(+v) − marker(−v); a candidate
+must beat 2× the random null. **The estimator that wins is per model.**
+
+| frame | Qwen-1.5B | Qwen-7B | Mistral-7B |
+|---|---|---|---|
+| sentiment | content-last **+1.23** (design +0.33) | content-last **+1.73** (design +1.00) | design **+0.77** (content-last +0.47) |
+| formality | design **+2.80** (content-last +1.12) | design **+2.20** (content-last +1.35) | design **+1.50** (content-last +1.00) |
+
+- **Estimate at the decoding site**: mean-pooled content is the weakest estimator
+  everywhere (the old "content can't steer generation" negative was a pooling artifact).
+- **Register/formality → design direction wins on all three** (cross-model).
+- **Sentiment is model-dependent** (content on Qwen, design on Mistral) — a per-model index.
+- α=0.5 gives fluent text; α≈1.0 buys little and degrades. See `steer-gate/README.md`.
+
 ## Honest limits
 
 - Acceptance-lane; per-unit effects are linearized, one layer (0.6n), one decision per axis.
@@ -70,7 +87,10 @@ The surface's per-unit effects (measured at α=0.2) are valid linear gains.
   with α, so re-gate at the α you intend to use.
 - A "surface" is not a guarantee: composition of coupled knobs is re-gated, never
   inherited (6bf/6bj discipline).
-- Generation-level steering (text) is still the open gap; this surface steers decisions.
+- Generation-level steering is now **measured** (`steer-gate/`) for sentiment and
+  formality: it closes the "decision margin ≠ text" gap for those frames (last-token /
+  design direction, null-gated), but the winning estimator is per model. Other axes
+  (negation, tense) are still decision-level only.
 
 ## Re-run
 

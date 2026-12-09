@@ -20,6 +20,13 @@ layer 17; **acceptance-lane**, not exact. compose at α=0.5.
 | certainty+tense | entangled | 0.93 / 1.06 | +0.02 / +0.95 |
 | sentiment+formality | entangled | 1.25 / 1.52 | -0.51 / -0.58 |
 
+## Generation steering (α = smallest calibrated)
+
+| frame | verdict | preferred estimator | sep (best) | design | content-last | content-mean | null |
+|---|---|---|---|---:|---:|---:|---:|---:|
+| sentiment | both | content_last | +1.73 | +1.00 | +1.73 | +0.40 | -0.13 |
+| formality | both | design | +2.20 | +2.20 | +1.35 | +0.20 | -0.52 |
+
 ## Discovered politeness realizations (OOF pass rate)
 
 | design | pass |
@@ -33,4 +40,6 @@ layer 17; **acceptance-lane**, not exact. compose at α=0.5.
 - `linear-until`/`crossover`: α ceiling before saturation / where the decision flips.
 - `composition`: additive only if interaction≈1 and leak small on every side;
   **re-gate every composition at its target α** — never sum individual effects.
+- `generation`: separation = marker(+v) − marker(−v) on free generation; the
+  preferred estimator is the strongest of design / content-last at the smallest α.
 - Acceptance-lane.

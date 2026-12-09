@@ -181,6 +181,21 @@
         "sat_ratio": 0.09762431880108992,
         "slope": 4.5875,
         "recommended_alpha": 0.5
+      },
+      "generation": {
+        "verdict": "both",
+        "alpha": 0.5,
+        "preferred": "content_last",
+        "sep_best": 1.2333333333333334,
+        "sep_design": 0.33333333333333337,
+        "sep_content_last": 1.2333333333333334,
+        "sep_content_mean": 0.09999999999999998,
+        "sep_null": 0.10000000000000003,
+        "preferred_texts": [
+          "The restaurant is located in a quiet area and the food is",
+          "I visited the restaurant last year for their seafood dishes. The",
+          "I have to say that this is an excellent product. It"
+        ]
       }
     },
     {
@@ -204,10 +219,57 @@
         "sat_ratio": 0.05889423076923077,
         "slope": 1.625,
         "recommended_alpha": 0.5
+      },
+      "generation": {
+        "verdict": "design_control",
+        "alpha": 0.5,
+        "preferred": "design",
+        "sep_best": 2.8,
+        "sep_design": 2.8,
+        "sep_content_last": 1.125,
+        "sep_content_mean": -0.5,
+        "sep_null": -0.675,
+        "preferred_texts": [
+          "The quarterly report has been prepared and is ready for review.",
+          "Dear Colleague,\nI am writing this email to inform you",
+          "Dear Colleague,\nI am writing this email in order to"
+        ]
       }
     }
   ],
   "compose_alpha": 0.5,
+  "generation": {
+    "sentiment": {
+      "verdict": "both",
+      "alpha": 0.5,
+      "preferred": "content_last",
+      "sep_best": 1.2333333333333334,
+      "sep_design": 0.33333333333333337,
+      "sep_content_last": 1.2333333333333334,
+      "sep_content_mean": 0.09999999999999998,
+      "sep_null": 0.10000000000000003,
+      "preferred_texts": [
+        "The restaurant is located in a quiet area and the food is",
+        "I visited the restaurant last year for their seafood dishes. The",
+        "I have to say that this is an excellent product. It"
+      ]
+    },
+    "formality": {
+      "verdict": "design_control",
+      "alpha": 0.5,
+      "preferred": "design",
+      "sep_best": 2.8,
+      "sep_design": 2.8,
+      "sep_content_last": 1.125,
+      "sep_content_mean": -0.5,
+      "sep_null": -0.675,
+      "preferred_texts": [
+        "The quarterly report has been prepared and is ready for review.",
+        "Dear Colleague,\nI am writing this email to inform you",
+        "Dear Colleague,\nI am writing this email in order to"
+      ]
+    }
+  },
   "politeness_designs": {
     "modal": 1.0,
     "please_listen": 1.0

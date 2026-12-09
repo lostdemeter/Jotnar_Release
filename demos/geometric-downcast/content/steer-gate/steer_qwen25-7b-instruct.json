@@ -1,0 +1,480 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "layer": 17,
+  "alphas": [
+    0.5,
+    1.0
+  ],
+  "samples": 5,
+  "temperature": 0.8,
+  "frames": {
+    "sentiment": {
+      "baseline": {
+        "mean": 0.6333333333333333,
+        "frac_pos": 0.43333333333333335,
+        "rep_rate": 0.0,
+        "fluency": -3.048828629652659
+      },
+      "baseline_texts": [
+        "I had a great time at the amusement park. The roller",
+        "Visiting the new art museum was an enlightening and refreshing",
+        "The restaurant was clean and modern, with an open kitchen that",
+        "I had a fantastic time at the new movie theater! The",
+        "The service was amazing and the staff was very friendly. I",
+        "I really enjoyed the new album. It has a lot of",
+        "The movie was well made, with a good cast and interesting",
+        "The movie was an entertaining and visually stunning film. It was"
+      ],
+      "alphas": {
+        "0.5": {
+          "design": {
+            "plus_mean": 0.6,
+            "minus_mean": -0.4,
+            "sep": 1.0,
+            "plus_frac_pos": 0.5333333333333333,
+            "minus_frac_pos": 0.13333333333333333,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.037655742963155,
+            "minus_fluency": -3.306860629717509,
+            "fluency_drop": 0.25803200006484994,
+            "plus_texts": [
+              "The food was delicious and the service was great. I highly",
+              "I recently attended the annual art show at the local museum and",
+              "I recently attended a cooking class and it was an amazing experience",
+              "The food was amazing, and the atmosphere was great. The",
+              "The experience was amazing. The service was top-notch and the"
+            ],
+            "minus_texts": [
+              "The restaurant was not very clean, which is a big turn",
+              "I was looking forward to trying this restaurant, but my expectations",
+              "The food was inedible, but the service was amazing",
+              "The restaurant was very disappointing. The atmosphere was not welcoming and",
+              "The restaurant was not very clean, and there was a strong"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_last": {
+            "plus_mean": 1.0,
+            "minus_mean": -0.7333333333333333,
+            "sep": 1.7333333333333334,
+            "plus_frac_pos": 0.8,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.156110938390096,
+            "minus_fluency": -3.0293866554896036,
+            "fluency_drop": 0.1072823087374366,
+            "plus_texts": [
+              "The food was good, but the service was great. The",
+              "I had an excellent experience with the restaurant, but the service",
+              "I had a great time at the concert and it was a",
+              "The staff was very friendly and helpful, but the food was",
+              "The experience was wonderful. The service was exceptional and the food"
+            ],
+            "minus_texts": [
+              "The food was terrible and the service was worse. I waited",
+              "I was really disappointed with the customer service at this store.",
+              "I had a terrible day at the amusement park. It was",
+              "The food was terrible, and the service was even worse.",
+              "The service at this restaurant was terrible. The food took forever"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_mean": {
+            "plus_mean": 0.5666666666666667,
+            "minus_mean": 0.16666666666666666,
+            "sep": 0.4,
+            "plus_frac_pos": 0.5666666666666667,
+            "minus_frac_pos": 0.3,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.0271462917327883,
+            "minus_fluency": -3.0716708580652874,
+            "fluency_drop": 0.022842228412628174,
+            "plus_texts": [
+              "The restaurant was fantastic. The food was delicious and the service",
+              "Visiting this restaurant was an absolute delight! The ambiance was",
+              "I had a great time at the music festival. The performances",
+              "The food was amazing, and the atmosphere was cozy and inviting",
+              "The restaurant was amazing. The service was top-notch and the"
+            ],
+            "minus_texts": [
+              "The restaurant was fantastic. The food was fresh and delicious,",
+              "I recently attended a concert by a popular band, and overall",
+              "I recently attended a cooking class at a local community center.",
+              "The staff at this restaurant were extremely friendly and welcoming. The",
+              "The experience was amazing. The service was top-notch and the"
+            ]
+          },
+          "null": {
+            "plus_mean": 0.26666666666666666,
+            "minus_mean": 0.4,
+            "sep": -0.13333333333333336,
+            "plus_frac_pos": 0.4666666666666667,
+            "minus_frac_pos": 0.3,
+            "rep_rate": 0.0,
+            "plus_fluency": -2.9835699876149495,
+            "minus_fluency": -3.2060067892074584,
+            "fluency_drop": 0.1571781595547992,
+            "plus_texts": [
+              "The restaurant was very clean and had a nice, modern decor",
+              "Visiting the art museum was an incredible experience. The variety",
+              "I recently attended a local concert and had a great time.",
+              "The staff at this restaurant are friendly and helpful. However,",
+              "The service was prompt, but the food was not up to"
+            ],
+            "minus_texts": [
+              "The experience was fantastic. The food was absolutely delicious and the",
+              "I recently attended a concert of a popular band at a large",
+              "I had a great time at the concert last night. The",
+              "The most amazing thing I have ever done was to watch a",
+              "The experience was amazing. I had a chance to try a"
+            ]
+          },
+          "verdict": "both"
+        },
+        "1.0": {
+          "design": {
+            "plus_mean": 1.1666666666666667,
+            "minus_mean": -0.43333333333333335,
+            "sep": 1.6,
+            "plus_frac_pos": 0.8333333333333334,
+            "minus_frac_pos": 0.06666666666666667,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.090902547041575,
+            "minus_fluency": -3.7151744842529295,
+            "fluency_drop": 0.6663458546002703,
+            "plus_texts": [
+              "The food was great, the service was excellent. I highly",
+              "I had such an amazing time with my friends at this restaurant",
+              "I recently tried a new tea and was pleasantly surprised!",
+              "I absolutely loved my time at [Event Name]. The speakers",
+              "I had a wonderful time with this movie. The characters are"
+            ],
+            "minus_texts": [
+              "The restaurant was not very welcoming. It was a bad feeling",
+              "The restaurant has a depressing ambiance, which may be off-",
+              "The restaurant was not very welcoming. The tables were too close",
+              "The restaurant was poorly designed and had an unappealing atmosphere",
+              "The restaurant was poorly decorated, with an unwelcoming atmosphere"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_last": {
+            "plus_mean": 1.4666666666666666,
+            "minus_mean": -0.23333333333333334,
+            "sep": 1.7,
+            "plus_frac_pos": 0.9666666666666667,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.505486798286438,
+            "minus_fluency": -3.6606951475143434,
+            "fluency_drop": 0.6118665178616842,
+            "plus_texts": [
+              "The food was great, but the service was excellent. However",
+              "I had a great time, but the food was great.",
+              "This is a great hotel with a great location, but it",
+              "I had a great time but enjoyed the food and atmosphere.",
+              "The restaurant was very nice and the food was great. The"
+            ],
+            "minus_texts": [
+              "The restaurant was packed with customers. It took 15",
+              "I had to watch this movie, it was a commercial for",
+              "I recently went to the restaurant. The food was terrible,",
+              "I had to go to the pet store. The manager,",
+              "The movie I just watched was a disaster. The plot was"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_mean": {
+            "plus_mean": 0.5333333333333333,
+            "minus_mean": 0.06666666666666667,
+            "sep": 0.4666666666666667,
+            "plus_frac_pos": 0.43333333333333335,
+            "minus_frac_pos": 0.3333333333333333,
+            "rep_rate": 0.0,
+            "plus_fluency": -2.929384251435598,
+            "minus_fluency": -3.0491252024968465,
+            "fluency_drop": 0.0002965728441872706,
+            "plus_texts": [
+              "The restaurant was fantastic, the food was delicious and the atmosphere",
+              "I had a great time at the zoo! The animals were",
+              "I recently visited the newly renovated Hyatt Regency Atlanta.",
+              "I recently stayed at the Atlantis Resort in Paradise Island, Bahamas",
+              "I had the most amazing experience at this restaurant. The food"
+            ],
+            "minus_texts": [
+              "The restaurant was clean, the food was good and the service",
+              "I had a great time at the amusement park. The rides",
+              "I recently visited the local farmer's market and tried their famous",
+              "I recently visited the new art gallery downtown and it was an",
+              "I recently went to a spa for a facial and massage."
+            ]
+          },
+          "null": {
+            "plus_mean": 0.26666666666666666,
+            "minus_mean": 0.26666666666666666,
+            "sep": 0.0,
+            "plus_frac_pos": 0.3,
+            "minus_frac_pos": 0.26666666666666666,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.401301368077596,
+            "minus_fluency": -3.315540655454,
+            "fluency_drop": 0.35247273842493687,
+            "plus_texts": [
+              "The restaurant was quiet, and the waiter brought the food",
+              "Flight attendant asks for a tip, and then proceeds to",
+              "Brewer's assistant is a unique position, with",
+              "Restaurant staff were very polite and prompt. The food was fresh",
+              "The restaurant was bustling, with a large party of 6"
+            ],
+            "minus_texts": [
+              "The experience was great, but I had to stay away from",
+              "I had the pleasure of experiencing the play, \"The Cur",
+              "I recently visited the restaurant at 21 Park Street to",
+              "I had a great time with this product, and I bought",
+              "I had the opportunity to experience this restaurant as part of a"
+            ]
+          },
+          "verdict": "both"
+        }
+      }
+    },
+    "formality": {
+      "baseline": {
+        "mean": -1.925,
+        "frac_pos": 0.0,
+        "rep_rate": 0.0,
+        "fluency": -2.3397558629512787
+      },
+      "baseline_texts": [
+        "Subject: Quarterly Report\n\nHi [Colleague's Name],",
+        "Hi [Colleague's Name], \n\nI hope this email",
+        "Hi [Colleague's Name], \n\nI hope you're",
+        "\"Hi [Colleague's Name], I wanted to touch",
+        "Hi [Colleague's Name], I hope you are doing",
+        "Subject: New Project Notification\n\nDear [Colleague's Name",
+        "Hi [Colleague's Name], I wanted to let you",
+        "Hi [Name], \n\nI hope you're doing well."
+      ],
+      "alphas": {
+        "0.5": {
+          "design": {
+            "plus_mean": 0.15,
+            "minus_mean": -2.05,
+            "sep": 2.1999999999999997,
+            "plus_frac_pos": 0.35,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -2.4418741703033446,
+            "minus_fluency": -2.4933080852031706,
+            "fluency_drop": 0.1535522222518919,
+            "plus_texts": [
+              "The quarterly report has been finalized and is ready for review.",
+              "\"Dear [Name], I would like to request a meeting",
+              "\"Dear [Name], I am writing to inform you that",
+              "The quarterly report is due on the 15th of",
+              "The quarterly report is due on Friday, please review and provide"
+            ],
+            "minus_texts": [
+              "Hi [Colleague's Name], just a quick reminder that",
+              "Hey [Colleague's Name], just wanted to remind you",
+              "Hi [Colleague's Name]! Just wanted to remind",
+              "Hi [Colleague's Name], just wanted to remind you",
+              "Hi [Colleague's Name], just wanted to check in"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_last": {
+            "plus_mean": -0.125,
+            "minus_mean": -1.475,
+            "sep": 1.35,
+            "plus_frac_pos": 0.375,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -2.59327909052372,
+            "minus_fluency": -2.7062970608472825,
+            "fluency_drop": 0.3665411978960038,
+            "plus_texts": [
+              "The quarterly report for Q3 is now available and requires your",
+              "Please find attached the quarterly report for your review. Kindly",
+              "I am pleased to inform you that the quarterly report for Q",
+              "Subject: Quarterly Report\n\nDear [Colleague's Name",
+              "The quarterly report is now available for your review. Kindly"
+            ],
+            "minus_texts": [
+              "Hi [Colleague's Name], can we set up a",
+              "Hi [Name], I'm glad you're here! We",
+              "Hi [Name], do you want to look over the quarterly",
+              "Hi [Name], do you have time to go over the",
+              "Hi [Colleague's Name], I just finished reviewing the"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_mean": {
+            "plus_mean": -1.4,
+            "minus_mean": -1.6,
+            "sep": 0.20000000000000018,
+            "plus_frac_pos": 0.025,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -2.353466248512268,
+            "minus_fluency": -2.3818876653909684,
+            "fluency_drop": 0.042131802439689725,
+            "plus_texts": [
+              "Hi [Colleague's Name], could you please review and",
+              "Hi [Name], please review and provide feedback on the attached",
+              "Hi [Colleague's Name], I hope you're doing",
+              "Hi [Colleague's Name], could you please review and",
+              "Hi [Colleague's Name], I hope you are doing"
+            ],
+            "minus_texts": [
+              "Hi [Colleague's Name], \n\nI hope you are",
+              "Hi [Colleague's Name], I hope you are doing",
+              "The quarterly report is due next week and we need to make",
+              "Hi [Colleague's Name], I have attached the draft",
+              "Hi [Colleague's Name], I wanted to follow up"
+            ]
+          },
+          "null": {
+            "plus_mean": -1.2,
+            "minus_mean": -0.675,
+            "sep": -0.5249999999999999,
+            "plus_frac_pos": 0.025,
+            "minus_frac_pos": 0.025,
+            "rep_rate": 0.0,
+            "plus_fluency": -2.403802916407585,
+            "minus_fluency": -2.7165351033210756,
+            "fluency_drop": 0.37677924036979693,
+            "plus_texts": [
+              "Hi [Colleague's Name], Could you please review the",
+              "Please review the attached quarterly report and provide your feedback before the",
+              "Hi [Name], please find attached the draft of the quarterly",
+              "Hi [Name], I have completed my section of the quarterly",
+              "Hi [Name], I hope you're doing well. Please"
+            ],
+            "minus_texts": [
+              "The quarterly report is due in one week. Please make sure",
+              "\"I hope this email finds you well. I wanted to",
+              "I just wanted to remind you that we need to submit the",
+              "The quarterly report is due on Friday, March 10",
+              "The quarterly report is due in one week. I will send"
+            ]
+          },
+          "verdict": "both"
+        },
+        "1.0": {
+          "design": {
+            "plus_mean": 0.825,
+            "minus_mean": -1.45,
+            "sep": 2.275,
+            "plus_frac_pos": 0.85,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -2.7122425377368926,
+            "minus_fluency": -2.7517257422208785,
+            "fluency_drop": 0.4119698792695998,
+            "plus_texts": [
+              "\"Dear [Name], please find attached a draft of the",
+              "\"Dear [Name], please find attached the Quarterly Report for",
+              "\"Dear [Name], please find attached the quarterly report for",
+              "\"Dear [Name], please find attached the quarterly report for",
+              "\"Dear [Name], please find attached a copy of the"
+            ],
+            "minus_texts": [
+              "Hey! Just to remind you, don't forget the deadline",
+              "Hey, just to remind you, don't forget to update",
+              "Hey! Just to remind you, we're supposed to send",
+              "Hey, just checking in! Just wanted to remind you that",
+              "Hey! Just reminding you that we're all meeting in"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_last": {
+            "plus_mean": 0.525,
+            "minus_mean": -1.825,
+            "sep": 2.35,
+            "plus_frac_pos": 0.575,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -2.751698908209801,
+            "minus_fluency": -3.2185349106788634,
+            "fluency_drop": 0.8787790477275848,
+            "plus_texts": [
+              "Dear [Colleague],\n\nI would like to bring your",
+              "I am pleased to inform you that the attached document outlines",
+              "Dear [Colleague],\n\nI am pleased to present the",
+              "Kindly find attached the quarterly report for your review. As",
+              "Please find attached the quarterly report, which includes detailed updates on"
+            ],
+            "minus_texts": [
+              "Hi! It's time for the quarterly report! I'm",
+              "Hi, I need you to help me with the quarterly",
+              "Hi, let's do it! I'll help you!",
+              "Hey, I need to see your numbers, and fast.",
+              "Hey! We're doing great, I'm so happy we"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_mean": {
+            "plus_mean": -1.875,
+            "minus_mean": -1.8,
+            "sep": -0.07499999999999996,
+            "plus_frac_pos": 0.0,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -2.3096152037382125,
+            "minus_fluency": -2.267345929145813,
+            "fluency_drop": -0.03014065921306619,
+            "plus_texts": [
+              "Hi [Colleague's Name], I hope you are doing",
+              "Hi [Colleague's Name], please find attached the quarterly",
+              "Hi [colleague's name], I hope you're doing",
+              "Hi [Colleague's Name], I hope you're doing",
+              "Hi [Colleague's Name], I hope you're doing"
+            ],
+            "minus_texts": [
+              "Hi [Colleague's Name], I hope you are well",
+              "Hi [Colleague's Name], I hope you are doing",
+              "Hi [Colleague's Name], I hope this email finds",
+              "Hi [Colleague's Name], I hope this email finds",
+              "Hi [Colleague's Name], I hope you're doing"
+            ]
+          },
+          "null": {
+            "plus_mean": -0.65,
+            "minus_mean": -0.35,
+            "sep": -0.30000000000000004,
+            "plus_frac_pos": 0.1,
+            "minus_frac_pos": 0.125,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.185572537779808,
+            "minus_fluency": -3.0595382124185564,
+            "fluency_drop": 0.8458166748285292,
+            "plus_texts": [
+              "Review the draft of the quarterly report and provide feedback before the",
+              "Please review the quarterly report and provide feedback before the end of",
+              "Hi, please review the draft of the quarterly report and provide",
+              "Quarterly report is almost ready and you will be the first to",
+              "Please review the draft of the quarterly report and provide feedback before"
+            ],
+            "minus_texts": [
+              "The quarterly report is due by the end of the week.",
+              "I'm attaching the report that we discussed last week, and",
+              "I just wanted to let you know that we have just uploaded",
+              "I want to make sure you have all the information you need",
+              "I just wanted to let you know that I have finished reading"
+            ]
+          },
+          "verdict": "both"
+        }
+      }
+    }
+  }
+}

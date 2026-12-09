@@ -181,6 +181,21 @@
         "sat_ratio": 0.08687776548672566,
         "slope": 3.53125,
         "recommended_alpha": 0.5
+      },
+      "generation": {
+        "verdict": "both",
+        "alpha": 0.5,
+        "preferred": "content_last",
+        "sep_best": 1.7333333333333334,
+        "sep_design": 1.0,
+        "sep_content_last": 1.7333333333333334,
+        "sep_content_mean": 0.4,
+        "sep_null": -0.13333333333333336,
+        "preferred_texts": [
+          "The food was good, but the service was great. The",
+          "I had an excellent experience with the restaurant, but the service",
+          "I had a great time at the concert and it was a"
+        ]
       }
     },
     {
@@ -204,10 +219,57 @@
         "sat_ratio": -0.027884615384615383,
         "slope": 1.3541666666666667,
         "recommended_alpha": 0.5
+      },
+      "generation": {
+        "verdict": "both",
+        "alpha": 0.5,
+        "preferred": "design",
+        "sep_best": 2.1999999999999997,
+        "sep_design": 2.1999999999999997,
+        "sep_content_last": 1.35,
+        "sep_content_mean": 0.20000000000000018,
+        "sep_null": -0.5249999999999999,
+        "preferred_texts": [
+          "The quarterly report has been finalized and is ready for review.",
+          "\"Dear [Name], I would like to request a meeting",
+          "\"Dear [Name], I am writing to inform you that"
+        ]
       }
     }
   ],
   "compose_alpha": 0.5,
+  "generation": {
+    "sentiment": {
+      "verdict": "both",
+      "alpha": 0.5,
+      "preferred": "content_last",
+      "sep_best": 1.7333333333333334,
+      "sep_design": 1.0,
+      "sep_content_last": 1.7333333333333334,
+      "sep_content_mean": 0.4,
+      "sep_null": -0.13333333333333336,
+      "preferred_texts": [
+        "The food was good, but the service was great. The",
+        "I had an excellent experience with the restaurant, but the service",
+        "I had a great time at the concert and it was a"
+      ]
+    },
+    "formality": {
+      "verdict": "both",
+      "alpha": 0.5,
+      "preferred": "design",
+      "sep_best": 2.1999999999999997,
+      "sep_design": 2.1999999999999997,
+      "sep_content_last": 1.35,
+      "sep_content_mean": 0.20000000000000018,
+      "sep_null": -0.5249999999999999,
+      "preferred_texts": [
+        "The quarterly report has been finalized and is ready for review.",
+        "\"Dear [Name], I would like to request a meeting",
+        "\"Dear [Name], I am writing to inform you that"
+      ]
+    }
+  },
   "politeness_designs": {
     "modal": 1.0,
     "please_listen": 1.0
