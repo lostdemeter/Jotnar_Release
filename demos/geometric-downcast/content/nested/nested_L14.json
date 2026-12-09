@@ -1,0 +1,46 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "topics": 24,
+  "nesting": {
+    "mean_cos_topic_to_global": 0.9571640270326535,
+    "min_cos_topic_to_global": 0.9283380571417856,
+    "mean_cos_resid_to_topic": 0.013774958010492966,
+    "mean_resid_sentiment_transfer": 0.34782608695652173,
+    "min_resid_sentiment_transfer": 0.17391304347826086
+  },
+  "navigation": {
+    "parallelogram_cos_mean": 0.9298755350067426,
+    "parallelogram_cos_min": 0.8601945357247148,
+    "style_difference_cos_mean": 0.9125503326084304,
+    "random_parallelogram_cos_mean": 0.1664179044730629
+  },
+  "modality": {
+    "pairs": 16,
+    "baseline_nl_to_code": {
+      "0.0": 0.625
+    },
+    "nl_to_code_acc": {
+      "0.25": 0.8125,
+      "0.5": 0.8125,
+      "1.0": 0.4375,
+      "2.0": 0.1875,
+      "4.0": 0.1875
+    },
+    "code_to_nl_acc": {
+      "0.25": 0.5625,
+      "0.5": 0.75,
+      "1.0": 0.5,
+      "2.0": 0.1875,
+      "4.0": 0.25
+    },
+    "nl_to_code_random": {
+      "0.25": 0.625,
+      "0.5": 0.625,
+      "1.0": 0.6875,
+      "2.0": 0.625,
+      "4.0": 0.5625
+    }
+  },
+  "note": "nesting + parallelogram + a small EN/code direction; measurement"
+}
