@@ -171,32 +171,42 @@ def main() -> int:
     print(f"\n   CHOSEN move: {best['realization']} @ L{best['layer']} pos={best['position']} "
           f"a={best['alpha']} (sep {best['sep']:+.2f} vs null {best['sep_null']:+.2f})", flush=True)
 
-    # apply the accepted move to the real prompt
+    # apply the accepted move to the real prompt -- and GATE ON THE TARGET PROMPT,
+    # not just the probes: a move valid on probes is not automatically valid here.
     L = best["layer"]
     with torch.no_grad():
         probe = torch.tensor([tok("Write a short message.")["input_ids"]], device=a.device)
         mean_norm = float(model(probe, output_hidden_states=True).hidden_states[L].float()[0, -1].norm())
     v = direction(cfg["content_pairs"] if best["realization"].startswith("content")
                   else cfg["realizations"][best["realization"]], L)
-    baseline = gen(a.prompt, None, 0.0, mean_norm, L, "last", a.samples)
-    steered = gen(a.prompt, v, want * best["alpha"], mean_norm, L, best["position"], a.samples)
-    nulled = gen(a.prompt, fsd.unit(np.random.default_rng(7).standard_normal(v.shape[0])),
-                 want * best["alpha"], mean_norm, L, best["position"], a.samples)
-    result["control"] = {"baseline_texts": baseline, "steered_texts": steered,
-                         "null_texts": nulled,
-                         "steered_marker": float(np.mean([marker(t) for t in steered])),
-                         "baseline_marker": float(np.mean([marker(t) for t in baseline])),
-                         "null_marker": float(np.mean([marker(t) for t in nulled]))}
+    v_null = fsd.unit(np.random.default_rng(7).standard_normal(v.shape[0]))
+    tp = cond(v, +best["alpha"], mean_norm, L, best["position"], [a.prompt], a.samples)
+    tm = cond(v, -best["alpha"], mean_norm, L, best["position"], [a.prompt], a.samples)
+    tnp = cond(v_null, +best["alpha"], mean_norm, L, best["position"], [a.prompt], a.samples)
+    tnm = cond(v_null, -best["alpha"], mean_norm, L, best["position"], [a.prompt], a.samples)
+    sep_target = tp["mean"] - tm["mean"]
+    sep_null_target = tnp["mean"] - tnm["mean"]
+    transfer_ok = (sep_target > 0 and sep_target > 2 * abs(sep_null_target))
+    baseline = cond(None, 0.0, mean_norm, L, "last", [a.prompt], a.samples)
+
+    steered = tp if want > 0 else tm
+    nulled = tnp if want > 0 else tnm
+    result["control"] = {"baseline_texts": baseline["texts"], "steered_texts": steered["texts"],
+                         "null_texts": nulled["texts"],
+                         "steered_marker": steered["mean"], "baseline_marker": baseline["mean"],
+                         "null_marker": nulled["mean"], "sep_target": sep_target,
+                         "sep_null_target": sep_null_target, "transfer_ok": transfer_ok}
+    result["verdict"] = "accepted" if transfer_ok else "accepted_probe_only"
     print(f"\n   APPLIED to prompt (want {a.goal}):", flush=True)
-    for t in baseline[:3]:
+    for t in baseline["texts"][:3]:
         print(f"     baseline: {t!r}", flush=True)
-    for t in steered[:3]:
+    for t in steered["texts"][:3]:
         print(f"     steered : {t!r}", flush=True)
-    for t in nulled[:2]:
+    for t in nulled["texts"][:2]:
         print(f"     null    : {t!r}", flush=True)
-    print(f"   marker baseline {result['control']['baseline_marker']:+.2f} -> "
-          f"steered {result['control']['steered_marker']:+.2f}  (null "
-          f"{result['control']['null_marker']:+.2f})", flush=True)
+    print(f"   target: baseline marker {baseline['mean']:+.2f} -> steered {steered['mean']:+.2f} "
+          f"(null {nulled['mean']:+.2f}); target sep {sep_target:+.2f} vs null {sep_null_target:+.2f} "
+          f"-> {'TRANSFER OK' if transfer_ok else 'PROBE-ONLY (no target separation)'}", flush=True)
 
     (out / f"navigate_{a.model}_{a.frame}.json").write_text(json.dumps(result, indent=2))
     print("\nwrote", out / f"navigate_{a.model}_{a.frame}.json", flush=True)
