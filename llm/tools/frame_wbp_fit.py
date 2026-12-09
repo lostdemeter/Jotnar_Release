@@ -125,30 +125,37 @@ def main() -> int:
 
     def last_hidden_perturbed(texts, vecs):
         """Hidden at L while the additive move (vecs at layer L-1) is active -> post-move state.
-        Per-text (batch 1) so the push lands on the real last token, not a pad position."""
+        HF's output_hidden_states captures layer output BEFORE the forward hook, so we read the
+        INPUT to layer L (the hook-modified residual) via a forward_pre_hook. Per-text (batch 1)."""
         H = np.zeros((len(texts), model.config.hidden_size), dtype=np.float64)
-        with torch.no_grad():
-            for i, text in enumerate(texts):
-                enc = tok([text], return_tensors="pt", truncation=True, max_length=220).to(a.device)
-                handles = []
-                for vec in vecs:
-                    tv = torch.tensor(vec, dtype=torch.bfloat16, device=a.device)
+        for i, text in enumerate(texts):
+            enc = tok([text], return_tensors="pt", truncation=True, max_length=220).to(a.device)
+            cap = {}
+            handles = []
+            for vec in vecs:
+                tv = torch.tensor(vec, dtype=torch.bfloat16, device=a.device)
 
-                    def make(tv):
-                        def hook(module, inp, output):
-                            def add(h):
-                                h = h.clone(); d = (0.5 * mean_norm) * tv
-                                h[:, -1, :] = h[:, -1, :] + d[None, :]
-                                return h
-                            return (add(output[0]),) + tuple(output[1:]) if isinstance(output, tuple) else add(output)
-                        return hook
-                    handles.append(Ls[L - 1].register_forward_hook(make(tv)))
-                try:
-                    hs = model(**enc, output_hidden_states=True).hidden_states[L].float()
-                finally:
-                    for h in handles:
-                        h.remove()
-                H[i] = hs[0, -1].cpu().numpy()
+                def make(tv):
+                    def hook(module, inp, output):
+                        def add(h):
+                            h = h.clone(); d = (0.5 * mean_norm) * tv
+                            h[:, -1, :] = h[:, -1, :] + d[None, :]
+                            return h
+                        return (add(output[0]),) + tuple(output[1:]) if isinstance(output, tuple) else add(output)
+                    return hook
+                handles.append(Ls[L - 1].register_forward_hook(make(tv)))
+
+            def pre(module, inp):
+                cap["h"] = inp[0][:, -1, :].float().cpu().numpy()
+            hpre = Ls[L].register_forward_pre_hook(pre)
+            try:
+                with torch.no_grad():
+                    model(**enc)
+            finally:
+                for h in handles:
+                    h.remove()
+                hpre.remove()
+            H[i] = cap["h"][0]
         return H
 
     def direction(pairs):
