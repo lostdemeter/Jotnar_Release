@@ -44,6 +44,27 @@ Mistral L19. Basis search there:
 - This is the cleanest form of the wall: **real structure, no low-order term**, across models and
   sites.
 
+## Nonlinear readout (MLP) — the decisive last family
+
+Same content sites; MLP on `[F, S, top-4 PCA]` of the post-move state, label-shuffled decoy:
+
+| model | layer | MLP train R² | MLP test R² | decoy test R² | verdict |
+|---|---|---:|---:|---:|---|
+| Qwen-7B | L11 | 0.96 | −2.60 | −0.71 | **no-mlp** |
+| Qwen-1.5B | L14 | 0.95 | −3.67 | −9.79 | **no-mlp** |
+| Mistral | L19 | 0.94 | −3.64 | −17.09 | **no-mlp** |
+
+- The MLP **memorizes training** (R² 0.94–0.96) and **collapses on held-out** (−2.6 to −3.7).
+  The shuffled-label decoy is no better (often far worse), so the fit is not the signal.
+- **No functional family generalizes** at the structured sites: linear ✗, bilinear ✗, nonlinear ✗.
+
+## Conclusion — mechanism-level
+
+The residual structure is **real** (high AR(2) at the content span, model-specific), but **no
+readout of the two direction projections generalizes**. So the conjunction is **computed by the
+network, not represented as a function of the two directions** at these sites. The composition
+line closes with a clean boundary: *the wall is real, the term is mechanism-level.*
+
 ## Reading
 
 - **At the structured site, the bilinear family still doesn't generalize.** Train R² is

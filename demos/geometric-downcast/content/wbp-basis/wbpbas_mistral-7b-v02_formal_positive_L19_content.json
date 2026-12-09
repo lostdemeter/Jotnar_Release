@@ -37,5 +37,12 @@
     }
   },
   "verdict": "no-basis",
-  "best_rank": 2
+  "best_rank": 2,
+  "mlp": {
+    "d_in": 6,
+    "r2_train": 0.9438626831649327,
+    "r2_test": -3.64295037858275,
+    "decoy_test": -17.08872675047684,
+    "verdict": "no-mlp"
+  }
 }
