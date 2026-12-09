@@ -1,0 +1,52 @@
+{
+  "ifs": {
+    "theta_deg": 60.0,
+    "contraction": 0.45,
+    "translations": {
+      "0": [
+        -0.55,
+        0.0
+      ],
+      "1": [
+        0.55,
+        0.0
+      ]
+    }
+  },
+  "image_disjoint_gap": 0.20000000000000007,
+  "leaves": {
+    "depth": 6,
+    "n_leaves": 64
+  },
+  "round_trip_decode_encode": "20/20",
+  "section_demo": {
+    "bits": [
+      1,
+      0,
+      1,
+      1,
+      0,
+      1
+    ],
+    "section_points": [
+      [
+        0.5790356171875001,
+        0.18167969413044277
+      ],
+      [
+        0.5774861134271678,
+        0.1806566280160284
+      ],
+      [
+        0.5813598728279983,
+        0.18321429330206437
+      ]
+    ],
+    "reencoded": [
+      true,
+      true,
+      true
+    ]
+  },
+  "note": "encode is many-to-one; decode is a section. encode(decode(bits))=bits; decode(encode(x)) need not equal x."
+}
