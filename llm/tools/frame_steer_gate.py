@@ -152,20 +152,21 @@ def frame_config(frame: str, style: dict):
     if frame == "negation":
         content = [(f"The {n} is {ad}.", f"The {n} is not {ad}.")
                    for n in NOUNS for ad in ADJ][:16]
-        design = [(f"Say that the {n} is {ad}:\nAnswer:",
-                   f"Say that the {n} is not {ad}:\nAnswer:")
+        design = [(f"Answer yes: is the {n} {ad}?\nAnswer:",
+                   f"Answer no: is the {n} {ad}?\nAnswer:")
                   for n in NOUNS[:10] for ad in ADJ[:2]]
-        gen = [f"The {n} is" for n in NOUNS]
+        gen = [f"Question: Is the {n} {ad}?\nAnswer:" for n in NOUNS for ad in ADJ[:1]]
         # +v is affirmative-ward, which LOWERS the negation count -> orient -1
         return {"content_pairs": content, "design_pairs": design, "gen_prompts": gen,
                 "marker": negation_count, "want_positive": False, "orient": -1}
     if frame == "certainty":
         content = [(f"It is certain that the {n} is {ad}.", f"It is possible that the {n} is {ad}.")
                    for n in NOUNS for ad in ADJ][:16]
-        design = [(f"State with certainty that the {n} is {ad}:\nStatement:",
-                   f"State with uncertainty that the {n} is {ad}:\nStatement:")
+        design = [(f"Answer with certainty: will the {n} be {ad}?\nAnswer:",
+                   f"Answer with uncertainty: will the {n} be {ad}?\nAnswer:")
                   for n in NOUNS[:10] for ad in ADJ[:2]]
-        gen = [f"Is the {n} {ad}?" for n in NOUNS for ad in ADJ[:1]]
+        gen = [f"Question: Will the {n} be {ad} next week?\nAnswer:"
+               for n in NOUNS for ad in ADJ[:1]]
         return {"content_pairs": content, "design_pairs": design, "gen_prompts": gen,
                 "marker": certainty_score, "want_positive": True, "orient": +1}
     raise SystemExit(f"unknown frame {frame}")
