@@ -544,19 +544,20 @@ def wbp(model: str, goal1: str = "formal", goal2: str = "positive", layer: int =
 
 
 def wbp_fit(model: str, goal1: str = "formal", goal2: str = "positive", layer: int = 16,
-            peel: int = 4, ergodic: float = 0.10) -> dict:
+            peel: int = 4, ergodic: float = 0.10, feature_mode: str = "post") -> dict:
     """Fitted interaction readout P=aF+bS+cF*S (held-out), then peel until the residual AR(2)
-    is ergodic (with a data-sufficiency guard). Verdict: ergodic / structure-remains /
+    is ergodic (with a data-sufficiency guard). feature_mode: pre (clean state) or post
+    (state under the additive move). Verdict: ergodic / structure-remains / no-signal /
     underpowered. Mirrors the Jotnar listing interact3.asm (train A,B,C with jotnar-fit)."""
     key = resolve(model)
     args = ["--model", key, "--goal1", goal1, "--goal2", goal2, "--layer", str(layer),
-            "--peel", str(peel), "--ergodic", str(ergodic)]
+            "--peel", str(peel), "--ergodic", str(ergodic), "--feature-mode", feature_mode]
     r = _run("frame_wbp_fit.py", args)
     d = None
     for cand in (OUT / "wbp-fit", REPO / "target" / "wbp-fit"):
-        d = d or _json(cand / f"wbpfit_{key}_{goal1}_{goal2}.json")
+        d = d or _json(cand / f"wbpfit_{key}_{goal1}_{goal2}_{feature_mode}.json")
     if not d:
         return {"ok": False, "error": "wbp_fit failed", **r}
-    keys = ("model", "layer", "n", "r2_linear", "r2_interaction", "c_hat", "peel",
-            "verdict", "interaction_generalizes")
+    keys = ("model", "layer", "n", "feature_mode", "r2_linear", "r2_interaction", "c_hat",
+            "peel", "verdict", "interaction_generalizes")
     return {"ok": True, **{k: d.get(k) for k in keys}}

@@ -107,11 +107,12 @@ def frame_wbp(model: str, goal1: str = "formal", goal2: str = "positive", layer:
 
 @mcp.tool()
 def frame_wbp_fit(model: str, goal1: str = "formal", goal2: str = "positive", layer: int = 16,
-                  peel: int = 4, ergodic: float = 0.10) -> dict:
+                  peel: int = 4, ergodic: float = 0.10, feature_mode: str = "post") -> dict:
     """Fitted interaction readout P=aF+bS+cF*S on held-out, then peel the residual until AR(2)
-    is ergodic (data-sufficiency guarded). Mirrors the Jotnar listing interact3.asm trained
-    with jotnar-fit. Verdict: ergodic / structure-remains / underpowered."""
-    return fc.wbp_fit(model, goal1, goal2, layer, peel, ergodic)
+    is ergodic (data-sufficiency guarded). feature_mode: pre (clean) or post (under the move).
+    Mirrors the Jotnar listing interact3.asm trained with jotnar-fit. Verdict: ergodic /
+    structure-remains / no-signal / underpowered."""
+    return fc.wbp_fit(model, goal1, goal2, layer, peel, ergodic, feature_mode)
 
 
 if __name__ == "__main__":

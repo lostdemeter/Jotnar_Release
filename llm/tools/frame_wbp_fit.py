@@ -86,6 +86,8 @@ def main() -> int:
     ap.add_argument("--max-new", type=int, default=16)
     ap.add_argument("--temperature", type=float, default=0.8)
     ap.add_argument("--jotnar-fit", action="store_true", help="also write payloads for jotnar-fit")
+    ap.add_argument("--feature-mode", choices=["pre", "post"], default="post",
+                    help="pre = clean last-token state; post = state under the additive move")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "wbp-fit"))
     a = ap.parse_args()
@@ -117,6 +119,35 @@ def main() -> int:
                 enc = tok(texts[i:i + 8], return_tensors="pt", padding=True, truncation=True,
                           max_length=220).to(a.device)
                 hs = model(**enc, output_hidden_states=True).hidden_states[L].float()
+                ix = enc["attention_mask"].sum(1).long() - 1
+                H[i:i + len(enc["input_ids"])] = hs[torch.arange(len(enc["input_ids"])), ix].cpu().numpy()
+        return H
+
+    def last_hidden_perturbed(texts, vecs):
+        """Hidden at L while the additive move (vecs at layer L-1) is active -> post-move state."""
+        H = np.zeros((len(texts), model.config.hidden_size), dtype=np.float64)
+        with torch.no_grad():
+            for i in range(0, len(texts), 8):
+                enc = tok(texts[i:i + 8], return_tensors="pt", padding=True, truncation=True,
+                          max_length=220).to(a.device)
+                handles = []
+                for vec in vecs:
+                    tv = torch.tensor(vec, dtype=torch.bfloat16, device=a.device)
+
+                    def make(tv):
+                        def hook(module, inp, output):
+                            def add(h):
+                                h = h.clone(); d = (0.5 * mean_norm) * tv
+                                h[:, -1, :] = h[:, -1, :] + d[None, :]
+                                return h
+                            return (add(output[0]),) + tuple(output[1:]) if isinstance(output, tuple) else add(output)
+                        return hook
+                    handles.append(Ls[L - 1].register_forward_hook(make(tv)))
+                try:
+                    hs = model(**enc, output_hidden_states=True).hidden_states[L].float()
+                finally:
+                    for h in handles:
+                        h.remove()
                 ix = enc["attention_mask"].sum(1).long() - 1
                 H[i:i + len(enc["input_ids"])] = hs[torch.arange(len(enc["input_ids"])), ix].cpu().numpy()
         return H
@@ -158,7 +189,7 @@ def main() -> int:
                 h.remove()
         return [tok.decode(o[i, ids.shape[1]:], skip_special_tokens=True).strip() for i in range(o.shape[0])]
 
-    H = last_hidden(prompts)
+    H = last_hidden(prompts) if a.feature_mode == "pre" else last_hidden_perturbed(prompts, [v_f, v_s])
     Fd = H @ v_f
     Sd = H @ v_s
     baseF, baseS, addF, addS = [], [], [], []
@@ -187,6 +218,7 @@ def main() -> int:
     int_tr, int_te, w_int = fit_eval(["F", "S", "FS"])
     c_hat = float(w_int[-1])
     res = {"model": name, "layer": L, "goal1": a.goal1, "goal2": a.goal2, "n": n,
+           "feature_mode": a.feature_mode,
            "train": ntr, "test": n - ntr, "r2_linear": {"train": lin_tr, "test": lin_te},
            "r2_interaction": {"train": int_tr, "test": int_te}, "c_hat": c_hat,
            "peel": []}
@@ -242,12 +274,12 @@ def main() -> int:
     res["interaction_generalizes"] = gen
     print(f"\n   verdict: {verdict}   interaction_generalizes={res['interaction_generalizes']}", flush=True)
 
-    (out / f"wbpfit_{a.model}_{a.goal1}_{a.goal2}.json").write_text(json.dumps(res, indent=2))
+    (out / f"wbpfit_{a.model}_{a.goal1}_{a.goal2}_{a.feature_mode}.json").write_text(json.dumps(res, indent=2))
     if a.jotnar_fit:
         feats_json = out / "features.json"
         feats_json.write_text(json.dumps({"F": Fd.tolist(), "S": Sd.tolist(), "T": y.tolist()}))
         print("   wrote", feats_json, "-> run demos/geometric-downcast/wbp-fit/run_jotnar_fit.sh", flush=True)
-    print("wrote", out / f"wbpfit_{a.model}_{a.goal1}_{a.goal2}.json", flush=True)
+    print("wrote", out / f"wbpfit_{a.model}_{a.goal1}_{a.goal2}_{a.feature_mode}.json", flush=True)
     return 0
 
 
