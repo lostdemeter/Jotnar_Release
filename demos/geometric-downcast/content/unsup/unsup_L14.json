@@ -1385,6 +1385,104 @@
       ]
     }
   },
+  "geometric": {
+    "pc1++pc2+": {
+      "text": "Two enormous wooden pots painted black, and suspended by asses\u2019 ears, swung from the cross-trees of an old top-mast, planted in front of an old doorway.",
+      "proj_i": 0.1199096019541338,
+      "proj_j": 14.204240374411103,
+      "both_extreme": false,
+      "i_extreme": false,
+      "j_extreme": true
+    },
+    "pc1++pc2-": {
+      "text": "I am sure that I did not.",
+      "proj_i": 2.281682208467518,
+      "proj_j": -13.986199049402764,
+      "both_extreme": true,
+      "i_extreme": true,
+      "j_extreme": true
+    },
+    "pc1-+pc2+": {
+      "text": "1851), it should still remain a problem, whether these spoutings are, after all, really water, or nothing but vapor\u2014this is surely a noteworthy thing.",
+      "proj_i": -329.4931517708056,
+      "proj_j": -11.25034821391694,
+      "both_extreme": true,
+      "i_extreme": true,
+      "j_extreme": true
+    },
+    "pc1-+pc2-": {
+      "text": "1851), it should still remain a problem, whether these spoutings are, after all, really water, or nothing but vapor\u2014this is surely a noteworthy thing.",
+      "proj_i": -329.4931517708056,
+      "proj_j": -11.25034821391694,
+      "both_extreme": true,
+      "i_extreme": true,
+      "j_extreme": true
+    },
+    "pc1++pc3+": {
+      "text": "How can they suit each other?",
+      "proj_i": 1.5941049969902412,
+      "proj_j": 11.864032850895073,
+      "both_extreme": true,
+      "i_extreme": true,
+      "j_extreme": true
+    },
+    "pc1++pc3-": {
+      "text": "She got up and ran out of the room; and returned no more, till she heard them passing through the hall to the dining-parlour.",
+      "proj_i": 1.098830668940554,
+      "proj_j": -9.504185595638246,
+      "both_extreme": false,
+      "i_extreme": false,
+      "j_extreme": true
+    },
+    "pc1-+pc3+": {
+      "text": "1851), it should still remain a problem, whether these spoutings are, after all, really water, or nothing but vapor\u2014this is surely a noteworthy thing.",
+      "proj_i": -329.4931517708056,
+      "proj_j": 0.9976758243505941,
+      "both_extreme": false,
+      "i_extreme": true,
+      "j_extreme": false
+    },
+    "pc1-+pc3-": {
+      "text": "1851), it should still remain a problem, whether these spoutings are, after all, really water, or nothing but vapor\u2014this is surely a noteworthy thing.",
+      "proj_i": -329.4931517708056,
+      "proj_j": 0.9976758243505941,
+      "both_extreme": false,
+      "i_extreme": true,
+      "j_extreme": false
+    },
+    "pc2++pc3+": {
+      "text": "Blinding vapors of foam and white-fire!",
+      "proj_i": 12.505098443756058,
+      "proj_j": 6.967671740232555,
+      "both_extreme": true,
+      "i_extreme": true,
+      "j_extreme": true
+    },
+    "pc2++pc3-": {
+      "text": "But the whale rushed round in a sudden maelstrom; seized the swimmer between his jaws; and rearing high up with him, plunged headlong again, and went down.",
+      "proj_i": 10.082115947721878,
+      "proj_j": -8.213816937145182,
+      "both_extreme": true,
+      "i_extreme": true,
+      "j_extreme": true
+    },
+    "pc2-+pc3+": {
+      "text": "I am sure that I did not.",
+      "proj_i": -13.986199049402764,
+      "proj_j": 6.3425782522324985,
+      "both_extreme": false,
+      "i_extreme": true,
+      "j_extreme": false
+    },
+    "pc2-+pc3-": {
+      "text": "\u201cOh, my dear Lydia,\u201d she cried, \u201cwhen shall we meet again?\u201d \u201cOh, Lord!",
+      "proj_i": -8.189054637007152,
+      "proj_j": -7.44272985613024,
+      "both_extreme": true,
+      "i_extreme": true,
+      "j_extreme": true
+    }
+  },
   "frame_cos": {
     "sentiment": {
       "pc1": -0.006650819216305236,
