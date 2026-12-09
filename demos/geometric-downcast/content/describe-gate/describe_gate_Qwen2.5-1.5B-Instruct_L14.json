@@ -1,0 +1,94 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "n": 40,
+  "rounds": {
+    "sentiment": {
+      "declared": {
+        "transfer": 1.0,
+        "content": 0.9602136621545381,
+        "max_cross": 1.0,
+        "residual_cross": 0.4,
+        "causal_shift": 1.9046875,
+        "causal_sign": 1.0,
+        "null_sign": 0.1,
+        "verdict": true
+      },
+      "base": {
+        "transfer": 1.0,
+        "content": 0.9571397342131845,
+        "max_cross": 0.8,
+        "residual_cross": 0.4,
+        "causal_shift": 1.453125,
+        "causal_sign": 1.0,
+        "null_sign": 0.0,
+        "verdict": true
+      }
+    },
+    "formality": {
+      "declared": {
+        "transfer": 1.0,
+        "content": 0.8580490445229859,
+        "max_cross": 1.0,
+        "residual_cross": 0.2,
+        "causal_shift": 1.171875,
+        "causal_sign": 1.0,
+        "null_sign": 0.0,
+        "verdict": false
+      },
+      "base": {
+        "transfer": 1.0,
+        "content": 0.8396754574690662,
+        "max_cross": 0.6,
+        "residual_cross": 0.4,
+        "causal_shift": 0.609375,
+        "causal_sign": 0.75,
+        "null_sign": 0.75,
+        "verdict": false
+      },
+      "refined": {
+        "transfer": 1.0,
+        "content": 0.8495056178421407,
+        "max_cross": 1.0,
+        "residual_cross": 0.6,
+        "causal_shift": 0.8359375,
+        "causal_sign": 1.0,
+        "null_sign": 0.0,
+        "verdict": false
+      }
+    },
+    "politeness": {
+      "declared": {
+        "transfer": 1.0,
+        "content": 0.7578229904586974,
+        "max_cross": 1.0,
+        "residual_cross": 0.4,
+        "causal_shift": 0.0,
+        "causal_sign": 0.0,
+        "null_sign": 0.0,
+        "verdict": false
+      },
+      "base": {
+        "transfer": 0.6,
+        "content": 0.7389959572583098,
+        "max_cross": 1.0,
+        "residual_cross": 0.6,
+        "causal_shift": 0.0625,
+        "causal_sign": 0.0,
+        "null_sign": 0.0,
+        "verdict": false
+      },
+      "refined": {
+        "transfer": 0.6,
+        "content": 0.7403096681091529,
+        "max_cross": 1.0,
+        "residual_cross": 0.8,
+        "causal_shift": -0.078125,
+        "causal_sign": 0.0,
+        "null_sign": 1.0,
+        "verdict": false
+      }
+    }
+  },
+  "note": "mined from a description; gated on held-out minimal pairs; specificity = abs OR residual cross"
+}
