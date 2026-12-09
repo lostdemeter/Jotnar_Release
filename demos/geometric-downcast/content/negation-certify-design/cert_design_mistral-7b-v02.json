@@ -1,0 +1,113 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "layer": 19,
+  "designs": {
+    "modal": {
+      "pass_rate": 1.0,
+      "rows": [
+        {
+          "fold": 0,
+          "transfer": 1.0,
+          "content": 0.9426664821944224,
+          "causal_shift": 0.9859375,
+          "causal_sign": 1.0,
+          "null": -0.003125,
+          "passed": true
+        },
+        {
+          "fold": 1,
+          "transfer": 1.0,
+          "content": 0.9281480751386957,
+          "causal_shift": 1.2033203125,
+          "causal_sign": 1.0,
+          "null": 0.030859375,
+          "passed": true
+        },
+        {
+          "fold": 2,
+          "transfer": 1.0,
+          "content": 0.948377336268836,
+          "causal_shift": 1.179296875,
+          "causal_sign": 1.0,
+          "null": 0.05859375,
+          "passed": true
+        },
+        {
+          "fold": 3,
+          "transfer": 1.0,
+          "content": 0.9508766916805745,
+          "causal_shift": 1.1015625,
+          "causal_sign": 1.0,
+          "null": 0.05,
+          "passed": true
+        },
+        {
+          "fold": 4,
+          "transfer": 1.0,
+          "content": 0.9403437905461449,
+          "causal_shift": 1.08544921875,
+          "causal_sign": 1.0,
+          "null": 0.1171875,
+          "passed": true
+        }
+      ]
+    },
+    "please_listen": {
+      "pass_rate": 1.0,
+      "rows": [
+        {
+          "fold": 0,
+          "transfer": 1.0,
+          "content": 0.939079344886051,
+          "causal_shift": 2.81806640625,
+          "causal_sign": 1.0,
+          "null": 0.0859375,
+          "passed": true
+        },
+        {
+          "fold": 1,
+          "transfer": 1.0,
+          "content": 0.9382145434513888,
+          "causal_shift": 3.031640625,
+          "causal_sign": 1.0,
+          "null": 0.02578125,
+          "passed": true
+        },
+        {
+          "fold": 2,
+          "transfer": 1.0,
+          "content": 0.9124574994349619,
+          "causal_shift": 2.8459228515625,
+          "causal_sign": 1.0,
+          "null": -0.07421875,
+          "passed": true
+        },
+        {
+          "fold": 3,
+          "transfer": 1.0,
+          "content": 0.9470317539097012,
+          "causal_shift": 2.9029876708984377,
+          "causal_sign": 1.0,
+          "null": 0.034375,
+          "passed": true
+        },
+        {
+          "fold": 4,
+          "transfer": 1.0,
+          "content": 0.9367652781258048,
+          "causal_shift": 2.939453125,
+          "causal_sign": 1.0,
+          "null": 0.088623046875,
+          "passed": true
+        }
+      ]
+    }
+  },
+  "thresholds": {
+    "transfer": 0.9,
+    "content": 0.9,
+    "causal_sign": 0.9,
+    "null_frac": 0.5
+  },
+  "frame": "politeness"
+}
