@@ -43,6 +43,25 @@ localized in the **site** axis, even though it is **not** carried by the product
   scale (L22) and a structured one (L19) — the residual's structure is scale-dependent. That is
   the "go until no structure" shape you described, but the product is not the conserved term.
 
+## Token-position family (is the structure position-invariant?)
+
+Same grid at `last`, `all`, `content` (Mistral), L19:
+
+| position | L19 residual AR(2) | L19 interaction test R² | `c` |
+|---|---:|---:|---:|
+| last | 0.498 | −2.15 | +0.002 |
+| all | **0.389** | −11.85 | +0.005 |
+| content | **0.504** | −0.81 | +0.758 |
+
+- **The structure is position-invariant**: L19 is the structured site at every position
+  (AR(2) ≈ 0.39–0.50); MGOP position gate `σ/μ = 0.114` — the **tightest** family yet.
+- **But the fit is no-signal at every position** (held-out R² < 0). So the residual structure
+  is a property of the **site (L19)**, not of the token position — and it is still not captured
+  by the linear/bilinear readout.
+- **Correction**: the `pos=all` L19 first reported `GEN` was a **predicate bug** — its held-out
+  R² is −11.85. `generalizes` now requires held-out R² > 0.05; the stored verdicts were
+  corrected to `no-signal`.
+
 ## Next
 
 Search a **different basis at L19** (where the residual is structured): a low-rank bilinear

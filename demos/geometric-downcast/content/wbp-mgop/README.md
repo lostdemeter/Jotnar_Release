@@ -56,6 +56,14 @@ witness; the Qwen family shares a profile.
 bound; MGOP says recurse on the divergent (Mistral) projection with more independent views
 (token positions, markers) before certifying.
 
+## Position family (token position as an independent witness)
+
+Max residual AR(2) per token position at L19 (Mistral): `last 0.498`, `all 0.389`,
+`content 0.504` → `σ/μ = 0.114` → **new-structure** (divergent: content), but this is the
+**tightest** family yet. The structure at L19 is **nearly position-invariant**; the fit is still
+no-signal at every position (R² < 0). So the wall is a property of the **site**, not the token
+position.
+
 ## The reading
 
 - Our earlier conclusion ("no-basis / genuine-wall") was a **single-projection verdict**. Under
