@@ -1,0 +1,123 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "corpus": 2500,
+  "k": 8,
+  "pca": {
+    "sentiment": {
+      "capture": 0.23293896825493965,
+      "best_cos": 0.14438564841872098
+    },
+    "formality": {
+      "capture": 0.3576685010798006,
+      "best_cos": 0.2589781996366169
+    },
+    "politeness": {
+      "capture": 0.3900852867048781,
+      "best_cos": 0.23793352000062934
+    },
+    "certainty": {
+      "capture": 0.1845589673899211,
+      "best_cos": 0.1016960622861488
+    },
+    "tense": {
+      "capture": 0.48728382933234515,
+      "best_cos": 0.2840101621857438
+    },
+    "number": {
+      "capture": 0.19005927297290404,
+      "best_cos": 0.12431042430019731
+    },
+    "intensity": {
+      "capture": 0.384721965076707,
+      "best_cos": 0.32917325173245854
+    },
+    "negation": {
+      "capture": 0.43655162933454633,
+      "best_cos": 0.2630755189080461
+    }
+  },
+  "kmeans_scatter": {
+    "sentiment": {
+      "capture": 0.11302992705121932,
+      "best_cos": 0.07670726353908038
+    },
+    "formality": {
+      "capture": 0.36937475488366084,
+      "best_cos": 0.185631885689169
+    },
+    "politeness": {
+      "capture": 0.3869052427494825,
+      "best_cos": 0.22493922415168907
+    },
+    "certainty": {
+      "capture": 0.1683588664832731,
+      "best_cos": 0.12101231673912116
+    },
+    "tense": {
+      "capture": 0.43232304503368985,
+      "best_cos": 0.239193271956732
+    },
+    "number": {
+      "capture": 0.16456349092384331,
+      "best_cos": 0.09437379200905917
+    },
+    "intensity": {
+      "capture": 0.28310186078008925,
+      "best_cos": 0.1956313302849151
+    },
+    "negation": {
+      "capture": 0.4367398645678564,
+      "best_cos": 0.2636903801381201
+    }
+  },
+  "global_chord": {
+    "coherence": 0.348873886029473,
+    "baseline_coherence": 0.3499752652141797,
+    "best_cos": {
+      "sentiment": 0.10136935450839138,
+      "formality": 0.2689381659856524,
+      "politeness": 0.282022844394221,
+      "certainty": 0.08383235968352734,
+      "tense": 0.25230219531656717,
+      "number": 0.10837964580987593,
+      "intensity": 0.1767427344898947,
+      "negation": 0.2850696743524916
+    }
+  },
+  "contrastive_pca": {
+    "sentiment": {
+      "capture": 0.24422087850026294,
+      "best_cos": 0.1818608244026
+    },
+    "formality": {
+      "capture": 0.4772191441290342,
+      "best_cos": 0.3107994818226888
+    },
+    "politeness": {
+      "capture": 0.8270349378117947,
+      "best_cos": 0.5222146741515006
+    },
+    "certainty": {
+      "capture": 0.39966134385251595,
+      "best_cos": 0.24618258920165925
+    },
+    "tense": {
+      "capture": 0.3135008405594718,
+      "best_cos": 0.22679287065062337
+    },
+    "number": {
+      "capture": 0.26872860752642336,
+      "best_cos": 0.16849883816145994
+    },
+    "intensity": {
+      "capture": 0.4362206741787531,
+      "best_cos": 0.2941451806308318
+    },
+    "negation": {
+      "capture": 0.8258323536284312,
+      "best_cos": 0.583454285726432
+    }
+  },
+  "note": "capture = ||P_K v||/||v||; best_cos = max |axis . frame|"
+}
