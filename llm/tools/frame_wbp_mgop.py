@@ -112,6 +112,7 @@ def main() -> int:
     models = [m.strip() for m in a.models.split(",") if m.strip()]
     if models:
         proj = {}
+        profiles = {}
         for m in models:
             k = m.replace("/", "_")
             g = find((REPO / "target" / "wbp-grid",
@@ -120,14 +121,28 @@ def main() -> int:
             if g and g.get("layers"):
                 best = max(g["layers"].items(), key=lambda kv: (kv[1].get("ar2") if kv[1].get("ar2") is not None else -1))
                 proj[m] = best[1].get("ar2")
+                profiles[m] = [v.get("ar2") for v in g["layers"].values()]  # layer-response profile
         res["model_projections"] = proj
         res["model_gate"] = gate(proj)
+        # MGOP §5 projection correlation: are the models independent witnesses, or the same view?
+        import itertools
+        corr = {}
+        for m1, m2 in itertools.combinations(profiles, 2):
+            aa, bb = np.asarray(profiles[m1], float), np.asarray(profiles[m2], float)
+            if len(aa) == len(bb) and len(aa) >= 3 and aa.std() > 1e-12 and bb.std() > 1e-12:
+                corr[f"{m1}|{m2}"] = float(np.corrcoef(aa, bb)[0, 1])
+        res["model_profile_corr"] = corr
         print("\n== MGOP cross-model gate (max residual AR(2) per model) ==", flush=True)
         for k, v in proj.items():
             print(f"   {k}: {v}", flush=True)
         g = res["model_gate"]
         print(f"   -> convergence_ratio {g['ratio']}  {g['verdict']}"
               f"{(' recurse@' + str(g['divergent'])) if g['divergent'] else ''}", flush=True)
+        if corr:
+            maxc = max(corr.values())
+            note = "correlated (not independent)" if maxc > 0.8 else ("independent witnesses" if maxc < 0.5 else "mixed")
+            print(f"   profile corr: { {k: round(v, 2) for k, v in corr.items()} }  -> {note}", flush=True)
+            res["model_corr_note"] = note
 
     # overall: a certified bound needs every available projection family to converge.
     sg = res.get("site_gate", {}).get("verdict")
