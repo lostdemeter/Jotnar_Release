@@ -270,17 +270,21 @@ def surface(model: str, discover: bool = False) -> dict:
 
     def navigation(frame):
         """Recorded controller runs for this frame (goal, verdict, chosen move)."""
-        rows = []
+        rows, seen = [], set()
         for cand in ndirs:
             for p in sorted(Path(cand).glob(f"navigate_{key}_{frame}_*.json")):
                 d = _json(p)
                 if not d:
                     continue
+                k = (d.get("goal"), d.get("prompt"))
+                if k in seen:
+                    continue
+                seen.add(k)
                 ch = d.get("chosen") or {}
                 ctl = d.get("control") or {}
                 rows.append({"goal": d.get("goal"), "prompt": d.get("prompt"),
                              "verdict": d.get("verdict"),
-                             "chosen": {k: ch.get(k) for k in ("realization", "layer", "position", "alpha")},
+                             "chosen": {k2: ch.get(k2) for k2 in ("realization", "layer", "position", "alpha")},
                              "goal_move": ctl.get("goal_move"), "null_move": ctl.get("null_move")})
         return rows
 
