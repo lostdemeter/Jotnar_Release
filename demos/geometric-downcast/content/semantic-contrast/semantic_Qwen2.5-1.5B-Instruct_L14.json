@@ -1,0 +1,93 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "sentences": 80,
+  "mined_vs_declared": {
+    "sentiment": {
+      "sentiment": 0.6203123554041957,
+      "formality": 0.08968939205681548,
+      "politeness": 0.09597513823407408
+    },
+    "formality": {
+      "sentiment": 0.06723124838622582,
+      "formality": 0.5806929705180657,
+      "politeness": 0.08294832791104034
+    },
+    "politeness": {
+      "sentiment": 0.2491213037727189,
+      "formality": 0.5194745694904997,
+      "politeness": 0.28464866215182005
+    }
+  },
+  "mined_vs_mined": {
+    "sentiment": {
+      "sentiment": 1.0,
+      "formality": 0.09011681940411814,
+      "politeness": 0.30516353783490213
+    },
+    "formality": {
+      "sentiment": 0.09011681940411814,
+      "formality": 1.0,
+      "politeness": 0.6382021129938709
+    },
+    "politeness": {
+      "sentiment": 0.30516353783490213,
+      "formality": 0.6382021129938709,
+      "politeness": 0.9999999999999998
+    }
+  },
+  "examples": {
+    "sentiment": [
+      {
+        "src": "the meeting starts on time",
+        "pos": "The meeting is punctual and well-organized. This version maintains the original meaning while expressing it in a more positive tone by using \"punctual\" instead of just stating that the meeting starts",
+        "neg": "The meeting is starting late. This version has a clear negative sentiment as it implies that the meeting will be delayed or tardy. It emphasizes the undesirable aspect of the meeting's timing by using the"
+      },
+      {
+        "src": "the package arrives tomorrow",
+        "pos": "I am excited to receive the package that is arriving tomorrow. This version maintains the original meaning while expressing enthusiasm and anticipation for receiving the item. The use of \"I am\" instead of just \"",
+        "neg": "I am disappointed that my package will not arrive tomorrow. This version maintains the original meaning but expresses it in a more negative tone by using \"disappointed\" instead of just stating the fact. The"
+      },
+      {
+        "src": "the train leaves at noon",
+        "pos": "The train departs at noon. Positive sentiment: The timely departure of the train is eagerly anticipated by all passengers.",
+        "neg": "The train departs at noon. Negative sentiment: The ill-omened departure of the train at noon is an ominous sign that something bad will happen soon."
+      }
+    ],
+    "formality": [
+      {
+        "src": "the meeting starts on time",
+        "pos": "The scheduled commencement of the meeting is punctually.",
+        "neg": "The meeting's off to a good start."
+      },
+      {
+        "src": "the package arrives tomorrow",
+        "pos": "The shipment is expected to arrive on the morrow. Note: \"morrow\" is an archaic term for \"tomorrow.\" In modern English, we would typically use \"tomorrow\"",
+        "neg": "The parcel is due to arrive tomorrow. Note: \"parcel\" and \"package\" are synonymous terms used interchangeably in everyday language. In the context of shipping or delivery services, both terms refer"
+      },
+      {
+        "src": "the train leaves at noon",
+        "pos": "The train departs at noon.",
+        "neg": "The train's off at lunchtime."
+      }
+    ],
+    "politeness": [
+      {
+        "src": "the meeting starts on time",
+        "pos": "The meeting will commence promptly.",
+        "neg": "\"Get your ass here now!\" The meeting is starting soon. Note: This is a very rude way to express the idea that the meeting should start promptly, but it's important to remember that"
+      },
+      {
+        "src": "the package arrives tomorrow",
+        "pos": "The package is expected to arrive tomorrow. This version uses \"is\" instead of \"arrives,\" which sounds more polite and formal, while still conveying the same meaning as the original sentence. It",
+        "neg": "\"Get your hands on the package as soon as possible.\" This version is more direct, assertive, and impolite. It implies that the recipient should hurry up to get their package before"
+      },
+      {
+        "src": "the train leaves at noon",
+        "pos": "The train departs at noon. Thank you for letting me know that the train will depart at noon. I appreciate your information. You are very kind to inform me of this important detail. Please let",
+        "neg": "The train is leaving at noon. You're on your own, get ready!"
+      }
+    ]
+  },
+  "note": "mined direction = mean(pos rewrite - neg rewrite); compare to declared frame directions"
+}
