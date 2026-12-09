@@ -1,0 +1,65 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "n_layers": 28,
+  "Ls": 14,
+  "Lc": 17,
+  "n_train": 24,
+  "n_test": 24,
+  "detect_pos": 1.0,
+  "cross_false_accept": {
+    "certainty": 0.5166666666666667,
+    "tense": 0.2,
+    "number": 0.1
+  },
+  "cross_max": 0.5166666666666667,
+  "a_cross": -2.5,
+  "train_rows": {
+    "0.0": {
+      "mean_gap": 3.7670597632726035,
+      "frac_aff": 1.0
+    },
+    "-0.5": {
+      "mean_gap": 1.7758303880691528,
+      "frac_aff": 0.9583333333333334
+    },
+    "-1.0": {
+      "mean_gap": 2.135784387588501,
+      "frac_aff": 0.875
+    },
+    "-1.5": {
+      "mean_gap": 2.1253631909688315,
+      "frac_aff": 0.9166666666666666
+    },
+    "-2.0": {
+      "mean_gap": 0.5408387581507365,
+      "frac_aff": 0.4583333333333333
+    },
+    "-2.5": {
+      "mean_gap": -1.2309562762578328,
+      "frac_aff": 0.25
+    }
+  },
+  "steer": {
+    "alpha": -2.5,
+    "flip_rate": 0.75,
+    "mean_gap": -0.6933302879333496,
+    "compose_rate": 0.75
+  },
+  "controls": {
+    "null_flip": 0.3333333333333333,
+    "null_mean_gap": 1.766708215077718,
+    "wrong_flip": 0.75,
+    "wrong_mean_gap": -1.440934379895528
+  },
+  "verdict_regate": false,
+  "verdict_realization": false,
+  "verdict": false,
+  "ceiling": {
+    "alpha": -4.0,
+    "flip_rate": 0.7083333333333334,
+    "compose_rate": 0.7083333333333334,
+    "mean_gap": -1.2637734810511272,
+    "null_flip": 0.08333333333333333,
+    "wrong_flip": 0.25
+  }
+}
