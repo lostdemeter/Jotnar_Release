@@ -228,7 +228,8 @@ def main() -> int:
         print(f"   peel {it}: +{best}  residual AR(2) R2 = {a2}", flush=True)
 
     final = res["peel"][-1]
-    gen = res["interaction_generalizes"]
+    gen = (int_te is not None and lin_te is not None and int_te - lin_te > 0.05
+           and abs(c_hat) > 1e-3)
     if final.get("status") == "underpowered":
         verdict = "underpowered"
     elif not gen and (int_te is None or int_te <= 0.0):
@@ -238,8 +239,7 @@ def main() -> int:
     else:
         verdict = "structure-remains"
     res["verdict"] = verdict
-    res["interaction_generalizes"] = (int_te is not None and lin_te is not None
-                                      and int_te - lin_te > 0.05 and abs(c_hat) > 1e-3)
+    res["interaction_generalizes"] = gen
     print(f"\n   verdict: {verdict}   interaction_generalizes={res['interaction_generalizes']}", flush=True)
 
     (out / f"wbpfit_{a.model}_{a.goal1}_{a.goal2}.json").write_text(json.dumps(res, indent=2))
