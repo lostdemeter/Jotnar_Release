@@ -299,20 +299,18 @@ def main() -> int:
             gm1t = (marker(tsel) - float(np.mean([marker(t) for t in tb]))) * want
             gm2t = (marker2(tsel) - float(np.mean([marker2(t) for t in tb]))) * want2
             ok1t, ok2t = gm1t > 0.5, gm2t > 0.5
-            p1 = cfg["gen_prompts"][:a.compose_probes]
-            p2 = cfg2["gen_prompts"][:a.compose_probes]
-
-            def probe_sel(prompts, mk, w, seed0):
-                base, sel = [], []
-                for i, p in enumerate(prompts):
-                    base += plain(p, seed0 + i)
-                    sel.append(select_one(p, seed0 + 50 + i))
-                bm = float(np.mean([mk(t) for t in base]))
-                sm = float(np.mean([mk(t) for t in sel]))
-                return (sm - bm) * w, sel
-
-            gm1p, s1 = probe_sel(p1, marker, want, 10)
-            gm2p, s2 = probe_sel(p2, marker2, want2, 100)
+            # joint evaluation: both markers on the SAME neutral probe set (message topics),
+            # matching the standalone decode-compose test and avoiding the review-probe
+            # sentiment ceiling.
+            pc = cfg["gen_prompts"][:a.compose_probes]
+            base_pc, sel_pc = [], []
+            for i, p in enumerate(pc):
+                base_pc += plain(p, 10 + i)
+                sel_pc.append(select_one(p, 60 + i))
+            gm1p = (float(np.mean([marker(t) for t in sel_pc]))
+                    - float(np.mean([marker(t) for t in base_pc]))) * want
+            gm2p = (float(np.mean([marker2(t) for t in sel_pc]))
+                    - float(np.mean([marker2(t) for t in base_pc]))) * want2
             ok1p, ok2p = gm1p > 0.5, gm2p > 0.5
             verdict = ("composed" if (ok1p and ok2p)
                        else "one_sided" if (ok1p or ok2p) else "refused")
