@@ -51,6 +51,8 @@ def main() -> int:
     ap.add_argument("--weight", type=float, default=1.0)
     ap.add_argument("--samples", type=int, default=12)
     ap.add_argument("--probes", type=int, default=4)
+    ap.add_argument("--sent-probe-mode", default="review", choices=["review", "neutral"])
+    ap.add_argument("--skip-context", action="store_true")
     ap.add_argument("--max-new", type=int, default=16)
     ap.add_argument("--temperature", type=float, default=0.8)
     ap.add_argument("--device", default="cuda")
@@ -67,7 +69,10 @@ def main() -> int:
     cfg_s = fsd.portfolio("sentiment", style)
     m_f, m_s = cfg_f["marker"], cfg_s["marker"]
     P_f = cfg_f["gen_prompts"][:a.probes]
-    P_s = cfg_s["gen_prompts"][:a.probes]
+    if a.sent_probe_mode == "neutral":
+        P_s = [f"Describe the {n}:\nDescription:" for n in fsd.NOUNS[:a.probes]]
+    else:
+        P_s = cfg_s["gen_prompts"][:a.probes]
 
     tok = AutoTokenizer.from_pretrained(name)
     if tok.pad_token is None:
@@ -176,6 +181,8 @@ def main() -> int:
         gm2t, nm2t, ok2t = gated(bt, ct, nt, m_s, w2)
         b1 = texts_for([], P_f); c1 = texts_for(moves, P_f); n1 = texts_for(moves_null, P_f)
         b2 = texts_for([], P_s); c2 = texts_for(moves, P_s); n2 = texts_for(moves_null, P_s)
+        print(f"      probe baselines: formality {float(np.mean([m_f(t) for t in b1])):+.2f}  "
+              f"sentiment {float(np.mean([m_s(t) for t in b2])):+.2f}", flush=True)
         gm1p, nm1p, ok1p = gated(b1, c1, n1, m_f, w1)
         gm2p, nm2p, ok2p = gated(b2, c2, n2, m_s, w2)
         verdict = ("composed" if (ok1p and ok2p) else "one_sided" if (ok1p or ok2p) else "refused")
@@ -199,9 +206,10 @@ def main() -> int:
            "weight": a.weight, "samples": a.samples, "probes": a.probes,
            "cos_clean_context": float(v_s @ v_sc)}
     res["clean"] = evaluate(moves_clean, "clean sentiment direction")
-    res["context"] = evaluate(moves_ctx, "context-estimated sentiment direction")
-    (out / f"ctxdir_{a.model}_L{a.layer1}_{a.layer2}.json").write_text(json.dumps(res, indent=2))
-    print("\nwrote", out / f"ctxdir_{a.model}_L{a.layer1}_{a.layer2}.json", flush=True)
+    if not a.skip_context:
+        res["context"] = evaluate(moves_ctx, "context-estimated sentiment direction")
+    (out / f"ctxdir_{a.model}_L{a.layer1}_{a.layer2}_{a.sent_probe_mode}_w{a.weight}.json").write_text(json.dumps(res, indent=2))
+    print("\nwrote", out / f"ctxdir_{a.model}_L{a.layer1}_{a.layer2}_{a.sent_probe_mode}_w{a.weight}.json", flush=True)
     return 0
 
 
