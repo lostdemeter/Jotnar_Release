@@ -1,0 +1,45 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.3",
+  "n_layers": 32,
+  "per_layer": {
+    "L13": {
+      "frac": 0.4,
+      "pass_rate": 0.0,
+      "folds": [
+        false,
+        false,
+        false
+      ]
+    },
+    "L19": {
+      "frac": 0.6,
+      "pass_rate": 0.0,
+      "folds": [
+        false,
+        false,
+        false
+      ]
+    },
+    "L24": {
+      "frac": 0.75,
+      "pass_rate": 0.3333333333333333,
+      "folds": [
+        false,
+        false,
+        true
+      ]
+    },
+    "L29": {
+      "frac": 0.9,
+      "pass_rate": 0.3333333333333333,
+      "folds": [
+        true,
+        false,
+        false
+      ]
+    }
+  },
+  "best_layer": "L24",
+  "best_rate": 0.3333333333333333,
+  "carrier": "Request:"
+}

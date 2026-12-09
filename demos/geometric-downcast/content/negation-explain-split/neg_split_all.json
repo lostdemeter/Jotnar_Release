@@ -1,0 +1,272 @@
+{
+  "mistral-7b": {
+    "model": "mistralai/Mistral-7B-Instruct-v0.3",
+    "n_layers": 32,
+    "per_layer": {
+      "L13": {
+        "frac": 0.4,
+        "pass_rate": 0.0,
+        "folds": [
+          false,
+          false,
+          false
+        ]
+      },
+      "L19": {
+        "frac": 0.6,
+        "pass_rate": 0.0,
+        "folds": [
+          false,
+          false,
+          false
+        ]
+      },
+      "L24": {
+        "frac": 0.75,
+        "pass_rate": 0.3333333333333333,
+        "folds": [
+          false,
+          false,
+          true
+        ]
+      },
+      "L29": {
+        "frac": 0.9,
+        "pass_rate": 0.3333333333333333,
+        "folds": [
+          true,
+          false,
+          false
+        ]
+      }
+    },
+    "best_layer": "L24",
+    "best_rate": 0.3333333333333333,
+    "carrier": "Request:"
+  },
+  "pythia-1.4b": {
+    "model": "EleutherAI/pythia-1.4b",
+    "n_layers": 24,
+    "per_layer": {
+      "L10": {
+        "frac": 0.4,
+        "pass_rate": 0.6666666666666666,
+        "folds": [
+          true,
+          false,
+          true
+        ]
+      },
+      "L14": {
+        "frac": 0.6,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      },
+      "L18": {
+        "frac": 0.75,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      },
+      "L22": {
+        "frac": 0.9,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      }
+    },
+    "best_layer": "L14",
+    "best_rate": 1.0,
+    "carrier": "Request:"
+  },
+  "qwen25-1.5b-base": {
+    "model": "Qwen/Qwen2.5-1.5B",
+    "n_layers": 28,
+    "per_layer": {
+      "L11": {
+        "frac": 0.4,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      },
+      "L17": {
+        "frac": 0.6,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      },
+      "L21": {
+        "frac": 0.75,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      },
+      "L25": {
+        "frac": 0.9,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      }
+    },
+    "best_layer": "L11",
+    "best_rate": 1.0,
+    "carrier": "Request:"
+  },
+  "qwen25-1.5b-instruct": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "n_layers": 28,
+    "per_layer": {
+      "L11": {
+        "frac": 0.4,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      },
+      "L17": {
+        "frac": 0.6,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      },
+      "L21": {
+        "frac": 0.75,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      },
+      "L25": {
+        "frac": 0.9,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      }
+    },
+    "best_layer": "L11",
+    "best_rate": 1.0,
+    "carrier": "Request:"
+  },
+  "qwen25-coder-1.5b": {
+    "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "n_layers": 28,
+    "per_layer": {
+      "L11": {
+        "frac": 0.4,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      },
+      "L17": {
+        "frac": 0.6,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      },
+      "L21": {
+        "frac": 0.75,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      },
+      "L25": {
+        "frac": 0.9,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      }
+    },
+    "best_layer": "L11",
+    "best_rate": 1.0,
+    "carrier": "Request:"
+  },
+  "tinyllama-1.1b": {
+    "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    "n_layers": 22,
+    "per_layer": {
+      "L9": {
+        "frac": 0.4,
+        "pass_rate": 0.0,
+        "folds": [
+          false,
+          false,
+          false
+        ]
+      },
+      "L13": {
+        "frac": 0.6,
+        "pass_rate": 0.0,
+        "folds": [
+          false,
+          false,
+          false
+        ]
+      },
+      "L16": {
+        "frac": 0.75,
+        "pass_rate": 1.0,
+        "folds": [
+          true,
+          true,
+          true
+        ]
+      },
+      "L20": {
+        "frac": 0.9,
+        "pass_rate": 0.6666666666666666,
+        "folds": [
+          true,
+          false,
+          true
+        ]
+      }
+    },
+    "best_layer": "L16",
+    "best_rate": 1.0,
+    "carrier": "Request:"
+  }
+}

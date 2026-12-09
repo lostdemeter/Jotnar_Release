@@ -1,0 +1,45 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "n_layers": 28,
+  "per_layer": {
+    "L11": {
+      "frac": 0.4,
+      "pass_rate": 1.0,
+      "folds": [
+        true,
+        true,
+        true
+      ]
+    },
+    "L17": {
+      "frac": 0.6,
+      "pass_rate": 1.0,
+      "folds": [
+        true,
+        true,
+        true
+      ]
+    },
+    "L21": {
+      "frac": 0.75,
+      "pass_rate": 1.0,
+      "folds": [
+        true,
+        true,
+        true
+      ]
+    },
+    "L25": {
+      "frac": 0.9,
+      "pass_rate": 1.0,
+      "folds": [
+        true,
+        true,
+        true
+      ]
+    }
+  },
+  "best_layer": "L11",
+  "best_rate": 1.0,
+  "carrier": "Request:"
+}
