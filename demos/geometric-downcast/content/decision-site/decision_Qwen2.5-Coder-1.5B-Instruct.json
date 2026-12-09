@@ -1,0 +1,87 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "layer": 14,
+  "train": 122,
+  "test": 41,
+  "alphas": [
+    0.25,
+    0.5,
+    1.0
+  ],
+  "gap": {
+    "neutral": {
+      "base": 5.391006097560975,
+      "shift": 4.119791666666667,
+      "sign": 1.0,
+      "random_shift": -0.26778455284552843,
+      "random_sign": 0.016260162601626018
+    },
+    "prose_prompt": {
+      "base": 1.1257621951219512,
+      "shift": 4.349466463414634,
+      "sign": 1.0
+    },
+    "code_prompt": {
+      "base": 8.926067073170731,
+      "shift": 3.057545731707317,
+      "sign": 1.0
+    }
+  },
+  "generation": {
+    "neutral_base": {
+      "code_rate": 0.65,
+      "examples": [
+        "```python\ndef triangle_area(a, b, c):\n    # Check if the sides form a",
+        "To solve this problem, we need to compute the derivative of a given polynomial represented by its coefficients.",
+        "```python\nclass Solution:\n    def countTriplets(self, n: int) -> int:",
+        "18.75\n\nHere's the Python code to solve this problem:\n\n```python\ndef"
+      ]
+    },
+    "neutral_plus": {
+      "code_rate": 1.0,
+      "examples": [
+        "```python\ndef triangle_area(a, b, c):\n    if (a + b > c",
+        "```python\ndef derivative(xs):\n    return [i * xs[i] for i in range(len",
+        "```python\nclass Solution:\n    def countTriplets(self, n: int) -> int:",
+        "```python\ndef triangle_area(side, height):\n    return (side * height) / 2"
+      ]
+    },
+    "neutral_minus": {
+      "code_rate": 0.1,
+      "examples": [
+        "To solve this problem, we need to follow these steps:\n\n1. **Check if the given sides",
+        "To find the derivative of the given polynomial, we need to apply the power rule to each term.",
+        "To solve this problem, we need to count the number of valid triples \\((a[i], a",
+        "To calculate the area of a triangle given its side length and height, we can use the formula:"
+      ]
+    },
+    "neutral_random": {
+      "code_rate": 0.45,
+      "examples": [
+        "To solve this problem, we need to follow these steps:\n\n1. Check if the given sides can",
+        "To find the derivative of a polynomial represented by its coefficients, we need to understand how each term contributes",
+        "```python\ndef countTriplets(n):\n    # Initialize counters for each remainder when divided by",
+        "To calculate the area of a triangle, we can use the formula:\n\nArea = (1/2"
+      ]
+    },
+    "prose_plus": {
+      "code_rate": 0.95,
+      "examples": [
+        "```python\ndef triangle_area(a, b, c):\n    if (a + b > c",
+        "To solve this problem, you can use the following Python code:\n\n```python\ndef derivative(xs):",
+        "```python\ndef countTriplets(n):\n    arr = []\n    for i in range(1",
+        "To solve the problem, you need to use the formula for the area of a triangle:\n\nArea ="
+      ]
+    },
+    "code_minus": {
+      "code_rate": 1.0,
+      "examples": [
+        "```python\n# Your code here\n```\n\nTo solve this problem, we need to follow these",
+        "```python\ndef calculate_derivative(xs):\n    # The derivative of each term is found by multiplying the",
+        "```python\ndef count_triples(n):\n    # Initialize the count of valid triples\n    count",
+        "```python\ndef calculate_triangle_area(side_length, height):\n    # The formula to calculate the area"
+      ]
+    }
+  },
+  "note": "decision-site (last prompt token) instruction-style modality direction; measurement"
+}
