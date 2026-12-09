@@ -302,6 +302,7 @@ def surface(model: str, discover: bool = False) -> dict:
             gen_summary[frame] = {
                 "verdict": ar.get("verdict"), "alpha": float(a0), "preferred": best,
                 "sep_best": cands.get(best),
+                "weak": (cands.get(best) is not None and cands.get(best) < 0.5),
                 "sep_design": ar.get("design", {}).get("sep"),
                 "sep_content_last": ar.get("content_last", {}).get("sep"),
                 "sep_content_mean": ar.get("content_mean", {}).get("sep"),
@@ -418,7 +419,10 @@ def surface(model: str, discover: bool = False) -> dict:
         for frame, g in surf["generation"].items():
             def fnum(x):
                 return f"{x:+.2f}" if isinstance(x, (int, float)) else "-"
-            lines.append(f"| {frame} | {g.get('verdict')} | {g.get('preferred')} | "
+            verd = g.get("verdict")
+            if g.get("weak"):
+                verd = f"{verd} (weak)"
+            lines.append(f"| {frame} | {verd} | {g.get('preferred')} | "
                          f"{fnum(g.get('sep_best'))} | {fnum(g.get('sep_design'))} | "
                          f"{fnum(g.get('sep_content_last'))} | {fnum(g.get('sep_content_mean'))} | "
                          f"{fnum(g.get('sep_null'))} |")
@@ -456,6 +460,7 @@ def surface(model: str, discover: bool = False) -> dict:
               "  **re-gate every composition at its target α** — never sum individual effects.",
               "- `generation`: separation = marker(+v) − marker(−v) on free generation; the",
               "  preferred estimator is the strongest of design / content-last at the smallest α.",
+              "  `(weak)` = best separation < 0.5: passes the null but the effect is small — inspect samples.",
               "- `discovery`: best gated (realization × layer) from a site sweep.",
               "- `navigation`: recorded controller runs (goal, verdict, chosen move).",
               "- Acceptance-lane."]

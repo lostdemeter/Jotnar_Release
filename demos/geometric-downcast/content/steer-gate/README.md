@@ -36,6 +36,24 @@ sign-correct and **> 2× |null separation|**.
 
 (Same picture at α=1.0; see the JSON. Every real separation exceeds its null.)
 
+## Spanning more frames (Qwen-1.5B): negation weak, certainty fails
+
+| frame | α | design | content-last | content-mean | null | verdict |
+|---|---:|---:|---:|---:|---:|---|
+| negation | 0.5 | +0.17 | +0.26 | −0.08 | −0.06 | both (weak) |
+| negation | 1.0 | +0.61 | −0.16 | −0.05 | +0.11 | design_control |
+| certainty | 0.5 | +0.04 | −0.15 | −0.03 | −0.34 | none |
+| certainty | 1.0 | +0.41 | −0.58 | −0.49 | −0.45 | none |
+
+- **Negation is marginal.** It passes the null test (sep > 2×null) but the effect is small
+  and the samples are fill-in-the-blank continuations (`"_______ next week"`), not clean
+  control. Marked **(weak)** in the surface; not a usable knob at this layer.
+- **Certainty fails.** No realization beats the null at either α — the gate returns
+  `none`. A negative result, recorded rather than papered over.
+- So the gate *spans* four frames, but only **sentiment and formality** are clean
+  text-level knobs. The markers for negation/certainty (word counts over `"The X is"` /
+  `"Is the X Y?"`) are the weak link; better prompts/markers are open work.
+
 ## The reading — a conditional law
 
 1. **Estimate at the decoding site.** `content_mean` (the old battery pooling) is the
