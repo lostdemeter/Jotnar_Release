@@ -285,6 +285,8 @@ def surface(model: str, discover: bool = False) -> dict:
                         label += f" w{wv}"
                     if comp.get("multi_site"):
                         label += f" msL{comp.get('layer2')}"
+                    if comp.get("method") == "select":
+                        label += " [select]"
                 k = (label, d.get("prompt"))
                 if k in seen:
                     continue

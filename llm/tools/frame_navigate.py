@@ -55,6 +55,9 @@ def main() -> int:
     ap.add_argument("--compose-probes", type=int, default=4)
     ap.add_argument("--compose-layer2", type=int, default=0,
                     help="inject the composed axis at this layer instead of the primary layer")
+    ap.add_argument("--method", default="activation", choices=["activation", "select"],
+                    help="composition mechanism: activation steering or decoding-time best-of-N")
+    ap.add_argument("--best-of", type=int, default=24)
     ap.add_argument("--max-new", type=int, default=16)
     ap.add_argument("--temperature", type=float, default=0.8)
     ap.add_argument("--device", default="cuda")
@@ -251,8 +254,9 @@ def main() -> int:
     best = max(passing, key=lambda m: m["sep"])
     result["chosen"] = best
     result["verdict"] = "accepted"
-    print(f"\n   CHOSEN move: {best['realization']} @ L{best['layer']} pos={best['position']} "
-          f"a={best['alpha']} (sep {best['sep']:+.2f} vs null {best['sep_null']:+.2f})", flush=True)
+    if a.method != "select":
+        print(f"\n   CHOSEN move: {best['realization']} @ L{best['layer']} pos={best['position']} "
+              f"a={best['alpha']} (sep {best['sep']:+.2f} vs null {best['sep_null']:+.2f})", flush=True)
 
     # apply the accepted move to the real prompt -- and GATE ON THE TARGET PROMPT,
     # not just the probes: a move valid on probes is not automatically valid here.
@@ -280,6 +284,59 @@ def main() -> int:
             for p in prompts:
                 texts.extend(gen_ms(p, moves, cs))
             return texts
+
+        if a.method == "select":
+            # DECODING-TIME composition: sample best-of-N per prompt, keep the candidate that
+            # maximizes the weaker of the two goal margins. No injection; selection only.
+            def select_one(prompt, seed):
+                cands = gen(prompt, None, 0.0, 1.0, 1, "last", a.best_of, seed=seed)
+                return max(cands, key=lambda t: min(want * marker(t), want2 * marker2(t)))
+
+            def plain(prompt, seed):
+                return gen(prompt, None, 0.0, 1.0, 1, "last", a.samples, seed=seed)
+
+            tb = plain(a.prompt, 10); tsel = select_one(a.prompt, 20)
+            gm1t = (marker(tsel) - float(np.mean([marker(t) for t in tb]))) * want
+            gm2t = (marker2(tsel) - float(np.mean([marker2(t) for t in tb]))) * want2
+            ok1t, ok2t = gm1t > 0.5, gm2t > 0.5
+            p1 = cfg["gen_prompts"][:a.compose_probes]
+            p2 = cfg2["gen_prompts"][:a.compose_probes]
+
+            def probe_sel(prompts, mk, w, seed0):
+                base, sel = [], []
+                for i, p in enumerate(prompts):
+                    base += plain(p, seed0 + i)
+                    sel.append(select_one(p, seed0 + 50 + i))
+                bm = float(np.mean([mk(t) for t in base]))
+                sm = float(np.mean([mk(t) for t in sel]))
+                return (sm - bm) * w, sel
+
+            gm1p, s1 = probe_sel(p1, marker, want, 10)
+            gm2p, s2 = probe_sel(p2, marker2, want2, 100)
+            ok1p, ok2p = gm1p > 0.5, gm2p > 0.5
+            verdict = ("composed" if (ok1p and ok2p)
+                       else "one_sided" if (ok1p or ok2p) else "refused")
+            result["compose"] = {
+                "frame2": f2, "goal2": g2, "method": "select", "best_of": a.best_of,
+                "axis1": {"target": {"gm": gm1t, "nm": 0.0, "ok": ok1t},
+                          "probe": {"gm": gm1p, "nm": 0.0, "ok": ok1p}},
+                "axis2": {"target": {"gm": gm2t, "nm": 0.0, "ok": ok2t},
+                          "probe": {"gm": gm2p, "nm": 0.0, "ok": ok2p}},
+                "verdict": verdict,
+                "baseline_texts": tb, "composed_texts": [tsel], "null_texts": []}
+            result["verdict"] = verdict
+            print(f"\n   COMPOSE (select, best-of-{a.best_of}) {a.frame}:{a.goal} + {f2}:{g2}", flush=True)
+            for t in tb[:2]:
+                print(f"     baseline: {t!r}", flush=True)
+            for t in [tsel]:
+                print(f"     selected: {t!r}", flush=True)
+            print(f"   {a.frame}: target {gm1t:+.2f} {'OK' if ok1t else 'no'}  "
+                  f"probe {gm1p:+.2f} {'OK' if ok1p else 'no'}", flush=True)
+            print(f"   {f2}: target {gm2t:+.2f} {'OK' if ok2t else 'no'}  "
+                  f"probe {gm2p:+.2f} {'OK' if ok2p else 'no'}", flush=True)
+            print(f"   COMPOSED VERDICT (probe): {verdict}", flush=True)
+            (out / f"navigate_{tag}_{f2}_{g2}_select.json").write_text(json.dumps(result, indent=2))
+            return 0
 
         if a.compose_layer2:
             # MULTI-SITE composition: each axis at its own layer (two hooks).
