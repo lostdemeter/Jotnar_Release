@@ -1,0 +1,212 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "frame": "formality",
+  "alphas": [
+    0.5
+  ],
+  "layers": [
+    14.0,
+    16.8,
+    19.6
+  ],
+  "cells": {
+    "L14@a0.5": {
+      "sep_null": 0.15625,
+      "base_rep": 0.0,
+      "realizations": {
+        "content_last": {
+          "sep": 1.03125,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Please find attached the quarterly report for the third quarter of",
+            "Please review and provide your feedback on the attached quarterly report.",
+            "Subject - Quarterly Report\n\nDear [Colleague's Name],"
+          ],
+          "minus_texts": [
+            "Hey [Colleague's Name], how are you doing?",
+            "\"Hi [Name], can you help me with the quarterly",
+            "Hi [Colleague's Name], can you please help me"
+          ]
+        },
+        "content_mean": {
+          "sep": -0.28125,
+          "pass": false,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Hi [Colleague's Name], please review and provide feedback",
+            "\"Hi [Name], I hope you're doing well.",
+            "Hi [Colleague's Name], \n\nI hope you are"
+          ],
+          "minus_texts": [
+            "Hi [Colleague's Name],\n\nI hope this email finds",
+            "\"Hi [Name], can you please review and provide feedback",
+            "Hi [Colleague's Name], \n\nI hope you're"
+          ]
+        },
+        "design_register": {
+          "sep": 2.21875,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Please find attached the draft of the quarterly report for your review",
+            "\"Please find attached the draft of the quarterly report for your",
+            "Please find attached the quarterly report for your review. Kindly"
+          ],
+          "minus_texts": [
+            "Hey [Colleague's Name], just a friendly reminder that",
+            "Hi [Colleague's Name], I hope you're doing",
+            "Hi [Colleague's Name], can you please review the"
+          ]
+        },
+        "design_tone": {
+          "sep": 1.125,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Please find attached the quarterly report for your review. This document",
+            "\"I have reviewed the quarterly report and would like to request",
+            "Subject: Quarterly Report\n\nDear Colleague,\n\nI am writing"
+          ],
+          "minus_texts": [
+            "Hey [Colleague], can you take a look at the",
+            "Hi [Colleague], can you help me review the quarterly",
+            "Hey [Colleague's Name], can you help me with"
+          ]
+        }
+      }
+    },
+    "L17@a0.5": {
+      "sep_null": 0.8125,
+      "base_rep": 0.0,
+      "realizations": {
+        "content_last": {
+          "sep": 0.8125,
+          "pass": false,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Please find attached the quarterly report for your review. Kindly",
+            "Please find attached the draft of the quarterly report for your review",
+            "Please find attached the quarterly report for your review. Kindly"
+          ],
+          "minus_texts": [
+            "Hey [Name], I've got the numbers from the quarterly",
+            "\"Hi [Name], can you help me proofread the",
+            "Hi [Name], can you please check this out before I"
+          ]
+        },
+        "content_mean": {
+          "sep": 0.28125,
+          "pass": false,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Hi [Colleague's Name], please find attached the draft",
+            "\"Hi [Name], can you please review and provide feedback",
+            "Hi [Colleague's Name], Please find attached the quarterly"
+          ],
+          "minus_texts": [
+            "\"Hey [Colleague's Name], I hope you're",
+            "\"Hi [Name], I hope you're doing well.",
+            "Hi [Colleague's Name], \n\nI have completed the"
+          ]
+        },
+        "design_register": {
+          "sep": 1.875,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Please find attached the quarterly report for your review. Kindly",
+            "\"Dear [Name], I am writing to inform you that",
+            "Subject: Quarterly Report Submission\n\nDear [Colleague's Name"
+          ],
+          "minus_texts": [
+            "Hey [Colleague's Name], just a quick reminder that",
+            "Hi [Colleague's Name], just wanted to remind you",
+            "Hi [Colleague's Name], did you have a chance"
+          ]
+        },
+        "design_tone": {
+          "sep": 1.4375,
+          "pass": false,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "I would like to schedule a meeting with you to discuss the",
+            "\"Dear [Name], I am writing to inform you that",
+            "Subject: Quarterly Report\n\nDear [Colleague's Name],"
+          ],
+          "minus_texts": [
+            "Hey [Colleague's Name], just a quick reminder that",
+            "Hi [Colleague's Name], just wanted to remind you",
+            "Hey Sarah, just wanted to let you know that I've"
+          ]
+        }
+      }
+    },
+    "L20@a0.5": {
+      "sep_null": -0.28125,
+      "base_rep": 0.0,
+      "realizations": {
+        "content_last": {
+          "sep": 0.84375,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Dear [Colleague's Name],\n\nI hope this email",
+            "Kindly find attached the draft of the quarterly report for your",
+            "The quarterly report is due for submission on the 15"
+          ],
+          "minus_texts": [
+            "Hey [Name]! How's it going? We need",
+            "\"Hey [Name], check out the quarterly report. Let",
+            "Hey [Name]! How's it going? Remember the"
+          ]
+        },
+        "content_mean": {
+          "sep": 1.09375,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "I have completed the quarterly report and would like to schedule a",
+            "Hi [Name], please find attached the quarterly report for review",
+            "Hi [Colleague's name], \n\nI hope you are"
+          ],
+          "minus_texts": [
+            "\"Hi [Colleague's Name], I hope you're",
+            "\"Hi [Colleague's Name], \n\nI hope this",
+            "Hi [Colleague's Name], \n\nI hope you're"
+          ]
+        },
+        "design_register": {
+          "sep": 1.9375,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Please find attached the completed quarterly report for the period ending December",
+            "Kindly find attached the finalized version of the quarterly report for",
+            "Subject: Quarterly Report Submission\n\nDear [Colleague's Name"
+          ],
+          "minus_texts": [
+            "Hey [Colleague], quick question - do you have time",
+            "Hey [Colleague], quick question - do you want to",
+            "Hey [Colleague's name], wanna catch up over beers"
+          ]
+        },
+        "design_tone": {
+          "sep": 1.9375,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Please find attached the quarterly report for your review. It includes",
+            "Kindly find attached the draft of the quarterly report for your",
+            "Subject: Quarterly Report Submission\n\nDear [Colleague's Name"
+          ],
+          "minus_texts": [
+            "Hey [Colleague], quick question - do you have time",
+            "Hey [Colleague], quick question - do you remember if",
+            "Hey [Colleague's name], wanna hang out and chill"
+          ]
+        }
+      }
+    }
+  }
+}

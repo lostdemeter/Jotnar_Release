@@ -53,6 +53,22 @@ span is the best early site (`content` +2.00 vs `last` +1.67 at L11). So the sit
 3. **Single-prompt sep-vs-null is noisy** (3 samples), so control uses `goal_move` vs
    `null_move`, which is the direct "did the goal side move more than a random direction".
 
+## Cross-model controller (formality, goal = casual, α=0.5)
+
+| model | chosen move | goal_move / null_move | verdict |
+|---|---|---|---|
+| Qwen-1.5B | design_register @ L17/last | +1.33 / −0.33 | **accepted** |
+| Qwen-7B | design_register @ L20/all | +1.00 / −0.00 | **accepted** |
+| Mistral-7B | design_register @ L16/last | +0.33 / +0.33 | **probe_only** |
+
+- **2/3 accepted**: the SAME register move steers a colleague note casual on both Qwen
+  models.
+- **Mistral refuses**: the real move and the random null move the target marker by the
+  same amount (+0.33), so the controller will not claim target control even though the
+  move passed the probe gate. The texts do drift casual
+  (*"Hey [Name], Just wanted to touch base about the budget"*), but the gate is not moved to
+  pass on that basis.
+
 ## Honest limits
 
 - Acceptance-lane; marker is a lexicon (formality = formal − casual words − contractions),

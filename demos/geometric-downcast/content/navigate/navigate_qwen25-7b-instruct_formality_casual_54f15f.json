@@ -1,0 +1,166 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "frame": "formality",
+  "goal": "casual",
+  "prompt": "Write a short message to a colleague about the budget:",
+  "probe_baseline": -1.75,
+  "moves": [
+    {
+      "realization": "design_register",
+      "layer": 14,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 2.8333333333333335,
+      "sep_null": 0.41666666666666674,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 14,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.5833333333333333,
+      "sep_null": 0.41666666666666674,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 14,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 2.666666666666667,
+      "sep_null": 1.0833333333333335,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 14,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.0,
+      "sep_null": 1.0833333333333335,
+      "pass": false,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 17,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.6666666666666665,
+      "sep_null": 0.8333333333333334,
+      "pass": false,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 17,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.4166666666666667,
+      "sep_null": 0.8333333333333334,
+      "pass": false,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 17,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 2.666666666666667,
+      "sep_null": 1.5833333333333335,
+      "pass": false,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 17,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 2.25,
+      "sep_null": 1.5833333333333335,
+      "pass": false,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 20,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 3.0833333333333335,
+      "sep_null": -0.6666666666666665,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 20,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 2.0,
+      "sep_null": -0.6666666666666665,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 20,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 3.25,
+      "sep_null": 0.4166666666666667,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 20,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.8333333333333333,
+      "sep_null": 0.4166666666666667,
+      "pass": true,
+      "rep": 0.0
+    }
+  ],
+  "chosen": {
+    "realization": "design_register",
+    "layer": 20,
+    "position": "all",
+    "alpha": 0.5,
+    "sep": 3.25,
+    "sep_null": 0.4166666666666667,
+    "pass": true,
+    "rep": 0.0
+  },
+  "verdict": "accepted",
+  "control": {
+    "baseline_texts": [
+      "\"Hey [Colleague's Name], I hope you're doing well. Just",
+      "\"Hi [Name], I wanted to touch base with you regarding the budget for",
+      "\"The budget for this project has been increased by 20%.\" Subject"
+    ],
+    "steered_texts": [
+      "hey! what's up? i just got a heads up that we might be",
+      "\"Hey [Name], quick question - how's the budget looking? I need",
+      "hey! just wanted to drop u a quick msg about the budget. it's"
+    ],
+    "null_texts": [
+      "\"Hey [Colleague's Name], I hope you're doing well. Just",
+      "\"Hi [Name], I just wanted to check in with you regarding the budget",
+      "\"The budget for this project has been finalized and is now available in our shared"
+    ],
+    "steered_marker": -2.0,
+    "baseline_marker": -1.0,
+    "null_marker": -1.0,
+    "sep_target": 2.3333333333333335,
+    "sep_null_target": 0.33333333333333337,
+    "discrim_ok": true,
+    "goal_move": 1.0,
+    "null_move": -0.0,
+    "moved_ok": true
+  }
+}

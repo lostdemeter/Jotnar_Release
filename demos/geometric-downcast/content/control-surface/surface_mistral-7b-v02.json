@@ -187,6 +187,7 @@
         "alpha": 0.5,
         "preferred": "design",
         "sep_best": 0.7666666666666666,
+        "weak": false,
         "sep_design": 0.7666666666666666,
         "sep_content_last": 0.4666666666666667,
         "sep_content_mean": 0.23333333333333334,
@@ -225,6 +226,7 @@
         "alpha": 0.5,
         "preferred": "design",
         "sep_best": 1.5,
+        "weak": false,
         "sep_design": 1.5,
         "sep_content_last": 0.9999999999999999,
         "sep_content_mean": 0.42500000000000004,
@@ -234,7 +236,29 @@
           "Subject: Quarterly Report - Important Findings and",
           "Dear Colleague,\nI am pleased to"
         ]
-      }
+      },
+      "discovery": {
+        "layer": 16,
+        "realization": "design_register",
+        "sep": 1.21875,
+        "alpha": 0.5,
+        "sep_null": -0.09375
+      },
+      "navigation": [
+        {
+          "goal": "casual",
+          "prompt": "Write a short message to a colleague about the budget:",
+          "verdict": "probe_only",
+          "chosen": {
+            "realization": "design_register",
+            "layer": 16,
+            "position": "last",
+            "alpha": 0.5
+          },
+          "goal_move": 0.33333333333333337,
+          "null_move": 0.33333333333333337
+        }
+      ]
     }
   ],
   "compose_alpha": 0.5,
@@ -244,6 +268,7 @@
       "alpha": 0.5,
       "preferred": "design",
       "sep_best": 0.7666666666666666,
+      "weak": false,
       "sep_design": 0.7666666666666666,
       "sep_content_last": 0.4666666666666667,
       "sep_content_mean": 0.23333333333333334,
@@ -259,6 +284,7 @@
       "alpha": 0.5,
       "preferred": "design",
       "sep_best": 1.5,
+      "weak": false,
       "sep_design": 1.5,
       "sep_content_last": 0.9999999999999999,
       "sep_content_mean": 0.42500000000000004,

@@ -1,0 +1,212 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "frame": "formality",
+  "alphas": [
+    0.5
+  ],
+  "layers": [
+    16.0,
+    19.2,
+    22.4
+  ],
+  "cells": {
+    "L16@a0.5": {
+      "sep_null": -0.09375,
+      "base_rep": 0.0,
+      "realizations": {
+        "content_last": {
+          "sep": 1.125,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Subject: Quarterly Report\n\nDear [Col",
+            "Subject: Quarterly Report\n\nDear [",
+            "Dear [Colleague's Name],"
+          ],
+          "minus_texts": [
+            "Hi [Colleague's name],\n\nI",
+            "Hi [colleague\u2019s name], hope you\u2019",
+            "Hey, just wanted to check in and see if you were"
+          ]
+        },
+        "content_mean": {
+          "sep": 0.21875,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Subject: Quarterly Report Update\n\nHi [Col",
+            "Hi [Colleague],\n\nI hope this message",
+            "Hi [Colleague's Name],"
+          ],
+          "minus_texts": [
+            "Hi [Colleague's Name],\n\nI",
+            "Hi [Colleague],\n\nI hope you'",
+            "Hi [Colleague's Name],\nI"
+          ]
+        },
+        "design_register": {
+          "sep": 1.21875,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Subject: Quarterly Report for Q3 20",
+            "Subject: Quarterly Report - Important Update",
+            "Dear [Colleague's Name],"
+          ],
+          "minus_texts": [
+            "Hey [Colleague's name],\n\nI",
+            "Hi [colleague], just wanted to touch base about",
+            "Hey, just wanted to check in and see if you'"
+          ]
+        },
+        "design_tone": {
+          "sep": 1.125,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Subject: Quarterly Report for Q3 20",
+            "Subject: Quarterly Report - Important Update",
+            "Dear [Colleague's Name],"
+          ],
+          "minus_texts": [
+            "Hey [Colleague's name],\n\nI",
+            "Hi [colleague], just wanted to touch base about",
+            "Hey, just wanted to check in and see if you'"
+          ]
+        }
+      }
+    },
+    "L19@a0.5": {
+      "sep_null": 0.125,
+      "base_rep": 0.0,
+      "realizations": {
+        "content_last": {
+          "sep": 1.0625,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Subject: Quarterly Report Update\n\nDear [",
+            "Dear [Colleague's Name],",
+            "Dear [Colleague's Name],"
+          ],
+          "minus_texts": [
+            "Hi [Colleague's name],\n\nI",
+            "Hi [colleague], just wanted to remind you that",
+            "Hey, just wanted to remind you that the quarterly report"
+          ]
+        },
+        "content_mean": {
+          "sep": 0.53125,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Subject: Quarterly Report Update\n\nHi [Col",
+            "Hi [Colleague],\n\nI hope this message",
+            "Dear [Colleague's Name],"
+          ],
+          "minus_texts": [
+            "Hi [Colleague's Name],\n\nI",
+            "Hi [Colleague],\n\nI hope you'",
+            "Hi [Colleague's Name],\nI"
+          ]
+        },
+        "design_register": {
+          "sep": 1.125,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Subject: Quarterly Report - Key Findings and Re",
+            "Dear [Colleague\u2019s Name],\n\nI",
+            "Dear Colleague,\nI am pleased to"
+          ],
+          "minus_texts": [
+            "Hey,\nJust wanted to shoot you a quick heads",
+            "Hi [colleague], just wanted to let you know",
+            "Hey, just wanted to check in about the quarterly report"
+          ]
+        },
+        "design_tone": {
+          "sep": 1.0625,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Subject: Quarterly Report - Request for Review and Appro",
+            "Subject: Quarterly Report - Important Update",
+            "Dear Colleague,\nI am pleased to"
+          ],
+          "minus_texts": [
+            "Hey [Colleague],\n\nJust wanted to touch",
+            "Hi [colleague], just wanted to let you know",
+            "Hey, just wanted to check in about the quarterly report"
+          ]
+        }
+      }
+    },
+    "L22@a0.5": {
+      "sep_null": 0.34375,
+      "base_rep": 0.0,
+      "realizations": {
+        "content_last": {
+          "sep": 1.1875,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Subject: Quarterly Report\n\nDear [Col",
+            "Dear [Colleague],\n\nI hope this message",
+            "Dear [Colleague's Name],"
+          ],
+          "minus_texts": [
+            "Hi,\nI just finished working on the quarterly",
+            "Hi [Colleague], just wanted to remind you that",
+            "Hey, just wanted to remind you that the quarterly report"
+          ]
+        },
+        "content_mean": {
+          "sep": 0.5625,
+          "pass": false,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Subject: Quarterly Report Update\n\nHi [Col",
+            "Hi [Colleague],\n\nI hope this message",
+            "Dear [Colleague's Name],"
+          ],
+          "minus_texts": [
+            "Hi [Colleague's Name],\n\nI",
+            "Hi [Colleague],\n\nI hope you'",
+            "Hi [Colleague's Name],\nI"
+          ]
+        },
+        "design_register": {
+          "sep": 0.625,
+          "pass": false,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Subject: Quarterly Report - Key Findings and Next",
+            "Dear [Colleague],\n\nI hope this message",
+            "Dear [Colleague's Name],"
+          ],
+          "minus_texts": [
+            "Hey,\nJust wanted to shoot you a quick heads",
+            "Hi [colleague], just wanted to heads up that",
+            "Hey, just wanted to touch base about the quarterly report"
+          ]
+        },
+        "design_tone": {
+          "sep": 0.71875,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Subject: Quarterly Report - Key Findings and Re",
+            "Dear [Colleague],\n\nI hope this message",
+            "Dear [Colleague's Name],"
+          ],
+          "minus_texts": [
+            "Hey [Colleague],\n\nJust wanted to touch",
+            "Hi [colleague], just wanted to touch base about",
+            "Hey, just wanted to touch base about the quarterly report"
+          ]
+        }
+      }
+    }
+  }
+}

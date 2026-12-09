@@ -40,6 +40,23 @@ Samples at L11, `design_register`: −v is *still formal* (*"Dear [Colleague], I
 message finds you well"*) — the design direction has not separated, which is why
 `content_last` is the better move at that site.
 
+## Cross-model
+
+Same sweep on three models (formality, α=0.5, layers 0.5–0.7n):
+
+| model | best realization | layer | sep | notable runner-up |
+|---|---|---:|---:|---|
+| Qwen-1.5B | design_register | L17 | +2.62 | content_last L20 +1.90 |
+| Qwen-7B | design_register | L14 | +2.22 | design_tone L20 +1.94 |
+| Mistral-7B | design_register | L16 | +1.22 | content_last L22 +1.19 |
+
+- **Register/formality → the design direction wins on all three** — the cross-model result
+  holds under discovery, not just the gate.
+- **The best layer shifts** (L14 / L16 / L17 for 7B / Mistral / 1.5B) — the site is
+  per-model, another reason the surface is a measured index.
+- On Mistral `content_last` is close at L22 (+1.19), consistent with its per-model
+  content/design closeness seen in the gate.
+
 ## Why this matters for navigation
 
 Discovery shows the control space is a **gated graph over (realization, site)**, not a
