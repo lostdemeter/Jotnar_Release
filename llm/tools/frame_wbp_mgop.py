@@ -61,6 +61,7 @@ def main() -> int:
     ap.add_argument("--model", default="mistral-7b-v02")
     ap.add_argument("--goal1", default="formal")
     ap.add_argument("--goal2", default="positive")
+    ap.add_argument("--position", default="last", choices=["last","all","content"])
     ap.add_argument("--models", default="", help="comma list for cross-model projection scores")
     ap.add_argument("--out", default=str(REPO / "target" / "wbp-mgop"))
     a = ap.parse_args()
@@ -68,7 +69,7 @@ def main() -> int:
     key = a.model.replace("/", "_")
     grid = find((REPO / "target" / "wbp-grid",
                  REPO / "demos/geometric-downcast/content/wbp-grid"),
-                f"wbpgrid_{key}_{a.goal1}_{a.goal2}.json")
+                f"wbpgrid_{key}_{a.goal1}_{a.goal2}_{a.position}.json")
     basis = find((REPO / "target" / "wbp-basis",
                   REPO / "demos/geometric-downcast/content/wbp-basis"),
                  f"wbpbas_{key}_{a.goal1}_{a.goal2}_L19.json")
@@ -117,7 +118,7 @@ def main() -> int:
             k = m.replace("/", "_")
             g = find((REPO / "target" / "wbp-grid",
                       REPO / "demos/geometric-downcast/content/wbp-grid"),
-                     f"wbpgrid_{k}_{a.goal1}_{a.goal2}.json")
+                     f"wbpgrid_{k}_{a.goal1}_{a.goal2}_{a.position}.json")
             if g and g.get("layers"):
                 best = max(g["layers"].items(), key=lambda kv: (kv[1].get("ar2") if kv[1].get("ar2") is not None else -1))
                 proj[m] = best[1].get("ar2")

@@ -42,6 +42,10 @@ calling these tools **cannot move the bar or cherry-pick a split**.
 - `frame_wbp_mgop(model, goal1, goal2)` — MGOP gate: multi-projection convergence
   (`σ/μ`; `<0.01` bound, `>0.05` new-structure → recurse on the divergent projection) plus the
   §10 real/decoy ratio (`>5` likely real, `≤2` numerology). The step the reduced WBP drops.
+- `frame_wall_break(model, goal1, goal2, models, position)` — full GOP/MGOP protocol as one
+  decision surface: runs the multi-projection gate + §9/§10 guardrail and returns
+  `status`/`action` (certified-bound→contract, promote-recurse→specialize, numerology→reject,
+  underpowered→collect-data, inconclusive→monitor).
 - `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
 
 ## Autonomous driver

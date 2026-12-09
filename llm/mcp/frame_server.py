@@ -143,5 +143,16 @@ def frame_wbp_mgop(model: str, goal1: str = "formal", goal2: str = "positive",
     return fc.wbp_mgop(model, goal1, goal2, models)
 
 
+@mcp.tool()
+def frame_wall_break(model: str, goal1: str = "formal", goal2: str = "positive",
+                     models: str = "qwen25-1.5b-instruct,qwen25-7b-instruct,mistral-7b-v02",
+                     position: str = "last") -> dict:
+    """Full wall-breaking protocol (GOP/MGOP) as one decision surface: runs the MGOP
+    multi-projection gate, applies the §9/§10 calibration guardrail, and returns
+    status/action (certified-bound→contract, promote-recurse→specialize, numerology→reject,
+    underpowered→collect-data, inconclusive→monitor)."""
+    return fc.wall_break(model, goal1, goal2, models, position)
+
+
 if __name__ == "__main__":
     mcp.run()
