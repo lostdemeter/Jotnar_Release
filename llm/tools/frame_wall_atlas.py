@@ -55,7 +55,8 @@ def main() -> int:
     plt.rcParams.update({"figure.facecolor": BG, "axes.facecolor": PANEL, "text.color": FG,
                          "axes.labelcolor": FG, "xtick.color": FG, "ytick.color": FG,
                          "axes.edgecolor": DIM, "font.family": "DejaVu Sans"})
-    fig, (ax, axb) = plt.subplots(1, 2, figsize=(14, 6), gridspec_kw={"width_ratios": [2.2, 1]})
+    fig, (ax, axb, axc) = plt.subplots(1, 3, figsize=(19, 6),
+                                      gridspec_kw={"width_ratios": [2.4, 1, 1]})
     fig.suptitle("WALL ATLAS  —  formality + sentiment", fontsize=20, color=FG, y=0.98)
     fig.text(0.5, 0.925, "residual structure AR(2) at each model's best layer  ·  higher = more structured",
              ha="center", fontsize=10, color=DIM)
@@ -89,15 +90,30 @@ def main() -> int:
     axb.set_xlabel("mean max AR(2) across positions")
     axb.axvline(0.1, color=DIM, ls=":", lw=1)
 
+    # C — position aggregation across models
+    means_pos = np.nanmean(data, axis=0)
+    axc.bar(POS, means_pos, color=["#bc8cff", "#58a6ff", "#d29922"], alpha=0.9, width=0.55)
+    for j, v in enumerate(means_pos):
+        if not np.isnan(v):
+            axc.text(j, v + 0.01, f"{v:.3f}", ha="center", fontsize=11)
+    axc.set_ylim(0, 0.55)
+    axc.set_title("C · position aggregation", fontsize=13, color="#58a6ff", loc="left")
+    axc.set_ylabel("mean max AR(2) across models")
+    axc.text(0.5, 0.97, "content span reveals structure\nhidden at the last token",
+             transform=axc.transAxes, ha="center", va="top", color="#d29922", fontsize=9)
+
     strong = np.nanmax(data) if not np.isnan(data).all() else 0
     spread = np.nanmax(means) - np.nanmin(means) if not np.isnan(means).all() else 0
+    pos_spread = np.nanmax(means_pos) - np.nanmin(means_pos) if not np.isnan(means_pos).all() else 0
     if spread > 0.2:
         verdict = "family-specific: one model carries the structure"
     elif strong > 0.2:
         verdict = "universal: structure in every model"
     else:
         verdict = "no structure"
-    fig.text(0.5, 0.02, f"reading: {verdict}  (max {strong:.2f}, model spread {spread:.2f})",
+    fig.text(0.5, 0.02,
+             f"reading: {verdict}   ·   max {strong:.2f}   ·   model spread {spread:.2f}   ·   "
+             f"position effect {pos_spread:.2f} (content {means_pos[-1]:.2f} vs last {means_pos[0]:.2f})",
              ha="center", fontsize=11, color="#d29922")
 
     fig.tight_layout(rect=[0, 0.04, 1, 0.91])
