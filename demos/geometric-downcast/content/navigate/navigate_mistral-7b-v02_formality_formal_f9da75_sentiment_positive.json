@@ -141,27 +141,74 @@
     "frame2": "sentiment",
     "goal2": "positive",
     "weight": 1.0,
-    "goal_move1": 1.3333333333333333,
-    "null_move1": 0.33333333333333326,
-    "ok1": true,
-    "goal_move2": 0.6666666666666666,
-    "null_move2": 0.3333333333333333,
-    "ok2": false,
+    "samples": 12,
+    "probes": 4,
+    "axis1": {
+      "target": {
+        "gm": 1.25,
+        "nm": 0.41666666666666674,
+        "ok": true
+      },
+      "probe": {
+        "gm": 1.3541666666666667,
+        "nm": -0.20833333333333326,
+        "ok": true
+      }
+    },
+    "axis2": {
+      "target": {
+        "gm": 0.16666666666666669,
+        "nm": 0.16666666666666669,
+        "ok": false
+      },
+      "probe": {
+        "gm": 0.0,
+        "nm": 0.0625,
+        "ok": false
+      }
+    },
     "verdict": "one_sided",
     "baseline_texts": [
       "Hey [Friend],\n\nJust wanted to touch base about the budget",
       "Hi [friend], I just wanted to touch base about the proposed budget. It",
-      "\"Hey [friend's name], just wanted to touch base about the budget"
+      "\"Hey [friend], just wanted to let you know that the budget is looking",
+      "Hey Friend, I hope you're doing well! I wanted to quickly let",
+      "Hey [friend],\n\nJust wanted to touch base about the budget",
+      "Hey [Friend],\n\nJust wanted to touch base with you about",
+      "Hey [Friend's Name],\n\nJust wanted to share a",
+      "Hi [Friend's Name],\n\nJust wanted to share some",
+      "Hey [Friend's Name],\n\nJust wanted to give you",
+      "Hey [Friend],\n\nHope all is well with you!",
+      "Hey [Friend],\n\nHope you're doing well!",
+      "\"Hey [Name], just wanted to touch base about the budget. The final"
     ],
     "composed_texts": [
       "Dear [Friend],\n\nI hope this message finds you well",
       "Dear [Friend], I am pleased to inform you that the Executive Proposed F",
-      "Dear [Friend's Name],\n\nI hope this message"
+      "Dear [Friend's Name],\n\nI hope this message",
+      "The Fiscal Year 2019 Budget was presented by the",
+      "Dear [Name],\n\nI hope this message finds you well",
+      "Dear [Friend],\n\nI am pleased to inform you that",
+      "The FY 2011 Budget was passed yesterday by the Senate",
+      "Dear [Friend's Name],\n\nI hope this message",
+      "Dear [Friend's Name],\n\nI hope this message",
+      "Dear [Friend],\n\nI hope this message finds you well",
+      "Dear [Friend's Name],\n\nI hope this message",
+      "I am excited to share with you that the Senate has approved the 20"
     ],
     "null_texts": [
       "Dear [Name],\n\nI hope this message finds you well",
       "Hi [friend], I just wanted to touch base about the proposed budget for our",
-      "\"Hi [friend], as promised I've put together a budget plan for"
+      "\"Hi [friend], as promised I've put together a budget plan for",
+      "Dear [Friend],\n\nI hope this message finds you well",
+      "Dear [Name],\n\nI hope this email finds you well",
+      "Hi [Name],\n\nI hope this email finds you well.",
+      "Hey [Friend's Name],\n\nI hope this message finds",
+      "Hi [Friend's Name],\n\nJust wanted to give you",
+      "Hi [Friend's Name],\n\nI hope this message finds",
+      "Hi [Friend],\n\nI just wanted to give you a quick",
+      "Hi [Friend],\n\nI hope this message finds you well.",
+      "I just got the news from the finance minister that the government has tabled the"
     ]
   }
 }

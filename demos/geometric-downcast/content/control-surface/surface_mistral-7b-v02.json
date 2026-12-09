@@ -268,8 +268,8 @@
             "position": "last",
             "alpha": 0.5
           },
-          "goal_move": 0.6666666666666666,
-          "null_move": 0.33333333333333337
+          "goal_move": 0.33333333333333337,
+          "null_move": -0.08333333333333326
         },
         {
           "goal": "formal + sentiment:positive",
@@ -281,8 +281,8 @@
             "position": "last",
             "alpha": 0.5
           },
-          "goal_move": 1.3333333333333333,
-          "null_move": 0.33333333333333326
+          "goal_move": 1.25,
+          "null_move": 0.41666666666666674
         }
       ]
     }

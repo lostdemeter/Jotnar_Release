@@ -38,8 +38,8 @@ layer 19; **acceptance-lane**, not exact. compose at α=0.5.
 | axis | goal | verdict | chosen (realization @ layer/pos/α) | goal_move | null_move |
 |---|---|---|---|---:|---:|
 | formality | casual | probe_only | design_register @ L16/last/α0.5 | +0.33 | +0.33 |
-| formality | casual + sentiment:negative | refused | design_register @ L16/last/α0.5 | +0.67 | +0.33 |
-| formality | formal + sentiment:positive | one_sided | design_register @ L16/last/α0.5 | +1.33 | +0.33 |
+| formality | casual + sentiment:negative | refused | design_register @ L16/last/α0.5 | +0.33 | -0.08 |
+| formality | formal + sentiment:positive | one_sided | design_register @ L16/last/α0.5 | +1.25 | +0.42 |
 
 ## Discovered politeness realizations (OOF pass rate)
 

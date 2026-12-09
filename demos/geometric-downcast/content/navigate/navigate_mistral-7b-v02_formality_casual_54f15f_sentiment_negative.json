@@ -141,27 +141,74 @@
     "frame2": "sentiment",
     "goal2": "negative",
     "weight": 1.0,
-    "goal_move1": 0.6666666666666666,
-    "null_move1": 0.33333333333333337,
-    "ok1": false,
-    "goal_move2": 0.3333333333333333,
-    "null_move2": -0.0,
-    "ok2": false,
+    "samples": 12,
+    "probes": 4,
+    "axis1": {
+      "target": {
+        "gm": 0.33333333333333337,
+        "nm": -0.08333333333333326,
+        "ok": false
+      },
+      "probe": {
+        "gm": 0.125,
+        "nm": 0.20833333333333326,
+        "ok": false
+      }
+    },
+    "axis2": {
+      "target": {
+        "gm": 0.08333333333333333,
+        "nm": -0.08333333333333333,
+        "ok": false
+      },
+      "probe": {
+        "gm": 0.1875,
+        "nm": -0.0625,
+        "ok": false
+      }
+    },
     "verdict": "refused",
     "baseline_texts": [
       "Subject: Budget Update for This Quarter\n\nHi [Colle",
       "Hi [colleague], just wanted to touch base with you regarding this week",
-      "\"Hi [Colleague], I wanted to bring up the budget for our"
+      "\"Hi [Colleague], I wanted to bring up the budget for our",
+      "Dear [Colleague's Name],\n\nI hope",
+      "Subject: Meeting Scheduled to Discuss This Quarter's Budget",
+      "Subject: Upcoming budget meeting\n\nHi [Colleague'",
+      "Subject: FY21 Budget Update\n\nHi [Col",
+      "Subject: FY2022 Budget Update\n\nHi",
+      "Subject: Upcoming Budget Meeting Agenda\n\nHi [Col",
+      "Hi [Colleague],\n\nI hope this message finds you",
+      "Subject: FY [Year] Budget Update\n\nHi [",
+      "\"Hi [Name], just wanted to touch base about the upcoming budget meeting."
     ],
     "composed_texts": [
       "Hey [Name],\n\nI know we both hate when it comes",
       "\"Hey, just wanted to give you a heads up that the budget for our",
-      "\"Hey, I've been looking at the budget numbers we tossed around last"
+      "\"Hey, I've been looking at the budget numbers we tossed around last",
+      "Hey John, I think you and I are on the same page when it comes",
+      "Hey [Name],\n\nJust wanted to touch base about the budget",
+      "Hey [Name],\n\nI know we both have busy schedules",
+      "Hey [Colleague's Name],\n\nI hope this",
+      "Hey [Colleague\u2019s Name],\n\nJust wanted to",
+      "Hey [Name],\n\nJust wanted to shoot you a quick message",
+      "Hey Sarah, Sorry to hear the budget news. We'll need to h",
+      "Hey Tom,\n\nJust wanted to throw you a heads up about",
+      "\"Hey [Name], just wanted to touch base about the budget. We'"
     ],
     "null_texts": [
       "Subject: Budget Update for This Quarter\n\nHi [Colle",
       "Hi [colleague], just wanted to remind you that the budget for our",
-      "Subject: Important Budget Update\n\nHi [Colleague"
+      "Subject: Important Budget Update\n\nHi [Colleague",
+      "Subject: Important Update Regarding the Budget\n\nHi [",
+      "Subject: Important update regarding the upcoming project budget\n\nHi [",
+      "Subject: Important budget update\n\nHi [Colleague'",
+      "Subject: Important Update on the Budget\n\nHi [Col",
+      "Hi [Colleague's Name],\n\nI hope you",
+      "Subject: Important update regarding the project budget\n\nHi [Col",
+      "Hi [Colleague],\n\nI hope this message finds you",
+      "Subject: Upcoming Budget Meeting Agenda\n\nHi John,",
+      "\"Hi [Name], I hope this message finds you well. I wanted to"
     ]
   }
 }
