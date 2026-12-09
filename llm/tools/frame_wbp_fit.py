@@ -124,12 +124,12 @@ def main() -> int:
         return H
 
     def last_hidden_perturbed(texts, vecs):
-        """Hidden at L while the additive move (vecs at layer L-1) is active -> post-move state."""
+        """Hidden at L while the additive move (vecs at layer L-1) is active -> post-move state.
+        Per-text (batch 1) so the push lands on the real last token, not a pad position."""
         H = np.zeros((len(texts), model.config.hidden_size), dtype=np.float64)
         with torch.no_grad():
-            for i in range(0, len(texts), 8):
-                enc = tok(texts[i:i + 8], return_tensors="pt", padding=True, truncation=True,
-                          max_length=220).to(a.device)
+            for i, text in enumerate(texts):
+                enc = tok([text], return_tensors="pt", truncation=True, max_length=220).to(a.device)
                 handles = []
                 for vec in vecs:
                     tv = torch.tensor(vec, dtype=torch.bfloat16, device=a.device)
@@ -148,8 +148,7 @@ def main() -> int:
                 finally:
                     for h in handles:
                         h.remove()
-                ix = enc["attention_mask"].sum(1).long() - 1
-                H[i:i + len(enc["input_ids"])] = hs[torch.arange(len(enc["input_ids"])), ix].cpu().numpy()
+                H[i] = hs[0, -1].cpu().numpy()
         return H
 
     def direction(pairs):
