@@ -1,0 +1,86 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "n_layers": 28,
+  "layers": [
+    3,
+    6,
+    8,
+    11,
+    14,
+    17,
+    20,
+    22,
+    25
+  ],
+  "rows": [
+    {
+      "from": 3,
+      "to": 6,
+      "cos_raw": 0.4795048177369481,
+      "cos_transport": 0.9941666397389273,
+      "cos_transport_shuf": 0.8966253440265914,
+      "cos_transport_rand": 0.050646249764876416
+    },
+    {
+      "from": 6,
+      "to": 8,
+      "cos_raw": 0.5401730326731236,
+      "cos_transport": 0.9976859552379809,
+      "cos_transport_shuf": 0.9657558598171198,
+      "cos_transport_rand": 0.08120753606592991
+    },
+    {
+      "from": 8,
+      "to": 11,
+      "cos_raw": 0.559025717640812,
+      "cos_transport": 0.9981990275517022,
+      "cos_transport_shuf": 0.9321036524448123,
+      "cos_transport_rand": 0.051310825603592534
+    },
+    {
+      "from": 11,
+      "to": 14,
+      "cos_raw": 0.7730676026858915,
+      "cos_transport": 0.997450165200088,
+      "cos_transport_shuf": 0.9674362999311896,
+      "cos_transport_rand": 0.11743237065813046
+    },
+    {
+      "from": 14,
+      "to": 17,
+      "cos_raw": 0.829253110078694,
+      "cos_transport": 0.9985262233877861,
+      "cos_transport_shuf": 0.9774803634303045,
+      "cos_transport_rand": 0.16104946162982411
+    },
+    {
+      "from": 17,
+      "to": 20,
+      "cos_raw": 0.796618142256915,
+      "cos_transport": 0.9991723408575561,
+      "cos_transport_shuf": 0.9884276751787345,
+      "cos_transport_rand": 0.17461715878502346
+    },
+    {
+      "from": 20,
+      "to": 22,
+      "cos_raw": 0.8035151219487476,
+      "cos_transport": 0.9991231576617539,
+      "cos_transport_shuf": 0.9779526361128696,
+      "cos_transport_rand": 0.20139921876940448
+    },
+    {
+      "from": 22,
+      "to": 25,
+      "cos_raw": 0.8280177504340684,
+      "cos_transport": 0.9989312986794955,
+      "cos_transport_shuf": 0.9877707665631181,
+      "cos_transport_rand": 0.19377988622240414
+    }
+  ],
+  "mean_cos_raw": 0.7011469119319,
+  "mean_cos_transport": 0.9979068510394112,
+  "mean_cos_transport_shuf": 0.9616940746880924,
+  "mean_cos_transport_rand": 0.1289303384373982,
+  "cumulative_cos": 0.972127570226769
+}
