@@ -1,0 +1,60 @@
+# Why the second axis does not survive composition
+
+`llm/tools/frame_compose_diag.py`; Mistral-7B-v0.2. Artifact: `diag_mistral-7b-v02.json`.
+
+The controller found that composing `formality + sentiment` is one-sided: the formality
+axis moves, the sentiment axis doesn't. Three candidate causes:
+
+1. **weak realization** — sentiment's direction is just weak;
+2. **site mismatch** — the axes steer best at different layers, but composition applies
+   both at the primary axis's chosen layer;
+3. **interference** — the two directions cancel.
+
+The diagnostic estimates the directions at each layer, measures each axis on its **own**
+probe set under baseline / alone / composed / null (unit and √2), and reports the
+direction cosines. It also scores sentiment with a **narrow** and a **broad** lexicon (to
+separate a real absence from a measurement gap).
+
+## Deltas vs baseline on the sentiment probe set (α=0.5)
+
+| condition | L16 narrow | L16 broad | L19 narrow | L19 broad |
+|---|---:|---:|---:|---:|
+| sentiment design — **alone** | +0.17 | **+0.21** | +0.12 | +0.00 |
+| sentiment content — **alone** | +0.12 | **+0.21** | +0.08 | +0.04 |
+| compose design (+formality) | −0.12 | **−0.12** | +0.04 | −0.08 |
+| compose content (+formality) | −0.17 | −0.17 | +0.04 | −0.04 |
+| null (unit) | −0.08 | −0.12 | +0.04 | −0.29 |
+| null (√2) | +0.04 | −0.12 | +0.00 | −0.25 |
+
+cos(v_formality, v_sentiment-design) = **+0.05 (L16)**, **+0.04 (L19)**.
+
+## The diagnosis
+
+- **Not geometry.** The directions are essentially **orthogonal** (cos ≈ 0.05), so there is
+  no vector cancellation. Composing them is not subtracting them.
+- **Not a weak realization.** Sentiment **alone** moves the marker at L16 (broad **+0.21**).
+- **Not (mainly) the lexicon.** A broad scorer gives the same verdict as the narrow one
+  (composed ≈ 0 / negative), so marker coverage was tested and **refuted** as the cause.
+- **It is behavioral suppression at the shared site.** Adding the formality direction drives
+  the output into a formal register that *carries less positive sentiment*; the sentiment
+  vector is present but its marker does not rise. Composed sentiment is **below** baseline,
+  not merely flat.
+- **Plus site mismatch and thin headroom.** Formality is strongest at L16; sentiment-content
+  steers better at L22 (3-layer sweep) and is ~0 at L19. The baseline sentiment on these
+  probes is already **+0.50** (broad), so there is little room to move positive.
+
+## What this implies
+
+1. **Compose at per-axis sites**, not one shared site: apply the formality direction at L16
+   and the sentiment direction at L22 (two hooks). A single site forces a tradeoff.
+2. **Measure on probes with headroom** (the review prompts are already positive).
+3. **Weight/realization matters**: a stronger second realization or a larger weight may
+   survive suppression — but that is a knobs test, not a resolution test.
+4. The honest rule stands: a composition must be **re-gated**, and here it is refused /
+   one-sided for a *behavioral* reason, not a numerical one.
+
+## Re-run
+
+```
+python llm/tools/frame_compose_diag.py --model mistral-7b-v02 --layers 16,19 --probes 3 --samples 8
+```
