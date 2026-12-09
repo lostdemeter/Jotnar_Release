@@ -521,3 +521,22 @@ def steer(model: str, frames: str = "", alphas: str = "0.5,1.0") -> dict:
     if not d:
         return {"ok": False, "error": "steer failed", **r}
     return {"ok": True, "model": d["model"], "layer": d["layer"], "frames": d["frames"]}
+
+
+def wbp(model: str, goal1: str = "formal", goal2: str = "positive", layer: int = 16,
+        train: int = 4, samples: int = 6, mus: str = "0.5,1.0,2.0") -> dict:
+    """WBP slice for the composition wall: residual peel + held-out selection over interaction
+    features (additive / elementwise product / product-gain) with a decoy. Returns the peel
+    (structured vs ergodic) and the held-out verdict (wall-broken vs genuine-wall).
+    Acceptance-lane; WBP proposes, the marker gate judges."""
+    key = resolve(model)
+    args = ["--model", key, "--goal1", goal1, "--goal2", goal2, "--layer", str(layer),
+            "--train", str(train), "--samples", str(samples), "--mus", mus]
+    r = _run("frame_wbp_compose.py", args)
+    d = None
+    for cand in (OUT / "wbp-compose", REPO / "target" / "wbp-compose"):
+        d = d or _json(cand / f"wbp_{key}_{goal1}_{goal2}.json")
+    if not d:
+        return {"ok": False, "error": "wbp failed", **r}
+    return {"ok": True, "model": d["model"], "layer": d["layer"], "peel": d.get("peel"),
+            "selection": d.get("selection"), "conditions": d.get("conditions")}

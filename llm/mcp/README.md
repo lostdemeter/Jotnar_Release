@@ -25,6 +25,9 @@ calling these tools **cannot move the bar or cherry-pick a split**.
   crossover alpha, saturation ratio.
 - `frame_steer(model)` — generation steering gate: content vs design direction vs null on
   free generation; per-frame verdict (content_control / design_control / both / none).
+- `frame_wbp(model, goal1, goal2)` — WBP slice for the composition wall: residual peel (AR)
+  + held-out selection over interaction features (additive / product `v_f∘v_s` / product-gain)
+  with a decoy; verdict wall-broken vs genuine-wall.
 - `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
 
 ## Autonomous driver

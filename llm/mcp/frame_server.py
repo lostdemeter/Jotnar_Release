@@ -94,5 +94,14 @@ def frame_steer(model: str, frames: str = "", alphas: str = "0.5,1.0") -> dict:
     return fc.steer(model, frames, alphas)
 
 
+@mcp.tool()
+def frame_wbp(model: str, goal1: str = "formal", goal2: str = "positive", layer: int = 16,
+              train: int = 4, samples: int = 6, mus: str = "0.5,1.0,2.0") -> dict:
+    """WBP slice for the composition wall: residual peel (AR) + held-out selection over
+    interaction features (additive / elementwise product / product-gain) with a decoy.
+    Returns peel (structured vs ergodic) and verdict (wall-broken vs genuine-wall)."""
+    return fc.wbp(model, goal1, goal2, layer, train, samples, mus)
+
+
 if __name__ == "__main__":
     mcp.run()
