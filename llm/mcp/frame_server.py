@@ -123,5 +123,14 @@ def frame_wbp_grid(model: str, goal1: str = "formal", goal2: str = "positive",
     return fc.wbp_grid(model, goal1, goal2, layers, samples)
 
 
+@mcp.tool()
+def frame_wbp_basis(model: str, goal1: str = "formal", goal2: str = "positive", layer: int = 19,
+                    ranks: str = "1,2,3") -> dict:
+    """Basis search at one site: low-rank bilinear readout on the post-move state (PCA coords +
+    products), rank selected on train, held-out, random-basis decoy, data-sufficiency guard.
+    Verdict: basis-found / no-basis / underpowered."""
+    return fc.wbp_basis(model, goal1, goal2, layer, ranks)
+
+
 if __name__ == "__main__":
     mcp.run()

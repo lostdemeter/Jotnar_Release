@@ -579,3 +579,22 @@ def wbp_grid(model: str, goal1: str = "formal", goal2: str = "positive",
         return {"ok": False, "error": "wbp_grid failed", **r}
     return {"ok": True, "model": d.get("model"), "layers": d.get("layers"),
             "verdict": d.get("verdict"), "n": d.get("n")}
+
+
+def wbp_basis(model: str, goal1: str = "formal", goal2: str = "positive", layer: int = 19,
+              ranks: str = "1,2,3") -> dict:
+    """Basis search at one site: low-rank bilinear readout on the post-move state (PCA coords +
+    products), rank selected on train, held-out, with a random-basis decoy and a
+    data-sufficiency guard. Verdict: basis-found / no-basis / underpowered."""
+    key = resolve(model)
+    args = ["--model", key, "--goal1", goal1, "--goal2", goal2, "--layer", str(layer),
+            "--ranks", ranks]
+    r = _run("frame_wbp_basis.py", args)
+    d = None
+    for cand in (OUT / "wbp-basis", REPO / "target" / "wbp-basis"):
+        d = d or _json(cand / f"wbpbas_{key}_{goal1}_{goal2}_L{layer}.json")
+    if not d:
+        return {"ok": False, "error": "wbp_basis failed", **r}
+    return {"ok": True, "model": d.get("model"), "layer": d.get("layer"), "n": d.get("n"),
+            "real": d.get("real"), "decoy": d.get("decoy"), "best_rank": d.get("best_rank"),
+            "verdict": d.get("verdict")}

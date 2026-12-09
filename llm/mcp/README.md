@@ -36,6 +36,9 @@ calling these tools **cannot move the bar or cherry-pick a split**.
 - `frame_wbp_grid(model, goal1, goal2, layers)` — two-axis WBP grid: site (layer) × basis
   (linear vs product interaction); per layer held-out R², `c(L)`, residual AR(2). Verdict:
   navigable-cell (a layer where the interaction generalizes) or no-signal-across-sites.
+- `frame_wbp_basis(model, layer=19)` — basis search at one site: low-rank bilinear readout on
+  the post-move state (PCA coords + products), rank selected on train, held-out, random-basis
+  decoy, data-sufficiency guard. Verdict: basis-found / no-basis / underpowered.
 - `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
 
 ## Autonomous driver
