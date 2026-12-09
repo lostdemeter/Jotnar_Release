@@ -163,5 +163,13 @@ def frame_wall_auto(model: str, goal1: str = "formal", goal2: str = "positive",
     return fc.wall_auto(model, goal1, goal2, models, position, positions)
 
 
+@mcp.tool()
+def frame_decode_passrate(model: str, goal1: str = "formal", goal2: str = "positive",
+                          probes: int = 3, draws: int = 5, best_of: int = 24) -> dict:
+    """Decoding-time selection as a pass RATE over draws: does best-of-N satisfy both goals
+    reliably or only on favorable draws? Returns overall pass rate + margin spread."""
+    return fc.decode_passrate(model, goal1, goal2, probes, draws, best_of)
+
+
 if __name__ == "__main__":
     mcp.run()

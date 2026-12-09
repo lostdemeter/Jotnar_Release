@@ -671,3 +671,21 @@ def wall_auto(model: str, goal1: str = "formal", goal2: str = "positive",
     return {"ok": True, "model": dd.get("model"), "status": dd.get("status"),
             "action": dd.get("action"), "basis_credibility": dd.get("basis_credibility"),
             "action_plan": d.get("action_plan"), "dossier_markdown": md}
+
+
+def decode_passrate(model: str, goal1: str = "formal", goal2: str = "positive",
+                    probes: int = 3, draws: int = 5, best_of: int = 24) -> dict:
+    """Decoding-time selection measured as a pass RATE over draws: does best-of-N satisfy both
+    goals reliably, or only on favorable draws? Returns overall pass rate + margin spread."""
+    key = resolve(model)
+    r = _run("frame_decode_passrate.py", ["--model", key, "--goal1", goal1, "--goal2", goal2,
+                                          "--probes", str(probes), "--draws", str(draws),
+                                          "--best-of", str(best_of)])
+    d = None
+    for cand in (OUT / "decode-passrate", REPO / "target" / "decode-passrate"):
+        d = d or _json(cand / f"passrate_{key}_{goal1}_{goal2}.json")
+    if not d:
+        return {"ok": False, "error": "decode_passrate failed", **r}
+    return {"ok": True, "model": d.get("model"), "overall_pass_rate": d.get("overall_pass_rate"),
+            "margin_f": d.get("margin_f"), "margin_s": d.get("margin_s"),
+            "per_probe": d.get("per_probe")}
