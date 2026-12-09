@@ -1,0 +1,259 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "coarse": 3,
+  "corpus": 8000,
+  "frame_cosines": {
+    "sentiment": {
+      "sentiment": 1.0000000000000002,
+      "formality": 0.10653865452436506,
+      "politeness": 0.07739753162630418,
+      "certainty": 0.030407997038438227,
+      "tense": -0.015189247564317571,
+      "number": -0.03239542371381528,
+      "intensity": 0.01381604487661155,
+      "negation": 0.08788131772674691
+    },
+    "formality": {
+      "sentiment": 0.10653865452436506,
+      "formality": 1.0000000000000002,
+      "politeness": 0.3649012359522644,
+      "certainty": -0.01666071249690455,
+      "tense": -0.08682977822520895,
+      "number": 0.10657133236248084,
+      "intensity": 0.11696936747553949,
+      "negation": -0.07117759826103343
+    },
+    "politeness": {
+      "sentiment": 0.07739753162630418,
+      "formality": 0.3649012359522644,
+      "politeness": 0.9999999999999999,
+      "certainty": -0.09164215484439142,
+      "tense": -0.08392553503099415,
+      "number": -0.0904740629906118,
+      "intensity": 0.1323032687947598,
+      "negation": -0.24585840956004493
+    },
+    "certainty": {
+      "sentiment": 0.030407997038438227,
+      "formality": -0.01666071249690455,
+      "politeness": -0.09164215484439142,
+      "certainty": 0.9999999999999998,
+      "tense": 0.09260750346327981,
+      "number": 0.023544381169469546,
+      "intensity": 0.021146687939269063,
+      "negation": 0.04729920699840419
+    },
+    "tense": {
+      "sentiment": -0.015189247564317571,
+      "formality": -0.08682977822520895,
+      "politeness": -0.08392553503099415,
+      "certainty": 0.09260750346327981,
+      "tense": 0.9999999999999998,
+      "number": 0.10041463391314841,
+      "intensity": -0.12601232812906987,
+      "negation": -0.00020512370080974333
+    },
+    "number": {
+      "sentiment": -0.03239542371381528,
+      "formality": 0.10657133236248084,
+      "politeness": -0.0904740629906118,
+      "certainty": 0.023544381169469546,
+      "tense": 0.10041463391314841,
+      "number": 1.0000000000000002,
+      "intensity": -0.0585396682872431,
+      "negation": -0.10024788889755529
+    },
+    "intensity": {
+      "sentiment": 0.01381604487661155,
+      "formality": 0.11696936747553949,
+      "politeness": 0.1323032687947598,
+      "certainty": 0.021146687939269063,
+      "tense": -0.12601232812906987,
+      "number": -0.0585396682872431,
+      "intensity": 0.9999999999999999,
+      "negation": 0.09267151767368165
+    },
+    "negation": {
+      "sentiment": 0.08788131772674691,
+      "formality": -0.07117759826103343,
+      "politeness": -0.24585840956004493,
+      "certainty": 0.04729920699840419,
+      "tense": -0.00020512370080974333,
+      "number": -0.10024788889755529,
+      "intensity": 0.09267151767368165,
+      "negation": 0.9999999999999999
+    }
+  },
+  "sweep": {
+    "1": {
+      "frames": [
+        "sentiment"
+      ],
+      "actual_leaves": 16,
+      "occupancy_median": 500.0,
+      "round_trip": "16/16",
+      "section_invariance": "16/16",
+      "reconstruction_median": 0.4415170820412645,
+      "noise_flip": 0.016666666666666666,
+      "heldout_style_bits": {
+        "sentiment": 0.8
+      }
+    },
+    "2": {
+      "frames": [
+        "sentiment",
+        "formality"
+      ],
+      "actual_leaves": 32,
+      "occupancy_median": 250.0,
+      "round_trip": "32/32",
+      "section_invariance": "32/32",
+      "reconstruction_median": 0.43762969812610514,
+      "noise_flip": 0.014666666666666665,
+      "heldout_style_bits": {
+        "sentiment": 0.8,
+        "formality": 0.8
+      }
+    },
+    "3": {
+      "frames": [
+        "sentiment",
+        "formality",
+        "politeness"
+      ],
+      "actual_leaves": 64,
+      "occupancy_median": 125.0,
+      "round_trip": "64/64",
+      "section_invariance": "64/64",
+      "reconstruction_median": 0.4324879140176532,
+      "noise_flip": 0.016666666666666666,
+      "heldout_style_bits": {
+        "sentiment": 0.8,
+        "formality": 0.8,
+        "politeness": 1.0
+      }
+    },
+    "4": {
+      "frames": [
+        "sentiment",
+        "formality",
+        "politeness",
+        "certainty"
+      ],
+      "actual_leaves": 128,
+      "occupancy_median": 62.5,
+      "round_trip": "128/128",
+      "section_invariance": "127/128",
+      "reconstruction_median": 0.4283258892204488,
+      "noise_flip": 0.018095238095238095,
+      "heldout_style_bits": {
+        "sentiment": 0.8,
+        "formality": 0.8,
+        "politeness": 1.0,
+        "certainty": 1.0
+      }
+    },
+    "5": {
+      "frames": [
+        "sentiment",
+        "formality",
+        "politeness",
+        "certainty",
+        "tense"
+      ],
+      "actual_leaves": 256,
+      "occupancy_median": 31.0,
+      "round_trip": "256/256",
+      "section_invariance": "255/256",
+      "reconstruction_median": 0.4207281992600738,
+      "noise_flip": 0.024166666666666666,
+      "heldout_style_bits": {
+        "sentiment": 0.8,
+        "formality": 0.8,
+        "politeness": 1.0,
+        "certainty": 1.0,
+        "tense": 0.9166666666666666
+      }
+    },
+    "6": {
+      "frames": [
+        "sentiment",
+        "formality",
+        "politeness",
+        "certainty",
+        "tense",
+        "number"
+      ],
+      "actual_leaves": 512,
+      "occupancy_median": 16.0,
+      "round_trip": "512/512",
+      "section_invariance": "506/512",
+      "reconstruction_median": 0.4125058633988682,
+      "noise_flip": 0.025555555555555554,
+      "heldout_style_bits": {
+        "sentiment": 0.8,
+        "formality": 0.8,
+        "politeness": 1.0,
+        "certainty": 1.0,
+        "tense": 0.9166666666666666,
+        "number": 1.0
+      }
+    },
+    "7": {
+      "frames": [
+        "sentiment",
+        "formality",
+        "politeness",
+        "certainty",
+        "tense",
+        "number",
+        "intensity"
+      ],
+      "actual_leaves": 1024,
+      "occupancy_median": 8.0,
+      "round_trip": "1024/1024",
+      "section_invariance": "1005/1024",
+      "reconstruction_median": 0.3974028183882262,
+      "noise_flip": 0.021333333333333336,
+      "heldout_style_bits": {
+        "sentiment": 0.8,
+        "formality": 0.8,
+        "politeness": 1.0,
+        "certainty": 1.0,
+        "tense": 0.9166666666666666,
+        "number": 1.0,
+        "intensity": 0.6666666666666666
+      }
+    },
+    "8": {
+      "frames": [
+        "sentiment",
+        "formality",
+        "politeness",
+        "certainty",
+        "tense",
+        "number",
+        "intensity",
+        "negation"
+      ],
+      "actual_leaves": 2048,
+      "occupancy_median": 4.0,
+      "round_trip": "2048/2048",
+      "section_invariance": "1979/2048",
+      "reconstruction_median": 0.36661110811303566,
+      "noise_flip": 0.023030303030303033,
+      "heldout_style_bits": {
+        "sentiment": 0.8,
+        "formality": 0.8,
+        "politeness": 1.0,
+        "certainty": 1.0,
+        "tense": 0.9166666666666666,
+        "number": 1.0,
+        "intensity": 0.6666666666666666,
+        "negation": 1.0
+      }
+    }
+  },
+  "note": "style bits are navigational signs along declared directions; held-out per-frame accuracy as m grows"
+}

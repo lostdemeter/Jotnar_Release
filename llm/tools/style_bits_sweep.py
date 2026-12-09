@@ -124,6 +124,7 @@ def main() -> int:
     ap.add_argument("--layer", type=int, default=14)
     ap.add_argument("--coarse", type=int, default=3)
     ap.add_argument("--n", type=int, default=2500)
+    ap.add_argument("--min-leaf", type=int, default=4)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "style-bits"))
     a = ap.parse_args()
@@ -183,7 +184,7 @@ def main() -> int:
     results = {}
     for m in range(1, len(order) + 1):
         style = [dirs[n] for n in order[:m]]
-        root = build(X, np.arange(len(X)), 0, style, a.coarse, a.coarse + m, min_leaf=4)
+        root = build(X, np.arange(len(X)), 0, style, a.coarse, a.coarse + m, min_leaf=a.min_leaf)
         L = leaves(root)
         occup = [l["n"] for l in L]
         rec = [float(np.linalg.norm(x - encode(root, x)[1]["mean"]) / (np.linalg.norm(x) + 1e-30)) for x in X]
