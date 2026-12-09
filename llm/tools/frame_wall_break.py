@@ -71,16 +71,21 @@ def main() -> int:
     else:
         credibility = "mild"
 
-    # 3. decision tree
+    # 3. decision tree — the wall's status is about structure; §10 judges the *basis claim*.
     verdicts = [g.get("verdict") for g in (site, basis, models) if g]
-    if credibility == "numerology" and "holographic-bound" not in verdicts:
-        status, action = "numerology", "reject"
-    elif verdicts and all(v == "holographic-bound" for v in verdicts):
+    has_structure = "new-structure" in verdicts
+    bounds = verdicts and all(v == "holographic-bound" for v in verdicts)
+    low_data = any(v in ("insufficient-projections", "underpowered") for v in verdicts)
+    div = (models.get("divergent") or site.get("divergent") or basis.get("divergent"))
+    if has_structure:
+        status = "promote-recurse"
+        action = f"specialize:{div}" + (" (reject numerology basis; try another term)"
+                                        if credibility == "numerology" else "")
+    elif bounds:
         status, action = "certified-bound", "contract"
-    elif "new-structure" in verdicts:
-        div = (models.get("divergent") or site.get("divergent") or basis.get("divergent"))
-        status, action = "promote-recurse", f"specialize:{div}"
-    elif any(v in ("insufficient-projections", "underpowered") for v in verdicts):
+    elif credibility == "numerology":
+        status, action = "numerology", "reject"
+    elif low_data:
         status, action = "underpowered", "collect-data"
     else:
         status, action = "inconclusive", "monitor"
