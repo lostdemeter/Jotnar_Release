@@ -286,10 +286,13 @@ def surface(model: str, discover: bool = False) -> dict:
                 seen.add(k)
                 ch = d.get("chosen") or {}
                 ctl = d.get("control") or {}
+                gm, nm = ctl.get("goal_move"), ctl.get("null_move")
+                if comp:
+                    gm, nm = comp.get("goal_move1"), comp.get("null_move1")
                 rows.append({"goal": label, "prompt": d.get("prompt"),
                              "verdict": d.get("verdict"),
                              "chosen": {k2: ch.get(k2) for k2 in ("realization", "layer", "position", "alpha")},
-                             "goal_move": ctl.get("goal_move"), "null_move": ctl.get("null_move")})
+                             "goal_move": gm, "null_move": nm})
         return rows
 
     # summarise the generation-level steering gate per frame (lowest alpha)
