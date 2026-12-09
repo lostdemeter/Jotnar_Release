@@ -32,6 +32,7 @@ REPO = HERE.parents[1]
 
 REGISTRY = {
     "qwen25-1.5b-instruct": "Qwen/Qwen2.5-1.5B-Instruct",
+    "qwen25-coder-1.5b": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
     "qwen25-7b-instruct": "Qwen/Qwen2.5-7B-Instruct",
     "mistral-7b-v02": "mistralai/Mistral-7B-Instruct-v0.2",
     "tinyllama-1.1b": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
