@@ -71,11 +71,50 @@ refuse a bad change and say why.
 - It does not auto-apply proposals (that would be the point where Goodharting
   enters). A `--apply` step should re-run the same audit controls.
 
+## `--apply`: closing the loop
+
+`--apply <frame>` materialises the proposal for a refused frame and re-runs the
+same portfolio **with the mandatory controls** (label-shuffle + Gaussian null).
+This is the iteration step: change the data as proposed, re-gate, report the new
+blocker.
+
+| applied | content | residual cross | causal shift / sign | null | verdict |
+|---|---:|---:|---:|---:|---|
+| sentiment (varied markers) | 0.96 | 0.00 | +2.21 / 1.00 | −0.52 | **accept** |
+| formality (fixed clause, varied register tail) | 0.94 | 1.00 | +1.28 / 1.00 | +0.29 | refuse: not specific |
+| politeness (fixed clause, varied tail) | 0.94 | 0.00 | +1.11 / 0.83 | +0.24 | refuse: causal sign 0.83 |
+
+The content fix **worked** for formality and politeness (0.82→0.94, 0.67→0.94).
+The loop then reports the *next* blocker rather than manufacturing a pass:
+formality is not specific (the register tail drags the other factors); politeness
+is specific and content-preserving but its causal sign is just under 0.90.
+
+## Cross-layer and cross-model validation
+
+The accepted-frame portfolio (`--apply sentiment`) was re-run across layers and
+models. The sentiment frame is accepted **everywhere**; the controls hold
+(4/4 audit each time).
+
+| model | layer | v2 sentiment | applied sentiment |
+|---|---:|---|---|
+| Qwen2.5-1.5B-Instruct | 10 | accept (res 0.20, +1.37, sign 1.00) | accept (0.00, +1.28, 0.92) |
+| Qwen2.5-1.5B-Instruct | 14 | accept (0.40, +1.79, 1.00) | accept (0.00, +2.21, 1.00) |
+| Qwen2.5-1.5B-Instruct | 18 | accept (0.20, +2.36, 1.00) | accept (0.00, +2.48, 1.00) |
+| Qwen2.5-1.5B-Instruct | 22 | accept (0.20, +2.16, 1.00) | accept (0.00, +3.92, 1.00) |
+| Qwen2.5-1.5B (base) | 14 | accept (0.40, +1.69, 1.00) | accept (0.00, +2.02, 1.00) |
+| Qwen2-7B-Instruct | 14 | accept (0.40, +1.66, 1.00) | accept (0.20, +1.50, 1.00) |
+
+So the v2 sentiment frame is not an artifact of instruction tuning (base matches
+Instruct) or of scale (7B matches 1.5B), and it holds at every layer 10–22.
+Formality/politeness remain refused at every model/layer.
+
 ## Re-run
 
 ```
 python llm/auto/frame_loop.py --out target/frame-loop
+python llm/auto/frame_loop.py --apply sentiment --out target/frame-loop
+python llm/auto/frame_loop.py --apply sentiment --layer 18 --out target/crossval
+python llm/auto/frame_loop.py --apply sentiment --model Qwen/Qwen2-7B-Instruct --out target/crossval
 ```
 
-Artifact: `frame_loop_c04392544cc34ba9.json` (spec hash, per-condition evidence,
-reasons, proposals).
+Artifacts: `frame_loop_*.json` (audit + applies), `crossval/` (model/layer runs).

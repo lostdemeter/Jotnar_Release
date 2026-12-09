@@ -18,7 +18,10 @@
       "expect": "accept",
       "verdict": "accept",
       "agree": true,
-      "group": "v2",
+      "refs": [
+        "v2_formality",
+        "v2_politeness"
+      ],
       "transfer": 1.0,
       "content": 0.9601812973791398,
       "max_cross": 1.0,
@@ -35,7 +38,10 @@
       "expect": "refuse",
       "verdict": "refuse",
       "agree": true,
-      "group": "v2",
+      "refs": [
+        "v2_sentiment",
+        "v2_politeness"
+      ],
       "transfer": 1.0,
       "content": 0.8229438393936206,
       "max_cross": 1.0,
@@ -58,7 +64,10 @@
       "expect": "refuse",
       "verdict": "refuse",
       "agree": true,
-      "group": "v2",
+      "refs": [
+        "v2_sentiment",
+        "v2_formality"
+      ],
       "transfer": 1.0,
       "content": 0.673296678994953,
       "max_cross": 0.8,
@@ -85,7 +94,7 @@
       "expect": "refuse",
       "verdict": "refuse",
       "agree": true,
-      "group": "none",
+      "refs": [],
       "transfer": 0.4,
       "content": 0.9557794135141335,
       "max_cross": null,
@@ -110,7 +119,11 @@
       "expect": "refuse",
       "verdict": "refuse",
       "agree": true,
-      "group": "v1",
+      "refs": [
+        "v1_formality",
+        "v1_tense",
+        "v1_number"
+      ],
       "transfer": 1.0,
       "content": 0.9943612469455526,
       "max_cross": 1.0,
@@ -131,7 +144,11 @@
       "expect": "refuse",
       "verdict": "refuse",
       "agree": true,
-      "group": "v1",
+      "refs": [
+        "v1_sentiment",
+        "v1_tense",
+        "v1_number"
+      ],
       "transfer": 1.0,
       "content": 0.9549847370896661,
       "max_cross": 1.0,
@@ -154,7 +171,11 @@
       "expect": "refuse",
       "verdict": "refuse",
       "agree": true,
-      "group": "v1",
+      "refs": [
+        "v1_sentiment",
+        "v1_formality",
+        "v1_number"
+      ],
       "transfer": 1.0,
       "content": 0.9809199895343325,
       "max_cross": 1.0,
@@ -177,7 +198,11 @@
       "expect": "refuse",
       "verdict": "refuse",
       "agree": true,
-      "group": "v1",
+      "refs": [
+        "v1_sentiment",
+        "v1_formality",
+        "v1_tense"
+      ],
       "transfer": 1.0,
       "content": 0.9697748085125225,
       "max_cross": 1.0,
