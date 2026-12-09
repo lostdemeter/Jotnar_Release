@@ -1,0 +1,128 @@
+{
+  "mistral-7b": {
+    "model": "mistralai/Mistral-7B-Instruct-v0.3",
+    "n_layers": 32,
+    "layer": 19,
+    "eff_real": 0.45065892315921974,
+    "eff_spec": 0.326886884108351,
+    "eff_cert_last": 0.03196987955572772,
+    "null_mean": -0.007949113164338155,
+    "null_std": 0.042508732992680695,
+    "null_max_abs": 0.11535170674818246,
+    "z": 10.7885604683283,
+    "p": 0.01639344262295082,
+    "passed": true,
+    "alphas": [
+      0.2,
+      0.3
+    ],
+    "n_nulls": 60,
+    "n_test_prompts": 10,
+    "gate": "eff_real>0 and eff_real>max_k|null_k|"
+  },
+  "pythia-1.4b": {
+    "model": "EleutherAI/pythia-1.4b",
+    "n_layers": 24,
+    "layer": 14,
+    "eff_real": 0.09672209039214444,
+    "eff_spec": 0.010262339982128908,
+    "eff_cert_last": 0.017351334327830974,
+    "null_mean": 0.0023682560953333653,
+    "null_std": 0.01200544951298042,
+    "null_max_abs": 0.03017461991128681,
+    "z": 7.859250434129493,
+    "p": 0.01639344262295082,
+    "passed": true,
+    "alphas": [
+      0.2,
+      0.3
+    ],
+    "n_nulls": 60,
+    "n_test_prompts": 10,
+    "gate": "eff_real>0 and eff_real>max_k|null_k|"
+  },
+  "qwen25-1.5b-base": {
+    "model": "Qwen/Qwen2.5-1.5B",
+    "n_layers": 28,
+    "layer": 17,
+    "eff_real": 0.09146537458803372,
+    "eff_spec": 0.006592472601766709,
+    "eff_cert_last": -0.0009950902040402588,
+    "null_mean": 0.002688816655500448,
+    "null_std": 0.01294382454186612,
+    "null_max_abs": 0.02421386163164628,
+    "z": 6.858603316615594,
+    "p": 0.01639344262295082,
+    "passed": true,
+    "alphas": [
+      0.2,
+      0.3
+    ],
+    "n_nulls": 60,
+    "n_test_prompts": 10,
+    "gate": "eff_real>0 and eff_real>max_k|null_k|"
+  },
+  "qwen25-1.5b-instruct": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "n_layers": 28,
+    "layer": 17,
+    "eff_real": 0.10400215108204035,
+    "eff_spec": 0.009290310729067636,
+    "eff_cert_last": 0.0028775298718351086,
+    "null_mean": 0.0027185806027242164,
+    "null_std": 0.013651124828375947,
+    "null_max_abs": 0.0286930835791558,
+    "z": 7.419430395126325,
+    "p": 0.01639344262295082,
+    "passed": true,
+    "alphas": [
+      0.2,
+      0.3
+    ],
+    "n_nulls": 60,
+    "n_test_prompts": 10,
+    "gate": "eff_real>0 and eff_real>max_k|null_k|"
+  },
+  "qwen25-coder-1.5b": {
+    "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "n_layers": 28,
+    "layer": 17,
+    "eff_real": 0.12130377169094204,
+    "eff_spec": 0.010989522430450982,
+    "eff_cert_last": 0.0402105835117077,
+    "null_mean": 0.0015644916045173202,
+    "null_std": 0.01586627046838077,
+    "null_max_abs": 0.03996549344311491,
+    "z": 7.546781729521638,
+    "p": 0.01639344262295082,
+    "passed": true,
+    "alphas": [
+      0.2,
+      0.3
+    ],
+    "n_nulls": 60,
+    "n_test_prompts": 10,
+    "gate": "eff_real>0 and eff_real>max_k|null_k|"
+  },
+  "tinyllama-1.1b": {
+    "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    "n_layers": 22,
+    "layer": 13,
+    "eff_real": 0.40827866931850687,
+    "eff_spec": 0.3097680613994576,
+    "eff_cert_last": 0.15150682104005675,
+    "null_mean": -0.015270183368886381,
+    "null_std": 0.09142268345646476,
+    "null_max_abs": 0.22175278196123538,
+    "z": 4.632863931292129,
+    "p": 0.01639344262295082,
+    "passed": true,
+    "alphas": [
+      0.2,
+      0.3
+    ],
+    "n_nulls": 60,
+    "n_test_prompts": 10,
+    "gate": "eff_real>0 and eff_real>max_k|null_k|"
+  }
+}
