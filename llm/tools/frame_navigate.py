@@ -191,12 +191,23 @@ def main() -> int:
 
     steered = tp if want > 0 else tm
     nulled = tnp if want > 0 else tnm
+    # discrimination (sep vs null) is necessary but not sufficient: the goal side must
+    # also move off the baseline, else the prompt is already at the marker's ceiling.
+    goal_move = (steered["mean"] - baseline["mean"]) * want
+    headroom_ok = goal_move > 0.5
+    if not transfer_ok:
+        verdict = "probe_only"
+    elif headroom_ok:
+        verdict = "accepted"
+    else:
+        verdict = "no_headroom"
     result["control"] = {"baseline_texts": baseline["texts"], "steered_texts": steered["texts"],
                          "null_texts": nulled["texts"],
                          "steered_marker": steered["mean"], "baseline_marker": baseline["mean"],
                          "null_marker": nulled["mean"], "sep_target": sep_target,
-                         "sep_null_target": sep_null_target, "transfer_ok": transfer_ok}
-    result["verdict"] = "accepted" if transfer_ok else "accepted_probe_only"
+                         "sep_null_target": sep_null_target, "transfer_ok": transfer_ok,
+                         "goal_move": goal_move, "headroom_ok": headroom_ok}
+    result["verdict"] = verdict
     print(f"\n   APPLIED to prompt (want {a.goal}):", flush=True)
     for t in baseline["texts"][:3]:
         print(f"     baseline: {t!r}", flush=True)
@@ -205,8 +216,8 @@ def main() -> int:
     for t in nulled["texts"][:2]:
         print(f"     null    : {t!r}", flush=True)
     print(f"   target: baseline marker {baseline['mean']:+.2f} -> steered {steered['mean']:+.2f} "
-          f"(null {nulled['mean']:+.2f}); target sep {sep_target:+.2f} vs null {sep_null_target:+.2f} "
-          f"-> {'TRANSFER OK' if transfer_ok else 'PROBE-ONLY (no target separation)'}", flush=True)
+          f"(null {nulled['mean']:+.2f}); sep {sep_target:+.2f} vs null {sep_null_target:+.2f}; "
+          f"goal_move {goal_move:+.2f} -> {verdict}", flush=True)
 
     (out / f"navigate_{a.model}_{a.frame}.json").write_text(json.dumps(result, indent=2))
     print("\nwrote", out / f"navigate_{a.model}_{a.frame}.json", flush=True)
