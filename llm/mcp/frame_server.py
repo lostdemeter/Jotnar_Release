@@ -171,5 +171,15 @@ def frame_decode_passrate(model: str, goal1: str = "formal", goal2: str = "posit
     return fc.decode_passrate(model, goal1, goal2, probes, draws, best_of)
 
 
+@mcp.tool()
+def frame_decode_constrain(model: str,
+                           prompt: str = "Write a short message to a colleague about the budget:\nMessage:",
+                           samples: int = 8, max_new: int = 16) -> dict:
+    """Hard constrained decoder: force both marker classes mid-sequence; measure coherence (both
+    markers, fluency NLL, repetition) vs unconstrained. Verdict: coherent-coexpression or
+    forced-degraded (the boundary test)."""
+    return fc.decode_constrain(model, prompt, samples, max_new)
+
+
 if __name__ == "__main__":
     mcp.run()

@@ -50,6 +50,9 @@ calling these tools **cannot move the bar or cherry-pick a split**.
   the decision, a concrete action plan, and a markdown dossier. One call → a defensible verdict.
 - `frame_decode_passrate(model, ...)` — decoding-time selection as a pass rate over draws: does
   best-of-N satisfy both goals reliably, or only on favorable draws?
+- `frame_decode_constrain(model, ...)` — hard constrained decoder: force both marker classes
+  mid-sequence; coherence (both markers, fluency NLL, repetition) vs unconstrained. Verdict:
+  coherent-coexpression or forced-degraded (the boundary test).
 - `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
 
 ## Autonomous driver

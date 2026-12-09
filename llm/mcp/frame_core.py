@@ -689,3 +689,21 @@ def decode_passrate(model: str, goal1: str = "formal", goal2: str = "positive",
     return {"ok": True, "model": d.get("model"), "overall_pass_rate": d.get("overall_pass_rate"),
             "margin_f": d.get("margin_f"), "margin_s": d.get("margin_s"),
             "per_probe": d.get("per_probe")}
+
+
+def decode_constrain(model: str, prompt: str = "Write a short message to a colleague about the budget:\nMessage:",
+                     samples: int = 8, max_new: int = 16) -> dict:
+    """Hard constrained decoder: force both marker classes mid-sequence; measure whether the
+    result is coherent (both markers, fluency NLL, repetition) vs unconstrained. Verdict:
+    coherent-coexpression (the model can co-express) or forced-degraded (it cannot)."""
+    key = resolve(model)
+    r = _run("frame_decode_constrain.py", ["--model", key, "--prompt", prompt,
+                                           "--samples", str(samples), "--max-new", str(max_new)])
+    d = None
+    for cand in (OUT / "decode-constrain", REPO / "target" / "decode-constrain"):
+        d = d or _json(cand / f"constrain_{key}.json")
+    if not d:
+        return {"ok": False, "error": "decode_constrain failed", **r}
+    return {"ok": True, "model": d.get("model"), "baseline": d.get("baseline"),
+            "constrained": d.get("constrained"), "nll_delta": d.get("nll_delta"),
+            "verdict": d.get("verdict"), "constrained_texts": d.get("constrained_texts")}
