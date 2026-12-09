@@ -171,6 +171,8 @@ def main() -> int:
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     tok = AutoTokenizer.from_pretrained(model_name)
+    if tok.pad_token is None:
+        tok.pad_token = tok.eos_token
     model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.bfloat16).to(a.device).eval()
 
     def get_layers(m):

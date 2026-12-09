@@ -1,0 +1,133 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.3",
+  "layer": 30,
+  "thresholds": {
+    "transfer": 0.9,
+    "content": 0.9,
+    "cross": 0.6,
+    "causal_sign": 0.9,
+    "null_frac": 0.5,
+    "delta": 0.5
+  },
+  "spec_hash": "56058aa26aa1ad5c",
+  "gate_discriminative": true,
+  "audit_agree": "4/4",
+  "conditions": [
+    {
+      "name": "v2_sentiment",
+      "expect": "accept",
+      "verdict": "accept",
+      "agree": true,
+      "refs": [
+        "v2_formality",
+        "v2_politeness"
+      ],
+      "transfer": 1.0,
+      "content": 0.9447984133318906,
+      "max_cross": 1.0,
+      "residual_cross": 0.2,
+      "causal_n": 5,
+      "causal_shift": 1.834375,
+      "causal_sign": 1.0,
+      "null_shift": -0.69921875,
+      "reasons": [],
+      "next": []
+    },
+    {
+      "name": "v2_formality",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "refs": [
+        "v2_sentiment",
+        "v2_politeness"
+      ],
+      "transfer": 1.0,
+      "content": 0.7541661536226286,
+      "max_cross": 1.0,
+      "residual_cross": 0.2,
+      "causal_n": 5,
+      "causal_shift": 0.559375,
+      "causal_sign": 1.0,
+      "null_shift": 0.0609375,
+      "reasons": [
+        "content 0.75 < 0.9"
+      ],
+      "next": [
+        "keep content words fixed and vary only the marker (minimal-edit pairs)"
+      ]
+    },
+    {
+      "name": "v2_politeness",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "refs": [
+        "v2_sentiment",
+        "v2_formality"
+      ],
+      "transfer": 1.0,
+      "content": 0.6357113653889034,
+      "max_cross": 1.0,
+      "residual_cross": 0.4,
+      "causal_n": 5,
+      "causal_shift": 0.075,
+      "causal_sign": 0.4,
+      "null_shift": -0.009375,
+      "reasons": [
+        "content 0.64 < 0.9",
+        "causal shift +0.07, sign 0.40 < 0.9"
+      ],
+      "next": [
+        "keep content words fixed and vary only the marker (minimal-edit pairs)",
+        "make the factor predict a continuation, or move the injection site"
+      ]
+    },
+    {
+      "name": "applied_sentiment_diversified",
+      "expect": "?",
+      "verdict": "accept",
+      "agree": null,
+      "refs": [
+        "v2_formality",
+        "v2_politeness"
+      ],
+      "transfer": 1.0,
+      "content": 0.9492698424848118,
+      "max_cross": 1.0,
+      "residual_cross": 0.2,
+      "causal_n": 6,
+      "causal_shift": 3.263671875,
+      "causal_sign": 1.0,
+      "null_shift": 0.11263020833333333,
+      "reasons": [],
+      "next": []
+    },
+    {
+      "name": "label_shuffle",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "refs": [],
+      "transfer": 0.4,
+      "content": 0.9438169925583686,
+      "max_cross": null,
+      "residual_cross": null,
+      "causal_n": 5,
+      "causal_shift": -0.0953125,
+      "causal_sign": 0.2,
+      "null_shift": 0.1015625,
+      "reasons": [
+        "transfer 0.40 < 0.9",
+        "causal shift -0.10, sign 0.20 < 0.9",
+        "null shift +0.10 too large vs real -0.10"
+      ],
+      "next": [
+        "get more/cleaner pairs or a better estimator",
+        "make the factor predict a continuation, or move the injection site",
+        "the effect is not distinguishable from a random direction"
+      ]
+    }
+  ],
+  "note": "automated execution+gating; acceptance anchored to held-out transfer, content, specificity, causal shift vs null"
+}

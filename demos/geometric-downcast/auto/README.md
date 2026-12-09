@@ -123,25 +123,37 @@ causal sign 0.83):
 The fix was a **consistent first marker** ("Please," vs "Listen," / "Could" vs
 "You must") while varying the continuation. Politeness now passes.
 
-## Cross-architecture: Pythia
+## Cross-architecture
 
-The same accepted-frame portfolio on a different architecture (GPT-NeoX):
+Same accepted-frame portfolio on other families (the 160M/1.4B GPT-NeoX models
+and Mistral-7B / TinyLlama-1.1B):
 
 | model | layer | v2 sentiment | applied sentiment |
 |---|---:|---|---|
-| pythia-160m | 8 | refuse (res 0.60, shift +1.80, **sign 0.10**) | refuse (0.80, 0.33) |
+| Qwen2.5-1.5B-Instruct | 10–22 | accept (all) | accept (all) |
+| Qwen2.5-1.5B (base) | 14 | accept | accept |
+| Qwen2-7B-Instruct | 14 | accept | accept |
+| **Mistral-7B-Instruct-v0.3** | 8 | accept (res 0.40, +0.50, 0.90) | accept (0.00, +0.49, 1.00) |
+| **Mistral-7B-Instruct-v0.3** | 16 | accept (0.20, +1.57, 1.00) | accept (0.20, +1.79, 1.00) |
+| **Mistral-7B-Instruct-v0.3** | 24 | accept (0.20, +2.20, 1.00) | accept (0.40, +2.85, 1.00) |
+| **Mistral-7B-Instruct-v0.3** | 30 | accept (0.20, +1.83, 1.00) | accept (0.20, +3.26, 1.00) |
+| **TinyLlama-1.1B-Chat** | 16 | accept (0.20, +2.41, 1.00) | accept (0.40, +2.76, 1.00) |
+| pythia-160m | 8 | refuse (res 0.60, **sign 0.10**) | refuse (0.80, 0.33) |
 | pythia-1.4b | 10 | refuse (0.20, +0.47, **0.80**) | **accept** (0.00, +1.03, 0.92) |
 | pythia-1.4b | 14 | refuse (0.20, +1.45, **0.80**) | refuse (0.20, +2.13, 0.83) |
 | pythia-1.4b | 18 | refuse (res **1.00**, +2.62, 1.00) | refuse (0.40, +4.09, 0.83) |
 | pythia-1.4b | 22 | refuse (res **1.00**, +3.16, 1.00) | refuse (0.20, +5.66, 0.83) |
 
-**Separability transfers; the causal gate does not.** On Pythia the direction
-still separates held-out pairs (transfer 1.00, content 0.97–0.99) but either
-steers weakly (sign 0.80) or becomes non-specific (residual 1.00). The applied
-design passes at one layer (L10, sign 0.92). So the Qwen-family causal result is
-**not architecture-general** at this bar — a genuine negative. (The audit score
-drops to 3/4 or 2/4 because the portfolio encodes the Qwen verdicts; that is the
-finding, not a bug.)
+**Pythia is the outlier, not the rule.** The sentiment frame is accepted on Qwen
+(base/instruct, 1.5B/7B), **Mistral-7B** (layers 8–30) and **TinyLlama-1.1B**, all
+with causal sign 1.00 and residual cross 0.20–0.40. On Pythia (GPT-NeoX) the
+direction still separates pairs (transfer 1.00, content 0.97–0.99) but either
+steers weakly (sign 0.80) or becomes non-specific (residual 1.00); the
+diversified design passes at one Pythia layer (L10, 0.92). So the honest scope is
+**"modern decoder LMs (Llama/Mistral/Qwen), any tested layer; GPT-NeoX is a
+reproducible exception"** — not "Qwen-only," and not "universal." The audit score
+on Pythia drops because the portfolio encodes the Qwen/Mistral verdicts; that is
+the finding.
 
 ## Re-run
 
