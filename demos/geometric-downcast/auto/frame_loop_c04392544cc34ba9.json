@@ -1,0 +1,198 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "thresholds": {
+    "transfer": 0.9,
+    "content": 0.9,
+    "cross": 0.6,
+    "causal_sign": 0.9,
+    "null_frac": 0.5,
+    "delta": 0.5
+  },
+  "spec_hash": "c04392544cc34ba9",
+  "gate_discriminative": true,
+  "audit_agree": "8/8",
+  "conditions": [
+    {
+      "name": "v2_sentiment",
+      "expect": "accept",
+      "verdict": "accept",
+      "agree": true,
+      "group": "v2",
+      "transfer": 1.0,
+      "content": 0.9601812973791398,
+      "max_cross": 1.0,
+      "residual_cross": 0.4,
+      "causal_n": 5,
+      "causal_shift": 1.7703125,
+      "causal_sign": 1.0,
+      "null_shift": 0.41875,
+      "reasons": [],
+      "next": []
+    },
+    {
+      "name": "v2_formality",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "group": "v2",
+      "transfer": 1.0,
+      "content": 0.8229438393936206,
+      "max_cross": 1.0,
+      "residual_cross": 1.0,
+      "causal_n": 2,
+      "causal_shift": 1.1171875,
+      "causal_sign": 1.0,
+      "null_shift": -0.109375,
+      "reasons": [
+        "content 0.82 < 0.9",
+        "not specific: cross 1.00, residual 1.00 > 0.6"
+      ],
+      "next": [
+        "keep content words fixed and vary only the marker (minimal-edit pairs)",
+        "vary the marker slot/lexicon so no fixed template dominates"
+      ]
+    },
+    {
+      "name": "v2_politeness",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "group": "v2",
+      "transfer": 1.0,
+      "content": 0.673296678994953,
+      "max_cross": 0.8,
+      "residual_cross": 1.0,
+      "causal_n": 1,
+      "causal_shift": -0.0625,
+      "causal_sign": 0.0,
+      "null_shift": 0.359375,
+      "reasons": [
+        "content 0.67 < 0.9",
+        "not specific: cross 0.80, residual 1.00 > 0.6",
+        "causal shift -0.06, sign 0.00 < 0.9",
+        "null shift +0.36 too large vs real -0.06"
+      ],
+      "next": [
+        "keep content words fixed and vary only the marker (minimal-edit pairs)",
+        "vary the marker slot/lexicon so no fixed template dominates",
+        "make the factor predict a continuation, or move the injection site",
+        "the effect is not distinguishable from a random direction"
+      ]
+    },
+    {
+      "name": "v2_label_shuffled",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "group": "none",
+      "transfer": 0.4,
+      "content": 0.9557794135141335,
+      "max_cross": null,
+      "residual_cross": null,
+      "causal_n": 5,
+      "causal_shift": -0.43125,
+      "causal_sign": 0.4,
+      "null_shift": 0.290625,
+      "reasons": [
+        "transfer 0.40 < 0.9",
+        "causal shift -0.43, sign 0.40 < 0.9",
+        "null shift +0.29 too large vs real -0.43"
+      ],
+      "next": [
+        "get more/cleaner pairs or a better estimator",
+        "make the factor predict a continuation, or move the injection site",
+        "the effect is not distinguishable from a random direction"
+      ]
+    },
+    {
+      "name": "v1_sentiment",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "group": "v1",
+      "transfer": 1.0,
+      "content": 0.9943612469455526,
+      "max_cross": 1.0,
+      "residual_cross": 1.0,
+      "causal_n": 6,
+      "causal_shift": 2.984375,
+      "causal_sign": 1.0,
+      "null_shift": -0.28125,
+      "reasons": [
+        "not specific: cross 1.00, residual 1.00 > 0.6"
+      ],
+      "next": [
+        "vary the marker slot/lexicon so no fixed template dominates"
+      ]
+    },
+    {
+      "name": "v1_formality",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "group": "v1",
+      "transfer": 1.0,
+      "content": 0.9549847370896661,
+      "max_cross": 1.0,
+      "residual_cross": 1.0,
+      "causal_n": 0,
+      "causal_shift": null,
+      "causal_sign": null,
+      "null_shift": null,
+      "reasons": [
+        "not specific: cross 1.00, residual 1.00 > 0.6",
+        "causal untestable (no shared prefix)"
+      ],
+      "next": [
+        "vary the marker slot/lexicon so no fixed template dominates",
+        "redesign prompts so the factor is the next token (shared prefix)"
+      ]
+    },
+    {
+      "name": "v1_tense",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "group": "v1",
+      "transfer": 1.0,
+      "content": 0.9809199895343325,
+      "max_cross": 1.0,
+      "residual_cross": 1.0,
+      "causal_n": 6,
+      "causal_shift": 0.3216145833333333,
+      "causal_sign": 1.0,
+      "null_shift": -0.17317708333333334,
+      "reasons": [
+        "not specific: cross 1.00, residual 1.00 > 0.6",
+        "null shift -0.17 too large vs real +0.32"
+      ],
+      "next": [
+        "vary the marker slot/lexicon so no fixed template dominates",
+        "the effect is not distinguishable from a random direction"
+      ]
+    },
+    {
+      "name": "v1_number",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "group": "v1",
+      "transfer": 1.0,
+      "content": 0.9697748085125225,
+      "max_cross": 1.0,
+      "residual_cross": 1.0,
+      "causal_n": 6,
+      "causal_shift": 0.4166666666666667,
+      "causal_sign": 1.0,
+      "null_shift": 0.0013020833333333333,
+      "reasons": [
+        "not specific: cross 1.00, residual 1.00 > 0.6"
+      ],
+      "next": [
+        "vary the marker slot/lexicon so no fixed template dominates"
+      ]
+    }
+  ],
+  "note": "automated execution+gating; acceptance anchored to held-out transfer, content, specificity, causal shift vs null"
+}
