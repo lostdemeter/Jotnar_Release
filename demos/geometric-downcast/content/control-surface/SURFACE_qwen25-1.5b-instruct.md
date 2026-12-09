@@ -40,10 +40,10 @@ layer 17; **acceptance-lane**, not exact. compose at α=0.5.
 | axis | goal | verdict | chosen (realization @ layer/pos/α) | goal_move | null_move |
 |---|---|---|---|---:|---:|
 | formality | casual | accepted | design_register @ L17/last/α0.5 | +1.33 | -0.33 |
-| formality | casual + sentiment:negative | one_sided | design_register @ L17/last/α0.5 | - | - |
+| formality | casual + sentiment:negative | one_sided | design_register @ L17/last/α0.5 | +1.67 | -0.67 |
 | formality | formal | no_headroom | design_register @ L17/last/α0.5 | -0.33 | +0.33 |
 | formality | formal | accepted | design_register @ L17/last/α0.5 | +3.00 | +0.67 |
-| formality | formal + sentiment:positive | refused | design_register @ L17/last/α0.5 | - | - |
+| formality | formal + sentiment:positive | refused | design_register @ L17/last/α0.5 | +2.67 | +2.00 |
 
 ## Discovered politeness realizations (OOF pass rate)
 

@@ -300,8 +300,8 @@
             "position": "last",
             "alpha": 0.5
           },
-          "goal_move": null,
-          "null_move": null
+          "goal_move": 1.6666666666666667,
+          "null_move": -0.6666666666666666
         },
         {
           "goal": "formal",
@@ -339,8 +339,8 @@
             "position": "last",
             "alpha": 0.5
           },
-          "goal_move": null,
-          "null_move": null
+          "goal_move": 2.6666666666666665,
+          "null_move": 2.0
         }
       ]
     }
