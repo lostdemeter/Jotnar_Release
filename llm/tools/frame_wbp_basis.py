@@ -59,6 +59,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model", default="mistral-7b-v02")
     ap.add_argument("--layer", type=int, default=19)
+    ap.add_argument("--position", default="last", choices=["last", "all", "content"])
     ap.add_argument("--goal1", default="formal")
     ap.add_argument("--goal2", default="positive")
     ap.add_argument("--samples", type=int, default=2)
@@ -105,10 +106,18 @@ def main() -> int:
         H = clean_hidden([t for p in pairs for t in p])
         return fsd.unit((H[0::2] - H[1::2]).mean(0))
 
-    def post_hidden(texts, vecs):
+    def content_index(ids):
+        for j in range(len(ids) - 1, 0, -1):
+            s = tok.decode(ids[j:j + 1]).strip()
+            if s and s.replace("'", "").isalpha():
+                return j
+        return len(ids) - 1
+
+    def post_hidden(texts, vecs, pos):
         H = np.zeros((len(texts), model.config.hidden_size))
         for i, t in enumerate(texts):
             enc = tok([t], return_tensors="pt", truncation=True, max_length=220).to(a.device)
+            idx = content_index(enc["input_ids"][0].tolist()) if pos == "content" else None
             handles = []
             for vec in vecs:
                 tv = torch.tensor(vec, dtype=torch.bfloat16, device=a.device)
@@ -116,7 +125,13 @@ def main() -> int:
                 def make(tv):
                     def hook(module, inp, output):
                         def add(h):
-                            h = h.clone(); h[:, -1, :] = h[:, -1, :] + ((0.5 * mean_norm) * tv)[None, :]
+                            h = h.clone(); d = (0.5 * mean_norm) * tv
+                            if pos == "all":
+                                h = h + d[None, None, :]
+                            elif pos == "content" and idx is not None:
+                                h[:, idx, :] = h[:, idx, :] + d[None, :]
+                            else:
+                                h[:, -1, :] = h[:, -1, :] + d[None, :]
                             return h
                         return (add(output[0]),) + tuple(output[1:]) if isinstance(output, tuple) else add(output)
                     return hook
@@ -133,8 +148,9 @@ def main() -> int:
             H[i] = cap["h"][0]
         return H
 
-    def gen(prompt, vecs, seed):
+    def gen(prompt, vecs, seed, pos):
         ids = tok(prompt, return_tensors="pt").input_ids.to(a.device)
+        idx = content_index(ids[0].tolist()) if pos == "content" else None
         handles = []
         for vec in vecs:
             tv = torch.tensor(vec, dtype=torch.bfloat16, device=a.device)
@@ -144,7 +160,12 @@ def main() -> int:
                     def add(h):
                         h = h.clone(); d = (0.5 * mean_norm) * tv
                         if h.ndim == 3:
-                            h[:, -1, :] = h[:, -1, :] + d[None, :]
+                            if pos == "all" and h.shape[1] > 1:
+                                h = h + d[None, None, :]
+                            elif pos == "content" and h.shape[1] > 1 and idx is not None:
+                                h[:, idx, :] = h[:, idx, :] + d[None, :]
+                            else:
+                                h[:, -1, :] = h[:, -1, :] + d[None, :]
                         else:
                             h[-1, :] = h[-1, :] + d
                         return h
@@ -164,11 +185,11 @@ def main() -> int:
 
     v_f = direction(cfg_f["realizations"]["design_register"])
     v_s = direction(cfg_s["content_pairs"])
-    H = post_hidden(prompts, [v_f, v_s])
+    H = post_hidden(prompts, [v_f, v_s], a.position)
     F, S = H @ v_f, H @ v_s
     T = []
     for i, p in enumerate(prompts):
-        bt = gen(p, [], 10 + i); at = gen(p, [v_f, v_s], 100 + i)
+        bt = gen(p, [], 10 + i, a.position); at = gen(p, [v_f, v_s], 100 + i, a.position)
         T.append(min((np.mean([m_f(t) for t in at]) - np.mean([m_f(t) for t in bt])) * w1,
                      (np.mean([m_s(t) for t in at]) - np.mean([m_s(t) for t in bt])) * w2))
     T = np.asarray(T, dtype=np.float64)
@@ -214,8 +235,8 @@ def main() -> int:
     res["verdict"] = verdict
     res["best_rank"] = best
     print(f"\n   verdict: {verdict}  best rank {best}", flush=True)
-    (out / f"wbpbas_{a.model}_{a.goal1}_{a.goal2}_L{L}.json").write_text(json.dumps(res, indent=2))
-    print("wrote", out / f"wbpbas_{a.model}_{a.goal1}_{a.goal2}_L{L}.json", flush=True)
+    (out / f"wbpbas_{a.model}_{a.goal1}_{a.goal2}_L{L}_{a.position}.json").write_text(json.dumps(res, indent=2))
+    print("wrote", out / f"wbpbas_{a.model}_{a.goal1}_{a.goal2}_L{L}_{a.position}.json", flush=True)
     return 0
 
 
