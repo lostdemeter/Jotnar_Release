@@ -1,0 +1,49 @@
+{
+  "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+  "n_layers": 22,
+  "layer": 13,
+  "folds": [
+    {
+      "fold": 0,
+      "c_star": "Say:",
+      "train_margin": 0.049837994400204824,
+      "test_pol": 0.14598541812605656,
+      "max_other": 0.12630439395475412,
+      "max_null": 0.05876527469409512,
+      "passed": true
+    },
+    {
+      "fold": 1,
+      "c_star": "Rewrite:",
+      "train_margin": 0.07240035278039846,
+      "test_pol": 0.045763195092005104,
+      "max_other": 0.06918954274631076,
+      "max_null": 0.09130529356303635,
+      "passed": false
+    },
+    {
+      "fold": 2,
+      "c_star": "Rewrite:",
+      "train_margin": 0.10357642240855734,
+      "test_pol": -0.07780850551470532,
+      "max_other": 0.08641338811962992,
+      "max_null": 0.12334755962606739,
+      "passed": false
+    },
+    {
+      "fold": 3,
+      "c_star": "Rewrite:",
+      "train_margin": 0.06088962887124581,
+      "test_pol": -0.04353510435912727,
+      "max_other": 0.07357912884430322,
+      "max_null": 0.06317883512448233,
+      "passed": false
+    }
+  ],
+  "pass_rate": 0.25,
+  "n_folds": 4,
+  "carriers_used": [
+    "Rewrite:",
+    "Say:"
+  ]
+}

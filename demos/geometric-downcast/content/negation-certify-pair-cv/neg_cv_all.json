@@ -1,0 +1,299 @@
+{
+  "mistral-7b": {
+    "model": "mistralai/Mistral-7B-Instruct-v0.3",
+    "n_layers": 32,
+    "layer": 19,
+    "folds": [
+      {
+        "fold": 0,
+        "c_star": "Statement:",
+        "train_margin": 0.026583091766560003,
+        "test_pol": 0.031072839263890796,
+        "max_other": 0.010404577673223357,
+        "max_null": 0.017641552847743585,
+        "passed": true
+      },
+      {
+        "fold": 1,
+        "c_star": "Write:",
+        "train_margin": 0.02442546183819922,
+        "test_pol": 0.003838728093402632,
+        "max_other": 0.01378853481825658,
+        "max_null": 0.014666989836496055,
+        "passed": false
+      },
+      {
+        "fold": 2,
+        "c_star": "Write:",
+        "train_margin": 0.021065070552673558,
+        "test_pol": 0.025089116554033557,
+        "max_other": 0.009829971822251645,
+        "max_null": 0.024467128283413655,
+        "passed": true
+      },
+      {
+        "fold": 3,
+        "c_star": "Say this:",
+        "train_margin": 0.006700525959900134,
+        "test_pol": -0.018351035639301155,
+        "max_other": 0.009785096408934048,
+        "max_null": 0.015302766641934213,
+        "passed": false
+      }
+    ],
+    "pass_rate": 0.5,
+    "n_folds": 4,
+    "carriers_used": [
+      "Say this:",
+      "Statement:",
+      "Write:"
+    ]
+  },
+  "pythia-1.4b": {
+    "model": "EleutherAI/pythia-1.4b",
+    "n_layers": 24,
+    "layer": 14,
+    "folds": [
+      {
+        "fold": 0,
+        "c_star": "Rewrite:",
+        "train_margin": 0.04318326832200976,
+        "test_pol": 0.08184342461830743,
+        "max_other": 0.034683458664030616,
+        "max_null": 0.02976895721713767,
+        "passed": true
+      },
+      {
+        "fold": 1,
+        "c_star": "Example:",
+        "train_margin": 0.0954084486413081,
+        "test_pol": 0.05544664494596537,
+        "max_other": 0.043994539342407185,
+        "max_null": 0.02136254141882606,
+        "passed": true
+      },
+      {
+        "fold": 2,
+        "c_star": "Text:",
+        "train_margin": 0.10394750512770855,
+        "test_pol": 0.05275867893829928,
+        "max_other": 0.028347389519804214,
+        "max_null": 0.027039654614861595,
+        "passed": true
+      },
+      {
+        "fold": 3,
+        "c_star": "Text:",
+        "train_margin": 0.09013650882831412,
+        "test_pol": 0.059039224863789375,
+        "max_other": 0.05105201956091831,
+        "max_null": 0.021859311122813502,
+        "passed": true
+      }
+    ],
+    "pass_rate": 1.0,
+    "n_folds": 4,
+    "carriers_used": [
+      "Example:",
+      "Rewrite:",
+      "Text:"
+    ]
+  },
+  "qwen25-1.5b-base": {
+    "model": "Qwen/Qwen2.5-1.5B",
+    "n_layers": 28,
+    "layer": 17,
+    "folds": [
+      {
+        "fold": 0,
+        "c_star": "Request:",
+        "train_margin": 0.05504273379168785,
+        "test_pol": 0.08714811529587382,
+        "max_other": 0.06454492965281955,
+        "max_null": 0.02733793433995923,
+        "passed": true
+      },
+      {
+        "fold": 1,
+        "c_star": "Say:",
+        "train_margin": 0.03260390976188712,
+        "test_pol": 0.04282292101368255,
+        "max_other": 0.01436439797558907,
+        "max_null": 0.02422668314582365,
+        "passed": true
+      },
+      {
+        "fold": 2,
+        "c_star": "Say:",
+        "train_margin": 0.03189133826331371,
+        "test_pol": 0.03735610093120255,
+        "max_other": 0.034924138189265014,
+        "max_null": 0.012790874389965184,
+        "passed": true
+      },
+      {
+        "fold": 3,
+        "c_star": "Line:",
+        "train_margin": 0.020211372853387748,
+        "test_pol": 0.05335403674460467,
+        "max_other": 0.042184742893629265,
+        "max_null": 0.020453244334791246,
+        "passed": true
+      }
+    ],
+    "pass_rate": 1.0,
+    "n_folds": 4,
+    "carriers_used": [
+      "Line:",
+      "Request:",
+      "Say:"
+    ]
+  },
+  "qwen25-1.5b-instruct": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "n_layers": 28,
+    "layer": 17,
+    "folds": [
+      {
+        "fold": 0,
+        "c_star": "Line:",
+        "train_margin": 0.04497849560265422,
+        "test_pol": 0.08532094479044654,
+        "max_other": 0.04689360303190806,
+        "max_null": 0.03252517893836007,
+        "passed": true
+      },
+      {
+        "fold": 1,
+        "c_star": "Line:",
+        "train_margin": 0.027134488472096666,
+        "test_pol": 0.04935341461191042,
+        "max_other": 0.023606543714889457,
+        "max_null": 0.01712107441778795,
+        "passed": true
+      },
+      {
+        "fold": 2,
+        "c_star": "Say:",
+        "train_margin": 0.03333292988501843,
+        "test_pol": 0.030508690065946337,
+        "max_other": 0.030714761077907916,
+        "max_null": 0.015199557730322623,
+        "passed": false
+      },
+      {
+        "fold": 3,
+        "c_star": "Line:",
+        "train_margin": 0.021770974314432923,
+        "test_pol": 0.0595790981798098,
+        "max_other": 0.04875535517421861,
+        "max_null": 0.026473096681390723,
+        "passed": true
+      }
+    ],
+    "pass_rate": 0.75,
+    "n_folds": 4,
+    "carriers_used": [
+      "Line:",
+      "Say:"
+    ]
+  },
+  "qwen25-coder-1.5b": {
+    "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "n_layers": 28,
+    "layer": 17,
+    "folds": [
+      {
+        "fold": 0,
+        "c_star": "Request:",
+        "train_margin": 0.09484779508345494,
+        "test_pol": 0.13623139484260205,
+        "max_other": 0.053331149959451735,
+        "max_null": 0.06747425558292539,
+        "passed": true
+      },
+      {
+        "fold": 1,
+        "c_star": "Rewrite:",
+        "train_margin": 0.09798999584094258,
+        "test_pol": 0.09625084577846407,
+        "max_other": 0.04221694575464377,
+        "max_null": 0.028652815618858754,
+        "passed": true
+      },
+      {
+        "fold": 2,
+        "c_star": "Rewrite:",
+        "train_margin": 0.06679597669334274,
+        "test_pol": 0.08925739400078436,
+        "max_other": 0.07302132543016689,
+        "max_null": 0.0221022596773131,
+        "passed": true
+      },
+      {
+        "fold": 3,
+        "c_star": "Rewrite:",
+        "train_margin": 0.10702478136690398,
+        "test_pol": 0.1801887124812766,
+        "max_other": 0.0535653806788297,
+        "max_null": 0.04667917124782191,
+        "passed": true
+      }
+    ],
+    "pass_rate": 1.0,
+    "n_folds": 4,
+    "carriers_used": [
+      "Request:",
+      "Rewrite:"
+    ]
+  },
+  "tinyllama-1.1b": {
+    "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    "n_layers": 22,
+    "layer": 13,
+    "folds": [
+      {
+        "fold": 0,
+        "c_star": "Say:",
+        "train_margin": 0.049837994400204824,
+        "test_pol": 0.14598541812605656,
+        "max_other": 0.12630439395475412,
+        "max_null": 0.05876527469409512,
+        "passed": true
+      },
+      {
+        "fold": 1,
+        "c_star": "Rewrite:",
+        "train_margin": 0.07240035278039846,
+        "test_pol": 0.045763195092005104,
+        "max_other": 0.06918954274631076,
+        "max_null": 0.09130529356303635,
+        "passed": false
+      },
+      {
+        "fold": 2,
+        "c_star": "Rewrite:",
+        "train_margin": 0.10357642240855734,
+        "test_pol": -0.07780850551470532,
+        "max_other": 0.08641338811962992,
+        "max_null": 0.12334755962606739,
+        "passed": false
+      },
+      {
+        "fold": 3,
+        "c_star": "Rewrite:",
+        "train_margin": 0.06088962887124581,
+        "test_pol": -0.04353510435912727,
+        "max_other": 0.07357912884430322,
+        "max_null": 0.06317883512448233,
+        "passed": false
+      }
+    ],
+    "pass_rate": 0.25,
+    "n_folds": 4,
+    "carriers_used": [
+      "Rewrite:",
+      "Say:"
+    ]
+  }
+}

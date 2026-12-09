@@ -1,0 +1,50 @@
+{
+  "model": "EleutherAI/pythia-1.4b",
+  "n_layers": 24,
+  "layer": 14,
+  "folds": [
+    {
+      "fold": 0,
+      "c_star": "Rewrite:",
+      "train_margin": 0.04318326832200976,
+      "test_pol": 0.08184342461830743,
+      "max_other": 0.034683458664030616,
+      "max_null": 0.02976895721713767,
+      "passed": true
+    },
+    {
+      "fold": 1,
+      "c_star": "Example:",
+      "train_margin": 0.0954084486413081,
+      "test_pol": 0.05544664494596537,
+      "max_other": 0.043994539342407185,
+      "max_null": 0.02136254141882606,
+      "passed": true
+    },
+    {
+      "fold": 2,
+      "c_star": "Text:",
+      "train_margin": 0.10394750512770855,
+      "test_pol": 0.05275867893829928,
+      "max_other": 0.028347389519804214,
+      "max_null": 0.027039654614861595,
+      "passed": true
+    },
+    {
+      "fold": 3,
+      "c_star": "Text:",
+      "train_margin": 0.09013650882831412,
+      "test_pol": 0.059039224863789375,
+      "max_other": 0.05105201956091831,
+      "max_null": 0.021859311122813502,
+      "passed": true
+    }
+  ],
+  "pass_rate": 1.0,
+  "n_folds": 4,
+  "carriers_used": [
+    "Example:",
+    "Rewrite:",
+    "Text:"
+  ]
+}
