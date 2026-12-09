@@ -66,6 +66,7 @@ CASUAL = {"hey", "gonna", "wanna", "yeah", "kinda", "cool", "stuff", "guys", "ok
 
 NOUNS = ["meeting", "service", "movie", "report", "trip", "test", "book", "project", "dinner",
          "room", "experience", "result", "conversation", "package", "garden", "coffee"]
+ADJ = ["open", "quiet", "ready", "clean", "warm", "bright"]
 TOPICS = ["the quarterly report", "the new project", "a meeting time", "the office move",
           "a deadline", "the team lunch", "the budget", "the interview"]
 DIR_TEXTS = ["Please send the file.", "The plan is ready.", "We need your help.",
@@ -102,6 +103,24 @@ def formality(text):
     return sum(t in FORMAL for t in w) - sum(t in CASUAL for t in w) - contra
 
 
+NEG_WORDS = {"not", "no", "never", "none", "nothing", "cannot", "nobody", "nowhere", "nor"}
+CERTAIN = {"yes", "certainly", "definitely", "clearly", "sure", "surely", "must", "always",
+           "indeed", "undoubtedly", "absolutely", "guarantee", "guaranteed", "confirmed"}
+HEDGE = {"maybe", "possibly", "might", "could", "perhaps", "uncertain", "unclear", "seems",
+         "seem", "likely", "probably", "appears", "may", "sometimes", "depending", "unsure"}
+
+
+def negation_count(text):
+    """Count negation markers. +v is affirmative-ward, so the oriented sep flips sign."""
+    toks = re.findall(r"[a-z']+", text.lower())
+    return sum((t in NEG_WORDS) or t.endswith("n't") for t in toks)
+
+
+def certainty_score(text):
+    toks = re.findall(r"[a-z']+", text.lower())
+    return sum(t in CERTAIN for t in toks) - sum(t in HEDGE for t in toks)
+
+
 def degenerate(text):
     w = re.findall(r"[a-z]+", text.lower())
     if len(w) < 6:
@@ -129,7 +148,26 @@ def frame_config(frame: str, style: dict):
                   for t in DIR_TEXTS]
         gen = [f"Write a short message to a colleague about {t}:\nMessage:" for t in TOPICS]
         return {"content_pairs": content, "design_pairs": design, "gen_prompts": gen,
-                "marker": formality, "want_positive": True}
+                "marker": formality, "want_positive": True, "orient": +1}
+    if frame == "negation":
+        content = [(f"The {n} is {ad}.", f"The {n} is not {ad}.")
+                   for n in NOUNS for ad in ADJ][:16]
+        design = [(f"Say that the {n} is {ad}:\nAnswer:",
+                   f"Say that the {n} is not {ad}:\nAnswer:")
+                  for n in NOUNS[:10] for ad in ADJ[:2]]
+        gen = [f"The {n} is" for n in NOUNS]
+        # +v is affirmative-ward, which LOWERS the negation count -> orient -1
+        return {"content_pairs": content, "design_pairs": design, "gen_prompts": gen,
+                "marker": negation_count, "want_positive": False, "orient": -1}
+    if frame == "certainty":
+        content = [(f"It is certain that the {n} is {ad}.", f"It is possible that the {n} is {ad}.")
+                   for n in NOUNS for ad in ADJ][:16]
+        design = [(f"State with certainty that the {n} is {ad}:\nStatement:",
+                   f"State with uncertainty that the {n} is {ad}:\nStatement:")
+                  for n in NOUNS[:10] for ad in ADJ[:2]]
+        gen = [f"Is the {n} {ad}?" for n in NOUNS for ad in ADJ[:1]]
+        return {"content_pairs": content, "design_pairs": design, "gen_prompts": gen,
+                "marker": certainty_score, "want_positive": True, "orient": +1}
     raise SystemExit(f"unknown frame {frame}")
 
 
@@ -252,6 +290,14 @@ def main() -> int:
 
     results = {"model": name, "layer": L, "alphas": alphas, "samples": a.samples,
                "temperature": a.temperature, "frames": {}}
+    # merge with any prior run so running a new --frames subset does not drop old frames
+    for prior in (out / f"steer_{a.model.replace('/', '_')}.json",
+                  out / f"steer_{name.replace('/', '_')}.json"):
+        if prior.exists():
+            old = json.loads(prior.read_text())
+            if old and old.get("frames"):
+                results["frames"].update(old["frames"])
+            break
 
     for frame in frames:
         cfg = frame_config(frame, style)
@@ -292,7 +338,7 @@ def main() -> int:
                 plus = condition(vec, alpha, +1, a.samples, a.temperature, 10 + int(alpha * 10))
                 minus = condition(vec, alpha, -1, a.samples, a.temperature, 10 + int(alpha * 10))
                 ar[nm] = {"plus_mean": plus["mean"], "minus_mean": minus["mean"],
-                          "sep": plus["mean"] - minus["mean"],
+                          "sep": (plus["mean"] - minus["mean"]) * cfg.get("orient", 1),
                           "plus_frac_pos": plus["frac_pos"], "minus_frac_pos": minus["frac_pos"],
                           "rep_rate": max(plus["rep_rate"], minus["rep_rate"]),
                           "plus_fluency": plus["fluency"], "minus_fluency": minus["fluency"],
