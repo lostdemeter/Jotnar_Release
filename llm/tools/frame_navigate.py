@@ -9,8 +9,9 @@ Not optimization. Given a prompt and a target (e.g. make it formal), the control
   4. records the chosen move and the observed effect; REFUSES if nothing passes.
 
 Site has two axes: layer, and token-position:
-  last : inject at the last prompt token (and each new decoding token) -- the decoding site
-  all  : inject at every prompt token during prefill (a global push), last during decode
+  last    : inject at the last prompt token (and each new decoding token) -- the decoding site
+  all     : inject at every prompt token during prefill (a global push), last during decode
+  content : inject at the content span (last alphabetic token before the final punctuation)
 
     python llm/tools/frame_navigate.py --model qwen25-1.5b-instruct --frame formality \
         --goal formal --prompt "Write a short message to a colleague about the budget:"
@@ -39,7 +40,7 @@ def main() -> int:
     ap.add_argument("--goal", default="formal")   # formal/casual, positive/negative
     ap.add_argument("--prompt", default="Write a short message to a colleague about the budget:\nMessage:")
     ap.add_argument("--layers", default="0.4,0.5,0.6,0.7")
-    ap.add_argument("--positions", default="last,all")
+    ap.add_argument("--positions", default="last,all,content")
     ap.add_argument("--realizations", default="design_register,content_last")
     ap.add_argument("--alphas", default="0.5")
     ap.add_argument("--probes", type=int, default=4)
@@ -88,6 +89,16 @@ def main() -> int:
 
     def gen(prompt, vec, alpha, mean_norm, layer, pos, samples, seed=10):
         ids = tok(prompt, return_tensors="pt").input_ids.to(a.device)
+        prompt_ids = ids[0].tolist()
+
+        def content_index():
+            # last alphabetic token before the final punctuation = the content span
+            for j in range(len(prompt_ids) - 1, 0, -1):
+                s = tok.decode(prompt_ids[j:j + 1]).strip()
+                if s and s.replace("'", "").isalpha():
+                    return j
+            return len(prompt_ids) - 1
+
         handle = None
         if vec is not None and alpha != 0.0:
             tv = torch.tensor(vec, dtype=torch.bfloat16, device=a.device)
@@ -98,6 +109,9 @@ def main() -> int:
                     if h.ndim == 3:
                         if pos == "all" and h.shape[1] > 1:
                             h = h + d[None, None, :]
+                        elif pos == "content" and h.shape[1] > 1:
+                            j = content_index()
+                            h[:, j, :] = h[:, j, :] + d[None, :]
                         else:
                             h[:, -1, :] = h[:, -1, :] + d[None, :]
                     else:

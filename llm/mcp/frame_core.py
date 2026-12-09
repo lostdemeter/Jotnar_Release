@@ -229,11 +229,51 @@ def surface(model: str, discover: bool = False) -> dict:
              REPO / "demos/geometric-downcast/content/compose-gate")
     sdirs = (OUT / "steer-gate", REPO / "target" / "steer-gate",
              REPO / "demos/geometric-downcast/content/steer-gate")
+    ddirs = (OUT / "steer-discover", REPO / "target" / "steer-discover",
+             REPO / "demos/geometric-downcast/content/steer-discover")
+    ndirs = (OUT / "navigate", REPO / "target" / "navigate",
+             REPO / "demos/geometric-downcast/content/navigate")
     calib = _artifact(cdirs, f"calib_{key}.json")
     compose = _artifact(gdirs, f"compose_{key}.json")
     steer = (_artifact(sdirs, f"steer_{key}.json")
              or _artifact(sdirs, f"steer_{hfid(key).replace('/', '_')}.json"))
     compose_alpha = 0.5  # calibrated composing regime (see calibrate-alpha)
+
+    def best_discovery(frame):
+        """Best gated (layer, realization) from a discovery sweep, if recorded."""
+        for cand in ddirs:
+            p = Path(cand) / f"discover_steer_{key}_{frame}.json"
+            if not p.exists():
+                continue
+            d = _json(p); best = None
+            for cell, c in d.get("cells", {}).items():
+                try:
+                    L = int(cell.split("@")[0][1:]); al = float(cell.split("@a")[-1])
+                except Exception:
+                    continue
+                for rname, r in c.get("realizations", {}).items():
+                    if r.get("pass") and (best is None or r["sep"] > best["sep"]):
+                        best = {"layer": L, "realization": rname, "sep": r["sep"],
+                                "alpha": al, "sep_null": c.get("sep_null")}
+            if best:
+                return best
+        return None
+
+    def navigation(frame):
+        """Recorded controller runs for this frame (goal, verdict, chosen move)."""
+        rows = []
+        for cand in ndirs:
+            for p in sorted(Path(cand).glob(f"navigate_{key}_{frame}_*.json")):
+                d = _json(p)
+                if not d:
+                    continue
+                ch = d.get("chosen") or {}
+                ctl = d.get("control") or {}
+                rows.append({"goal": d.get("goal"), "prompt": d.get("prompt"),
+                             "verdict": d.get("verdict"),
+                             "chosen": {k: ch.get(k) for k in ("realization", "layer", "position", "alpha")},
+                             "goal_move": ctl.get("goal_move"), "null_move": ctl.get("null_move")})
+        return rows
 
     # summarise the generation-level steering gate per frame (lowest alpha)
     gen_summary = {}
@@ -277,6 +317,12 @@ def surface(model: str, discover: bool = False) -> dict:
                            "recommended_alpha": compose_alpha}
         if f in gen_summary:
             ax["generation"] = gen_summary[f]
+        disc = best_discovery(f)
+        if disc:
+            ax["discovery"] = disc
+        nav = navigation(f)
+        if nav:
+            ax["navigation"] = nav
         axes.append(ax)
     surf = {"model": a["model"], "layer": a["layer"], "diagonal_dominance": dd,
             "matrix": M, "axes": axes, "compose_alpha": compose_alpha}
@@ -363,6 +409,27 @@ def surface(model: str, discover: bool = False) -> dict:
                          f"{fnum(g.get('sep_best'))} | {fnum(g.get('sep_design'))} | "
                          f"{fnum(g.get('sep_content_last'))} | {fnum(g.get('sep_content_mean'))} | "
                          f"{fnum(g.get('sep_null'))} |")
+    disc_axes = [ax for ax in axes if ax.get("discovery")]
+    if disc_axes:
+        lines += ["", "## Discovered best site (realization × layer)", "",
+                  "| axis | realization | layer | sep | α |", "|---|---|---:|---:|---:|"]
+        for ax in disc_axes:
+            d = ax["discovery"]
+            lines.append(f"| {ax['frame']} | {d.get('realization')} | {d.get('layer')} | "
+                         f"{d.get('sep', 0.0):+.2f} | {d.get('alpha')} |")
+    nav_axes = [ax for ax in axes if ax.get("navigation")]
+    if nav_axes:
+        lines += ["", "## Controller runs (navigate)", "",
+                  "| axis | goal | verdict | chosen (realization @ layer/pos/α) | goal_move | null_move |",
+                  "|---|---|---|---|---:|---:|"]
+        for ax in nav_axes:
+            for n in ax["navigation"]:
+                ch = n.get("chosen") or {}
+                gm = n.get("goal_move"); nm = n.get("null_move")
+                fmt = lambda x: f"{x:+.2f}" if isinstance(x, (int, float)) else "-"
+                lines.append(f"| {ax['frame']} | {n.get('goal')} | {n.get('verdict')} | "
+                             f"{ch.get('realization')} @ L{ch.get('layer')}/{ch.get('position')}/"
+                             f"α{ch.get('alpha')} | {fmt(gm)} | {fmt(nm)} |")
     if surf.get("politeness_designs"):
         lines += ["", "## Discovered politeness realizations (OOF pass rate)", "",
                   "| design | pass |", "|---|---:|"]
@@ -376,6 +443,8 @@ def surface(model: str, discover: bool = False) -> dict:
               "  **re-gate every composition at its target α** — never sum individual effects.",
               "- `generation`: separation = marker(+v) − marker(−v) on free generation; the",
               "  preferred estimator is the strongest of design / content-last at the smallest α.",
+              "- `discovery`: best gated (realization × layer) from a site sweep.",
+              "- `navigation`: recorded controller runs (goal, verdict, chosen move).",
               "- Acceptance-lane."]
     md = "\n".join(lines)
     OUT.mkdir(parents=True, exist_ok=True)
