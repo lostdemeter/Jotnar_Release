@@ -1,0 +1,44 @@
+{
+  "horns": [
+    [
+      1.0,
+      0.0
+    ],
+    [
+      -1.0,
+      0.0
+    ],
+    [
+      0.0,
+      1.5
+    ]
+  ],
+  "loops": {
+    "loop around 1 horn": {
+      "total_half_twist": 3.141592653589795,
+      "enclosed_parity": 1,
+      "frame_sign": -1
+    },
+    "loop around 2 horns": {
+      "total_half_twist": 6.283185307179586,
+      "enclosed_parity": 0,
+      "frame_sign": 1
+    },
+    "loop around 3 horns": {
+      "total_half_twist": 9.42477796076938,
+      "enclosed_parity": 1,
+      "frame_sign": -1
+    },
+    "loop around 0 horns": {
+      "total_half_twist": 3.552713678800501e-15,
+      "enclosed_parity": 0,
+      "frame_sign": 1
+    }
+  },
+  "register": {
+    "bit_1 (loop horn 1)": 1,
+    "bit_2 (loop horn 3)": 1,
+    "bit_1+2 combined": 1
+  },
+  "note": "bit = parity of enclosed horns (Z2 holonomy); a rotation/loop flips it"
+}
