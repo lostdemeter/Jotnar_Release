@@ -123,16 +123,23 @@ def main() -> int:
     res = {"model": name, "prompt": a.prompt, "samples": a.samples, "max_new": a.max_new,
            "force_steps": [fstep, sstep], "baseline": mb, "constrained": mc,
            "baseline_texts": base, "constrained_texts": con}
-    nll_delta = (mc["nll"] - mb["nll"]) if (mc["nll"] is not None and mb["nll"] is not None) else None
-    coherent = (mc["both"] >= 1.0 and mc["rep"] <= 0.2
-                and (nll_delta is None or nll_delta < 1.0))
-    res["nll_delta"] = nll_delta
-    res["verdict"] = "coherent-coexpression" if coherent else "forced-degraded"
+    nll_drop = (mb["nll"] - mc["nll"]) if (mc["nll"] is not None and mb["nll"] is not None) else None
+    coexpress = (mc["both"] >= 1.0 and mc["rep"] <= 0.2)
+    if not coexpress:
+        verdict = "forced-degraded"
+    elif nll_drop is not None and nll_drop > 3.0:
+        verdict = "degraded"
+    elif nll_drop is not None and nll_drop > 1.0:
+        verdict = "readable-but-degraded"
+    else:
+        verdict = "coherent-coexpression"
+    res["nll_drop"] = nll_drop
+    res["verdict"] = verdict
     print(f"== hard-constrained decoder {name} ==", flush=True)
     print(f"   baseline   : both {mb['both']:.2f} F {mb['formal']:.2f} S {mb['sentiment']:.2f} "
           f"nll {mb['nll']:.2f} rep {mb['rep']:.2f}", flush=True)
     print(f"   constrained: both {mc['both']:.2f} F {mc['formal']:.2f} S {mc['sentiment']:.2f} "
-          f"nll {mc['nll']:.2f} rep {mc['rep']:.2f}  (nll delta {nll_delta:+.2f})", flush=True)
+          f"nll {mc['nll']:.2f} rep {mc['rep']:.2f}  (nll drop {nll_drop:+.2f})", flush=True)
     print(f"   verdict: {res['verdict']}", flush=True)
     for t in con[:6]:
         print(f"     {t!r}", flush=True)
