@@ -1,0 +1,81 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "n_layers": 28,
+  "layer": 17,
+  "cos_mean_last": 0.3563898524933991,
+  "phi_delta": -2.1440247356784528,
+  "raw_scale_ratio": 0.8797790559350152,
+  "phi_gamma": -0.2661706740437127,
+  "rows": {
+    "0 (last only)": {
+      "transfer": 1.0,
+      "cross": 0.5,
+      "content": 0.9546685028903859,
+      "steer": {
+        "a_cross": -2.0,
+        "mean_gap": 1.8720898628234863,
+        "flip_rate": 0.20833333333333334
+      }
+    },
+    "0.382": {
+      "transfer": 1.0,
+      "cross": 0.5,
+      "content": 0.9638563745312507,
+      "steer": {
+        "a_cross": -3.0,
+        "mean_gap": -0.09851245085398357,
+        "flip_rate": 0.375
+      }
+    },
+    "0.618": {
+      "transfer": 1.0,
+      "cross": 0.5,
+      "content": 0.9688213920886792,
+      "steer": {
+        "a_cross": -4.0,
+        "mean_gap": -0.47986634572347003,
+        "flip_rate": 0.5416666666666666
+      }
+    },
+    "1.000": {
+      "transfer": 1.0,
+      "cross": 0.5,
+      "content": 0.9746069901248077,
+      "steer": {
+        "a_cross": null,
+        "mean_gap": null,
+        "flip_rate": null
+      }
+    },
+    "1.618": {
+      "transfer": 1.0,
+      "cross": 0.5,
+      "content": 0.9797897681099826,
+      "steer": {
+        "a_cross": null,
+        "mean_gap": null,
+        "flip_rate": null
+      }
+    },
+    "2.618": {
+      "transfer": 1.0,
+      "cross": 0.5,
+      "content": 0.9833237711596431,
+      "steer": {
+        "a_cross": null,
+        "mean_gap": null,
+        "flip_rate": null
+      }
+    },
+    "inf (mean only)": {
+      "transfer": 1.0,
+      "cross": 0.45,
+      "content": 0.9869133998894705,
+      "steer": {
+        "a_cross": null,
+        "mean_gap": null,
+        "flip_rate": null
+      }
+    }
+  }
+}
