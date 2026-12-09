@@ -1,0 +1,52 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "layer1": 16,
+  "layer2": 22,
+  "alpha": 0.5,
+  "weight": 3.0,
+  "samples": 12,
+  "probes": 4,
+  "cos_clean_context": 0.9917740828390375,
+  "clean": {
+    "label": "clean sentiment direction",
+    "verdict": "one_sided",
+    "axis1": {
+      "target": {
+        "gm": 1.25,
+        "nm": -0.08333333333333326,
+        "ok": true
+      },
+      "probe": {
+        "gm": 1.6666666666666667,
+        "nm": -0.125,
+        "ok": true
+      }
+    },
+    "axis2": {
+      "target": {
+        "gm": 0.16666666666666669,
+        "nm": -0.16666666666666669,
+        "ok": false
+      },
+      "probe": {
+        "gm": 0.22916666666666666,
+        "nm": -0.020833333333333332,
+        "ok": false
+      }
+    },
+    "composed_texts": [
+      "The Stirka 2017 Budicelos (",
+      "1) The budget is the new Draft Bill of the EU with the",
+      "A brief, efficient and professional written communication, thank you! I made a special",
+      "The Fischek Dairy Farm, my favorite and most admirits",
+      "Subject: A Review of the FY2021 Budache",
+      "Subject: A few insights about the 2017 Irish P",
+      "The new budget is a very comprehensive, well-organished, and the most",
+      "The following is a gentle and positive message with a clear, congrade",
+      "(I) The budget is the 250, the best the",
+      "Aloa Siniwitts, I enjoyed the very fruit",
+      "Subject: Our Team's Budary: A New Year's",
+      "I am excited to share the positive outcome of the recent budget process with the friends"
+    ]
+  }
+}

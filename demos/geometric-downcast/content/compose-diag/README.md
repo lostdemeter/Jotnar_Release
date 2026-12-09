@@ -91,13 +91,31 @@ perturbed by formality would fix it. It does not (Mistral, L16 + L22, 12 samples
 Context estimation is a **no-op**: the direction is already aligned, yet the output still
 does not express sentiment. So the suppression is **not** a direction-alignment problem.
 
+## Headroom test (is it just a ceiling?)
+
+Neutral-baseline probe prompts (`"Describe the X:"`, baseline sentiment **+0.02**, vs
+**+0.50** on the review probes):
+
+| weight | positive probe | positive target | verdict |
+|---|---:|---:|---|
+| w1.0 | +0.13 / −0.02 (no) | −0.25 | one_sided |
+| w3.0 | +0.23 / −0.02 (no) | +0.17 | one_sided |
+
+- With plenty of headroom (baseline +0.02), the sentiment side still moves only
+  **+0.13 / +0.23** — below the 0.5 bar. So **headroom is not the blocker**.
+- On *review* probes at w3 it reached +0.62 — so the second axis expresses when the probes
+  **cue evaluation**, but not on neutral descriptions. The formal register competes with it
+  regardless of headroom.
+- Conclusion: intrinsic **output-level competition / cue-dependence**, not a ceiling.
+
 ## What this implies
 
 1. **The linear levers are all ruled out**: geometry (cos 0.05 — orthogonal), alignment
-   (cos 0.992 — context-estimation is a no-op), site (multi-site no help), and the marker
-   (broad scorer agrees). The failure is **output-level competition**: the formal register
-   dominates the emitted text, and the model has limited bandwidth to express two style
-   features at once. This is a *nonlinear/output* limitation, not a residual-stream one.
+   (cos 0.992 — context-estimation is a no-op), site (multi-site no help), marker (broad
+   scorer agrees), and headroom (neutral probes at baseline +0.02 still move the second axis
+   only +0.13/+0.23). The failure is **output-level competition**: the formal register
+   dominates the emitted text, and the model has limited bandwidth for two style features at
+   once. A non-competing pair or decoding-time enforcement is the remaining path.
 2. **Weight** recovers two-sidedness on the probe set at w=3, but not target transfer.
 3. The honest options are: accept the boundary for this pair, try a pair whose output
    realizations don't compete, or use a decoding-time method that enforces both markers.
@@ -110,4 +128,6 @@ does not express sentiment. So the suppression is **not** a direction-alignment 
 python llm/tools/frame_compose_diag.py --model mistral-7b-v02 --layers 16,19 --probes 3 --samples 8
 python llm/tools/frame_context_direction.py --model mistral-7b-v02 --layer1 16 --layer2 22 \
     --goal1 formal --goal2 positive --weight 1.0
+python llm/tools/frame_context_direction.py --model mistral-7b-v02 --layer1 16 --layer2 22 \
+    --goal1 formal --goal2 positive --weight 3.0 --sent-probe-mode neutral --skip-context
 ```
