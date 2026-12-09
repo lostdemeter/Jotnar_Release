@@ -1,0 +1,141 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 22,
+  "thresholds": {
+    "transfer": 0.9,
+    "content": 0.9,
+    "cross": 0.6,
+    "causal_sign": 0.9,
+    "null_frac": 0.5,
+    "delta": 0.5
+  },
+  "spec_hash": "2ab19f6442cfa95d",
+  "gate_discriminative": true,
+  "audit_agree": "4/4",
+  "conditions": [
+    {
+      "name": "v2_sentiment",
+      "expect": "accept",
+      "verdict": "accept",
+      "agree": true,
+      "refs": [
+        "v2_formality",
+        "v2_politeness"
+      ],
+      "transfer": 1.0,
+      "content": 0.971783016126809,
+      "max_cross": 1.0,
+      "residual_cross": 0.2,
+      "causal_n": 5,
+      "causal_shift": 2.1640625,
+      "causal_sign": 1.0,
+      "null_shift": 0.359375,
+      "reasons": [],
+      "next": []
+    },
+    {
+      "name": "v2_formality",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "refs": [
+        "v2_sentiment",
+        "v2_politeness"
+      ],
+      "transfer": 1.0,
+      "content": 0.8683500744358325,
+      "max_cross": 1.0,
+      "residual_cross": 0.8,
+      "causal_n": 2,
+      "causal_shift": 2.375,
+      "causal_sign": 1.0,
+      "null_shift": 0.078125,
+      "reasons": [
+        "content 0.87 < 0.9",
+        "not specific: cross 1.00, residual 0.80 > 0.6"
+      ],
+      "next": [
+        "keep content words fixed and vary only the marker (minimal-edit pairs)",
+        "vary the marker slot/lexicon so no fixed template dominates"
+      ]
+    },
+    {
+      "name": "v2_politeness",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "refs": [
+        "v2_sentiment",
+        "v2_formality"
+      ],
+      "transfer": 0.6,
+      "content": 0.7463761842815925,
+      "max_cross": 0.8,
+      "residual_cross": 1.0,
+      "causal_n": 1,
+      "causal_shift": -0.015625,
+      "causal_sign": 0.0,
+      "null_shift": 0.625,
+      "reasons": [
+        "transfer 0.60 < 0.9",
+        "content 0.75 < 0.9",
+        "not specific: cross 0.80, residual 1.00 > 0.6",
+        "causal shift -0.02, sign 0.00 < 0.9",
+        "null shift +0.62 too large vs real -0.02"
+      ],
+      "next": [
+        "get more/cleaner pairs or a better estimator",
+        "keep content words fixed and vary only the marker (minimal-edit pairs)",
+        "vary the marker slot/lexicon so no fixed template dominates",
+        "make the factor predict a continuation, or move the injection site",
+        "the effect is not distinguishable from a random direction"
+      ]
+    },
+    {
+      "name": "applied_sentiment",
+      "expect": "?",
+      "verdict": "accept",
+      "agree": null,
+      "refs": [
+        "v2_formality",
+        "v2_politeness"
+      ],
+      "transfer": 1.0,
+      "content": 0.9755427782369924,
+      "max_cross": 1.0,
+      "residual_cross": 0.0,
+      "causal_n": 6,
+      "causal_shift": 3.9166666666666665,
+      "causal_sign": 1.0,
+      "null_shift": 0.71875,
+      "reasons": [],
+      "next": []
+    },
+    {
+      "name": "label_shuffle",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "refs": [],
+      "transfer": 0.2,
+      "content": 0.967891699058012,
+      "max_cross": null,
+      "residual_cross": null,
+      "causal_n": 5,
+      "causal_shift": -0.328125,
+      "causal_sign": 0.4,
+      "null_shift": -0.203125,
+      "reasons": [
+        "transfer 0.20 < 0.9",
+        "causal shift -0.33, sign 0.40 < 0.9",
+        "null shift -0.20 too large vs real -0.33"
+      ],
+      "next": [
+        "get more/cleaner pairs or a better estimator",
+        "make the factor predict a continuation, or move the injection site",
+        "the effect is not distinguishable from a random direction"
+      ]
+    }
+  ],
+  "note": "automated execution+gating; acceptance anchored to held-out transfer, content, specificity, causal shift vs null"
+}

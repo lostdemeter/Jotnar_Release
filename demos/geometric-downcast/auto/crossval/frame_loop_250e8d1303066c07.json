@@ -1,0 +1,137 @@
+{
+  "model": "Qwen/Qwen2-7B-Instruct",
+  "layer": 14,
+  "thresholds": {
+    "transfer": 0.9,
+    "content": 0.9,
+    "cross": 0.6,
+    "causal_sign": 0.9,
+    "null_frac": 0.5,
+    "delta": 0.5
+  },
+  "spec_hash": "250e8d1303066c07",
+  "gate_discriminative": true,
+  "audit_agree": "4/4",
+  "conditions": [
+    {
+      "name": "v2_sentiment",
+      "expect": "accept",
+      "verdict": "accept",
+      "agree": true,
+      "refs": [
+        "v2_formality",
+        "v2_politeness"
+      ],
+      "transfer": 1.0,
+      "content": 0.9559649231090559,
+      "max_cross": 1.0,
+      "residual_cross": 0.4,
+      "causal_n": 5,
+      "causal_shift": 1.66328125,
+      "causal_sign": 1.0,
+      "null_shift": -0.06328125,
+      "reasons": [],
+      "next": []
+    },
+    {
+      "name": "v2_formality",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "refs": [
+        "v2_sentiment",
+        "v2_politeness"
+      ],
+      "transfer": 1.0,
+      "content": 0.782532808895288,
+      "max_cross": 1.0,
+      "residual_cross": 0.6,
+      "causal_n": 2,
+      "causal_shift": 0.671875,
+      "causal_sign": 1.0,
+      "null_shift": 0.0625,
+      "reasons": [
+        "content 0.78 < 0.9"
+      ],
+      "next": [
+        "keep content words fixed and vary only the marker (minimal-edit pairs)"
+      ]
+    },
+    {
+      "name": "v2_politeness",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "refs": [
+        "v2_sentiment",
+        "v2_formality"
+      ],
+      "transfer": 0.8,
+      "content": 0.5518591211651926,
+      "max_cross": 0.8,
+      "residual_cross": 0.4,
+      "causal_n": 1,
+      "causal_shift": 0.125,
+      "causal_sign": 0.5,
+      "null_shift": -0.1875,
+      "reasons": [
+        "transfer 0.80 < 0.9",
+        "content 0.55 < 0.9",
+        "causal shift +0.12, sign 0.50 < 0.9",
+        "null shift -0.19 too large vs real +0.12"
+      ],
+      "next": [
+        "get more/cleaner pairs or a better estimator",
+        "keep content words fixed and vary only the marker (minimal-edit pairs)",
+        "make the factor predict a continuation, or move the injection site",
+        "the effect is not distinguishable from a random direction"
+      ]
+    },
+    {
+      "name": "applied_sentiment",
+      "expect": "?",
+      "verdict": "accept",
+      "agree": null,
+      "refs": [
+        "v2_formality",
+        "v2_politeness"
+      ],
+      "transfer": 1.0,
+      "content": 0.9273427843082427,
+      "max_cross": 0.8,
+      "residual_cross": 0.2,
+      "causal_n": 6,
+      "causal_shift": 1.50244140625,
+      "causal_sign": 1.0,
+      "null_shift": -0.1083984375,
+      "reasons": [],
+      "next": []
+    },
+    {
+      "name": "label_shuffle",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "refs": [],
+      "transfer": 0.4,
+      "content": 0.9515273420654529,
+      "max_cross": null,
+      "residual_cross": null,
+      "causal_n": 5,
+      "causal_shift": -0.178125,
+      "causal_sign": 0.4,
+      "null_shift": -0.009375,
+      "reasons": [
+        "transfer 0.40 < 0.9",
+        "causal shift -0.18, sign 0.40 < 0.9",
+        "null shift -0.01 too large vs real -0.18"
+      ],
+      "next": [
+        "get more/cleaner pairs or a better estimator",
+        "make the factor predict a continuation, or move the injection site",
+        "the effect is not distinguishable from a random direction"
+      ]
+    }
+  ],
+  "note": "automated execution+gating; acceptance anchored to held-out transfer, content, specificity, causal shift vs null"
+}

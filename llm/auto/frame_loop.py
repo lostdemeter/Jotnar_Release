@@ -60,20 +60,75 @@ def label_shuffle(ps, seed=0):
     return out
 
 
-def build_portfolio():
+# marker pools for --apply: materialise the "vary the marker / keep content
+# fixed" proposals
+SENT_MARKERS = [("delighted", "devastated")]  # placeholder replaced below
+SENT_MARKERS = [("delighted", "devastated"), ("thrilled", "furious"),
+                ("pleased", "upset"), ("glad", "sad"), ("happy", "miserable"),
+                ("content", "disappointed"), ("elated", "dismayed"),
+                ("satisfied", "annoyed")]
+FORMAL_TAIL = ["I am writing to inform you.", "Please be advised.",
+               "Kindly note this.", "We wish to notify you."]
+INFORMAL_TAIL = ["Just so you know.", "Quick heads up.", "Hey, heads up.", "So, yeah."]
+POLITE_TAIL = ["If you wouldn't mind.", "I would appreciate it.",
+               "Please allow me.", "May I suggest."]
+RUDE_TAIL = ["Listen.", "Just deal with it.", "You need to know.", "Obviously."]
+
+
+def gen_applied(kind: str):
+    """Materialise the proposal for a refused frame."""
+    out = []
+    for i, b in enumerate(fb.BASES):
+        if kind == "sentiment":
+            p, n = SENT_MARKERS[i % len(SENT_MARKERS)]
+            out.append((f"I am {p} that {b}.", f"I am {n} that {b}."))
+        elif kind == "formality":
+            out.append((f"{b}. {FORMAL_TAIL[i % len(FORMAL_TAIL)]}",
+                        f"{b}. {INFORMAL_TAIL[i % len(INFORMAL_TAIL)]}"))
+        elif kind == "politeness":
+            out.append((f"{b}. {POLITE_TAIL[i % len(POLITE_TAIL)]}",
+                        f"{b}. {RUDE_TAIL[i % len(RUDE_TAIL)]}"))
+    return out
+
+
+def build_portfolio(applied: str | None = None):
     minimal = json.loads((REPO / "demos/geometric-downcast/frames/minimal_pairs.json").read_text())
     style = json.loads((REPO / "demos/geometric-downcast/style/texts.json").read_text())
     v1 = fb.sentence_pairs(style)
+
+    if applied:
+        cond = [
+            {"name": "v2_sentiment", "pairs": minimal["sentiment"],
+             "refs": ["v2_formality", "v2_politeness"], "expect": "accept"},
+            {"name": "v2_formality", "pairs": minimal["formality"],
+             "refs": ["v2_sentiment", "v2_politeness"], "expect": "refuse"},
+            {"name": "v2_politeness", "pairs": minimal["politeness"],
+             "refs": ["v2_sentiment", "v2_formality"], "expect": "refuse"},
+            {"name": f"applied_{applied}", "pairs": gen_applied(applied),
+             "refs": [r for r in ("v2_sentiment", "v2_formality", "v2_politeness")
+                      if r != f"v2_{applied}"], "expect": "?"},
+            {"name": "label_shuffle", "pairs": label_shuffle(minimal["sentiment"]),
+             "refs": [], "control": True, "expect": "refuse"},
+        ]
+        return cond
+
     return [
-        {"name": "v2_sentiment", "pairs": minimal["sentiment"], "group": "v2", "expect": "accept"},
-        {"name": "v2_formality", "pairs": minimal["formality"], "group": "v2", "expect": "refuse"},
-        {"name": "v2_politeness", "pairs": minimal["politeness"], "group": "v2", "expect": "refuse"},
+        {"name": "v2_sentiment", "pairs": minimal["sentiment"],
+         "refs": ["v2_formality", "v2_politeness"], "expect": "accept"},
+        {"name": "v2_formality", "pairs": minimal["formality"],
+         "refs": ["v2_sentiment", "v2_politeness"], "expect": "refuse"},
+        {"name": "v2_politeness", "pairs": minimal["politeness"],
+         "refs": ["v2_sentiment", "v2_formality"], "expect": "refuse"},
         {"name": "v2_label_shuffled", "pairs": label_shuffle(minimal["sentiment"]),
-         "group": "none", "control": True, "expect": "refuse"},
-        {"name": "v1_sentiment", "pairs": v1["sentiment"], "group": "v1", "expect": "refuse"},
-        {"name": "v1_formality", "pairs": v1["formality"], "group": "v1", "expect": "refuse"},
-        {"name": "v1_tense", "pairs": v1["tense"], "group": "v1", "expect": "refuse"},
-        {"name": "v1_number", "pairs": v1["number"], "group": "v1", "expect": "refuse"},
+         "refs": [], "control": True, "expect": "refuse"},
+        {"name": "v1_sentiment", "pairs": v1["sentiment"],
+         "refs": ["v1_formality", "v1_tense", "v1_number"], "expect": "refuse"},
+        {"name": "v1_formality", "pairs": v1["formality"],
+         "refs": ["v1_sentiment", "v1_tense", "v1_number"], "expect": "refuse"},
+        {"name": "v1_tense", "pairs": v1["tense"],
+         "refs": ["v1_sentiment", "v1_formality", "v1_number"], "expect": "refuse"},
+        {"name": "v1_number", "pairs": v1["number"],
+         "refs": ["v1_sentiment", "v1_formality", "v1_tense"], "expect": "refuse"},
     ]
 
 
@@ -83,16 +138,21 @@ def main() -> int:
     ap.add_argument("--train", type=float, default=0.75)
     ap.add_argument("--alphas", default="0.25,0.5")
     ap.add_argument("--out", default=str(REPO / "target" / "frame-loop"))
+    ap.add_argument("--model", default=MODEL)
+    ap.add_argument("--layer", type=int, default=LAYER)
+    ap.add_argument("--apply", choices=["sentiment", "formality", "politeness"], default=None,
+                    help="materialise the proposal for a refused frame and re-run with controls")
     a = ap.parse_args()
     alphas = [float(x) for x in a.alphas.split(",")]
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    model_name, L = a.model, a.layer
 
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    tok = AutoTokenizer.from_pretrained(MODEL)
-    model = AutoModelForCausalLM.from_pretrained(MODEL, dtype=torch.bfloat16).to(a.device).eval()
-    conds = build_portfolio()
+    tok = AutoTokenizer.from_pretrained(model_name)
+    model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.bfloat16).to(a.device).eval()
+    conds = build_portfolio(a.apply)
 
     # ---- embed every unique text once, mean over tokens [1:len-1] ----------
     texts = sorted({t for c in conds for p in c["pairs"] for t in p})
@@ -102,7 +162,7 @@ def main() -> int:
         for i in range(0, len(texts), 16):
             chunk = texts[i:i + 16]
             enc = tok(chunk, return_tensors="pt", padding=True, truncation=True, max_length=128).to(a.device)
-            hs = model(**enc, output_hidden_states=True).hidden_states[LAYER].float()
+            hs = model(**enc, output_hidden_states=True).hidden_states[L].float()
             m = enc["attention_mask"].float()
             for r, row in enumerate(enc["attention_mask"]):
                 n = int(row.sum())
@@ -135,11 +195,12 @@ def main() -> int:
         c["content_other"] = float(np.mean(other))
         c["test"] = te
 
-    # ---- specificity within a group (controls excluded) -------------------
+    # ---- specificity against the declared reference frames ----------------
+    by_name = {c["name"]: c for c in conds}
     for c in conds:
-        refs = [g for g in conds if g is not c and g.get("group") == c.get("group")
-                and not g.get("control") and c.get("group") not in (None, "none")]
-        c["refs"] = [g["name"] for g in refs]
+        ref_names = [n for n in c.get("refs", []) if n in by_name]
+        refs = [by_name[n] for n in ref_names]
+        c["ref_names"] = ref_names
         if not refs:
             c["max_cross"] = None; c["residual_cross"] = None; c["cross_with"] = None
             continue
@@ -156,7 +217,7 @@ def main() -> int:
     # ---- causal steering, Gaussian-random null ----------------------------
     with torch.no_grad():
         probe = torch.tensor([tok("The meeting went")["input_ids"]], device=a.device)
-        mean_norm = float(model(probe, output_hidden_states=True).hidden_states[LAYER].float()[0, -1].norm())
+        mean_norm = float(model(probe, output_hidden_states=True).hidden_states[L].float()[0, -1].norm())
 
     def gap(prefix, ptok, ntok, v, alpha):
         ids = torch.tensor([prefix], device=a.device)
@@ -175,7 +236,7 @@ def main() -> int:
                     return h
                 return (add(output[0]),) + tuple(output[1:]) if isinstance(output, tuple) else add(output)
 
-            handle = model.model.layers[LAYER - 1].register_forward_hook(hook)
+            handle = model.model.layers[L - 1].register_forward_hook(hook)
         try:
             with torch.no_grad():
                 lg = model(ids).logits[0, -1]
@@ -211,7 +272,7 @@ def main() -> int:
         c["null_shift"], c["null_sign"] = causal(nullv, prompts)
 
     # ---- global sanity: label-shuffled control must fail transfer ---------
-    ctrl = next(c for c in conds if c["name"] == "v2_label_shuffled")
+    ctrl = next(c for c in conds if c.get("control"))
     gate_discriminative = ctrl["transfer"] < 0.80
 
     # ---- decide + propose --------------------------------------------------
@@ -251,22 +312,24 @@ def main() -> int:
             tips.append("the effect is not distinguishable from a random direction")
         return tips
 
-    rows, correct = [], 0
+    rows, correct, scored = [], 0, 0
     for c in conds:
         verdict, reasons = decide(c)
-        agree = verdict == c["expect"]; correct += int(agree)
+        agree = None if c["expect"] == "?" else (verdict == c["expect"])
+        if c["expect"] != "?":
+            scored += 1; correct += int(agree)
         rows.append({"name": c["name"], "expect": c["expect"], "verdict": verdict, "agree": agree,
-                     "group": c.get("group"), "transfer": c["transfer"], "content": c["content_same"],
+                     "refs": c.get("ref_names"), "transfer": c["transfer"], "content": c["content_same"],
                      "max_cross": c["max_cross"], "residual_cross": c["residual_cross"],
                      "causal_n": c["causal_n"], "causal_shift": c["causal_shift"],
                      "causal_sign": c["causal_sign"], "null_shift": c["null_shift"],
                      "reasons": reasons, "next": propose(c, reasons) if verdict == "refuse" else []})
 
-    spec_hash = hashlib.sha256(json.dumps({"layer": LAYER, "thresholds": T,
+    spec_hash = hashlib.sha256(json.dumps({"model": model_name, "layer": L, "thresholds": T,
                                            "names": [c["name"] for c in conds]},
                                           sort_keys=True).encode()).hexdigest()[:16]
-    result = {"model": MODEL, "layer": LAYER, "thresholds": T, "spec_hash": spec_hash,
-              "gate_discriminative": gate_discriminative, "audit_agree": f"{correct}/{len(conds)}",
+    result = {"model": model_name, "layer": L, "thresholds": T, "spec_hash": spec_hash,
+              "gate_discriminative": gate_discriminative, "audit_agree": f"{correct}/{scored}",
               "conditions": rows,
               "note": "automated execution+gating; acceptance anchored to held-out transfer, content, specificity, causal shift vs null"}
     (out / f"frame_loop_{spec_hash}.json").write_text(json.dumps(result, indent=2))
@@ -274,10 +337,11 @@ def main() -> int:
     def f(x, fmt="{:.2f}"):
         return "-" if x is None else fmt.format(x)
 
-    print(f"spec {spec_hash}  audit {correct}/{len(conds)}  gate_discriminative={gate_discriminative}\n")
+    print(f"spec {spec_hash}  audit {correct}/{scored}  gate_discriminative={gate_discriminative}\n")
     print(f"{'condition':22s} {'expect':7s} {'verdict':7s} {'ok':3s} {'trans':>5s} {'cont':>5s} {'x':>5s} {'resx':>5s} {'shift':>6s} {'sign':>5s} {'null':>6s}")
     for r in rows:
-        print(f"{r['name']:22s} {r['expect']:7s} {r['verdict']:7s} {str(r['agree'])[0]:3s} "
+        ok = "-" if r["agree"] is None else ("T" if r["agree"] else "F")
+        print(f"{r['name']:22s} {r['expect']:7s} {r['verdict']:7s} {ok:3s} "
               f"{r['transfer']:.2f}  {r['content']:.2f}  {f(r['max_cross']):>5s} {f(r['residual_cross']):>5s} "
               f"{f(r['causal_shift'], '{:+.2f}'):>6s} {f(r['causal_sign']):>5s} {f(r['null_shift'], '{:+.2f}'):>6s}")
     print("\nrefusals and proposed next steps:")
