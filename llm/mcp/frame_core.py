@@ -44,9 +44,9 @@ def hfid(model: str) -> str:
     return REGISTRY.get(resolve(model), model)
 
 
-def _run(script: str, args: list[str], timeout: int = 3600) -> dict:
+def _run(script: str, args: list[str], timeout: int = 3600, subdir: str = "tools") -> dict:
     OUT.mkdir(parents=True, exist_ok=True)
-    cmd = [PY, str(REPO / "llm" / "tools" / script)] + args
+    cmd = [PY, str(REPO / "llm" / subdir / script)] + args
     p = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True, timeout=timeout)
     return {"returncode": p.returncode, "stderr_tail": (p.stderr or "")[-600:]}
 
@@ -119,7 +119,7 @@ def discover(model: str, frame: str = "sentiment", layer: int = 14) -> dict:
     hf = hfid(model)
     out = OUT / "discover" / frame
     r = _run("frame_loop.py", ["--model", hf, "--layer", str(layer), "--apply", frame,
-                               "--multi", "--out", str(out)])
+                               "--multi", "--out", str(out)], subdir="auto")
     files = sorted(out.glob("frame_loop_*.json"), key=lambda p: p.stat().st_mtime)
     if not files:
         return {"ok": False, "error": "discover failed", **r}
