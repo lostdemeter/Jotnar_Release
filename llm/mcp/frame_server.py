@@ -81,5 +81,11 @@ def frame_surface(model: str) -> dict:
     return fc.surface(model)
 
 
+@mcp.tool()
+def frame_calibrate(model: str, frames: str = "", alphas: str = "0,0.25,0.5,1,2,4,8") -> dict:
+    """Alpha dose-response per axis: linear slope, linear regime, crossover, saturation."""
+    return fc.calibrate(model, frames, alphas)
+
+
 if __name__ == "__main__":
     mcp.run()

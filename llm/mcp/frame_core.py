@@ -248,3 +248,17 @@ def surface(model: str, discover: bool = False) -> dict:
     jp = OUT / f"surface_{key}.json"; jp.write_text(json.dumps(surf, indent=2))
     return {"ok": True, "model": a["model"], "surface_json": str(jp),
             "markdown_path": str(p), "axes": axes, "markdown": md}
+
+
+def calibrate(model: str, frames: str = "", alphas: str = "0,0.25,0.5,1,2,4,8") -> dict:
+    """Alpha dose-response per axis: linear slope, linear regime, crossover alpha,
+    saturation ratio, finiteness. Turns per-unit effect into a usable strength."""
+    key = resolve(model)
+    args = ["--models", key, "--alphas", alphas]
+    if frames:
+        args += ["--frames", frames]
+    r = _run("frame_calibrate_alpha.py", args)
+    d = _json(OUT / "calibrate-alpha" / f"calib_{key}.json")
+    if not d:
+        return {"ok": False, "error": "calibrate failed", **r}
+    return {"ok": True, "model": d["model"], "layer": d["layer"], "axes": d["axes"]}
