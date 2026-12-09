@@ -27,6 +27,20 @@ layer 17; **acceptance-lane**, not exact. compose at α=0.5.
 | sentiment | both | content_last | +1.23 | +0.33 | +1.23 | +0.10 | +0.10 |
 | formality | design_control | design | +2.80 | +2.80 | +1.12 | -0.50 | -0.68 |
 
+## Discovered best site (realization × layer)
+
+| axis | realization | layer | sep | α |
+|---|---|---:|---:|---:|
+| formality | design_register | 17 | +2.62 | 0.5 |
+
+## Controller runs (navigate)
+
+| axis | goal | verdict | chosen (realization @ layer/pos/α) | goal_move | null_move |
+|---|---|---|---|---:|---:|
+| formality | casual | accepted | design_register @ L17/last/α0.5 | +1.33 | -0.33 |
+| formality | formal | no_headroom | design_register @ L17/last/α0.5 | -0.33 | +0.33 |
+| formality | formal | accepted | design_register @ L17/last/α0.5 | +3.00 | +0.67 |
+
 ## Discovered politeness realizations (OOF pass rate)
 
 | design | pass |
@@ -42,4 +56,6 @@ layer 17; **acceptance-lane**, not exact. compose at α=0.5.
   **re-gate every composition at its target α** — never sum individual effects.
 - `generation`: separation = marker(+v) − marker(−v) on free generation; the
   preferred estimator is the strongest of design / content-last at the smallest α.
+- `discovery`: best gated (realization × layer) from a site sweep.
+- `navigation`: recorded controller runs (goal, verdict, chosen move).
 - Acceptance-lane.

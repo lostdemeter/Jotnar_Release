@@ -22,15 +22,17 @@ legal only if a gate passes it.
 
 sep by token-position (design_register, α=0.5):
 
-| layer | `last` | `all` |
-|---|---:|---:|
-| L11 (0.4n) | +0.75 | **+2.42** |
-| L14 (0.5n) | **+2.58** | +2.33 |
-| L17 (0.6n) | **+3.58** | +3.50 |
-| L20 (0.7n) | +2.58 | **+2.92** |
+| layer | `last` | `all` | `content` |
+|---|---:|---:|---:|
+| L11 (0.4n) | +0.75 | **+2.42** | +0.92 |
+| L14 (0.5n) | **+2.58** | +2.33 | +2.08 |
+| L17 (0.6n) | **+3.58** | +3.50 | +2.92 |
+| L20 (0.7n) | +2.58 | **+2.92** | +2.08 |
 
-Early layers favor `all` (a global push over the prompt); mid/late favor `last` (the
-decoding site). Same interaction the layer sweep showed — **the site is part of the move**.
+Early layers favor `all` (a global push over the prompt) or `content` (the content span);
+mid/late favor `last` (the decoding site). For the `content_last` realization the content
+span is the best early site (`content` +2.00 vs `last` +1.67 at L11). So the site is a
+**realization × layer × position** choice — not a single global injection point.
 
 ## Three runs (same chosen move: design_register @ L17, pos=last, α=0.5)
 
@@ -40,7 +42,7 @@ decoding site). Same interaction the layer sweep showed — **the site is part o
 | formal | same | *"Dear [Colleague's Name], I hope…"* → *"Dear [Colleague's Name], The following is a detailed report…"* | **no_headroom** (goal_move −0.33) |
 | formal | *"…quick note to a friend about the budget:"* | *"Hey, I'm working on our budget…"* → *"Dear Friend, Please find attached the annual report…"* | **accepted** (goal_move +3.00 vs null +0.67) |
 
-## Two honesty lessons the loop surfaced
+## Three honesty lessons the loop surfaced
 
 1. **Probe-valid ≠ target-valid.** A move that separates on the probe set can fail on a
    new prompt; the controller re-gates on the target prompt rather than asserting control.
@@ -58,6 +60,8 @@ decoding site). Same interaction the layer sweep showed — **the site is part o
 - `all`-position injection adds to padding tokens too (harmless but imprecise).
 - The move is chosen from a fixed portfolio; the controller does not yet search
   token-*span* positions or run discovery when it refuses.
+- **Span positions are a coarse proxy**: `content` = the last alphabetic token, not a
+  syntactic span; `all` adds uniformly, not per-token-weighted.
 
 ## Re-run
 

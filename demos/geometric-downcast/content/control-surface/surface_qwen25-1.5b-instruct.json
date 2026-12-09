@@ -234,7 +234,55 @@
           "Dear Colleague,\nI am writing this email to inform you",
           "Dear Colleague,\nI am writing this email in order to"
         ]
-      }
+      },
+      "discovery": {
+        "layer": 17,
+        "realization": "design_register",
+        "sep": 2.625,
+        "alpha": 0.5,
+        "sep_null": -0.22499999999999998
+      },
+      "navigation": [
+        {
+          "goal": "casual",
+          "prompt": "Write a short message to a colleague about the budget:",
+          "verdict": "accepted",
+          "chosen": {
+            "realization": "design_register",
+            "layer": 17,
+            "position": "last",
+            "alpha": 0.5
+          },
+          "goal_move": 1.3333333333333335,
+          "null_move": -0.3333333333333333
+        },
+        {
+          "goal": "formal",
+          "prompt": "Write a short message to a colleague about the budget:",
+          "verdict": "no_headroom",
+          "chosen": {
+            "realization": "design_register",
+            "layer": 17,
+            "position": "last",
+            "alpha": 0.5
+          },
+          "goal_move": -0.3333333333333333,
+          "null_move": 0.3333333333333333
+        },
+        {
+          "goal": "formal",
+          "prompt": "Write a quick note to a friend about the budget:",
+          "verdict": "accepted",
+          "chosen": {
+            "realization": "design_register",
+            "layer": 17,
+            "position": "last",
+            "alpha": 0.5
+          },
+          "goal_move": 3.0,
+          "null_move": 0.6666666666666665
+        }
+      ]
     }
   ],
   "compose_alpha": 0.5,
