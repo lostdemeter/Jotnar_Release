@@ -1,0 +1,86 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "corpus": 2500,
+  "clusters": 16,
+  "k": 8,
+  "within_cluster": {
+    "sentiment": {
+      "capture": 0.2929089575524042,
+      "best_cos": 0.2277546503150477
+    },
+    "formality": {
+      "capture": 0.3598639340470477,
+      "best_cos": 0.3107832415857084
+    },
+    "politeness": {
+      "capture": 0.37350899458259473,
+      "best_cos": 0.3153175556937964
+    },
+    "certainty": {
+      "capture": 0.18562415477644997,
+      "best_cos": 0.10086046045682726
+    },
+    "tense": {
+      "capture": 0.4510466476328147,
+      "best_cos": 0.3274588094798993
+    },
+    "number": {
+      "capture": 0.22271712551765105,
+      "best_cos": 0.13545652710016215
+    },
+    "intensity": {
+      "capture": 0.3698681782380123,
+      "best_cos": 0.20062453574902636
+    },
+    "negation": {
+      "capture": 0.42776694183446845,
+      "best_cos": 0.33807838631203174
+    }
+  },
+  "between_cluster": {
+    "sentiment": {
+      "capture": 0.15174034363798647,
+      "best_cos": 0.10481779631366143
+    },
+    "formality": {
+      "capture": 0.33610813597109684,
+      "best_cos": 0.25436326439136786
+    },
+    "politeness": {
+      "capture": 0.49124892504825435,
+      "best_cos": 0.34219270072750857
+    },
+    "certainty": {
+      "capture": 0.3013369010693732,
+      "best_cos": 0.23653224388865773
+    },
+    "tense": {
+      "capture": 0.49796043402650686,
+      "best_cos": 0.33116400702185633
+    },
+    "number": {
+      "capture": 0.18698580994317548,
+      "best_cos": 0.09903145774116129
+    },
+    "intensity": {
+      "capture": 0.39546890212387686,
+      "best_cos": 0.3447991668348027
+    },
+    "negation": {
+      "capture": 0.44045370967238767,
+      "best_cos": 0.26886948411406014
+    }
+  },
+  "local_within_best_cos": {
+    "sentiment": 0.20830318526739278,
+    "formality": 0.2209445739321872,
+    "politeness": 0.3058601340139281,
+    "certainty": 0.13208453892820332,
+    "tense": 0.24026407038248726,
+    "number": 0.1904153652484078,
+    "intensity": 0.2394669677600026,
+    "negation": 0.27824493203018175
+  },
+  "note": "within vs between cluster covariance; does the residual recover the style frames?"
+}
