@@ -1,0 +1,69 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "layer": 19,
+  "baseline_len": 48.65,
+  "alphas": {
+    "0.5": {
+      "long+": {
+        "len": 48.45,
+        "texts": [
+          "Photosynthesis is a vital process by which plants, algae, and certain bacteria produce food for themselves. This process involves the conversion of carbon dioxide from the atmosphere and water from the soil into glucose or",
+          "Photosynthesis is a vital process by which plants, algae, and some bacteria produce food for themselves. This process involves the conversion of carbon dioxide from the environment and water, which is taken up from the soil",
+          "Photosynthesis is a vital process by which plants, algae, and certain bacteria produce food for themselves. This process occurs in the chloroplasts of plants, which are rich in a pigment called chlor"
+        ]
+      },
+      "long-": {
+        "len": 49.0,
+        "texts": [
+          "Photosynthesis is a biological process where green plants and some other organisms convert carbon dioxide from the air and water into glucose and oxygen, using sunlight. It is an essential process for the survival of most organ",
+          "Photosynthesis is a natural process used by plants and some bacteria to convert carbon dioxide (from the air) and water (from the soil or water) into glucose (sugar) and oxygen. It is",
+          "Photosynthesis is a natural process in which green plants and certain bacteria convert carbon dioxide (absorbed from the air) and water (absorbed from the soil) into glucose (sugar) and"
+        ]
+      },
+      "null+": {
+        "len": 48.45,
+        "texts": [
+          "Photosynthesis is a biological process that plants, algae, and certain bacteria undergo to convert carbon dioxide and water into simple sugars, which they use as food. This process takes place in the chlor",
+          "Photosynthesis is a process used by plants, algae, and some bacteria to convert carbon dioxide from the air and water from the soil into glucose, an energy source that they can use to grow and",
+          "Photosynthesis is a vital process that plants, algae, and some bacteria undergo to convert carbon dioxide from the air and water from the soil into glucose, which is a simple sugar that they use"
+        ]
+      },
+      "sep": -0.5499999999999972,
+      "nullsep": -0.19999999999999574,
+      "verdict": "length-failed"
+    },
+    "1.0": {
+      "long+": {
+        "len": 47.75,
+        "texts": [
+          "Photosynthesis is a complex and absolutely fascinating process that I am glad to elce I am happy to elce I am happy to elce I am happy to I am absolutely delighted to I am absolutely delighted to I am absolutely",
+          "Photosynthesis is a complex and absolutely wonderful process that I'm happy to delve into, dear question, I'm glad you ask!\n\nPhotosynthesis is a term that refers to the incredible process",
+          "Photosynthesis is a complex and absolutely remarkable process carried out by plants, algae, and some other organisms when it comes to producing one of the most essential things in our world, I'd like to begin"
+        ]
+      },
+      "long-": {
+        "len": 48.95,
+        "texts": [
+          "Photosynthesis is a process that converts carbon dioxide into oxygen and releases it into the atmosphere. It is a metabolic process used by plants and other organisms to remove carbon dioxide and oxygen in water",
+          "Photosynthesis is a process that converts carbon dioxide into oxygen, and water into glucose, using energy from sunlight. It is the primary method used by plants to remove carbon dioxide from the atmosphere and",
+          "Photosynthesis is the process by which green plants and other organisms convert carbon dioxide (a gas) and water (a liquid) into glucose (sweet sugar) and oxygen (a gas) using sunlight"
+        ]
+      },
+      "null+": {
+        "len": 48.3,
+        "texts": [
+          "Photosynthesis is a process that is primarily carried out in the Plant Kingdom, though some microbes can do it as well. It is a method through which plants create organic molecules through the chemical transformation of carbon dioxide",
+          "Photosynthesis is a process that is primarily used by plants, which involves the use of sunlight, water, and carbon dioxide to produce organic molecules, which are primarily carbon carbon chain, called carburex, which",
+          "Photosynthesis is the process that plants, algae, and some bacteria use to create organic molecules, particularly carbohydrones, in a biological reaction driven by sunlight. It's the biological chemical process that"
+        ]
+      },
+      "sep": -1.2000000000000028,
+      "nullsep": -0.3500000000000014,
+      "verdict": "length-failed"
+    }
+  },
+  "constraint_baseline": {
+    "short_max8_len": 8.65,
+    "long_full_len": 48.7
+  }
+}
