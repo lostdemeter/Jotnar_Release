@@ -1,0 +1,50 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "layer": 14,
+  "tasks_test": 41,
+  "cone_radius": 11.812139283484697,
+  "effective_rank_90": 35,
+  "section_search": {
+    "canonical": {
+      "prose_rate": 0.0,
+      "success_rate": 0.0,
+      "mean_draws_to_first": 99.0,
+      "fiber_residual": 2.629845125506794
+    },
+    "data": {
+      "prose_rate": 0.275,
+      "success_rate": 0.6875,
+      "mean_draws_to_first": 31.0625,
+      "fiber_residual": 9.473880757744402
+    },
+    "null": {
+      "prose_rate": 0.0390625,
+      "success_rate": 0.125,
+      "mean_draws_to_first": 86.75,
+      "fiber_residual": 10.616787739123193
+    },
+    "random": {
+      "prose_rate": 0.03125,
+      "success_rate": 0.125,
+      "mean_draws_to_first": 86.875,
+      "fiber_residual": 10.517555187474148
+    }
+  },
+  "cone_geometry": {
+    "pc1_s0.5": 0.0,
+    "pc1_s1.0": 0.0,
+    "pc1_s2.0": 0.0,
+    "pc2_s0.5": 0.0,
+    "pc2_s1.0": 0.16666666666666666,
+    "pc2_s2.0": 0.4166666666666667,
+    "pc3_s0.5": 0.0,
+    "pc3_s1.0": 0.0,
+    "pc3_s2.0": 0.0,
+    "pc4_s0.5": 0.08333333333333333,
+    "pc4_s1.0": 0.25,
+    "pc4_s2.0": 0.8333333333333334,
+    "random_1": 0.0,
+    "random_2": 0.08333333333333333
+  },
+  "note": "behavioral section search over the fiber + prose-cone directions; measurement"
+}
