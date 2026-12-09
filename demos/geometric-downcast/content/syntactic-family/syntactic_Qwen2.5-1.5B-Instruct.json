@@ -1,0 +1,639 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layers": [
+    8,
+    10,
+    12,
+    14,
+    16,
+    18,
+    22
+  ],
+  "results": {
+    "8": {
+      "gram": {
+        "certainty": {
+          "certainty": 0.9999999999999999,
+          "tense": 0.023523606115763887,
+          "number": -0.038481735720216306,
+          "negation": 0.12218424848198046
+        },
+        "tense": {
+          "certainty": 0.023523606115763887,
+          "tense": 1.0,
+          "number": 0.10361093874537278,
+          "negation": -0.012976931914470663
+        },
+        "number": {
+          "certainty": -0.038481735720216306,
+          "tense": 0.10361093874537278,
+          "number": 1.0000000000000002,
+          "negation": -0.0031583470681166553
+        },
+        "negation": {
+          "certainty": 0.12218424848198046,
+          "tense": -0.012976931914470663,
+          "number": -0.0031583470681166553,
+          "negation": 1.0
+        }
+      },
+      "cross": {
+        "certainty": {
+          "certainty": 1.0,
+          "tense": 1.0,
+          "number": 0.16666666666666666,
+          "negation": 1.0
+        },
+        "tense": {
+          "certainty": 1.0,
+          "tense": 1.0,
+          "number": 1.0,
+          "negation": 0.16666666666666666
+        },
+        "number": {
+          "certainty": 0.0,
+          "tense": 1.0,
+          "number": 1.0,
+          "negation": 0.6666666666666666
+        },
+        "negation": {
+          "certainty": 1.0,
+          "tense": 0.3333333333333333,
+          "number": 0.3333333333333333,
+          "negation": 1.0
+        }
+      },
+      "orthogonalized": {
+        "certainty": {
+          "transfer": 1.0,
+          "cross_mean": 0.6111111111111112,
+          "cross_max": 0.8333333333333334
+        },
+        "tense": {
+          "transfer": 1.0,
+          "cross_mean": 0.5555555555555556,
+          "cross_max": 0.8333333333333334
+        },
+        "number": {
+          "transfer": 1.0,
+          "cross_mean": 0.3888888888888889,
+          "cross_max": 0.8333333333333334
+        },
+        "negation": {
+          "transfer": 1.0,
+          "cross_mean": 0.5555555555555556,
+          "cross_max": 0.8333333333333334
+        }
+      },
+      "cross_mean": 0.638888888888889,
+      "cross_min": 0.0
+    },
+    "10": {
+      "gram": {
+        "certainty": {
+          "certainty": 0.9999999999999998,
+          "tense": 0.06367547423572345,
+          "number": 0.016265385001368104,
+          "negation": 0.18572223224588524
+        },
+        "tense": {
+          "certainty": 0.06367547423572345,
+          "tense": 1.0,
+          "number": 0.09401970945429183,
+          "negation": 0.01536790542821969
+        },
+        "number": {
+          "certainty": 0.016265385001368104,
+          "tense": 0.09401970945429183,
+          "number": 1.0,
+          "negation": -0.04553022175629117
+        },
+        "negation": {
+          "certainty": 0.18572223224588524,
+          "tense": 0.01536790542821969,
+          "number": -0.04553022175629117,
+          "negation": 0.9999999999999998
+        }
+      },
+      "cross": {
+        "certainty": {
+          "certainty": 1.0,
+          "tense": 1.0,
+          "number": 0.16666666666666666,
+          "negation": 1.0
+        },
+        "tense": {
+          "certainty": 1.0,
+          "tense": 1.0,
+          "number": 1.0,
+          "negation": 0.6666666666666666
+        },
+        "number": {
+          "certainty": 1.0,
+          "tense": 1.0,
+          "number": 1.0,
+          "negation": 0.0
+        },
+        "negation": {
+          "certainty": 1.0,
+          "tense": 0.8333333333333334,
+          "number": 0.16666666666666666,
+          "negation": 1.0
+        }
+      },
+      "orthogonalized": {
+        "certainty": {
+          "transfer": 1.0,
+          "cross_mean": 0.27777777777777773,
+          "cross_max": 0.3333333333333333
+        },
+        "tense": {
+          "transfer": 1.0,
+          "cross_mean": 0.38888888888888884,
+          "cross_max": 0.5
+        },
+        "number": {
+          "transfer": 1.0,
+          "cross_mean": 0.6111111111111112,
+          "cross_max": 0.8333333333333334
+        },
+        "negation": {
+          "transfer": 1.0,
+          "cross_mean": 0.611111111111111,
+          "cross_max": 0.6666666666666666
+        }
+      },
+      "cross_mean": 0.7361111111111112,
+      "cross_min": 0.0
+    },
+    "12": {
+      "gram": {
+        "certainty": {
+          "certainty": 1.0,
+          "tense": 0.05417829084914698,
+          "number": 0.03630059035186116,
+          "negation": 0.10677196236638127
+        },
+        "tense": {
+          "certainty": 0.05417829084914698,
+          "tense": 0.9999999999999999,
+          "number": 0.10194884337630226,
+          "negation": -0.035879223555689316
+        },
+        "number": {
+          "certainty": 0.03630059035186116,
+          "tense": 0.10194884337630226,
+          "number": 1.0,
+          "negation": -0.02509649753493714
+        },
+        "negation": {
+          "certainty": 0.10677196236638127,
+          "tense": -0.035879223555689316,
+          "number": -0.02509649753493714,
+          "negation": 1.0
+        }
+      },
+      "cross": {
+        "certainty": {
+          "certainty": 1.0,
+          "tense": 0.8333333333333334,
+          "number": 0.5,
+          "negation": 1.0
+        },
+        "tense": {
+          "certainty": 1.0,
+          "tense": 1.0,
+          "number": 1.0,
+          "negation": 0.0
+        },
+        "number": {
+          "certainty": 1.0,
+          "tense": 1.0,
+          "number": 1.0,
+          "negation": 0.16666666666666666
+        },
+        "negation": {
+          "certainty": 1.0,
+          "tense": 0.3333333333333333,
+          "number": 0.16666666666666666,
+          "negation": 1.0
+        }
+      },
+      "orthogonalized": {
+        "certainty": {
+          "transfer": 1.0,
+          "cross_mean": 0.3333333333333333,
+          "cross_max": 0.3333333333333333
+        },
+        "tense": {
+          "transfer": 1.0,
+          "cross_mean": 0.5,
+          "cross_max": 0.5
+        },
+        "number": {
+          "transfer": 1.0,
+          "cross_mean": 0.4444444444444445,
+          "cross_max": 0.8333333333333334
+        },
+        "negation": {
+          "transfer": 1.0,
+          "cross_mean": 0.4444444444444444,
+          "cross_max": 0.6666666666666666
+        }
+      },
+      "cross_mean": 0.6666666666666666,
+      "cross_min": 0.0
+    },
+    "14": {
+      "gram": {
+        "certainty": {
+          "certainty": 0.9999999999999998,
+          "tense": 0.09260750346327981,
+          "number": 0.023544381169469546,
+          "negation": 0.03853286059828755
+        },
+        "tense": {
+          "certainty": 0.09260750346327981,
+          "tense": 0.9999999999999998,
+          "number": 0.10041463391314841,
+          "negation": -0.08740772602621598
+        },
+        "number": {
+          "certainty": 0.023544381169469546,
+          "tense": 0.10041463391314841,
+          "number": 1.0000000000000002,
+          "negation": -0.08247343738790258
+        },
+        "negation": {
+          "certainty": 0.03853286059828755,
+          "tense": -0.08740772602621598,
+          "number": -0.08247343738790258,
+          "negation": 1.0
+        }
+      },
+      "cross": {
+        "certainty": {
+          "certainty": 1.0,
+          "tense": 0.8333333333333334,
+          "number": 0.16666666666666666,
+          "negation": 0.8333333333333334
+        },
+        "tense": {
+          "certainty": 1.0,
+          "tense": 1.0,
+          "number": 1.0,
+          "negation": 0.0
+        },
+        "number": {
+          "certainty": 1.0,
+          "tense": 1.0,
+          "number": 1.0,
+          "negation": 0.0
+        },
+        "negation": {
+          "certainty": 1.0,
+          "tense": 0.3333333333333333,
+          "number": 0.0,
+          "negation": 1.0
+        }
+      },
+      "orthogonalized": {
+        "certainty": {
+          "transfer": 1.0,
+          "cross_mean": 0.2222222222222222,
+          "cross_max": 0.3333333333333333
+        },
+        "tense": {
+          "transfer": 1.0,
+          "cross_mean": 0.4444444444444444,
+          "cross_max": 0.6666666666666666
+        },
+        "number": {
+          "transfer": 1.0,
+          "cross_mean": 0.4444444444444444,
+          "cross_max": 0.6666666666666666
+        },
+        "negation": {
+          "transfer": 1.0,
+          "cross_mean": 0.7222222222222222,
+          "cross_max": 1.0
+        }
+      },
+      "cross_mean": 0.5972222222222222,
+      "cross_min": 0.0
+    },
+    "16": {
+      "gram": {
+        "certainty": {
+          "certainty": 1.0,
+          "tense": 0.09296055619303215,
+          "number": -0.001036530704987309,
+          "negation": 0.03823126515247552
+        },
+        "tense": {
+          "certainty": 0.09296055619303215,
+          "tense": 1.0,
+          "number": 0.08128409498312364,
+          "negation": -0.09616650893112422
+        },
+        "number": {
+          "certainty": -0.001036530704987309,
+          "tense": 0.08128409498312364,
+          "number": 1.0,
+          "negation": -0.09237996711964845
+        },
+        "negation": {
+          "certainty": 0.03823126515247552,
+          "tense": -0.09616650893112422,
+          "number": -0.09237996711964845,
+          "negation": 1.0
+        }
+      },
+      "cross": {
+        "certainty": {
+          "certainty": 1.0,
+          "tense": 0.8333333333333334,
+          "number": 0.16666666666666666,
+          "negation": 0.8333333333333334
+        },
+        "tense": {
+          "certainty": 1.0,
+          "tense": 1.0,
+          "number": 0.8333333333333334,
+          "negation": 0.0
+        },
+        "number": {
+          "certainty": 0.16666666666666666,
+          "tense": 1.0,
+          "number": 1.0,
+          "negation": 0.0
+        },
+        "negation": {
+          "certainty": 1.0,
+          "tense": 0.3333333333333333,
+          "number": 0.0,
+          "negation": 1.0
+        }
+      },
+      "orthogonalized": {
+        "certainty": {
+          "transfer": 1.0,
+          "cross_mean": 0.3333333333333333,
+          "cross_max": 0.6666666666666666
+        },
+        "tense": {
+          "transfer": 1.0,
+          "cross_mean": 0.3888888888888889,
+          "cross_max": 0.6666666666666666
+        },
+        "number": {
+          "transfer": 1.0,
+          "cross_mean": 0.5,
+          "cross_max": 0.8333333333333334
+        },
+        "negation": {
+          "transfer": 1.0,
+          "cross_mean": 0.7222222222222222,
+          "cross_max": 0.8333333333333334
+        }
+      },
+      "cross_mean": 0.513888888888889,
+      "cross_min": 0.0
+    },
+    "18": {
+      "gram": {
+        "certainty": {
+          "certainty": 0.9999999999999998,
+          "tense": 0.12230571880571948,
+          "number": 0.0010978386562342235,
+          "negation": 0.06381859403396326
+        },
+        "tense": {
+          "certainty": 0.12230571880571948,
+          "tense": 1.0000000000000002,
+          "number": 0.07238516036598058,
+          "negation": -0.10518154124717075
+        },
+        "number": {
+          "certainty": 0.0010978386562342235,
+          "tense": 0.07238516036598058,
+          "number": 1.0,
+          "negation": -0.06715800396069976
+        },
+        "negation": {
+          "certainty": 0.06381859403396326,
+          "tense": -0.10518154124717075,
+          "number": -0.06715800396069976,
+          "negation": 0.9999999999999998
+        }
+      },
+      "cross": {
+        "certainty": {
+          "certainty": 1.0,
+          "tense": 0.8333333333333334,
+          "number": 0.3333333333333333,
+          "negation": 1.0
+        },
+        "tense": {
+          "certainty": 1.0,
+          "tense": 1.0,
+          "number": 0.8333333333333334,
+          "negation": 0.0
+        },
+        "number": {
+          "certainty": 0.3333333333333333,
+          "tense": 0.8333333333333334,
+          "number": 1.0,
+          "negation": 0.0
+        },
+        "negation": {
+          "certainty": 1.0,
+          "tense": 0.0,
+          "number": 0.0,
+          "negation": 1.0
+        }
+      },
+      "orthogonalized": {
+        "certainty": {
+          "transfer": 1.0,
+          "cross_mean": 0.27777777777777773,
+          "cross_max": 0.3333333333333333
+        },
+        "tense": {
+          "transfer": 1.0,
+          "cross_mean": 0.5,
+          "cross_max": 0.8333333333333334
+        },
+        "number": {
+          "transfer": 1.0,
+          "cross_mean": 0.611111111111111,
+          "cross_max": 1.0
+        },
+        "negation": {
+          "transfer": 1.0,
+          "cross_mean": 0.49999999999999994,
+          "cross_max": 0.6666666666666666
+        }
+      },
+      "cross_mean": 0.513888888888889,
+      "cross_min": 0.0
+    },
+    "22": {
+      "gram": {
+        "certainty": {
+          "certainty": 1.0,
+          "tense": 0.03193634993066469,
+          "number": -0.007370918905046795,
+          "negation": -0.038353611246689345
+        },
+        "tense": {
+          "certainty": 0.03193634993066469,
+          "tense": 1.0,
+          "number": 0.046553446240569,
+          "negation": -0.11520684842848693
+        },
+        "number": {
+          "certainty": -0.007370918905046795,
+          "tense": 0.046553446240569,
+          "number": 1.0000000000000002,
+          "negation": -0.0626173947552322
+        },
+        "negation": {
+          "certainty": -0.038353611246689345,
+          "tense": -0.11520684842848693,
+          "number": -0.0626173947552322,
+          "negation": 1.0
+        }
+      },
+      "cross": {
+        "certainty": {
+          "certainty": 1.0,
+          "tense": 0.3333333333333333,
+          "number": 0.3333333333333333,
+          "negation": 0.0
+        },
+        "tense": {
+          "certainty": 0.8333333333333334,
+          "tense": 1.0,
+          "number": 0.8333333333333334,
+          "negation": 0.0
+        },
+        "number": {
+          "certainty": 0.0,
+          "tense": 0.8333333333333334,
+          "number": 1.0,
+          "negation": 0.0
+        },
+        "negation": {
+          "certainty": 0.0,
+          "tense": 0.16666666666666666,
+          "number": 0.0,
+          "negation": 1.0
+        }
+      },
+      "orthogonalized": {
+        "certainty": {
+          "transfer": 1.0,
+          "cross_mean": 0.38888888888888884,
+          "cross_max": 0.5
+        },
+        "tense": {
+          "transfer": 1.0,
+          "cross_mean": 0.27777777777777773,
+          "cross_max": 0.5
+        },
+        "number": {
+          "transfer": 1.0,
+          "cross_mean": 0.5555555555555555,
+          "cross_max": 0.8333333333333334
+        },
+        "negation": {
+          "transfer": 1.0,
+          "cross_mean": 0.38888888888888884,
+          "cross_max": 0.6666666666666666
+        }
+      },
+      "cross_mean": 0.2777777777777778,
+      "cross_min": 0.0
+    }
+  },
+  "matched_pairs_L14": {
+    "gram": {
+      "tense": {
+        "tense": 1.0,
+        "number": -0.08482892089636901,
+        "negation": -0.020412691602879778,
+        "certainty": -0.06359190520424819
+      },
+      "number": {
+        "tense": -0.08482892089636901,
+        "number": 1.0,
+        "negation": -0.06978384570018588,
+        "certainty": -0.041308801964892686
+      },
+      "negation": {
+        "tense": -0.020412691602879778,
+        "number": -0.06978384570018588,
+        "negation": 1.0,
+        "certainty": 0.04193411412493636
+      },
+      "certainty": {
+        "tense": -0.06359190520424819,
+        "number": -0.041308801964892686,
+        "negation": 0.04193411412493636,
+        "certainty": 1.0000000000000002
+      }
+    },
+    "cross": {
+      "tense": {
+        "tense": 1.0,
+        "number": 0.0,
+        "negation": 0.5,
+        "certainty": 0.0
+      },
+      "number": {
+        "tense": 0.0,
+        "number": 1.0,
+        "negation": 0.0,
+        "certainty": 0.0
+      },
+      "negation": {
+        "tense": 0.0,
+        "number": 0.0,
+        "negation": 1.0,
+        "certainty": 1.0
+      },
+      "certainty": {
+        "tense": 0.5,
+        "number": 1.0,
+        "negation": 0.75,
+        "certainty": 1.0
+      }
+    },
+    "orthogonalized": {
+      "tense": {
+        "transfer": 1.0,
+        "cross_mean": 0.5833333333333334,
+        "cross_max": 1.0
+      },
+      "number": {
+        "transfer": 1.0,
+        "cross_mean": 0.5,
+        "cross_max": 1.0
+      },
+      "negation": {
+        "transfer": 1.0,
+        "cross_mean": 0.16666666666666666,
+        "cross_max": 0.5
+      },
+      "certainty": {
+        "transfer": 1.0,
+        "cross_mean": 0.6666666666666666,
+        "cross_max": 1.0
+      }
+    },
+    "cross_mean": 0.3125,
+    "cross_min": 0.0
+  },
+  "note": "syntactic entanglement: Gram, cross, orthogonalized residual, layer sweep, matched pairs"
+}
