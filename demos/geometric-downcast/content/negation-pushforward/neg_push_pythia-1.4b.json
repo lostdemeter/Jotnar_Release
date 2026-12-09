@@ -1,0 +1,25 @@
+{
+  "model": "EleutherAI/pythia-1.4b",
+  "n_layers": 24,
+  "layer": 14,
+  "effect_per_unit": {
+    "negation": 0.10777312738917476,
+    "certainty": 0.02918178955135209,
+    "tense": -0.0045466063211963515,
+    "number": -0.013593425021536031,
+    "content": 0.01851118287915658,
+    "random": 0.009325182352657823,
+    "negation_mean_spec": 0.023150577084458973
+  },
+  "effect_ratio_to_negation_last": {
+    "negation": 1.0,
+    "certainty": 0.2707705553164011,
+    "tense": -0.04218682737839,
+    "number": -0.12613000430477828,
+    "content": 0.17176065432630222,
+    "random": 0.08652604390873868,
+    "negation_mean_spec": 0.21480843736547564
+  },
+  "mean_margin": -4.264322916666667,
+  "mean_norm": 70.16451263427734
+}

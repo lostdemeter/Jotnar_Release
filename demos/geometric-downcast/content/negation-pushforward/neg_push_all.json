@@ -1,0 +1,152 @@
+{
+  "mistral-7b": {
+    "model": "mistralai/Mistral-7B-Instruct-v0.3",
+    "n_layers": 32,
+    "layer": 19,
+    "effect_per_unit": {
+      "negation": 0.43094302313341765,
+      "certainty": 0.13811398715991582,
+      "tense": 0.08899538206091229,
+      "number": -0.024131440135747372,
+      "content": -0.01608762675716492,
+      "random": -0.023018997859985967,
+      "negation_mean_spec": 0.3629984718292211
+    },
+    "effect_ratio_to_negation_last": {
+      "negation": 1.0,
+      "certainty": 0.3204924543288324,
+      "tense": 0.20651310563939632,
+      "number": -0.05599682287529785,
+      "content": -0.03733121525019858,
+      "random": -0.05341540905480539,
+      "negation_mean_spec": 0.8423351866560762
+    },
+    "mean_margin": -4.9609375,
+    "mean_norm": 9.510090827941895
+  },
+  "pythia-1.4b": {
+    "model": "EleutherAI/pythia-1.4b",
+    "n_layers": 24,
+    "layer": 14,
+    "effect_per_unit": {
+      "negation": 0.10777312738917476,
+      "certainty": 0.02918178955135209,
+      "tense": -0.0045466063211963515,
+      "number": -0.013593425021536031,
+      "content": 0.01851118287915658,
+      "random": 0.009325182352657823,
+      "negation_mean_spec": 0.023150577084458973
+    },
+    "effect_ratio_to_negation_last": {
+      "negation": 1.0,
+      "certainty": 0.2707705553164011,
+      "tense": -0.04218682737839,
+      "number": -0.12613000430477828,
+      "content": 0.17176065432630222,
+      "random": 0.08652604390873868,
+      "negation_mean_spec": 0.21480843736547564
+    },
+    "mean_margin": -4.264322916666667,
+    "mean_norm": 70.16451263427734
+  },
+  "qwen25-1.5b-base": {
+    "model": "Qwen/Qwen2.5-1.5B",
+    "n_layers": 28,
+    "layer": 17,
+    "effect_per_unit": {
+      "negation": 0.0863448062464099,
+      "certainty": -0.0005182761479376341,
+      "tense": 0.007774142219064515,
+      "number": -0.006426624234426667,
+      "content": -0.026328428315231828,
+      "random": -0.004042553953913548,
+      "negation_mean_spec": 0.013060558928028385
+    },
+    "effect_ratio_to_negation_last": {
+      "negation": 1.0,
+      "certainty": -0.006002400960384149,
+      "tense": 0.09003601440576228,
+      "number": -0.0744297719087635,
+      "content": -0.304921968787515,
+      "random": -0.04681872749099639,
+      "negation_mean_spec": 0.15126050420168063
+    },
+    "mean_margin": -4.731770833333333,
+    "mean_norm": 62.80837631225586
+  },
+  "qwen25-1.5b-instruct": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "n_layers": 28,
+    "layer": 17,
+    "effect_per_unit": {
+      "negation": 0.09208095589872346,
+      "certainty": 0.00010276892399411145,
+      "tense": 0.008427051767517103,
+      "number": -0.005343984047693773,
+      "content": -0.012948884423257987,
+      "random": 0.007296593603581882,
+      "negation_mean_spec": 0.018806713090922317
+    },
+    "effect_ratio_to_negation_last": {
+      "negation": 1.0,
+      "certainty": 0.0011160714285714333,
+      "tense": 0.09151785714285715,
+      "number": -0.058035714285714295,
+      "content": -0.140625,
+      "random": 0.07924107142857144,
+      "negation_mean_spec": 0.20424107142857145
+    },
+    "mean_margin": -5.2734375,
+    "mean_norm": 63.35005187988281
+  },
+  "qwen25-coder-1.5b": {
+    "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "n_layers": 28,
+    "layer": 17,
+    "effect_per_unit": {
+      "negation": 0.1112392666161477,
+      "certainty": 0.04561837728323897,
+      "tense": -0.021583738298655526,
+      "number": -0.015654139864958953,
+      "content": 0.003874004310015094,
+      "random": 0.0348265081339112,
+      "negation_mean_spec": 0.016009915770980748
+    },
+    "effect_ratio_to_negation_last": {
+      "negation": 1.0,
+      "certainty": 0.41009239516702206,
+      "tense": -0.19402985074626866,
+      "number": -0.14072494669509594,
+      "content": 0.03482587064676616,
+      "random": 0.3130774697938877,
+      "negation_mean_spec": 0.14392324093816633
+    },
+    "mean_margin": -5.137369791666667,
+    "mean_norm": 41.173213958740234
+  },
+  "tinyllama-1.1b": {
+    "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    "n_layers": 22,
+    "layer": 13,
+    "effect_per_unit": {
+      "negation": 0.5691897203339581,
+      "certainty": 0.1763942583782554,
+      "tense": 0.03611016482264728,
+      "number": -0.06988226141936775,
+      "content": -0.10962942126012337,
+      "random": -0.05091793025351701,
+      "negation_mean_spec": 0.49696939068866347
+    },
+    "effect_ratio_to_negation_last": {
+      "negation": 1.0,
+      "certainty": 0.3099041533546326,
+      "tense": 0.06344135098128709,
+      "number": -0.12277498858968508,
+      "content": -0.19260611592879964,
+      "random": -0.08945686900958466,
+      "negation_mean_spec": 0.8731172980374257
+    },
+    "mean_margin": -3.7265625,
+    "mean_norm": 6.265188217163086
+  }
+}

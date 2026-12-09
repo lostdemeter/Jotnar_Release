@@ -1,0 +1,25 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.3",
+  "n_layers": 32,
+  "layer": 19,
+  "effect_per_unit": {
+    "negation": 0.43094302313341765,
+    "certainty": 0.13811398715991582,
+    "tense": 0.08899538206091229,
+    "number": -0.024131440135747372,
+    "content": -0.01608762675716492,
+    "random": -0.023018997859985967,
+    "negation_mean_spec": 0.3629984718292211
+  },
+  "effect_ratio_to_negation_last": {
+    "negation": 1.0,
+    "certainty": 0.3204924543288324,
+    "tense": 0.20651310563939632,
+    "number": -0.05599682287529785,
+    "content": -0.03733121525019858,
+    "random": -0.05341540905480539,
+    "negation_mean_spec": 0.8423351866560762
+  },
+  "mean_margin": -4.9609375,
+  "mean_norm": 9.510090827941895
+}

@@ -1,0 +1,25 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B",
+  "n_layers": 28,
+  "layer": 17,
+  "effect_per_unit": {
+    "negation": 0.0863448062464099,
+    "certainty": -0.0005182761479376341,
+    "tense": 0.007774142219064515,
+    "number": -0.006426624234426667,
+    "content": -0.026328428315231828,
+    "random": -0.004042553953913548,
+    "negation_mean_spec": 0.013060558928028385
+  },
+  "effect_ratio_to_negation_last": {
+    "negation": 1.0,
+    "certainty": -0.006002400960384149,
+    "tense": 0.09003601440576228,
+    "number": -0.0744297719087635,
+    "content": -0.304921968787515,
+    "random": -0.04681872749099639,
+    "negation_mean_spec": 0.15126050420168063
+  },
+  "mean_margin": -4.731770833333333,
+  "mean_norm": 62.80837631225586
+}
