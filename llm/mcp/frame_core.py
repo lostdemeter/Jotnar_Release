@@ -227,9 +227,34 @@ def surface(model: str, discover: bool = False) -> dict:
              REPO / "demos/geometric-downcast/content/calibrate-alpha")
     gdirs = (OUT / "compose-gate", REPO / "target" / "compose-gate",
              REPO / "demos/geometric-downcast/content/compose-gate")
+    sdirs = (OUT / "steer-gate", REPO / "target" / "steer-gate",
+             REPO / "demos/geometric-downcast/content/steer-gate")
     calib = _artifact(cdirs, f"calib_{key}.json")
     compose = _artifact(gdirs, f"compose_{key}.json")
+    steer = (_artifact(sdirs, f"steer_{key}.json")
+             or _artifact(sdirs, f"steer_{hfid(key).replace('/', '_')}.json"))
     compose_alpha = 0.5  # calibrated composing regime (see calibrate-alpha)
+
+    # summarise the generation-level steering gate per frame (lowest alpha)
+    gen_summary = {}
+    if steer:
+        for frame, row in steer.get("frames", {}).items():
+            al = row.get("alphas", {})
+            if not al:
+                continue
+            a0 = min(al, key=lambda x: float(x))
+            ar = al[a0]
+            cands = {n: ar[n]["sep"] for n in ("design", "content_last") if n in ar}
+            best = max(cands, key=lambda n: abs(cands[n])) if cands else None
+            gen_summary[frame] = {
+                "verdict": ar.get("verdict"), "alpha": float(a0), "preferred": best,
+                "sep_best": cands.get(best),
+                "sep_design": ar.get("design", {}).get("sep"),
+                "sep_content_last": ar.get("content_last", {}).get("sep"),
+                "sep_content_mean": ar.get("content_mean", {}).get("sep"),
+                "sep_null": ar.get("null", {}).get("sep"),
+                "preferred_texts": (ar.get(best, {}).get("plus_texts", []) if best else [])[:3],
+            }
 
     axes = []
     for f in decs:
@@ -250,9 +275,13 @@ def surface(model: str, discover: bool = False) -> dict:
                            "sat_ratio": c.get("sat_ratio"),
                            "slope": c.get("slope"),
                            "recommended_alpha": compose_alpha}
+        if f in gen_summary:
+            ax["generation"] = gen_summary[f]
         axes.append(ax)
     surf = {"model": a["model"], "layer": a["layer"], "diagonal_dominance": dd,
             "matrix": M, "axes": axes, "compose_alpha": compose_alpha}
+    if gen_summary:
+        surf["generation"] = gen_summary
     # attach prior discovered-design certificate if present (no re-run)
     cd = None
     for cand in (OUT / "certify" / f"cert_design_{key}.json",
@@ -323,6 +352,17 @@ def surface(model: str, discover: bool = False) -> dict:
                 (f"{pv['sides'][d]['leak']:+.2f}"
                  if pv["sides"].get(d, {}).get("leak") is not None else "-") for d in decs_)
             lines.append(f"| {pairname} | {pv['verdict']} | {inter} | {leak} |")
+    if surf.get("generation"):
+        lines += ["", "## Generation steering (α = smallest calibrated)", "",
+                  "| frame | verdict | preferred estimator | sep (best) | design | content-last | content-mean | null |",
+                  "|---|---|---|---|---:|---:|---:|---:|---:|"]
+        for frame, g in surf["generation"].items():
+            def fnum(x):
+                return f"{x:+.2f}" if isinstance(x, (int, float)) else "-"
+            lines.append(f"| {frame} | {g.get('verdict')} | {g.get('preferred')} | "
+                         f"{fnum(g.get('sep_best'))} | {fnum(g.get('sep_design'))} | "
+                         f"{fnum(g.get('sep_content_last'))} | {fnum(g.get('sep_content_mean'))} | "
+                         f"{fnum(g.get('sep_null'))} |")
     if surf.get("politeness_designs"):
         lines += ["", "## Discovered politeness realizations (OOF pass rate)", "",
                   "| design | pass |", "|---|---:|"]
@@ -334,6 +374,8 @@ def surface(model: str, discover: bool = False) -> dict:
               "- `linear-until`/`crossover`: α ceiling before saturation / where the decision flips.",
               "- `composition`: additive only if interaction≈1 and leak small on every side;",
               "  **re-gate every composition at its target α** — never sum individual effects.",
+              "- `generation`: separation = marker(+v) − marker(−v) on free generation; the",
+              "  preferred estimator is the strongest of design / content-last at the smallest α.",
               "- Acceptance-lane."]
     md = "\n".join(lines)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -342,6 +384,7 @@ def surface(model: str, discover: bool = False) -> dict:
     return {"ok": True, "model": a["model"], "surface_json": str(jp),
             "markdown_path": str(p), "axes": axes,
             "composition": surf.get("composition"),
+            "generation": surf.get("generation"),
             "calibration_attached": bool(calib), "markdown": md}
 
 

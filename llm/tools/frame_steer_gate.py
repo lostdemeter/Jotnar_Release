@@ -326,10 +326,12 @@ def main() -> int:
                   f"null {sep_n:+.2f}  -> {verdict}", flush=True)
 
         results["frames"][frame] = row
+        (out / f"steer_{a.model.replace('/', '_')}.json").write_text(json.dumps(results, indent=2))
         (out / f"steer_{name.replace('/', '_')}.json").write_text(json.dumps(results, indent=2))
 
+    (out / f"steer_{a.model.replace('/', '_')}.json").write_text(json.dumps(results, indent=2))
     (out / f"steer_{name.replace('/', '_')}.json").write_text(json.dumps(results, indent=2))
-    print("\nwrote", out / f"steer_{name.replace('/', '_')}.json", flush=True)
+    print("\nwrote", out / f"steer_{a.model.replace('/', '_')}.json", flush=True)
     return 0
 
 
