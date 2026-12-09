@@ -67,5 +67,12 @@ def frame_report(model: str, deep: bool = True) -> dict:
     return fc.report(model, deep)
 
 
+@mcp.tool()
+def frame_discover(model: str, frame: str = "sentiment", layer: int = 14) -> dict:
+    """Auto-discover a style frame: run the audited portfolio loop (candidate designs ->
+    gate each -> audit vs known verdicts -> propose next). Grammar frames: use atlas."""
+    return fc.discover(model, frame, layer)
+
+
 if __name__ == "__main__":
     mcp.run()

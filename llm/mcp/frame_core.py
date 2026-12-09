@@ -107,6 +107,32 @@ def two_site(model: str, layers: str = "14,16,18,22") -> dict:
             "best_result": d.get("best_result"), "controls": d.get("controls")}
 
 
+STYLE_FRAMES = ("sentiment", "formality", "politeness")
+
+
+def discover(model: str, frame: str = "sentiment", layer: int = 14) -> dict:
+    """Auto-discover a style frame: run the audited portfolio loop (frame_loop.py) which
+    proposes candidate designs, gates each, audits against known verdicts, and proposes
+    next steps. Grammar frames are covered by atlas(); this is for style frames."""
+    if frame not in STYLE_FRAMES:
+        return {"ok": False, "error": f"discover supports {STYLE_FRAMES}; use atlas for grammar frames"}
+    hf = hfid(model)
+    out = OUT / "discover" / frame
+    r = _run("frame_loop.py", ["--model", hf, "--layer", str(layer), "--apply", frame,
+                               "--multi", "--out", str(out)])
+    files = sorted(out.glob("frame_loop_*.json"), key=lambda p: p.stat().st_mtime)
+    if not files:
+        return {"ok": False, "error": "discover failed", **r}
+    d = json.loads(files[-1].read_text())
+    conds = [{"name": c["name"], "verdict": c["verdict"], "transfer": c["transfer"],
+              "content": c["content"], "causal_sign": c["causal_sign"],
+              "null_shift": c["null_shift"], "reasons": c["reasons"], "next": c["next"]}
+             for c in d["conditions"]]
+    return {"ok": True, "frame": frame, "model": d["model"], "layer": d["layer"],
+            "gate_discriminative": d["gate_discriminative"], "audit_agree": d["audit_agree"],
+            "conditions": conds}
+
+
 def report(model: str, deep: bool = True) -> dict:
     """Map a model: atlas + (deep) negation site sweep, two-site composition, register
     certification. Writes ATLAS_<model>.md. Draft only; acceptance-lane."""
