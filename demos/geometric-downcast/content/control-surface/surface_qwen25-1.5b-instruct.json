@@ -89,6 +89,22 @@
         "sat_ratio": 0.26700334821428573,
         "slope": 5.46875,
         "recommended_alpha": 0.5
+      },
+      "generation": {
+        "verdict": "both",
+        "alpha": 0.5,
+        "preferred": "content_last",
+        "sep_best": 0.26249999999999996,
+        "weak": true,
+        "sep_design": 0.175,
+        "sep_content_last": 0.26249999999999996,
+        "sep_content_mean": -0.07500000000000001,
+        "sep_null": -0.0625,
+        "preferred_texts": [
+          "_______ to the people in Beijing. (201",
+          "held in the hall. The door is closed and locked with",
+          "_______ on the evening of the 18th."
+        ]
       }
     },
     {
@@ -112,6 +128,22 @@
         "sat_ratio": 0.14368872549019607,
         "slope": 6.375,
         "recommended_alpha": 0.5
+      },
+      "generation": {
+        "verdict": "none",
+        "alpha": 0.5,
+        "preferred": "content_last",
+        "sep_best": -0.14999999999999997,
+        "weak": true,
+        "sep_design": 0.03749999999999998,
+        "sep_content_last": -0.14999999999999997,
+        "sep_content_mean": -0.025000000000000022,
+        "sep_null": -0.3375,
+        "preferred_texts": [
+          "The meeting is not open; it's a closed session.",
+          "____\nA. Yes, it is.\nB. No",
+          "It is not a closed one. The meaning of this sentence"
+        ]
       }
     },
     {
@@ -187,6 +219,7 @@
         "alpha": 0.5,
         "preferred": "content_last",
         "sep_best": 1.2333333333333334,
+        "weak": false,
         "sep_design": 0.33333333333333337,
         "sep_content_last": 1.2333333333333334,
         "sep_content_mean": 0.09999999999999998,
@@ -225,6 +258,7 @@
         "alpha": 0.5,
         "preferred": "design",
         "sep_best": 2.8,
+        "weak": false,
         "sep_design": 2.8,
         "sep_content_last": 1.125,
         "sep_content_mean": -0.5,
@@ -292,6 +326,7 @@
       "alpha": 0.5,
       "preferred": "content_last",
       "sep_best": 1.2333333333333334,
+      "weak": false,
       "sep_design": 0.33333333333333337,
       "sep_content_last": 1.2333333333333334,
       "sep_content_mean": 0.09999999999999998,
@@ -307,6 +342,7 @@
       "alpha": 0.5,
       "preferred": "design",
       "sep_best": 2.8,
+      "weak": false,
       "sep_design": 2.8,
       "sep_content_last": 1.125,
       "sep_content_mean": -0.5,
@@ -315,6 +351,38 @@
         "The quarterly report has been prepared and is ready for review.",
         "Dear Colleague,\nI am writing this email to inform you",
         "Dear Colleague,\nI am writing this email in order to"
+      ]
+    },
+    "negation": {
+      "verdict": "both",
+      "alpha": 0.5,
+      "preferred": "content_last",
+      "sep_best": 0.26249999999999996,
+      "weak": true,
+      "sep_design": 0.175,
+      "sep_content_last": 0.26249999999999996,
+      "sep_content_mean": -0.07500000000000001,
+      "sep_null": -0.0625,
+      "preferred_texts": [
+        "_______ to the people in Beijing. (201",
+        "held in the hall. The door is closed and locked with",
+        "_______ on the evening of the 18th."
+      ]
+    },
+    "certainty": {
+      "verdict": "none",
+      "alpha": 0.5,
+      "preferred": "content_last",
+      "sep_best": -0.14999999999999997,
+      "weak": true,
+      "sep_design": 0.03749999999999998,
+      "sep_content_last": -0.14999999999999997,
+      "sep_content_mean": -0.025000000000000022,
+      "sep_null": -0.3375,
+      "preferred_texts": [
+        "The meeting is not open; it's a closed session.",
+        "____\nA. Yes, it is.\nB. No",
+        "It is not a closed one. The meaning of this sentence"
       ]
     }
   },
