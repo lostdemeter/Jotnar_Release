@@ -40,6 +40,9 @@ MODELS = {
     "tinyllama-1.1b": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
     "mistral-7b": "mistralai/Mistral-7B-Instruct-v0.3",
     "pythia-1.4b": "EleutherAI/pythia-1.4b",
+    "qwen25-7b-instruct": "Qwen/Qwen2.5-7B-Instruct",
+    "qwen2-7b-instruct": "Qwen/Qwen2-7B-Instruct",
+    "mistral-7b-v02": "mistralai/Mistral-7B-Instruct-v0.2",
 }
 DIRS = ("negation", "certainty", "tense", "number", "sentiment", "formality", "politeness")
 
