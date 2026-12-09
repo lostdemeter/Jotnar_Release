@@ -1,0 +1,20 @@
+predictive (unsupervised), by marker regime
+metric                           factorized              fused              fixed
+transfer sent              1.00 [1.00,1.00]   1.00 [1.00,1.00]   1.00 [1.00,1.00]
+transfer form              1.00 [1.00,1.00]   1.00 [1.00,1.00]   1.00 [1.00,1.00]
+battery cross s_on_f       0.60 [0.42,0.71]   0.47 [0.29,0.56]   0.42 [0.21,0.70]
++v_sent neg->pos           1.00 [1.00,1.00]   1.00 [1.00,1.00]   1.00 [1.00,1.00]
++v_sent form_kept          0.95 [0.92,0.97]   0.51 [0.42,0.68]   0.46 [0.31,0.68]
++v_form inf->formal        1.00 [1.00,1.00]   1.00 [1.00,1.00]   1.00 [1.00,1.00]
++v_form sent_kept          0.95 [0.91,0.98]   0.46 [0.19,0.57]   0.48 [0.37,0.73]
+random neg->pos            0.00 [0.00,0.01]   0.00 [0.00,0.00]   0.00 [0.00,0.00]
+
+null (unsupervised, factor has no predictive role)
+transfer sent              0.73 [0.68,0.81]
+transfer form              0.71 [0.70,0.74]
+battery cross s_on_f       0.47 [0.42,0.52]
++v_sent neg->pos           0.00 [0.00,0.02]
++v_sent form_kept          0.00 [0.00,0.00]
++v_form inf->formal        0.00 [0.00,0.00]
++v_form sent_kept          0.00 [0.00,0.00]
+random neg->pos            0.00 [0.00,0.00]
