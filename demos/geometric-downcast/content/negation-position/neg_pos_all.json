@@ -1,0 +1,350 @@
+{
+  "mistral-7b": {
+    "model": "mistralai/Mistral-7B-Instruct-v0.3",
+    "n_layers": 32,
+    "suffix_len": 4,
+    "per_layer": {
+      "L16": {
+        "frac": 0.5,
+        "raw_consecutive": [
+          0.5483140414124388,
+          0.6453750842785473,
+          0.6166926091946455
+        ],
+        "transport_consecutive": [
+          0.9928995698085988,
+          0.9828376160470276,
+          0.9936094084246161
+        ],
+        "cos_mean_last_raw": 0.788096797574479,
+        "cos_mean_last_transport": 0.9968704515006037,
+        "cos_shuf_transport": -0.31049348936992366,
+        "cos_rand_transport": -0.0024652150199714895
+      },
+      "L19": {
+        "frac": 0.59375,
+        "raw_consecutive": [
+          0.6508244266783796,
+          0.7203899969617353,
+          0.6017354555855374
+        ],
+        "transport_consecutive": [
+          0.9954764416308609,
+          0.9906444295332832,
+          0.9961290328977903
+        ],
+        "cos_mean_last_raw": 0.7486976387769357,
+        "cos_mean_last_transport": 0.9989890203330289,
+        "cos_shuf_transport": -0.34388837064689926,
+        "cos_rand_transport": 0.005322324588812068
+      },
+      "L26": {
+        "frac": 0.8125,
+        "raw_consecutive": [
+          0.7160155843247532,
+          0.782484317077383,
+          0.6056037374140998
+        ],
+        "transport_consecutive": [
+          0.9978444084302813,
+          0.9970816660560474,
+          0.995620349238763
+        ],
+        "cos_mean_last_raw": 0.7384695379756328,
+        "cos_mean_last_transport": 0.9988186029571191,
+        "cos_shuf_transport": -0.39799281735195013,
+        "cos_rand_transport": 0.02810409033671884
+      }
+    }
+  },
+  "pythia-1.4b": {
+    "model": "EleutherAI/pythia-1.4b",
+    "n_layers": 24,
+    "suffix_len": 4,
+    "per_layer": {
+      "L12": {
+        "frac": 0.5,
+        "raw_consecutive": [
+          0.49061505863442323,
+          0.6304049580800082,
+          0.3726227195160501
+        ],
+        "transport_consecutive": [
+          0.9954595784557982,
+          0.9936008157462114,
+          0.996548919415155
+        ],
+        "cos_mean_last_raw": 0.6523794539562028,
+        "cos_mean_last_transport": 0.9984145058911917,
+        "cos_shuf_transport": -0.48943858579901645,
+        "cos_rand_transport": 0.028202589250979168
+      },
+      "L14": {
+        "frac": 0.5833333333333334,
+        "raw_consecutive": [
+          0.5880798572797352,
+          0.6910175910357721,
+          0.3722661557765285
+        ],
+        "transport_consecutive": [
+          0.9950362138081109,
+          0.9939538489998213,
+          0.9968633712566463
+        ],
+        "cos_mean_last_raw": 0.6356317718178073,
+        "cos_mean_last_transport": 0.998701126779163,
+        "cos_shuf_transport": -0.5312328923732341,
+        "cos_rand_transport": 0.033007979258785985
+      },
+      "L19": {
+        "frac": 0.7916666666666666,
+        "raw_consecutive": [
+          0.638346743115645,
+          0.6799934296123561,
+          0.3328673094857559
+        ],
+        "transport_consecutive": [
+          0.9953137966204937,
+          0.9934210997209199,
+          0.9953466996904453
+        ],
+        "cos_mean_last_raw": 0.5801396613658764,
+        "cos_mean_last_transport": 0.9979846139782884,
+        "cos_shuf_transport": -0.5205099656457024,
+        "cos_rand_transport": 0.002524442742728778
+      }
+    }
+  },
+  "qwen25-1.5b-base": {
+    "model": "Qwen/Qwen2.5-1.5B",
+    "n_layers": 28,
+    "suffix_len": 4,
+    "per_layer": {
+      "L14": {
+        "frac": 0.5,
+        "raw_consecutive": [
+          0.611539377734406,
+          0.7155425399188331,
+          0.45896011441209844
+        ],
+        "transport_consecutive": [
+          0.995427577330484,
+          0.9945653574581323,
+          0.9869104206755983
+        ],
+        "cos_mean_last_raw": 0.6626035754857028,
+        "cos_mean_last_transport": 0.9912487693347201,
+        "cos_shuf_transport": -0.3883970166414563,
+        "cos_rand_transport": 0.01414469046290773
+      },
+      "L17": {
+        "frac": 0.6071428571428571,
+        "raw_consecutive": [
+          0.6337315150012379,
+          0.7483133516663382,
+          0.49554497972242
+        ],
+        "transport_consecutive": [
+          0.9886973797651546,
+          0.9927827885377745,
+          0.9896392332615678
+        ],
+        "cos_mean_last_raw": 0.6874310696693475,
+        "cos_mean_last_transport": 0.993225432290387,
+        "cos_shuf_transport": -0.36968513923087637,
+        "cos_rand_transport": 0.02814932568933564
+      },
+      "L22": {
+        "frac": 0.7857142857142857,
+        "raw_consecutive": [
+          0.6957059123275264,
+          0.8060477205675549,
+          0.49731916798631626
+        ],
+        "transport_consecutive": [
+          0.9786825582459179,
+          0.992919640838196,
+          0.9960516765650327
+        ],
+        "cos_mean_last_raw": 0.6559336205712047,
+        "cos_mean_last_transport": 0.9955244767142497,
+        "cos_shuf_transport": -0.4136621090824791,
+        "cos_rand_transport": 0.03958708099770177
+      }
+    }
+  },
+  "qwen25-1.5b-instruct": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "n_layers": 28,
+    "suffix_len": 4,
+    "per_layer": {
+      "L14": {
+        "frac": 0.5,
+        "raw_consecutive": [
+          0.5711444459423801,
+          0.6769858084382645,
+          0.49003009215085147
+        ],
+        "transport_consecutive": [
+          0.993674495891665,
+          0.9920916523289933,
+          0.9938549607551728
+        ],
+        "cos_mean_last_raw": 0.6821071039481177,
+        "cos_mean_last_transport": 0.996544133746711,
+        "cos_shuf_transport": -0.4287745784621477,
+        "cos_rand_transport": 0.012880358305441226
+      },
+      "L17": {
+        "frac": 0.6071428571428571,
+        "raw_consecutive": [
+          0.5763745289075255,
+          0.7089417975452439,
+          0.5262813113160749
+        ],
+        "transport_consecutive": [
+          0.9860786906498317,
+          0.9915360957571822,
+          0.9984179119738554
+        ],
+        "cos_mean_last_raw": 0.6998053743855079,
+        "cos_mean_last_transport": 0.9975179315817829,
+        "cos_shuf_transport": -0.42760100809962276,
+        "cos_rand_transport": 0.030654236757982414
+      },
+      "L22": {
+        "frac": 0.7857142857142857,
+        "raw_consecutive": [
+          0.650869305209941,
+          0.7746271358077115,
+          0.44590025600935074
+        ],
+        "transport_consecutive": [
+          0.9705695248106428,
+          0.991635496525529,
+          0.9886189233618046
+        ],
+        "cos_mean_last_raw": 0.6251957878210264,
+        "cos_mean_last_transport": 0.9895226477046464,
+        "cos_shuf_transport": -0.4606075400622876,
+        "cos_rand_transport": 0.03691446367529882
+      }
+    }
+  },
+  "qwen25-coder-1.5b": {
+    "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "n_layers": 28,
+    "suffix_len": 4,
+    "per_layer": {
+      "L14": {
+        "frac": 0.5,
+        "raw_consecutive": [
+          0.6054612255583885,
+          0.762385385850735,
+          0.5920459520125685
+        ],
+        "transport_consecutive": [
+          0.9967331342203894,
+          0.9968473186664674,
+          0.9986180100091139
+        ],
+        "cos_mean_last_raw": 0.7482162486425925,
+        "cos_mean_last_transport": 0.9993397748541363,
+        "cos_shuf_transport": -0.4646098990543363,
+        "cos_rand_transport": 0.021040005924141604
+      },
+      "L17": {
+        "frac": 0.6071428571428571,
+        "raw_consecutive": [
+          0.6464764533357941,
+          0.7681780946824528,
+          0.6039472252224661
+        ],
+        "transport_consecutive": [
+          0.9950246943383881,
+          0.9966537987690954,
+          0.9969575857768214
+        ],
+        "cos_mean_last_raw": 0.7387168604742266,
+        "cos_mean_last_transport": 0.9992263573731438,
+        "cos_shuf_transport": -0.4551701302828921,
+        "cos_rand_transport": 0.03085103382159951
+      },
+      "L22": {
+        "frac": 0.7857142857142857,
+        "raw_consecutive": [
+          0.7284726558906921,
+          0.8592611654227283,
+          0.5191752506006255
+        ],
+        "transport_consecutive": [
+          0.9964467384755938,
+          0.9976619684436405,
+          0.9955537658076186
+        ],
+        "cos_mean_last_raw": 0.682082620566011,
+        "cos_mean_last_transport": 0.9986114015468207,
+        "cos_shuf_transport": -0.44729180768207444,
+        "cos_rand_transport": 0.037792906295923856
+      }
+    }
+  },
+  "tinyllama-1.1b": {
+    "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    "n_layers": 22,
+    "suffix_len": 4,
+    "per_layer": {
+      "L11": {
+        "frac": 0.5,
+        "raw_consecutive": [
+          0.5060215615365358,
+          0.6082878248586199,
+          0.4728014079526364
+        ],
+        "transport_consecutive": [
+          0.9951620431378595,
+          0.9982511988341054,
+          0.9951202999085546
+        ],
+        "cos_mean_last_raw": 0.7223589670647422,
+        "cos_mean_last_transport": 0.9972079917996953,
+        "cos_shuf_transport": -0.3616905045922364,
+        "cos_rand_transport": 0.029319925515208158
+      },
+      "L13": {
+        "frac": 0.5909090909090909,
+        "raw_consecutive": [
+          0.5508163180349576,
+          0.6500596378992074,
+          0.49470673203218457
+        ],
+        "transport_consecutive": [
+          0.9929316670981151,
+          0.9959475389393149,
+          0.9936142676971855
+        ],
+        "cos_mean_last_raw": 0.7063020608091028,
+        "cos_mean_last_transport": 0.996475901474277,
+        "cos_shuf_transport": -0.39389186774431584,
+        "cos_rand_transport": 0.012584172723006062
+      },
+      "L18": {
+        "frac": 0.8181818181818182,
+        "raw_consecutive": [
+          0.5838792025150672,
+          0.7506512142541835,
+          0.526688104175421
+        ],
+        "transport_consecutive": [
+          0.9903735712835713,
+          0.9918444874845278,
+          0.9915805686345712
+        ],
+        "cos_mean_last_raw": 0.7010481765702055,
+        "cos_mean_last_transport": 0.996237423871305,
+        "cos_shuf_transport": -0.4204496545471635,
+        "cos_rand_transport": -0.018253379785816065
+      }
+    }
+  }
+}

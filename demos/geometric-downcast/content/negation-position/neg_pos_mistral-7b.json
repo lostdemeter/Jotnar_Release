@@ -1,0 +1,58 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.3",
+  "n_layers": 32,
+  "suffix_len": 4,
+  "per_layer": {
+    "L16": {
+      "frac": 0.5,
+      "raw_consecutive": [
+        0.5483140414124388,
+        0.6453750842785473,
+        0.6166926091946455
+      ],
+      "transport_consecutive": [
+        0.9928995698085988,
+        0.9828376160470276,
+        0.9936094084246161
+      ],
+      "cos_mean_last_raw": 0.788096797574479,
+      "cos_mean_last_transport": 0.9968704515006037,
+      "cos_shuf_transport": -0.31049348936992366,
+      "cos_rand_transport": -0.0024652150199714895
+    },
+    "L19": {
+      "frac": 0.59375,
+      "raw_consecutive": [
+        0.6508244266783796,
+        0.7203899969617353,
+        0.6017354555855374
+      ],
+      "transport_consecutive": [
+        0.9954764416308609,
+        0.9906444295332832,
+        0.9961290328977903
+      ],
+      "cos_mean_last_raw": 0.7486976387769357,
+      "cos_mean_last_transport": 0.9989890203330289,
+      "cos_shuf_transport": -0.34388837064689926,
+      "cos_rand_transport": 0.005322324588812068
+    },
+    "L26": {
+      "frac": 0.8125,
+      "raw_consecutive": [
+        0.7160155843247532,
+        0.782484317077383,
+        0.6056037374140998
+      ],
+      "transport_consecutive": [
+        0.9978444084302813,
+        0.9970816660560474,
+        0.995620349238763
+      ],
+      "cos_mean_last_raw": 0.7384695379756328,
+      "cos_mean_last_transport": 0.9988186029571191,
+      "cos_shuf_transport": -0.39799281735195013,
+      "cos_rand_transport": 0.02810409033671884
+    }
+  }
+}
