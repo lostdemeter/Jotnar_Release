@@ -1,0 +1,56 @@
+{
+  "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+  "n_layers": 22,
+  "layer": 13,
+  "M": {
+    "negation": {
+      "negation": 0.40827866931850687,
+      "certainty": 0.4115000077631171,
+      "tense": -0.10903191493571986
+    },
+    "certainty": {
+      "negation": 0.15150682104005675,
+      "certainty": 0.5652929399574134,
+      "tense": -0.1503572708289761
+    },
+    "tense": {
+      "negation": 0.12137171946144464,
+      "certainty": -0.2826464699787068,
+      "tense": 0.4569786820743739
+    },
+    "content": {
+      "negation": -0.05071010196676798,
+      "certainty": -0.12469697204942945,
+      "tense": -0.06201076505874751
+    }
+  },
+  "col_negation": {
+    "negation": 0.40827866931850687,
+    "certainty": 0.15150682104005675,
+    "tense": 0.12137171946144464,
+    "content": -0.05071010196676798
+  },
+  "passed_unique": true,
+  "norm": {
+    "negation": {
+      "negation": 1.0,
+      "certainty": 0.7279411764705883,
+      "tense": -0.23859300053295432
+    },
+    "certainty": {
+      "negation": 0.37108679053194193,
+      "certainty": 1.0,
+      "tense": -0.32902469355125247
+    },
+    "tense": {
+      "negation": 0.2972766607279206,
+      "certainty": -0.5000000000000002,
+      "tense": 1.0
+    },
+    "content": {
+      "negation": -0.12420463222193945,
+      "certainty": -0.2205882352941177,
+      "tense": -0.13569728193284775
+    }
+  }
+}

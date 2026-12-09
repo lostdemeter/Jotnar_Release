@@ -1,0 +1,56 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "n_layers": 28,
+  "layer": 17,
+  "M": {
+    "negation": {
+      "negation": 0.12130377169094204,
+      "certainty": 0.024034638984583447,
+      "tense": 0.015879464605439424
+    },
+    "certainty": {
+      "negation": 0.0402105835117077,
+      "certainty": 0.1505327389034437,
+      "tense": 0.004152695436398833
+    },
+    "tense": {
+      "negation": -0.021393991148777235,
+      "certainty": -0.06071908796105291,
+      "tense": 0.1817985231779201
+    },
+    "content": {
+      "negation": 0.06354157681549248,
+      "certainty": 0.017077243489046136,
+      "tense": 0.005505879212288673
+    }
+  },
+  "col_negation": {
+    "negation": 0.12130377169094204,
+    "certainty": 0.0402105835117077,
+    "tense": -0.021393991148777235,
+    "content": 0.06354157681549248
+  },
+  "passed_unique": true,
+  "norm": {
+    "negation": {
+      "negation": 1.0,
+      "certainty": 0.15966386554621848,
+      "tense": 0.08734649945367666
+    },
+    "certainty": {
+      "negation": 0.33148667144626215,
+      "certainty": 1.0,
+      "tense": 0.02284229466668841
+    },
+    "tense": {
+      "negation": -0.1763670729322818,
+      "certainty": -0.403361344537815,
+      "tense": 1.0
+    },
+    "content": {
+      "negation": 0.5238219383432183,
+      "certainty": 0.1134453781512605,
+      "tense": 0.030285610224128463
+    }
+  }
+}
