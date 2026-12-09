@@ -1,0 +1,41 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "depth": 6,
+  "coarse": 3,
+  "corpus": 1500,
+  "leaves": 64,
+  "occupancy": {
+    "min": 23,
+    "median": 23.0,
+    "max": 24
+  },
+  "round_trip": "64/64",
+  "section_invariance": "62/64",
+  "reconstruction_rel_error_median": 0.434613111382485,
+  "noise_bit_flip_frac": 0.028888888888888888,
+  "labeled": {
+    "sentiment": {
+      "n_test_pairs": 5,
+      "pair_bits_differ_frac": 0.6,
+      "best_single_bit_acc": 0.8,
+      "style_bit_index": 3,
+      "style_bit_acc": 0.8
+    },
+    "formality": {
+      "n_test_pairs": 5,
+      "pair_bits_differ_frac": 0.8,
+      "best_single_bit_acc": 0.8,
+      "style_bit_index": 4,
+      "style_bit_acc": 0.8
+    },
+    "politeness": {
+      "n_test_pairs": 5,
+      "pair_bits_differ_frac": 1.0,
+      "best_single_bit_acc": 1.0,
+      "style_bit_index": 5,
+      "style_bit_acc": 1.0
+    }
+  },
+  "note": "hybrid: PCA coarse bits, declared style bits fine; measurement"
+}
