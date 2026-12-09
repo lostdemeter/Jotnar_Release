@@ -1,0 +1,49 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "n_layers": 28,
+  "layer": 17,
+  "folds": [
+    {
+      "fold": 0,
+      "c_star": "Line:",
+      "train_margin": 0.04497849560265422,
+      "test_pol": 0.08532094479044654,
+      "max_other": 0.04689360303190806,
+      "max_null": 0.03252517893836007,
+      "passed": true
+    },
+    {
+      "fold": 1,
+      "c_star": "Line:",
+      "train_margin": 0.027134488472096666,
+      "test_pol": 0.04935341461191042,
+      "max_other": 0.023606543714889457,
+      "max_null": 0.01712107441778795,
+      "passed": true
+    },
+    {
+      "fold": 2,
+      "c_star": "Say:",
+      "train_margin": 0.03333292988501843,
+      "test_pol": 0.030508690065946337,
+      "max_other": 0.030714761077907916,
+      "max_null": 0.015199557730322623,
+      "passed": false
+    },
+    {
+      "fold": 3,
+      "c_star": "Line:",
+      "train_margin": 0.021770974314432923,
+      "test_pol": 0.0595790981798098,
+      "max_other": 0.04875535517421861,
+      "max_null": 0.026473096681390723,
+      "passed": true
+    }
+  ],
+  "pass_rate": 0.75,
+  "n_folds": 4,
+  "carriers_used": [
+    "Line:",
+    "Say:"
+  ]
+}

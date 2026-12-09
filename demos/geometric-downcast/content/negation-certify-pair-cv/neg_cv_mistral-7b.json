@@ -1,0 +1,50 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.3",
+  "n_layers": 32,
+  "layer": 19,
+  "folds": [
+    {
+      "fold": 0,
+      "c_star": "Statement:",
+      "train_margin": 0.026583091766560003,
+      "test_pol": 0.031072839263890796,
+      "max_other": 0.010404577673223357,
+      "max_null": 0.017641552847743585,
+      "passed": true
+    },
+    {
+      "fold": 1,
+      "c_star": "Write:",
+      "train_margin": 0.02442546183819922,
+      "test_pol": 0.003838728093402632,
+      "max_other": 0.01378853481825658,
+      "max_null": 0.014666989836496055,
+      "passed": false
+    },
+    {
+      "fold": 2,
+      "c_star": "Write:",
+      "train_margin": 0.021065070552673558,
+      "test_pol": 0.025089116554033557,
+      "max_other": 0.009829971822251645,
+      "max_null": 0.024467128283413655,
+      "passed": true
+    },
+    {
+      "fold": 3,
+      "c_star": "Say this:",
+      "train_margin": 0.006700525959900134,
+      "test_pol": -0.018351035639301155,
+      "max_other": 0.009785096408934048,
+      "max_null": 0.015302766641934213,
+      "passed": false
+    }
+  ],
+  "pass_rate": 0.5,
+  "n_folds": 4,
+  "carriers_used": [
+    "Say this:",
+    "Statement:",
+    "Write:"
+  ]
+}

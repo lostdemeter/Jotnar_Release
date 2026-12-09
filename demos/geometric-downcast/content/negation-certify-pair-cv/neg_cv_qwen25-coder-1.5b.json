@@ -1,0 +1,49 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "n_layers": 28,
+  "layer": 17,
+  "folds": [
+    {
+      "fold": 0,
+      "c_star": "Request:",
+      "train_margin": 0.09484779508345494,
+      "test_pol": 0.13623139484260205,
+      "max_other": 0.053331149959451735,
+      "max_null": 0.06747425558292539,
+      "passed": true
+    },
+    {
+      "fold": 1,
+      "c_star": "Rewrite:",
+      "train_margin": 0.09798999584094258,
+      "test_pol": 0.09625084577846407,
+      "max_other": 0.04221694575464377,
+      "max_null": 0.028652815618858754,
+      "passed": true
+    },
+    {
+      "fold": 2,
+      "c_star": "Rewrite:",
+      "train_margin": 0.06679597669334274,
+      "test_pol": 0.08925739400078436,
+      "max_other": 0.07302132543016689,
+      "max_null": 0.0221022596773131,
+      "passed": true
+    },
+    {
+      "fold": 3,
+      "c_star": "Rewrite:",
+      "train_margin": 0.10702478136690398,
+      "test_pol": 0.1801887124812766,
+      "max_other": 0.0535653806788297,
+      "max_null": 0.04667917124782191,
+      "passed": true
+    }
+  ],
+  "pass_rate": 1.0,
+  "n_folds": 4,
+  "carriers_used": [
+    "Request:",
+    "Rewrite:"
+  ]
+}
