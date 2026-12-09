@@ -20,6 +20,8 @@ calling these tools **cannot move the bar or cherry-pick a split**.
   style frame (candidate designs → gate each → audit → propose next).
 - `frame_surface(model)` — control surface: each axis's effect (own decision) + leak
   (coupling) + certified realizations; writes `SURFACE_<model>.md`.
+- `frame_calibrate(model)` — alpha dose-response per axis: linear slope, linear regime,
+  crossover alpha, saturation ratio.
 - `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
 
 ## Autonomous driver
