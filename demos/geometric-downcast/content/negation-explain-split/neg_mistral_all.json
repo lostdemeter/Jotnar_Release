@@ -1,0 +1,110 @@
+{
+  "mistral-7b": {
+    "model": "mistralai/Mistral-7B-Instruct-v0.3",
+    "n_layers": 32,
+    "per_layer": {
+      "L19": {
+        "frac": 0.6,
+        "coherence": 0.4661023130336991,
+        "transfer": 1.0,
+        "snr": 0.47257334060416467
+      },
+      "L24": {
+        "frac": 0.75,
+        "coherence": 0.46928513679504885,
+        "transfer": 1.0,
+        "snr": 0.4744026116958938
+      }
+    }
+  },
+  "qwen25-1.5b-instruct": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "n_layers": 28,
+    "per_layer": {
+      "L17": {
+        "frac": 0.6,
+        "coherence": 0.49172306326569615,
+        "transfer": 1.0,
+        "snr": 0.5037431117243943
+      },
+      "L21": {
+        "frac": 0.75,
+        "coherence": 0.46000182597164124,
+        "transfer": 1.0,
+        "snr": 0.46334551324116013
+      }
+    }
+  },
+  "qwen25-coder-1.5b": {
+    "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "n_layers": 28,
+    "per_layer": {
+      "L17": {
+        "frac": 0.6,
+        "coherence": 0.45836850884287983,
+        "transfer": 1.0,
+        "snr": 0.3533624612818111
+      },
+      "L21": {
+        "frac": 0.75,
+        "coherence": 0.4631963985237911,
+        "transfer": 1.0,
+        "snr": 0.4087508257287614
+      }
+    }
+  },
+  "tinyllama-1.1b": {
+    "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    "n_layers": 22,
+    "per_layer": {
+      "L13": {
+        "frac": 0.6,
+        "coherence": 0.49801946336953024,
+        "transfer": 1.0,
+        "snr": 0.4995521299539648
+      },
+      "L16": {
+        "frac": 0.75,
+        "coherence": 0.5597032118014218,
+        "transfer": 1.0,
+        "snr": 0.5618108846513677
+      }
+    }
+  },
+  "pythia-1.4b": {
+    "model": "EleutherAI/pythia-1.4b",
+    "n_layers": 24,
+    "per_layer": {
+      "L14": {
+        "frac": 0.6,
+        "coherence": 0.5117626715059417,
+        "transfer": 1.0,
+        "snr": 0.5164232847367779
+      },
+      "L18": {
+        "frac": 0.75,
+        "coherence": 0.5283951312445827,
+        "transfer": 1.0,
+        "snr": 0.5266156009448294
+      }
+    }
+  },
+  "qwen25-1.5b-base": {
+    "model": "Qwen/Qwen2.5-1.5B",
+    "n_layers": 28,
+    "per_layer": {
+      "L17": {
+        "frac": 0.6,
+        "coherence": 0.5031803180260126,
+        "transfer": 1.0,
+        "snr": 0.5164205503205853
+      },
+      "L21": {
+        "frac": 0.75,
+        "coherence": 0.4691324322552883,
+        "transfer": 1.0,
+        "snr": 0.47246350273902643
+      }
+    }
+  }
+}
