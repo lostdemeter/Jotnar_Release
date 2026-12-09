@@ -1,0 +1,21 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.3",
+  "n_layers": 32,
+  "layer": 19,
+  "eff_real": 0.45065892315921974,
+  "eff_spec": 0.326886884108351,
+  "eff_cert_last": 0.03196987955572772,
+  "null_mean": -0.007949113164338155,
+  "null_std": 0.042508732992680695,
+  "null_max_abs": 0.11535170674818246,
+  "z": 10.7885604683283,
+  "p": 0.01639344262295082,
+  "passed": true,
+  "alphas": [
+    0.2,
+    0.3
+  ],
+  "n_nulls": 60,
+  "n_test_prompts": 10,
+  "gate": "eff_real>0 and eff_real>max_k|null_k|"
+}

@@ -1,0 +1,21 @@
+{
+  "model": "EleutherAI/pythia-1.4b",
+  "n_layers": 24,
+  "layer": 14,
+  "eff_real": 0.09672209039214444,
+  "eff_spec": 0.010262339982128908,
+  "eff_cert_last": 0.017351334327830974,
+  "null_mean": 0.0023682560953333653,
+  "null_std": 0.01200544951298042,
+  "null_max_abs": 0.03017461991128681,
+  "z": 7.859250434129493,
+  "p": 0.01639344262295082,
+  "passed": true,
+  "alphas": [
+    0.2,
+    0.3
+  ],
+  "n_nulls": 60,
+  "n_test_prompts": 10,
+  "gate": "eff_real>0 and eff_real>max_k|null_k|"
+}

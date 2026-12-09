@@ -1,0 +1,21 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B",
+  "n_layers": 28,
+  "layer": 17,
+  "eff_real": 0.09146537458803372,
+  "eff_spec": 0.006592472601766709,
+  "eff_cert_last": -0.0009950902040402588,
+  "null_mean": 0.002688816655500448,
+  "null_std": 0.01294382454186612,
+  "null_max_abs": 0.02421386163164628,
+  "z": 6.858603316615594,
+  "p": 0.01639344262295082,
+  "passed": true,
+  "alphas": [
+    0.2,
+    0.3
+  ],
+  "n_nulls": 60,
+  "n_test_prompts": 10,
+  "gate": "eff_real>0 and eff_real>max_k|null_k|"
+}

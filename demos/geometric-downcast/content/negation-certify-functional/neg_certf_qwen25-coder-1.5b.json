@@ -1,0 +1,21 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "n_layers": 28,
+  "layer": 17,
+  "eff_real": 0.12130377169094204,
+  "eff_spec": 0.010989522430450982,
+  "eff_cert_last": 0.0402105835117077,
+  "null_mean": 0.0015644916045173202,
+  "null_std": 0.01586627046838077,
+  "null_max_abs": 0.03996549344311491,
+  "z": 7.546781729521638,
+  "p": 0.01639344262295082,
+  "passed": true,
+  "alphas": [
+    0.2,
+    0.3
+  ],
+  "n_nulls": 60,
+  "n_test_prompts": 10,
+  "gate": "eff_real>0 and eff_real>max_k|null_k|"
+}
