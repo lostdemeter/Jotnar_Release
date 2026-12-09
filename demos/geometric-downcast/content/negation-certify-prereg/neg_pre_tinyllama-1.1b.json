@@ -1,0 +1,88 @@
+{
+  "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+  "n_layers": 22,
+  "layer": 13,
+  "folds": 5,
+  "per_carrier": {
+    "Request:": {
+      "rows": [
+        {
+          "fold": 0,
+          "test_pol": 0.055551953063280375,
+          "max_other": 0.05699383791159361,
+          "max_null": 0.14782877790574234,
+          "passed": false
+        },
+        {
+          "fold": 1,
+          "test_pol": 0.14968888166360858,
+          "max_other": 0.12512584621782452,
+          "max_null": 0.10935796585628854,
+          "passed": true
+        },
+        {
+          "fold": 2,
+          "test_pol": -0.09416813328693728,
+          "max_other": 0.030984351077992536,
+          "max_null": 0.07258552595727605,
+          "passed": false
+        },
+        {
+          "fold": 3,
+          "test_pol": 0.049874602825226655,
+          "max_other": 0.08965563116730185,
+          "max_null": 0.06800528683500148,
+          "passed": false
+        },
+        {
+          "fold": 4,
+          "test_pol": 0.018159605426631992,
+          "max_other": 0.1342402785223774,
+          "max_null": 0.16634609559350247,
+          "passed": false
+        }
+      ],
+      "pass_rate": 0.2
+    },
+    "Rewrite:": {
+      "rows": [
+        {
+          "fold": 0,
+          "test_pol": 0.1643862890564707,
+          "max_other": 0.05783370063532742,
+          "max_null": 0.09767561617078613,
+          "passed": true
+        },
+        {
+          "fold": 1,
+          "test_pol": 0.07118588159937261,
+          "max_other": 0.09978269360681424,
+          "max_null": 0.08584409286149411,
+          "passed": false
+        },
+        {
+          "fold": 2,
+          "test_pol": -0.01106320303778385,
+          "max_other": 0.05002796244356136,
+          "max_null": 0.12909607177138807,
+          "passed": false
+        },
+        {
+          "fold": 3,
+          "test_pol": -0.007479230617246958,
+          "max_other": 0.1115982340278431,
+          "max_null": 0.08169006409290411,
+          "passed": false
+        },
+        {
+          "fold": 4,
+          "test_pol": -0.003861009150431853,
+          "max_other": 0.10261775354873395,
+          "max_null": 0.14464780259641255,
+          "passed": false
+        }
+      ],
+      "pass_rate": 0.2
+    }
+  }
+}
