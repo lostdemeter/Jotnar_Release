@@ -1,0 +1,52 @@
+# frame-harvest MCP — separate discovery server
+
+A **separate** MCP server for LLM frame discovery. It is deliberately not the Jotnar
+MCP (which is exact geometric assembly): this wraps the empirical frame pipeline as
+agent tools. Thresholds, held-out splits, and nulls live inside the scripts, so an agent
+calling these tools **cannot move the bar or cherry-pick a split**.
+
+## Tools
+
+- `frame_models()` — registry (key → HF id) and the atlas frames.
+- `frame_atlas(model)` — directions × decisions cross-effect matrix + diagonal
+  dominance (runs `negation_certify_atlas.py`).
+- `frame_certify(model, carriers, folds, layer_frac)` — pre-registered (frame, framing)
+  pair, out-of-fold pass rate per carrier (runs `negation_certify_prereg.py`).
+- `frame_explain(model)` — politeness coherence/transfer/snr per layer (representation
+  vs control).
+- `frame_report(model)` — atlas + short markdown summary (draft, not a certificate).
+
+All results are **acceptance-lane measurements**, not exact certificates.
+
+## Setup (GPU box)
+
+```bash
+python3 -m venv ~/frame-mcp-venv
+~/frame-mcp-venv/bin/pip install mcp
+# models: ~/.cache/huggingface/hub (Qwen2.5-1.5B-Instruct cached)
+```
+
+Env:
+- `FRAME_REPO` (typo-safe: `FRAME_REPO`) — repo clone (default: this file's repo root).
+- `FRAME_PY` — python with torch+transformers (default `~/jotnar-venv/bin/python`).
+- `FRAME_OUT` — output dir (default `target/frame-mcp`).
+
+## Client config (example)
+
+```json
+{
+  "mcpServers": {
+    "frame-harvest": {
+      "command": "/home/mintsession2/frame-mcp-venv/bin/python",
+      "args": ["/home/mintsession2/frame-harvest/llm/mcp/frame_server.py"],
+      "env": {"FRAME_REPO": "/home/mintsession2/frame-harvest",
+              "FRAME_PY": "/home/mintsession2/jotnar-venv/bin/python"}
+    }
+  }
+}
+```
+
+## First run (verified)
+
+`frame_atlas("qwen25-1.5b-instruct")` on the RX 7900 XTX reproduced the local atlas:
+all six decisions diagonal-dominant, negation ↔ sentiment cross-talk 0.95.
