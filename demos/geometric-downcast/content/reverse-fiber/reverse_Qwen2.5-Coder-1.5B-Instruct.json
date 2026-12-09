@@ -1,0 +1,64 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "layer": 14,
+  "tasks_test": 41,
+  "prose_frames": 5,
+  "fiber": {
+    "within_task_spread_code": 8.137898947196753,
+    "between_task_spread_code": 7.279484079065796,
+    "within_over_between_code": 1.1179224871992743,
+    "within_task_spread_prose": 18.64146127926605,
+    "between_task_spread_prose": 8.213228242972672,
+    "within_over_between_prose": 2.26968747583703,
+    "effective_rank_90": 35,
+    "effective_rank_95": 53,
+    "dim": 1536
+  },
+  "canonical_section": {
+    "canonical_to_cone_center": 5.876572664664013,
+    "cone_radius": 11.812139283484697
+  },
+  "reverse_generation": {
+    "base": {
+      "prose_rate": 0.0,
+      "examples": [
+        "```python\nimport math\n\ndef triangle_area(a, b, c):\n    # Check if the",
+        "```python\ndef derivative(xs):\n    return [i*xs[i+1] for i in",
+        "```python\ndef countTriplets(n):\n    # Initialize the array with the required values"
+      ]
+    },
+    "minus_v": {
+      "prose_rate": 0.0,
+      "examples": [
+        "```python\nimport math\n\ndef triangle_area(a, b, c):\n    # Check if the",
+        "```python\ndef calculate_derivative(xs):\n    # The derivative of each term in the polynomial is found",
+        "```python\ndef count_triples(n):\n    # Initialize the count of valid triples\n    count"
+      ]
+    },
+    "canonical": {
+      "prose_rate": 0.0,
+      "examples": [
+        "```python\n# This function calculates the area of a triangle given its side lengths.\n# It checks",
+        "```python\ndef calculate_derivative(xs):\n    # The derivative of a polynomial is found by multiplying each",
+        "```python\ndef count_triples(n):\n    # Calculate the sum of squares of all elements in"
+      ]
+    },
+    "random_prose": {
+      "prose_rate": 0.375,
+      "examples": [
+        "To determine the area of a triangle given its side lengths, we can use Heron's formula.",
+        "```python\ndef calculate_derivative(xs):\n    # Calculate the derivative of the polynomial represented by the coefficients",
+        "```python\ndef countTriplets(n):\n    # Calculate the sum of all elements in the array"
+      ]
+    },
+    "random_dir": {
+      "prose_rate": 0.0,
+      "examples": [
+        "```python\ndef triangle_area(a, b, c):\n    if (a + b <= c",
+        "```python\ndef derivative(xs):\n    return [x * i for i, x in enumerate(xs",
+        "```python\ndef countTriplets(n):\n    # Your code here\n```\nTo solve this"
+      ]
+    }
+  },
+  "note": "reverse = canonical section of a fiber; prose_rate = 1 - code rate"
+}
