@@ -33,5 +33,24 @@
     "rank1": 0.9679515038005637,
     "rank2": 0.6140105269065704
   },
+  "model_projections": {
+    "qwen25-1.5b-instruct": 0.29649479361422293,
+    "qwen25-7b-instruct": 0.09963112717614997,
+    "mistral-7b-v02": 0.4975645564405179
+  },
+  "model_gate": {
+    "n": 3,
+    "mean": 0.29789682574363024,
+    "std": 0.16245866715792429,
+    "ratio": 0.5453521256978283,
+    "divergent": "mistral-7b-v02",
+    "verdict": "new-structure"
+  },
+  "model_profile_corr": {
+    "qwen25-1.5b-instruct|qwen25-7b-instruct": 0.7340966768058007,
+    "qwen25-1.5b-instruct|mistral-7b-v02": -0.5671013525049516,
+    "qwen25-7b-instruct|mistral-7b-v02": -0.5149566217505991
+  },
+  "model_corr_note": "mixed",
   "verdict": "promote-recurse"
 }

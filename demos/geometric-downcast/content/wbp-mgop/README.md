@@ -36,6 +36,26 @@ real, `≤2` **numerology**.
 
 **OVERALL: `promote-recurse`** — not `genuine-wall`.
 
+## Cross-model projections (are the models independent witnesses?)
+
+Per-model max residual AR(2) (each model's most structured site):
+
+| model | max AR(2) | site |
+|---|---:|---|
+| Qwen2.5-1.5B | 0.296 | L20 (0.7n) |
+| Qwen2.5-7B | 0.100 | L20 (0.7n) |
+| Mistral-7B | 0.498 | L19 (0.6n) |
+
+`convergence_ratio = 0.545` (≫ 0.05) → **new-structure, recurse@Mistral**.
+
+**Profile correlation** (layer-response vectors): Qwen1.5B|Qwen7B **+0.73** (same family),
+Qwen|Mistral **−0.51 / −0.57** (anti-correlated) → **mixed**. Mistral is the independent
+witness; the Qwen family shares a profile.
+
+**OVERALL: `promote-recurse`** — the structure is **family/model-specific**, not a universal
+bound; MGOP says recurse on the divergent (Mistral) projection with more independent views
+(token positions, markers) before certifying.
+
 ## The reading
 
 - Our earlier conclusion ("no-basis / genuine-wall") was a **single-projection verdict**. Under
