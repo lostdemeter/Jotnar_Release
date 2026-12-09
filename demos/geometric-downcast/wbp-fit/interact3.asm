@@ -1,0 +1,13 @@
+IN F AS F:[64,1]
+IN S AS F:[64,1]
+IN T AS F:[64,1]
+IN A AS F:[1,1]
+IN B AS F:[1,1]
+IN C AS F:[1,1]
+FA = MATMUL(F, A)
+SB = MATMUL(S, B)
+FS = MUL(F, S)
+FSC = MATMUL(FS, C)
+P = ADD(ADD(FA, SB), FSC)
+D = SUB(P, T)
+L = MUL(D, D)

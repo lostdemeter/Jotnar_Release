@@ -29,6 +29,10 @@ calling these tools **cannot move the bar or cherry-pick a split**.
   residual peel (AR) + held-out selection over interaction features (additive / product
   `v_f∘v_s` / product-gain / Hadamard-rotated products) with a decoy; verdict wall-broken vs
   genuine-wall. `rotations>0` runs the automated basis family.
+- `frame_wbp_fit(model, goal1, goal2)` — fitted interaction readout `P=aF+bS+cF·S` (held-out)
+  then peel the residual until AR(2) is ergodic, with a data-sufficiency guard. Mirrors the
+  Jotnar listing `wbp-fit/interact3.asm` trained with `jotnar-fit`. Verdict: ergodic /
+  structure-remains / underpowered.
 - `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
 
 ## Autonomous driver
