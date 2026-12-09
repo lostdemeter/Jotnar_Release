@@ -41,6 +41,21 @@ def want_of(goal):
     return 1 if goal in ("formal", "positive", "up", "more") else -1
 
 
+def fwht(x):
+    """Fast Walsh-Hadamard transform (orthonormal); a cheap structured basis rotation."""
+    x = np.array(x, dtype=np.float64)
+    n = len(x)
+    h = 1
+    while h < n:
+        for i in range(0, n, h * 2):
+            a = x[i:i + h].copy()
+            b = x[i + h:i + 2 * h].copy()
+            x[i:i + h] = a + b
+            x[i + h:i + 2 * h] = a - b
+        h *= 2
+    return x / np.sqrt(n)
+
+
 def ar_r2(seq, order):
     x = np.asarray(seq, dtype=np.float64)
     n = len(x)
@@ -68,6 +83,8 @@ def main() -> int:
     ap.add_argument("--train", type=int, default=4)
     ap.add_argument("--samples", type=int, default=6)
     ap.add_argument("--mus", default="0.5,1.0,2.0")
+    ap.add_argument("--rotations", type=int, default=0,
+                    help="automated basis family: K Hadamard-rotated products (+ decoys)")
     ap.add_argument("--max-new", type=int, default=16)
     ap.add_argument("--temperature", type=float, default=0.8)
     ap.add_argument("--device", default="cuda")
@@ -167,6 +184,22 @@ def main() -> int:
         conditions[f"decoy_{mu}"] = w1 * v_f + w2 * v_s + mu * prod_decoy
     conditions["noise"] = noise
 
+    # automated basis family: products in K Hadamard-rotated bases (+ shuffled decoys).
+    # This is the "select the product" step done by search, not hand-picking.
+    if a.rotations > 0:
+        d = v_f.shape[0]
+        for k in range(a.rotations):
+            rng = np.random.default_rng(100 + k)
+            s = rng.choice([-1.0, 1.0], size=d)
+            u = fwht(s * v_f)
+            z = fwht(s * v_s)
+            zsh = fwht(s * v_s_shuf)
+            cand = fsd.unit(u * z)
+            dec = fsd.unit(u * zsh)
+            for mu in mus:
+                conditions[f"rot_{k}_{mu}"] = w1 * v_f + w2 * v_s + mu * cand
+                conditions[f"rdecoy_{k}_{mu}"] = w1 * v_f + w2 * v_s + mu * dec
+
     res = {"model": name, "layer": L, "goal1": a.goal1, "goal2": a.goal2,
            "alpha": a.alpha, "train": len(trP), "test": len(teP), "mus": mus,
            "conditions": {}}
@@ -206,10 +239,10 @@ def main() -> int:
 
     # selection on TRAIN over real (non-decoy, non-noise, non-solo) features
     cand = {k: v for k, v in res["conditions"].items()
-            if k.startswith(("additive", "product", "addprod"))}
+            if k.startswith(("additive", "product", "addprod", "rot_"))}
     best = max(cand, key=lambda k: cand[k]["train"]["conj"])
     te = cand[best]["test"]
-    decoy_best = max((k for k in res["conditions"] if k.startswith("decoy")),
+    decoy_best = max((k for k in res["conditions"] if k.startswith(("decoy", "rdecoy"))),
                      key=lambda k: res["conditions"][k]["test"]["conj"])
     dte = res["conditions"][decoy_best]["test"]
     gate = te["conj"] > 0.5
