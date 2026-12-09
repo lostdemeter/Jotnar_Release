@@ -1,0 +1,169 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "n": 30,
+  "nulls": 5,
+  "atlas": {
+    "sentiment": {
+      "declared": {
+        "transfer": 1.0,
+        "content": 0.9602136621545381,
+        "residual_cross": 0.0,
+        "causal_shift": 1.9046875,
+        "causal_sign": 1.0,
+        "null_shift": 0.075,
+        "verdict": true
+      },
+      "mined": {
+        "transfer": 1.0,
+        "content": 0.9571397342131845,
+        "residual_cross": 0.4166666666666667,
+        "causal_shift": 1.453125,
+        "causal_sign": 1.0,
+        "null_shift": -0.16375,
+        "verdict": true
+      }
+    },
+    "formality": {
+      "declared": {
+        "transfer": 1.0,
+        "content": 0.995778568727064,
+        "residual_cross": 0.3333333333333333,
+        "causal_shift": 2.9466145833333335,
+        "causal_sign": 1.0,
+        "null_shift": 0.09960937500000001,
+        "verdict": true
+      },
+      "mined": {
+        "transfer": 1.0,
+        "content": 0.9714787332846083,
+        "residual_cross": 0.3333333333333333,
+        "causal_shift": 0.9016927083333334,
+        "causal_sign": 1.0,
+        "null_shift": -0.029427083333333347,
+        "verdict": true
+      }
+    },
+    "politeness": {
+      "declared": {
+        "transfer": 1.0,
+        "content": 0.9896053004338285,
+        "residual_cross": 0.25,
+        "causal_shift": 2.0182291666666665,
+        "causal_sign": 1.0,
+        "null_shift": -0.12890624999999997,
+        "verdict": true
+      },
+      "mined": {
+        "transfer": 0.8333333333333334,
+        "content": 0.9311565400295402,
+        "residual_cross": 0.8333333333333334,
+        "causal_shift": 0.3919270833333333,
+        "causal_sign": 0.5,
+        "null_shift": 0.008593749999999992,
+        "verdict": false
+      }
+    },
+    "certainty": {
+      "declared": {
+        "transfer": 1.0,
+        "content": 0.9950562968600792,
+        "residual_cross": 1.0,
+        "causal_shift": 1.546875,
+        "causal_sign": 1.0,
+        "null_shift": 0.1375,
+        "verdict": false
+      },
+      "mined": {
+        "transfer": 1.0,
+        "content": 0.9356478374172473,
+        "residual_cross": 1.0,
+        "causal_shift": -0.09375,
+        "causal_sign": 0.0,
+        "null_shift": -0.121875,
+        "verdict": false
+      }
+    },
+    "tense": {
+      "declared": {
+        "transfer": 1.0,
+        "content": 0.9810770927566832,
+        "residual_cross": 1.0,
+        "causal_shift": 0.31640625,
+        "causal_sign": 1.0,
+        "null_shift": 0.11770833333333335,
+        "verdict": false
+      },
+      "mined": {
+        "transfer": 0.0,
+        "content": 0.9640105682365814,
+        "residual_cross": 1.0,
+        "causal_shift": -0.5130208333333334,
+        "causal_sign": 0.0,
+        "null_shift": -0.059244791666666664,
+        "verdict": false
+      }
+    },
+    "number": {
+      "declared": {
+        "transfer": 1.0,
+        "content": 0.969481612290474,
+        "residual_cross": 1.0,
+        "causal_shift": 0.4192708333333333,
+        "causal_sign": 1.0,
+        "null_shift": 0.040885416666666674,
+        "verdict": false
+      },
+      "mined": {
+        "transfer": 1.0,
+        "content": 0.9625662657299622,
+        "residual_cross": 1.0,
+        "causal_shift": 0.3684895833333333,
+        "causal_sign": 1.0,
+        "null_shift": 0.06901041666666667,
+        "verdict": false
+      }
+    },
+    "intensity": {
+      "declared": {
+        "transfer": 1.0,
+        "content": 0.9674426861590861,
+        "residual_cross": 0.2,
+        "causal_shift": 1.2513020833333333,
+        "causal_sign": 1.0,
+        "null_shift": -0.04791666666666667,
+        "verdict": true
+      },
+      "mined": {
+        "transfer": 1.0,
+        "content": 0.9618584189883927,
+        "residual_cross": 0.8333333333333334,
+        "causal_shift": 0.8346354166666666,
+        "causal_sign": 0.75,
+        "null_shift": -0.178125,
+        "verdict": false
+      }
+    },
+    "negation": {
+      "declared": {
+        "transfer": 1.0,
+        "content": 0.9962853137136839,
+        "residual_cross": 1.0,
+        "causal_shift": -1.546875,
+        "causal_sign": 0.0,
+        "null_shift": -0.04375,
+        "verdict": false
+      },
+      "mined": {
+        "transfer": 1.0,
+        "content": 0.9688011289002089,
+        "residual_cross": 1.0,
+        "causal_shift": -0.5,
+        "causal_sign": 0.0,
+        "null_shift": 0.040625,
+        "verdict": false
+      }
+    }
+  },
+  "note": "family-specific gates: content-matched style pairs, causally testable syntax pairs"
+}
