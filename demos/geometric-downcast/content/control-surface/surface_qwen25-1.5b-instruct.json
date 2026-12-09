@@ -291,7 +291,7 @@
           "null_move": -0.3333333333333333
         },
         {
-          "goal": "casual + sentiment:negative",
+          "goal": "casual + sentiment:negative w1.0",
           "prompt": "Write a short message to a colleague about the budget:",
           "verdict": "one_sided",
           "chosen": {
@@ -330,7 +330,7 @@
           "null_move": 0.6666666666666665
         },
         {
-          "goal": "formal + sentiment:positive",
+          "goal": "formal + sentiment:positive w1.0",
           "prompt": "Write a quick note to a friend about the budget:",
           "verdict": "refused",
           "chosen": {
