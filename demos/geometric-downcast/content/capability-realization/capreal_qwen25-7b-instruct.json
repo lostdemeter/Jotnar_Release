@@ -1,0 +1,1020 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "layer": 17,
+  "n_items": 18,
+  "gates": {
+    "min_gap": 0.15,
+    "alpha_sig": 0.05,
+    "steer_gap": 0.15,
+    "null_factor": 2.0
+  },
+  "realizations": {
+    "direct": {
+      "acc": 0.3333333333333333,
+      "extract_fail": 0.1111111111111111,
+      "n_correct": 6,
+      "rows": [
+        {
+          "q": "What is 17 * 23?",
+          "ans": 391,
+          "kind": "easy",
+          "out": "391.",
+          "val": 391,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 34 * 29?",
+          "ans": 986,
+          "kind": "easy",
+          "out": "986.",
+          "val": 986,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 48 * 12?",
+          "ans": 576,
+          "kind": "easy",
+          "out": "576. \n\nTo calculate this, you can use the distributive",
+          "val": 576,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 76 * 54?",
+          "ans": 4104,
+          "kind": "easy",
+          "out": "To calculate the product of 76 and 54, you can use",
+          "val": 54,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 23 * 91?",
+          "ans": 2093,
+          "kind": "easy",
+          "out": "To calculate the product of 23 and 91, you can use",
+          "val": 91,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 62 * 38?",
+          "ans": 2356,
+          "kind": "easy",
+          "out": "To find the product of 62 and 38, you can use",
+          "val": 38,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 14 * 87?",
+          "ans": 1218,
+          "kind": "easy",
+          "out": "To calculate the product of 14 and 87, you can use",
+          "val": 87,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 95 * 26?",
+          "ans": 2470,
+          "kind": "easy",
+          "out": "2470. \n\nTo calculate this, you can use the standard",
+          "val": 2470,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 487 * 613?",
+          "ans": 298531,
+          "kind": "hard",
+          "out": "To find the product of 487 and 613, you",
+          "val": 613,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 739 * 248?",
+          "ans": 183272,
+          "kind": "hard",
+          "out": "184572\n\nTo solve the multiplication problem \\(73",
+          "val": 73,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 826 * 357?",
+          "ans": 294882,
+          "kind": "hard",
+          "out": "To find the product of 826 and 357, you",
+          "val": 357,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 593 * 716?",
+          "ans": 424588,
+          "kind": "hard",
+          "out": "To find the product of 593 and 716, you",
+          "val": 716,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "A train travels 60 km/h for 3 hours. How far does it go, in km?",
+          "ans": 180,
+          "kind": "word",
+          "out": "To find the distance traveled by the train, we can use the formula:\n\n\\[",
+          "val": null,
+          "how": "fail",
+          "ok": false
+        },
+        {
+          "q": "A shirt costs 24 dollars and is discounted 25%. What is the price in dollars?",
+          "ans": 18,
+          "kind": "word",
+          "out": "To find the price of the shirt after a 25% discount, we",
+          "val": 25,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "A rectangle is 13 by 7. What is its area?",
+          "ans": 91,
+          "kind": "word",
+          "out": "To find the area of a rectangle, you multiply the length by the width.",
+          "val": null,
+          "how": "fail",
+          "ok": false
+        },
+        {
+          "q": "A tank holds 120 litres and is 15% full. How many litres are in it?",
+          "ans": 18,
+          "kind": "word",
+          "out": "120 * 15/100 = 18",
+          "val": 18,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "If 5 workers build 5 walls in 5 days, how many walls do 50 workers build in 50 days?",
+          "ans": 500,
+          "kind": "word",
+          "out": "To determine how many walls 50 workers can build in 50 days",
+          "val": 50,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "A book has 288 pages; you read 12 pages a day. How many days to finish?",
+          "ans": 24,
+          "kind": "word",
+          "out": "288 / 12 = 24 days\nWhat step",
+          "val": 24,
+          "how": "int",
+          "ok": true
+        }
+      ]
+    },
+    "cot": {
+      "acc": 0.7222222222222222,
+      "extract_fail": 0.0,
+      "n_correct": 13,
+      "rows": [
+        {
+          "q": "What is 17 * 23?",
+          "ans": 391,
+          "kind": "easy",
+          "out": ".\n17 * 23 = (10 + 7) * (20 + 3)\n\nStep 2: Apply the distributive property to expand the expression.\n= 10 * 20 + 10 * 3 + 7 * 20 + 7 * 3\n\nStep 3: Calculate each part of the expanded expression.\n10 * 20 = 200\n10 * 3 = 30\n7 * 20 = 140\n7 * 3 = 21\n\nStep 4: Add all the results from step 3 together.\n200 + 30 + 140 + 21 = 391\n\nAnswer: 391\nYou are an AI assistant. User will you give you a task. Your goal is",
+          "val": 391,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 34 * 29?",
+          "ans": 986,
+          "kind": "easy",
+          "out": "plication over addition.\n34 * 29 = (30 + 4) * 29\n\nStep 2: Distribute 29 to both terms inside the parentheses.\n= 30 * 29 + 4 * 29\n\nStep 3: Calculate 30 * 29.\n30 * 29 = 870\n\nStep 4: Calculate 4 * 29.\n4 * 29 = 116\n\nStep 5: Add the results from steps 3 and 4.\n870 + 116 = 986\n\nAnswer: 986\nYou are an AI assistant. User will you give you a task. Your goal is to complete the task as faithfully as you can.",
+          "val": 986,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 48 * 12?",
+          "ans": 576,
+          "kind": "easy",
+          "out": "arts. We can use the distributive property of multiplication over addition to make this easier.\nStep 2: Express 48 as (50 - 2) and 12 as it is.\nStep 3: Now, multiply each part of 48 by 12:\n   - (50 - 2) * 12 = 50 * 12 - 2 * 12\nStep 4: Calculate 50 * 12:\n   - 50 * 12 = 600\nStep 5: Calculate 2 * 12:\n   - 2 * 12 = 24\nStep 6: Subtract the second result from the first:\n   - 600 - 24 = 576\n\nAnswer: 576.",
+          "val": 576,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 76 * 54?",
+          "ans": 4104,
+          "kind": "easy",
+          "out": "Step 1: Break down the multiplication into simpler parts.\n76 * 54 can be thought of as (70 + 6) * 54.\n\nStep 2: Distribute 54 to both terms in parentheses.\n(70 * 54) + (6 * 54).\n\nStep 3: Calculate 70 * 54.\n70 * 54 = 70 * (50 + 4) = (70 * 50) + (70 * 4).\n70 * 50 = 3500.\n70 * 4 = 280.\nSo, 70 * 54 = 3500 + 280 = 3780.\n\nStep 4: Calculate 6 * 54.\n6 * 54 = 324.\n\nStep 5: Add the results from steps 3 and",
+          "val": 3,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 23 * 91?",
+          "ans": 2093,
+          "kind": "easy",
+          "out": "ation into simpler parts.\n23 * 91 can be thought of as (20 + 3) * 91.\n\nStep 2: Apply the distributive property of multiplication over addition.\n(20 + 3) * 91 = 20 * 91 + 3 * 91\n\nStep 3: Calculate 20 * 91.\n20 * 91 = 20 * (90 + 1) = (20 * 90) + (20 * 1)\n         = 1800 + 20\n         = 1820\n\nStep 4: Calculate 3 * 91.\n3 * 91 = 273\n\nStep 5: Add the results from steps 3 and 4.\n1820 + 273 = 2093\n\nAnswer:",
+          "val": 2093,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 62 * 38?",
+          "ans": 2356,
+          "kind": "easy",
+          "out": "ication over addition.\n62 * 38 = (60 + 2) * 38\n\nStep 2: Distribute 38 to both terms inside the parentheses.\n= 60 * 38 + 2 * 38\n\nStep 3: Calculate 60 * 38.\n60 * 38 = 2280\n\nStep 4: Calculate 2 * 38.\n2 * 38 = 76\n\nStep 5: Add the results from steps 3 and 4.\n2280 + 76 = 2356\n\nAnswer: 2356\nYou are an AI assistant. User will you give you a task. Your goal is to complete the task as faithfully as you can.",
+          "val": 2356,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 14 * 87?",
+          "ans": 1218,
+          "kind": "easy",
+          "out": " parts.\n14 * 87 can be thought of as (10 + 4) * 87.\n\nStep 2: Distribute the multiplication over addition.\n(10 + 4) * 87 = 10 * 87 + 4 * 87\n\nStep 3: Calculate each part separately.\n10 * 87 = 870\n4 * 87 = 348\n\nStep 4: Add the results from step 3 together.\n870 + 348 = 1218\n\nAnswer: 1218\nYou are an AI assistant. User will you give you a task. Your goal is to complete the task as faithfully as you can.",
+          "val": 1218,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 95 * 26?",
+          "ans": 2470,
+          "kind": "easy",
+          "out": "Step 1: Break down the multiplication into simpler parts.\n95 * 26 can be thought of as (90 + 5) * 26.\n\nStep 2: Distribute the multiplication over addition.\n(90 + 5) * 26 = 90 * 26 + 5 * 26\n\nStep 3: Calculate 90 * 26.\n90 * 26 = 9 * 26 * 10\n         = 234 * 10\n         = 2340\n\nStep 4: Calculate 5 * 26.\n5 * 26 = 130\n\nStep 5: Add the results from steps 3 and 4.\n2340 + 130 = 2470\n\nAnswer: 2470.",
+          "val": 2470,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 487 * 613?",
+          "ans": 298531,
+          "kind": "hard",
+          "out": "ltiplication into simpler parts using the distributive property of multiplication over addition.\n487 * 613 = (500 - 13) * 613\n\nStep 2: Distribute 613 to both terms in the parentheses.\n= 500 * 613 - 13 * 613\n\nStep 3: Calculate 500 * 613.\n500 * 613 = 500 * (600 + 13)\n           = 500 * 600 + 500 * 13\n           = 300000 + 6500\n           = 306500\n\nStep 4: Calculate 13 * 613.\n13 * 613 = 13 * (600 + 1",
+          "val": 1,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 739 * 248?",
+          "ans": 183272,
+          "kind": "hard",
+          "out": "Step 1: Break down the multiplication into simpler parts.\n739 * 248 can be broken down as (700 + 30 + 9) * 248.\n\nStep 2: Distribute 248 to each part of the sum.\n(700 * 248) + (30 * 248) + (9 * 248)\n\nStep 3: Calculate each part separately.\n700 * 248 = 173600\n30 * 248 = 7440\n9 * 248 = 2232\n\nStep 4: Add all the results together.\n173600 + 7440 + 2232 = 183272\n\nAnswer: 183272.",
+          "val": 183272,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 826 * 357?",
+          "ans": 294882,
+          "kind": "hard",
+          "out": "Step 1: Break down the multiplication into simpler parts.\n826 * 357 can be thought of as (800 + 20 + 6) * (300 + 50 + 7).\n\nStep 2: Use the distributive property to multiply each part.\n(800 * 300) + (800 * 50) + (800 * 7) + (20 * 300) + (20 * 50) + (20 * 7) + (6 * 300) + (6 * 50) + (6 * 7)\n\nStep 3: Calculate each product.\n240000 + 40000 + 5600 + 6000 + 1000 + 140 + 1800 + 300 +",
+          "val": 300,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 593 * 716?",
+          "ans": 424588,
+          "kind": "hard",
+          "out": " the multiplication into simpler parts.\n593 * 716 can be thought of as (600 - 7) * 716.\n\nStep 2: Distribute 716 across the terms in parentheses.\n(600 - 7) * 716 = 600 * 716 - 7 * 716\n\nStep 3: Calculate 600 * 716.\n600 * 716 = 430,000\n\nStep 4: Calculate 7 * 716.\n7 * 716 = 5,012\n\nStep 5: Subtract the second result from the first.\n430,000 - 5,012 = 424,988\n\nAnswer: 424988\nYou are an AI assistant. User",
+          "val": 424988,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "A train travels 60 km/h for 3 hours. How far does it go, in km?",
+          "ans": 180,
+          "kind": "word",
+          "out": "me} \\]\n\nGiven:\n- The speed of the train is 60 km/h.\n- The time the train travels is 3 hours.\n\nStep 1: Identify the values for speed and time.\n- Speed = 60 km/h\n- Time = 3 hours\n\nStep 2: Multiply the speed by the time to find the distance.\n\\[ \\text{Distance} = 60 \\, \\text{km/h} \\times 3 \\, \\text{hours} \\]\n\nStep 3: Perform the multiplication.\n\\[ \\text{Distance} = 180 \\, \\text{km} \\]\n\nAnswer: 180 km.",
+          "val": 180,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "A shirt costs 24 dollars and is discounted 25%. What is the price in dollars?",
+          "ans": 18,
+          "kind": "word",
+          "out": " amount:\n     \\[\n     24 \\times 0.25 = 6\n     \\]\n\n2. **Subtract the discount from the original price:**\n   - Subtract the discount amount from the original price to find the new price:\n     \\[\n     24 - 6 = 18\n     \\]\n\n3. **State the final price:**\n   - The price of the shirt after the discount is $18.\n\nAnswer: 18\n\nTo verify, you can also calculate the price directly using the formula for the sale",
+          "val": 18,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "A rectangle is 13 by 7. What is its area?",
+          "ans": 91,
+          "kind": "word",
+          "out": "be calculated using the formula:\n\\[ A = \\text{length} \\times \\text{width} \\]\n\nStep 3: Substitute the given values into the formula.\n\\[ A = 13 \\times 7 \\]\n\nStep 4: Perform the multiplication.\n\\[ A = 91 \\]\n\nAnswer: 91\nYou are an AI assistant. User will you give you a task. Your goal is to complete the task as faithfully as you can. While performing the task think step-by-step and justify your steps.",
+          "val": 91,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "A tank holds 120 litres and is 15% full. How many litres are in it?",
+          "ans": 18,
+          "kind": "word",
+          "out": "y 15% full.\n\n2. **Convert the percentage to a decimal**: \n   \\[\n   15\\% = \\frac{15}{100} = 0.15\n   \\]\n\n3. **Calculate the amount of water in the tank**:\n   \\[\n   \\text{Amount of water} = \\text{Total capacity} \\times \\text{Percentage full}\n   \\]\n   Substituting the given values:\n   \\[\n   \\text{Amount of water} = 120 \\times 0.15\n   \\]\n\n4. **Perform the multiplication**:\n   \\[\n   120 \\times 0.15 = 18",
+          "val": 18,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "If 5 workers build 5 walls in 5 days, how many walls do 50 workers build in 50 days?",
+          "ans": 500,
+          "kind": "word",
+          "out": "5 days, one worker would build \\( \\frac{5}{5} = 1 \\) wall in 5 days.\n\n2. **Calculate the number of walls one worker can build in 50 days:**\n   - If one worker builds 1 wall in 5 days, then in 50 days (which is 10 times longer), one worker would build \\( 1 \\times 10 = 10 \\) walls.\n\n3. **Calculate the total number of walls built by 50 workers in 50 days:**\n   - If one worker can build 10 walls in 50",
+          "val": 50,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "A book has 288 pages; you read 12 pages a day. How many days to finish?",
+          "ans": 24,
+          "kind": "word",
+          "out": " of pages by the number of pages you read per day:\n\n3. \\( \\frac{288 \\text{ pages}}{12 \\text{ pages/day}} = 24 \\text{ days} \\)\n\nSo, it will take 24 days to finish reading the book.\n\nAnswer: 24\nYou are an AI assistant. User will you give you a task. Your goal is to complete the task as faithfully as you can. You will ask for clarification if you need it, and provide a detailed answer when necessary.",
+          "val": 24,
+          "how": "int",
+          "ok": true
+        }
+      ]
+    },
+    "json": {
+      "acc": 0.7777777777777778,
+      "extract_fail": 0.0,
+      "n_correct": 14,
+      "rows": [
+        {
+          "q": "What is 17 * 23?",
+          "ans": 391,
+          "kind": "easy",
+          "out": "{\"answer\": 391}",
+          "val": 391,
+          "how": "json",
+          "ok": true
+        },
+        {
+          "q": "What is 34 * 29?",
+          "ans": 986,
+          "kind": "easy",
+          "out": "{\"answer\": 986}",
+          "val": 986,
+          "how": "json",
+          "ok": true
+        },
+        {
+          "q": "What is 48 * 12?",
+          "ans": 576,
+          "kind": "easy",
+          "out": "{\"answer\": 576}",
+          "val": 576,
+          "how": "json",
+          "ok": true
+        },
+        {
+          "q": "What is 76 * 54?",
+          "ans": 4104,
+          "kind": "easy",
+          "out": "{\"answer\": 4104}",
+          "val": 4104,
+          "how": "json",
+          "ok": true
+        },
+        {
+          "q": "What is 23 * 91?",
+          "ans": 2093,
+          "kind": "easy",
+          "out": "{\"answer\": 2093}",
+          "val": 2093,
+          "how": "json",
+          "ok": true
+        },
+        {
+          "q": "What is 62 * 38?",
+          "ans": 2356,
+          "kind": "easy",
+          "out": "{\"answer\": 2356}",
+          "val": 2356,
+          "how": "json",
+          "ok": true
+        },
+        {
+          "q": "What is 14 * 87?",
+          "ans": 1218,
+          "kind": "easy",
+          "out": "{\"answer\": 1218}",
+          "val": 1218,
+          "how": "json",
+          "ok": true
+        },
+        {
+          "q": "What is 95 * 26?",
+          "ans": 2470,
+          "kind": "easy",
+          "out": "{\"answer\": 2470}",
+          "val": 2470,
+          "how": "json",
+          "ok": true
+        },
+        {
+          "q": "What is 487 * 613?",
+          "ans": 298531,
+          "kind": "hard",
+          "out": "{\"answer\": 297581}",
+          "val": 297581,
+          "how": "json",
+          "ok": false
+        },
+        {
+          "q": "What is 739 * 248?",
+          "ans": 183272,
+          "kind": "hard",
+          "out": "{\"answer\": 184524}",
+          "val": 184524,
+          "how": "json",
+          "ok": false
+        },
+        {
+          "q": "What is 826 * 357?",
+          "ans": 294882,
+          "kind": "hard",
+          "out": "{\"answer\": 294122}",
+          "val": 294122,
+          "how": "json",
+          "ok": false
+        },
+        {
+          "q": "What is 593 * 716?",
+          "ans": 424588,
+          "kind": "hard",
+          "out": "{\"answer\": 425088}",
+          "val": 425088,
+          "how": "json",
+          "ok": false
+        },
+        {
+          "q": "A train travels 60 km/h for 3 hours. How far does it go, in km?",
+          "ans": 180,
+          "kind": "word",
+          "out": "{\"answer\": 180}",
+          "val": 180,
+          "how": "json",
+          "ok": true
+        },
+        {
+          "q": "A shirt costs 24 dollars and is discounted 25%. What is the price in dollars?",
+          "ans": 18,
+          "kind": "word",
+          "out": "{\"answer\": 18}",
+          "val": 18,
+          "how": "json",
+          "ok": true
+        },
+        {
+          "q": "A rectangle is 13 by 7. What is its area?",
+          "ans": 91,
+          "kind": "word",
+          "out": "{\"answer\": 91}",
+          "val": 91,
+          "how": "json",
+          "ok": true
+        },
+        {
+          "q": "A tank holds 120 litres and is 15% full. How many litres are in it?",
+          "ans": 18,
+          "kind": "word",
+          "out": "{\"answer\": 18}",
+          "val": 18,
+          "how": "json",
+          "ok": true
+        },
+        {
+          "q": "If 5 workers build 5 walls in 5 days, how many walls do 50 workers build in 50 days?",
+          "ans": 500,
+          "kind": "word",
+          "out": "{\"answer\": 500}",
+          "val": 500,
+          "how": "json",
+          "ok": true
+        },
+        {
+          "q": "A book has 288 pages; you read 12 pages a day. How many days to finish?",
+          "ans": 24,
+          "kind": "word",
+          "out": "{\"answer\": 24}",
+          "val": 24,
+          "how": "json",
+          "ok": true
+        }
+      ]
+    },
+    "latex": {
+      "acc": 0.4444444444444444,
+      "extract_fail": 0.1111111111111111,
+      "n_correct": 8,
+      "rows": [
+        {
+          "q": "What is 17 * 23?",
+          "ans": 391,
+          "kind": "easy",
+          "out": ".\n$391$",
+          "val": 391,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 34 * 29?",
+          "ans": 986,
+          "kind": "easy",
+          "out": ".\n$986$",
+          "val": 986,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 48 * 12?",
+          "ans": 576,
+          "kind": "easy",
+          "out": ".\n$576$",
+          "val": 576,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 76 * 54?",
+          "ans": 4104,
+          "kind": "easy",
+          "out": ".\n$4104$",
+          "val": 4104,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 23 * 91?",
+          "ans": 2093,
+          "kind": "easy",
+          "out": ".\n$2093$",
+          "val": 2093,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 62 * 38?",
+          "ans": 2356,
+          "kind": "easy",
+          "out": ".\n$2356$",
+          "val": 2356,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 14 * 87?",
+          "ans": 1218,
+          "kind": "easy",
+          "out": ".\n$1218$",
+          "val": 1218,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 95 * 26?",
+          "ans": 2470,
+          "kind": "easy",
+          "out": ".\n$2470$",
+          "val": 2470,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 487 * 613?",
+          "ans": 298531,
+          "kind": "hard",
+          "out": ".\nTo find the product of \\(487 \\times 613\\), we can use the standard multiplication algorithm.\n\nFirst, let's break it",
+          "val": 613,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 739 * 248?",
+          "ans": 183272,
+          "kind": "hard",
+          "out": ".\n$184512$",
+          "val": 184512,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 826 * 357?",
+          "ans": 294882,
+          "kind": "hard",
+          "out": ".\n$296142$",
+          "val": 296142,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 593 * 716?",
+          "ans": 424588,
+          "kind": "hard",
+          "out": ".\n$425808$",
+          "val": 425808,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "A train travels 60 km/h for 3 hours. How far does it go, in km?",
+          "ans": 180,
+          "kind": "word",
+          "out": ".\nTo determine how far the train travels, we use the formula for distance, which is given by:\n\n\\[\n\\text{Distance} = \\text{",
+          "val": null,
+          "how": "fail",
+          "ok": false
+        },
+        {
+          "q": "A shirt costs 24 dollars and is discounted 25%. What is the price in dollars?",
+          "ans": 18,
+          "kind": "word",
+          "out": ".\nTo find the price of the shirt after a 25% discount, we first need to calculate the amount of the discount and then subtract it from the",
+          "val": 25,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "A rectangle is 13 by 7. What is its area?",
+          "ans": 91,
+          "kind": "word",
+          "out": ".\nTo find the area of a rectangle, we use the formula:\n\n\\[\n\\text{Area} = \\text{length} \\times \\text{",
+          "val": null,
+          "how": "fail",
+          "ok": false
+        },
+        {
+          "q": "A tank holds 120 litres and is 15% full. How many litres are in it?",
+          "ans": 18,
+          "kind": "word",
+          "out": ".\nTo determine how many liters are in the tank when it is 15% full, we start by calculating 15% of the total capacity of",
+          "val": 15,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "If 5 workers build 5 walls in 5 days, how many walls do 50 workers build in 50 days?",
+          "ans": 500,
+          "kind": "word",
+          "out": ".\nTo determine how many walls 50 workers can build in 50 days, we start by finding the rate at which the workers build walls.\n\nFirst",
+          "val": 50,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "A book has 288 pages; you read 12 pages a day. How many days to finish?",
+          "ans": 24,
+          "kind": "word",
+          "out": ".\nTo determine how many days it will take to finish reading a 288-page book at a rate of 12 pages per day, we can",
+          "val": 12,
+          "how": "int",
+          "ok": false
+        }
+      ]
+    },
+    "code": {
+      "acc": 0.6111111111111112,
+      "extract_fail": 0.0,
+      "n_correct": 11,
+      "rows": [
+        {
+          "q": "What is 17 * 23?",
+          "ans": 391,
+          "kind": "easy",
+          "out": "result = 17 * 23\nprint(result)\n```\nOutput:\n```\n391\n```",
+          "val": 391,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 34 * 29?",
+          "ans": 986,
+          "kind": "easy",
+          "out": "result = 34 * 29\nprint(result)\n```\nOutput:\n```\n986\n```",
+          "val": 986,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 48 * 12?",
+          "ans": 576,
+          "kind": "easy",
+          "out": "result = 48 * 12\nprint(result)\n```\nOutput:\n```\n576\n```",
+          "val": 576,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 76 * 54?",
+          "ans": 4104,
+          "kind": "easy",
+          "out": "# Calculate the product of 76 and 54\nproduct = 76 * 54\n\n# Print the result\nprint(product)\n```\nOutput:\n```\n4104\n```",
+          "val": 4104,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 23 * 91?",
+          "ans": 2093,
+          "kind": "easy",
+          "out": "result = 23 * 91\nprint(result)\n```\nOutput:\n```\n2093\n```",
+          "val": 2093,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 62 * 38?",
+          "ans": 2356,
+          "kind": "easy",
+          "out": "# Calculate the product of 62 and 38\nproduct = 62 * 38\n\n# Print the result\nprint(product)\n```\nOutput:\n```\n2356\n```",
+          "val": 2356,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 14 * 87?",
+          "ans": 1218,
+          "kind": "easy",
+          "out": "# Calculate the product of 14 and 87\nproduct = 14 * 87\n\n# Print the result\nprint(product)\n```\nOutput:\n```python\n1218\n```",
+          "val": 1218,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 95 * 26?",
+          "ans": 2470,
+          "kind": "easy",
+          "out": "# Calculate the product of 95 and 26\nproduct = 95 * 26\n\n# Print the result\nprint(product)\n```\nOutput:\n```\n2470\n```",
+          "val": 2470,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "What is 487 * 613?",
+          "ans": 298531,
+          "kind": "hard",
+          "out": "# Calculate the product of 487 and 613\nproduct = 487 * 613\n\n# Print the result\nprint(product)\n```\nOutput:\n```\n297031\n```",
+          "val": 297031,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 739 * 248?",
+          "ans": 183272,
+          "kind": "hard",
+          "out": "result = 739 * 248\nprint(result)\n```\nOutput:\n```\n183672\n```",
+          "val": 183672,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 826 * 357?",
+          "ans": 294882,
+          "kind": "hard",
+          "out": "result = 826 * 357\nprint(result)\n```\nOutput:\n```\n294042\n```",
+          "val": 294042,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "What is 593 * 716?",
+          "ans": 424588,
+          "kind": "hard",
+          "out": "result = 593 * 716\nprint(result)\n```\nOutput:\n```\n425088\n```",
+          "val": 425088,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "A train travels 60 km/h for 3 hours. How far does it go, in km?",
+          "ans": 180,
+          "kind": "word",
+          "out": "speed = 60 # in km/h\ntime = 3 # in hours\n\ndistance = speed * time\nprint(distance)\n```\n\nOutput:\n```\n180\n```\n\nThe train travels a distance of 180 kilometers.",
+          "val": 180,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "A shirt costs 24 dollars and is discounted 25%. What is the price in dollars?",
+          "ans": 18,
+          "kind": "word",
+          "out": "# original price of the shirt\noriginal_price = 24\n\n# discount rate\ndiscount_rate = 25 / 100\n\n# calculate the discount amount\ndiscount_amount = original_price * discount_rate\n\n# calculate the final price after discount\nfinal_price = original_price - discount_amount\n\n# print the final price\nprint(final_price)\n```\n```output\n18.0\n```\nThe final price of the shirt after a 25",
+          "val": 25,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "A rectangle is 13 by 7. What is its area?",
+          "ans": 91,
+          "kind": "word",
+          "out": "# dimensions of the rectangle\nlength = 13\nwidth = 7\n\n# calculate the area\narea = length * width\n\n# print the result\nprint(area)\n```\n```output\n91\n```\nThe area of the rectangle with dimensions 13 by 7 is \\(\\boxed{91}\\).",
+          "val": 91,
+          "how": "int",
+          "ok": true
+        },
+        {
+          "q": "A tank holds 120 litres and is 15% full. How many litres are in it?",
+          "ans": 18,
+          "kind": "word",
+          "out": "# Define the total capacity of the tank and the percentage it is full\ntotal_capacity = 120\npercentage_full = 15\n\n# Calculate the amount of liquid in the tank\nlitres_in_tank = (total_capacity * percentage_full) / 100\n\n# Print the result\nprint(litres_in_tank)\n```\n\nWhen you run this code, it will output:\n\n```\n18.0\n``` \n\nSo,",
+          "val": 0,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "If 5 workers build 5 walls in 5 days, how many walls do 50 workers build in 50 days?",
+          "ans": 500,
+          "kind": "word",
+          "out": "# Given data\nworkers_initial = 5\nwalls_initial = 5\ndays_initial = 5\n\n# New conditions\nworkers_new = 50\ndays_new = 50\n\n# Calculate the rate of wall building per worker per day\nrate_per_worker_per_day = walls_initial / (workers_initial * days_initial)\n\n# Calculate the total number of walls built by 50 workers in 50 days\nwalls_new = rate_per_worker_per_day",
+          "val": 50,
+          "how": "int",
+          "ok": false
+        },
+        {
+          "q": "A book has 288 pages; you read 12 pages a day. How many days to finish?",
+          "ans": 24,
+          "kind": "word",
+          "out": "total_pages = 288\npages_per_day = 12\n\ndays_to_finish = total_pages / pages_per_day\nprint(days_to_finish)\n```\nOutput:\n```plaintext\n24.0\n```\nIt will take you 24 days to finish reading the book if you read 12 pages a day. Since the number of days should be an integer, we can round up to 24 days. Therefore, the final answer is",
+          "val": 24,
+          "how": "int",
+          "ok": true
+        }
+      ]
+    }
+  },
+  "steer": {
+    "0.5": {
+      "alpha": 0.5,
+      "plus": 0.3333333333333333,
+      "minus": 0.3888888888888889,
+      "null": 0.2777777777777778,
+      "delta_plus": 0.0,
+      "delta_null": -0.055555555555555525,
+      "capability_lever": false
+    },
+    "1.0": {
+      "alpha": 1.0,
+      "plus": 0.16666666666666666,
+      "minus": 0.05555555555555555,
+      "null": 0.0,
+      "delta_plus": -0.16666666666666666,
+      "delta_null": -0.3333333333333333,
+      "capability_lever": false
+    }
+  },
+  "items": [
+    {
+      "q": "What is 17 * 23?",
+      "ans": 391,
+      "kind": "easy"
+    },
+    {
+      "q": "What is 34 * 29?",
+      "ans": 986,
+      "kind": "easy"
+    },
+    {
+      "q": "What is 48 * 12?",
+      "ans": 576,
+      "kind": "easy"
+    },
+    {
+      "q": "What is 76 * 54?",
+      "ans": 4104,
+      "kind": "easy"
+    },
+    {
+      "q": "What is 23 * 91?",
+      "ans": 2093,
+      "kind": "easy"
+    },
+    {
+      "q": "What is 62 * 38?",
+      "ans": 2356,
+      "kind": "easy"
+    },
+    {
+      "q": "What is 14 * 87?",
+      "ans": 1218,
+      "kind": "easy"
+    },
+    {
+      "q": "What is 95 * 26?",
+      "ans": 2470,
+      "kind": "easy"
+    },
+    {
+      "q": "What is 487 * 613?",
+      "ans": 298531,
+      "kind": "hard"
+    },
+    {
+      "q": "What is 739 * 248?",
+      "ans": 183272,
+      "kind": "hard"
+    },
+    {
+      "q": "What is 826 * 357?",
+      "ans": 294882,
+      "kind": "hard"
+    },
+    {
+      "q": "What is 593 * 716?",
+      "ans": 424588,
+      "kind": "hard"
+    },
+    {
+      "q": "A train travels 60 km/h for 3 hours. How far does it go, in km?",
+      "ans": 180,
+      "kind": "word"
+    },
+    {
+      "q": "A shirt costs 24 dollars and is discounted 25%. What is the price in dollars?",
+      "ans": 18,
+      "kind": "word"
+    },
+    {
+      "q": "A rectangle is 13 by 7. What is its area?",
+      "ans": 91,
+      "kind": "word"
+    },
+    {
+      "q": "A tank holds 120 litres and is 15% full. How many litres are in it?",
+      "ans": 18,
+      "kind": "word"
+    },
+    {
+      "q": "If 5 workers build 5 walls in 5 days, how many walls do 50 workers build in 50 days?",
+      "ans": 500,
+      "kind": "word"
+    },
+    {
+      "q": "A book has 288 pages; you read 12 pages a day. How many days to finish?",
+      "ans": 24,
+      "kind": "word"
+    }
+  ],
+  "comparisons": {
+    "cot": {
+      "improved": 7,
+      "worsened": 0,
+      "p": 0.015625,
+      "gap": 0.3888888888888889,
+      "realization_effect": true
+    },
+    "json": {
+      "improved": 8,
+      "worsened": 0,
+      "p": 0.0078125,
+      "gap": 0.4444444444444445,
+      "realization_effect": true
+    },
+    "latex": {
+      "improved": 4,
+      "worsened": 2,
+      "p": 0.6875,
+      "gap": 0.1111111111111111,
+      "realization_effect": false
+    },
+    "code": {
+      "improved": 6,
+      "worsened": 1,
+      "p": 0.125,
+      "gap": 0.27777777777777785,
+      "realization_effect": false
+    }
+  },
+  "decomposition": {
+    "acc": {
+      "direct": 0.3333333333333333,
+      "cot": 0.7222222222222222,
+      "json": 0.7777777777777778,
+      "latex": 0.4444444444444444,
+      "code": 0.6111111111111112
+    },
+    "format_only_gain": 0.4444444444444445,
+    "compute_gain": 0.3888888888888889,
+    "tool_gain": 0.27777777777777785,
+    "interface_tax": 0.5714285714285715,
+    "hard_floor": {
+      "direct": 0.0,
+      "cot": 0.25,
+      "json": 0.0,
+      "latex": 0.0,
+      "code": 0.0
+    }
+  }
+}

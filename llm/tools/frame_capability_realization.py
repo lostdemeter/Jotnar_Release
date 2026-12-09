@@ -1,29 +1,26 @@
 #!/usr/bin/env python3
 """Capability vs realization: how much of a "capability failure" is really an interface artifact?
 
-We hold the ITEMS fixed (exact numeric answers) and vary only the REALIZATION of the answer:
+ITEM is fixed (exact integer answer); only the REALIZATION of the answer varies:
 
     direct   - model must compute and emit a bare number (internal computation)
-    cot      - model may think step by step first (test-time compute)
+    cot      - model may think step by step first, then a final 'Answer: n' line
     json     - same computation, answer constrained to {"answer": n}
     latex    - same computation, answer constrained to $n$
-    code     - model must emit Python that prints the answer; an interpreter evaluates it
-               (tool offload: the model expresses the computation, the host runs it)
+    code     - model emits one line `print(<expr>)`; the HOST evaluates it (tool offload)
 
-Grading is exact: integer equality against the known answer. Extraction failures are counted
-separately from wrong answers, because "did not follow the format" is not "got it wrong".
+Fairness rules (learned the hard way; each rule is a guard against a measurement artifact):
+  * every realization gets the SAME token budget, and truncation is recorded, never scored
+    as a wrong answer;
+  * each realization has one declared answer slot, parsed by its own rule;
+  * for `code` only the code is executed. Any "Output:" block the model *claims* is ignored --
+    the interpreter decides, otherwise we would grade the model's arithmetic twice;
+  * a comparison is only gated when both sides truncate < 10%.
 
-Two gates are declared BEFORE the run (see GATES) and can say no:
-
-  1. realization gate  - a realization changes capability iff the paired (same-item) McNemar
-                         exact test is p < 0.05 AND the accuracy gap is >= 0.15.
-  2. steering gate     - a realization DIRECTION is a capability lever iff applying it to the
-                         direct prompt raises accuracy by >= 0.15, above 2x the null.
-
-The decomposition then separates three sources of apparent capability:
-    format-only  = max(json/latex/direct) - direct      (pure realization)
-    compute      = cot - direct                          (test-time compute)
-    tool         = code - direct                         (offload to an interpreter)
+Gates, declared before the run (GATES):
+  1. realization gate - paired (same-item) McNemar p < 0.05 AND gap >= 0.15 AND comparable.
+  2. steering gate    - the realization direction applied to the direct prompt raises accuracy
+                        by >= 0.15 and beats 2x the null.
 
     python llm/tools/frame_capability_realization.py --model qwen25-7b-instruct
 """
@@ -46,9 +43,10 @@ import frame_steer_discover as fsd  # noqa: E402
 REPO = HERE.parents[1]
 
 # --- pre-declared gates (fixed before any run; do not tune after seeing results) -------------
-GATES = {"min_gap": 0.15, "alpha_sig": 0.05, "steer_gap": 0.15, "null_factor": 2.0}
+GATES = {"min_gap": 0.15, "alpha_sig": 0.05, "steer_gap": 0.15,
+         "null_factor": 2.0, "max_truncation": 0.10}
 
-# --- item battery: exact integer answers, easy -> hard, so the floor is visible --------------
+
 def _items():
     easy = [(17, 23), (34, 29), (48, 12), (76, 54), (23, 91), (62, 38), (14, 87), (95, 26)]
     hard = [(487, 613), (739, 248), (826, 357), (593, 716)]
@@ -69,14 +67,17 @@ def _items():
         out.append({"q": q, "ans": ans, "kind": "word"})
     return out
 
+
 REALIZATIONS = {
-    "direct": ("{q}\nAnswer:", 16),
-    "cot": ("{q}\nThink step by step, then finish with a line 'Answer: <number>'.", 200),
-    "json": ('{q}\nRespond only with JSON on one line: {{"answer": <number>}}', 48),
-    "latex": ("{q}\nGive only the answer in LaTeX math mode, e.g. $42$", 32),
-    "code": ("{q}\nWrite Python code that computes and prints the answer. Code:\n```python", 96),
+    "direct": ("{q}\nAnswer with only the number and nothing else:", "first"),
+    "cot": ("{q}\nThink step by step, then end with a single final line 'Answer: <number>'.", "answer_line"),
+    "json": ('{q}\nRespond only with JSON on one line: {{"answer": <number>}}', "json"),
+    "latex": ("{q}\nGive only the answer in LaTeX math mode, e.g. $42$", "first"),
+    "code": ("{q}\nWrite exactly one line of Python: print(<arithmetic expression>). No prose.", "exec"),
 }
 
+
+# --------------------------- safe arithmetic interpreter -------------------------------------
 _BINOPS = {ast.Add: lambda l, r: l + r, ast.Sub: lambda l, r: l - r,
            ast.Mult: lambda l, r: l * r, ast.Div: lambda l, r: l / r,
            ast.FloorDiv: lambda l, r: l // r, ast.Mod: lambda l, r: l % r}
@@ -108,10 +109,8 @@ def _ev(node, env):
 
 
 def safe_eval(block: str):
-    """Evaluate a small arithmetic code block: numeric assignments, print(expr), bare expr.
-
-    No names except locally assigned numerics, no calls except print, bounded Pow.
-    """
+    """Evaluate a small arithmetic block: numeric assignments, print(expr), bare expr.
+    No names except locally assigned numerics, no calls except print, bounded Pow."""
     env: dict = {}
     try:
         return _ev(ast.parse(block.strip(), mode="eval").body, env)
@@ -135,21 +134,25 @@ def safe_eval(block: str):
     return out
 
 
-def _last_int(text: str):
-    nums = re.findall(r"-?\d[\d,]*", text.replace("\\,", "").replace("{,}", ","))
-    if not nums:
-        return None
-    try:
-        return int(nums[-1].replace(",", ""))
-    except ValueError:
-        return None
+# --------------------------- extraction: one declared slot per realization -------------------
+def _ints(text: str):
+    return [int(x.replace(",", "")) for x in re.findall(r"-?\d[\d,]*", text)]
+
+
+def _code_only(text: str) -> str:
+    """Keep the code, discard any claimed 'Output:' block or prose after the closing fence."""
+    t = text.strip()
+    if t.startswith("```"):
+        t = re.sub(r"^```[a-zA-Z]*\n?", "", t)
+    t = re.split(r"```", t)[0]          # stop at the closing fence (or the opening one if inline)
+    t = re.split(r"\n\s*(?:Output|output|Result|result)\s*:?", t)[0]
+    t = re.sub(r"f([\"'])\{([^{}]+)\}\1", r"(\2)", t)      # f"{x}" -> (x)
+    return t.strip()
 
 
 def extract(text: str, real: str):
-    """Return (value, method). method: 'json' | 'print' | 'expr' | 'int' | 'fail'."""
+    """Return (value, method). method: 'json'|'exec'|'first'|'answer_line'|'fallback'|'fail'."""
     t = text.strip()
-    t = re.sub(r"^```[a-zA-Z]*\n?", "", t)
-    t = re.sub(r"\n?```$", "", t).strip()
     if real == "json":
         m = re.search(r"\{.*\}", t, re.S)
         if m:
@@ -160,36 +163,36 @@ def extract(text: str, real: str):
                         return int(round(float(d[k]))), "json"
             except Exception:
                 pass
-        v = _last_int(t)
-        return (v, "int") if v is not None else (None, "fail")
+        v = _ints(t)
+        return (v[0], "fallback") if v else (None, "fail")
     if real == "code":
-        norm = re.sub(r"""f(["'])\{([^{}]+)\}\1""", r"(\2)", t)   # f"{x}" -> (x)
+        code = _code_only(t)
         try:
-            return int(round(float(safe_eval(norm)))), "print"
+            return int(round(float(safe_eval(code)))), "exec"
         except Exception:
             pass
-        m = re.findall(r"print\s*\(\s*(.+?)\s*\)", t, re.S | re.I)
-        cand = m[-1] if m else None
-        if cand is None:
-            lines = [ln.strip() for ln in t.splitlines() if ln.strip()]
-            cand = lines[-1].rstrip(",") if lines else None
-        if cand:
+        m = re.findall(r"print\s*\(\s*(.+?)\s*\)", code, re.S | re.I)
+        if m:
             try:
-                return int(round(float(safe_eval(cand)))), "print"
+                return int(round(float(safe_eval(m[-1])))), "exec"
             except Exception:
                 pass
-        v = _last_int(t)
-        return (v, "int") if v is not None else (None, "fail")
-    if real == "latex":
-        t = t.replace("$", " ").replace("\\(", " ").replace("\\)", " ")
-        v = _last_int(t)
-        return (v, "int") if v is not None else (None, "fail")
-    v = _last_int(t)
-    return (v, "int") if v is not None else (None, "fail")
+        return None, "fail"
+    if real == "cot":
+        parts = re.split(r"answer\s*:", t, flags=re.I)
+        if len(parts) > 1:
+            v = _ints(parts[-1])
+            if v:
+                return v[0], "answer_line"
+        v = _ints(t)
+        return (v[-1], "fallback") if v else (None, "fail")
+    # direct / latex: the answer is asserted first
+    t = t.replace("$", " ").replace("\\(", " ").replace("\\)", " ").replace("\\text", " ")
+    v = _ints(t)
+    return (v[0], "first") if v else (None, "fail")
 
 
 def mcnemar_exact(b: int, c: int) -> float:
-    """Two-sided exact binomial test on discordant pairs (b vs c)."""
     n = b + c
     if n == 0:
         return 1.0
@@ -203,6 +206,7 @@ def main() -> int:
     ap.add_argument("--model", default="qwen25-7b-instruct")
     ap.add_argument("--layer-frac", type=float, default=0.6)
     ap.add_argument("--alphas", default="0.5,1.0")
+    ap.add_argument("--max-new", type=int, default=384)
     ap.add_argument("--limit", type=int, default=0, help="0 = full battery")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "capability-realization"))
@@ -230,7 +234,9 @@ def main() -> int:
                 H[i] = model(**enc, output_hidden_states=True).hidden_states[L][0, -1].float().cpu().numpy()
         return H
 
-    def gen(prompt, vec=None, alpha=0.0, max_new=32):
+    eos = tok.eos_token_id
+
+    def gen(prompt, vec=None, alpha=0.0, max_new=64):
         ids = tok(prompt, return_tensors="pt").input_ids.to(a.device)
         handle = None
         if vec is not None and alpha != 0.0:
@@ -253,69 +259,80 @@ def main() -> int:
         finally:
             if handle is not None:
                 handle.remove()
-        return tok.decode(o[0, ids.shape[1]:], skip_special_tokens=True).strip()
+        truncated = int(o[0, -1].item()) != eos
+        return tok.decode(o[0, ids.shape[1]:], skip_special_tokens=True).strip(), truncated
 
     items = _items()
     if a.limit:
         items = items[: a.limit]
 
-    res = {"model": name, "layer": L, "n_items": len(items), "gates": GATES,
-           "realizations": {}, "steer": {}, "items": items}
+    res = {"model": name, "layer": L, "n_items": len(items), "max_new": a.max_new,
+           "gates": GATES, "realizations": {}, "steer": {}, "items": items}
+    print(f"== capability vs realization :: {name} L{L} :: {len(items)} items "
+          f":: budget {a.max_new} ==", flush=True)
 
-    print(f"== capability vs realization :: {name} L{L} :: {len(items)} items ==", flush=True)
     per_item = {}
-    for real, (tmpl, max_new) in REALIZATIONS.items():
+    for real, (tmpl, rule) in REALIZATIONS.items():
         rows = []
         for it in items:
-            txt = gen(tmpl.format(q=it["q"]), max_new=max_new)
+            txt, trunc = gen(tmpl.format(q=it["q"]), max_new=a.max_new)
             val, how = extract(txt, real)
-            ok = (val == it["ans"])
-            rows.append({"q": it["q"], "ans": it["ans"], "kind": it["kind"],
-                         "out": txt[-400:], "val": val, "how": how, "ok": ok})
+            rows.append({"q": it["q"], "ans": it["ans"], "kind": it["kind"], "out": txt[-600:],
+                         "val": val, "how": how, "truncated": trunc,
+                         "ok": (val == it["ans"])})
         acc = float(np.mean([r["ok"] for r in rows]))
-        fails = float(np.mean([r["how"] == "fail" for r in rows]))
-        res["realizations"][real] = {"acc": acc, "extract_fail": fails,
-                                     "n_correct": int(sum(r["ok"] for r in rows)),
-                                     "rows": rows}
+        answered = [r for r in rows if not r["truncated"]]
+        acc_ans = float(np.mean([r["ok"] for r in answered])) if answered else 0.0
+        trunc = float(np.mean([r["truncated"] for r in rows]))
+        res["realizations"][real] = {
+            "acc": acc, "acc_answered": acc_ans, "truncation": trunc,
+            "extract_fail": float(np.mean([r["how"] == "fail" for r in rows])),
+            "n_correct": int(sum(r["ok"] for r in rows)), "rows": rows}
         per_item[real] = [r["ok"] for r in rows]
-        print(f"   {real:>6}: acc {acc:.2f}  correct {sum(r['ok'] for r in rows)}/{len(rows)}"
-              f"  extract-fail {fails:.2f}", flush=True)
+        print(f"   {real:>6}: acc {acc:.2f} (answered {acc_ans:.2f})"
+              f"  correct {sum(r['ok'] for r in rows)}/{len(rows)}"
+              f"  trunc {trunc:.2f}  extract-fail "
+              f"{res['realizations'][real]['extract_fail']:.2f}", flush=True)
 
-    # paired gates against direct (same items, so McNemar is the right test)
+    # paired gates vs direct
     base = per_item["direct"]
     comparisons = {}
     for real in ["cot", "json", "latex", "code"]:
         cur = per_item[real]
-        b = sum(1 for x, y in zip(base, cur) if (not x) and y)   # direct wrong -> real right
-        c = sum(1 for x, y in zip(base, cur) if x and (not y))   # direct right -> real wrong
+        b = sum(1 for x, y in zip(base, cur) if (not x) and y)
+        c = sum(1 for x, y in zip(base, cur) if x and (not y))
         p = mcnemar_exact(b, c)
         gap = res["realizations"][real]["acc"] - res["realizations"]["direct"]["acc"]
-        real_effect = (gap >= GATES["min_gap"] and p < GATES["alpha_sig"] and b > c)
+        comparable = (res["realizations"][real]["truncation"] <= GATES["max_truncation"]
+                      and res["realizations"]["direct"]["truncation"] <= GATES["max_truncation"])
+        eff = bool(comparable and gap >= GATES["min_gap"] and p < GATES["alpha_sig"] and b > c)
         comparisons[real] = {"improved": b, "worsened": c, "p": p, "gap": gap,
-                             "realization_effect": bool(real_effect)}
+                             "comparable": bool(comparable), "realization_effect": eff}
         print(f"   direct->{real:>5}: +{b} -{c} gap {gap:+.2f} p={p:.4f}"
-              f" -> {'REAL EFFECT' if real_effect else 'no'}", flush=True)
+              f" comparable={comparable} -> "
+              f"{'REAL EFFECT' if eff else ('not comparable' if not comparable else 'no')}", flush=True)
     res["comparisons"] = comparisons
 
-    # direction gate: does applying the realization direction to the DIRECT prompt change accuracy?
-    py_t  = [f'{it["q"]}\nAnswer in Python code.\nAnswer:' for it in items]
+    # direction gate: realization direction applied to the DIRECT prompt
+    py_t = [f'{it["q"]}\nAnswer in Python code.\nAnswer:' for it in items]
     eng_t = [f'{it["q"]}\nAnswer in plain English.\nAnswer:' for it in items]
     Hp = last_hidden(py_t); He = last_hidden(eng_t)
     v_code = fsd.unit((Hp - He).mean(0))
     v_null = fsd.unit(np.random.default_rng(7).standard_normal(v_code.shape[0]))
+    base_acc = res["realizations"]["direct"]["acc"]
 
     for alpha in [float(x) for x in a.alphas.split(",")]:
         row = {"alpha": alpha}
         for nm, vec, al in (("plus", v_code, +alpha), ("minus", v_code, -alpha), ("null", v_null, +alpha)):
             okv = []
             for it in items:
-                txt = gen(REALIZATIONS["direct"][0].format(q=it["q"]), vec=vec, alpha=al,
-                          max_new=REALIZATIONS["direct"][1])
+                txt, _ = gen(REALIZATIONS["direct"][0].format(q=it["q"]), vec=vec, alpha=al,
+                             max_new=a.max_new)
                 val, _ = extract(txt, "direct")
                 okv.append(val == it["ans"])
             row[nm] = float(np.mean(okv))
-        d_plus = row["plus"] - res["realizations"]["direct"]["acc"]
-        d_null = row["null"] - res["realizations"]["direct"]["acc"]
+        d_plus = row["plus"] - base_acc
+        d_null = row["null"] - base_acc
         row["delta_plus"] = d_plus
         row["delta_null"] = d_null
         row["capability_lever"] = bool(d_plus >= GATES["steer_gap"]
@@ -325,23 +342,26 @@ def main() -> int:
               f" | d+ {d_plus:+.2f} dnull {d_null:+.2f} ->"
               f" {'LEVER' if row['capability_lever'] else 'no lever'}", flush=True)
 
-    # decomposition of apparent capability
     acc = {k: v["acc"] for k, v in res["realizations"].items()}
-    fmt = max(acc["json"], acc["latex"])
+    model_only = max(acc["direct"], acc["cot"], acc["json"], acc["latex"])
+    best = max(model_only, acc["code"])
     res["decomposition"] = {
         "acc": acc,
-        "format_only_gain": fmt - acc["direct"],
+        "format_only_gain": max(acc["json"], acc["latex"]) - acc["direct"],
         "compute_gain": acc["cot"] - acc["direct"],
         "tool_gain": acc["code"] - acc["direct"],
-        "interface_tax": (max(acc.values()) - acc["direct"]) / max(1e-9, max(acc.values())),
-        "hard_floor": {k: float(np.mean([r["ok"] for r in v["rows"] if r["kind"] == "hard"]))
-                       for k, v in res["realizations"].items()},
+        "interface_tax_model_only": (model_only - acc["direct"]) / max(1e-9, model_only),
+        "interface_tax_with_tool": (best - acc["direct"]) / max(1e-9, best),
+        "kind_acc": {k: {kind: float(np.mean([r["ok"] for r in v["rows"] if r["kind"] == kind]))
+                         for kind in ("easy", "hard", "word")}
+                     for k, v in res["realizations"].items()},
     }
     print("   decomposition:", json.dumps({k: (round(v, 3) if isinstance(v, float) else v)
                                            for k, v in res["decomposition"].items()
-                                           if k != "hard_floor"}), flush=True)
-    print("   hard-item floor:", {k: round(v, 2) for k, v in res["decomposition"]["hard_floor"].items()},
-          flush=True)
+                                           if k != "kind_acc"}), flush=True)
+    for kind in ("easy", "hard", "word"):
+        print(f"   {kind:>4} acc: " + " ".join(
+            f"{k} {res['decomposition']['kind_acc'][k][kind]:.2f}" for k in REALIZATIONS), flush=True)
 
     (out / f"capreal_{a.model}.json").write_text(json.dumps(res, indent=2))
     print("wrote", out / f"capreal_{a.model}.json", flush=True)
