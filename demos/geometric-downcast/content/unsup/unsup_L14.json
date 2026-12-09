@@ -1,0 +1,1440 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "n": 3000,
+  "alpha": 0.5,
+  "variance": [
+    0.12295302937168565,
+    0.060078363125810746,
+    0.040923195304457906,
+    0.03695956749383901,
+    0.033858699298876443,
+    0.02325318342783161,
+    0.019685645420413584,
+    0.01846730318513562
+  ],
+  "axes": {
+    "pc1": {
+      "var": 0.12295302937168565,
+      "top": [
+        {
+          "text": "Send back your answer as soon as you can, and be careful to write explicitly.",
+          "proj": 3.2821854544966977
+        },
+        {
+          "text": "Take your choice, but you must be satisfied with only one.",
+          "proj": 3.04423960583678
+        },
+        {
+          "text": "You must learn some of my philosophy.",
+          "proj": 2.893979146285025
+        }
+      ],
+      "bottom": [
+        {
+          "text": "1851), it should still remain a problem, whether these spoutings are, after all, really water, or nothing but vapor\u2014this is surely a noteworthy thing.",
+          "proj": -329.4931517708056
+        },
+        {
+          "text": "27 \u201cThe entreaties of several\u201d 31 \u201cA note for Miss Bennet\u201d 36 \u201cCheerful prognostics\u201d 40 \u201cThe apothecary came\u201d 43 \u201cCovering a screen\u201d 45 \u201cMrs.",
+          "proj": -196.44373940601437
+        },
+        {
+          "text": "Of Sperma Ceti and the Sperma Ceti Whale.",
+          "proj": -2.9800493069373335
+        }
+      ],
+      "promoted": [
+        [
+          "losing",
+          0.8609374761581421
+        ],
+        [
+          "selective",
+          0.815625011920929
+        ],
+        [
+          "phans",
+          0.8065429925918579
+        ],
+        [
+          "Damon",
+          0.8023437261581421
+        ],
+        [
+          "TValue",
+          0.7867187261581421
+        ],
+        [
+          "Val",
+          0.7749999761581421
+        ],
+        [
+          "Charlotte",
+          0.762499988079071
+        ],
+        [
+          "auc",
+          0.760937511920929
+        ],
+        [
+          "Coral",
+          0.7562500238418579
+        ],
+        [
+          "thriving",
+          0.756054699420929
+        ]
+      ],
+      "suppressed": [
+        [
+          "proof",
+          -1.668481469154358
+        ],
+        [
+          "splash",
+          -1.535546898841858
+        ],
+        [
+          "note",
+          -1.52783203125
+        ],
+        [
+          "say",
+          -1.5148437023162842
+        ],
+        [
+          "says",
+          -1.500390648841858
+        ],
+        [
+          "simp",
+          -1.4656250476837158
+        ],
+        [
+          "abstract",
+          -1.4545379877090454
+        ],
+        [
+          "ingly",
+          -1.4402344226837158
+        ],
+        [
+          "cuz",
+          -1.4298827648162842
+        ],
+        [
+          "nature",
+          -1.4289062023162842
+        ]
+      ],
+      "cos_frames": {
+        "sentiment": -0.006650819216305236,
+        "formality": -0.027668248690398724,
+        "politeness": 0.05869689958825207,
+        "tense": 0.011990721791193672,
+        "number": -0.047564333849488924
+      }
+    },
+    "pc2": {
+      "var": 0.060078363125810746,
+      "top": [
+        {
+          "text": "Two enormous wooden pots painted black, and suspended by asses\u2019 ears, swung from the cross-trees of an old top-mast, planted in front of an old doorway.",
+          "proj": 14.204240374411103
+        },
+        {
+          "text": "The long rows of teeth on the bulwarks glistened in the moonlight; and like the white ivory tusks of some huge elephant, vast curving icicles depended from the ",
+          "proj": 14.033029131745092
+        },
+        {
+          "text": "The mast-heads, like the tops of tall palms, were outspreadingly tufted with arms and legs.",
+          "proj": 13.907727828555153
+        }
+      ],
+      "bottom": [
+        {
+          "text": "I am sure that I did not.",
+          "proj": -13.986199049402764
+        },
+        {
+          "text": "Not that I care about it, though.",
+          "proj": -12.975612834867913
+        },
+        {
+          "text": "Do not you know that Mr.",
+          "proj": -12.638070435902987
+        }
+      ],
+      "promoted": [
+        [
+          "promot",
+          0.9546874761581421
+        ],
+        [
+          "enef",
+          0.899365246295929
+        ],
+        [
+          "eof",
+          0.8988281488418579
+        ],
+        [
+          "deport",
+          0.8843749761581421
+        ],
+        [
+          "quar",
+          0.8812500238418579
+        ],
+        [
+          "sublicense",
+          0.8765624761581421
+        ],
+        [
+          "cramped",
+          0.8570312261581421
+        ],
+        [
+          "evenodd",
+          0.8429763913154602
+        ],
+        [
+          "conom",
+          0.840624988079071
+        ],
+        [
+          "edition",
+          0.8359375
+        ]
+      ],
+      "suppressed": [
+        [
+          "ification",
+          -1.3820312023162842
+        ],
+        [
+          "Flash",
+          -1.36328125
+        ],
+        [
+          "Blaze",
+          -1.334375023841858
+        ],
+        [
+          "Ap",
+          -1.306249976158142
+        ],
+        [
+          "Offline",
+          -1.2761719226837158
+        ],
+        [
+          "Visual",
+          -1.197656273841858
+        ],
+        [
+          "Apost",
+          -1.1945312023162842
+        ],
+        [
+          "Attach",
+          -1.185156226158142
+        ],
+        [
+          "Visualization",
+          -1.183984398841858
+        ],
+        [
+          "Session",
+          -1.178125023841858
+        ]
+      ],
+      "cos_frames": {
+        "sentiment": -0.02770217746190135,
+        "formality": 0.11503466763438877,
+        "politeness": -0.09394910390558223,
+        "tense": -0.030723060518557346,
+        "number": -0.0652618688213453
+      }
+    },
+    "pc3": {
+      "var": 0.040923195304457906,
+      "top": [
+        {
+          "text": "It is a doubling of the chances.",
+          "proj": 12.408161458480935
+        },
+        {
+          "text": "How are they even to be discovered?",
+          "proj": 12.06538858825708
+        },
+        {
+          "text": "What is the chief element he employs?",
+          "proj": 11.92315727278541
+        }
+      ],
+      "bottom": [
+        {
+          "text": "Darcy replied, with great intrepidity,-- \u201cMiss Elizabeth Bennet.\u201d \u201cMiss Elizabeth Bennet!\u201d repeated Miss Bingley.",
+          "proj": -10.033334497203278
+        },
+        {
+          "text": "Coming back afore breakfast?\u201d \u201cHe\u2019s cracked, Queequeg,\u201d said I, \u201ccome on.\u201d \u201cHolloa!\u201d cried stationary Elijah, hailing us when we had removed a few paces.",
+          "proj": -9.611794537917502
+        },
+        {
+          "text": "He stood by her, however, for some minutes, in silence; and, at last, on the young lady\u2019s whispering to Elizabeth again, he walked away.",
+          "proj": -9.566596576682713
+        }
+      ],
+      "promoted": [
+        [
+          "and",
+          0.875
+        ],
+        [
+          "claimed",
+          0.861328125
+        ],
+        [
+          "Ranges",
+          0.8033202886581421
+        ],
+        [
+          "ardo",
+          0.776562511920929
+        ],
+        [
+          "Ratio",
+          0.747265636920929
+        ],
+        [
+          "Recycling",
+          0.7406250238418579
+        ],
+        [
+          "Folding",
+          0.737500011920929
+        ],
+        [
+          "happened",
+          0.72265625
+        ],
+        [
+          "Ratio",
+          0.7144531011581421
+        ],
+        [
+          "Rich",
+          0.7074218988418579
+        ]
+      ],
+      "suppressed": [
+        [
+          "llib",
+          -1.511328101158142
+        ],
+        [
+          "dain",
+          -1.463232398033142
+        ],
+        [
+          "DTD",
+          -1.447265625
+        ],
+        [
+          "getPage",
+          -1.435937523841858
+        ],
+        [
+          "clic",
+          -1.4250977039337158
+        ],
+        [
+          "lop",
+          -1.41650390625
+        ],
+        [
+          "infection",
+          -1.375
+        ],
+        [
+          "lopen",
+          -1.356835961341858
+        ],
+        [
+          "autoload",
+          -1.349511742591858
+        ],
+        [
+          "IGHL",
+          -1.349218726158142
+        ]
+      ],
+      "cos_frames": {
+        "sentiment": -0.025911923784802372,
+        "formality": 0.006520249955521029,
+        "politeness": -0.14625065281983354,
+        "tense": 0.23538654146157117,
+        "number": 0.10460393237088124
+      }
+    },
+    "pc4": {
+      "var": 0.03695956749383901,
+      "top": [
+        {
+          "text": "But they precisely agree in all their grand features; nor has there yet been presented a single determinate fact upon which to ground a radical distinction.",
+          "proj": 11.458711883992294
+        },
+        {
+          "text": "1851), it should still remain a problem, whether these spoutings are, after all, really water, or nothing but vapor\u2014this is surely a noteworthy thing.",
+          "proj": 10.622457566083746
+        },
+        {
+          "text": "But this, his thinness, so to speak, seemed no more the token of wasting anxieties and cares, than it seemed the indication of any bodily blight.",
+          "proj": 10.212138974719204
+        }
+      ],
+      "bottom": [
+        {
+          "text": "hey, hey, hey, hey, hey, Jenny, Jenny!",
+          "proj": -12.871629234331856
+        },
+        {
+          "text": "\u201cCall the next witness!\u201d said the King.",
+          "proj": -12.044531011310308
+        },
+        {
+          "text": "\u201cHand it over here,\u201d said the Dodo.",
+          "proj": -11.981569787537726
+        }
+      ],
+      "promoted": [
+        [
+          "etheless",
+          1.548437476158142
+        ],
+        [
+          "nonetheless",
+          1.3937499523162842
+        ],
+        [
+          "blem",
+          1.367578148841858
+        ],
+        [
+          "ensibly",
+          1.347265601158142
+        ],
+        [
+          "umably",
+          1.3449218273162842
+        ],
+        [
+          "however",
+          1.337744116783142
+        ],
+        [
+          "draulic",
+          1.336157202720642
+        ],
+        [
+          "nevertheless",
+          1.328125
+        ],
+        [
+          "jedoch",
+          1.328125
+        ],
+        [
+          "anyways",
+          1.310937523841858
+        ]
+      ],
+      "suppressed": [
+        [
+          "GIVEN",
+          -0.8218749761581421
+        ],
+        [
+          "Bag",
+          -0.8062499761581421
+        ],
+        [
+          "Bag",
+          -0.8062499761581421
+        ],
+        [
+          "Passage",
+          -0.7529541254043579
+        ],
+        [
+          "ZA",
+          -0.752734363079071
+        ],
+        [
+          "Salad",
+          -0.74609375
+        ],
+        [
+          "idy",
+          -0.74462890625
+        ],
+        [
+          "Zimmer",
+          -0.7289062738418579
+        ],
+        [
+          "Attend",
+          -0.7124999761581421
+        ],
+        [
+          "IFI",
+          -0.7103515863418579
+        ]
+      ],
+      "cos_frames": {
+        "sentiment": -0.05952010799088273,
+        "formality": 0.19925498345494716,
+        "politeness": 0.32499022056375837,
+        "tense": -0.1672470691673874,
+        "number": -0.09872585092206074
+      }
+    },
+    "pc5": {
+      "var": 0.033858699298876443,
+      "top": [
+        {
+          "text": "lo!\u201d \u201cAnd who art thou, boy?",
+          "proj": 10.12241846099206
+        },
+        {
+          "text": "\u201cLet us fly, let us fly!",
+          "proj": 9.910371097424825
+        },
+        {
+          "text": "Why fly ye not, O Ahab!",
+          "proj": 9.47213484095446
+        }
+      ],
+      "bottom": [
+        {
+          "text": "Lady Catherine\u2019s great attentions to Mrs.",
+          "proj": -11.90854915420199
+        },
+        {
+          "text": "Mary and Kitty were both with Mrs.",
+          "proj": -11.547579293020423
+        },
+        {
+          "text": "Collins took his station between his cousin Elizabeth and Mrs.",
+          "proj": -11.346801080131403
+        }
+      ],
+      "promoted": [
+        [
+          "eget",
+          1.0078125
+        ],
+        [
+          "angan",
+          0.881640613079071
+        ],
+        [
+          "igual",
+          0.8500000238418579
+        ],
+        [
+          "ipel",
+          0.8390258550643921
+        ],
+        [
+          "backs",
+          0.832812488079071
+        ],
+        [
+          "mulheres",
+          0.831250011920929
+        ],
+        [
+          "celain",
+          0.813183605670929
+        ],
+        [
+          "genetically",
+          0.765625
+        ],
+        [
+          "ampire",
+          0.765625
+        ],
+        [
+          "ceans",
+          0.7601562738418579
+        ]
+      ],
+      "suppressed": [
+        [
+          "ElementType",
+          -2.01171875
+        ],
+        [
+          "interest",
+          -1.84375
+        ],
+        [
+          "Thompson",
+          -1.734765648841858
+        ],
+        [
+          "LEMENT",
+          -1.724707007408142
+        ],
+        [
+          "OTE",
+          -1.717187523841858
+        ],
+        [
+          "IRD",
+          -1.6916015148162842
+        ],
+        [
+          "OTT",
+          -1.689062476158142
+        ],
+        [
+          "UCE",
+          -1.677343726158142
+        ],
+        [
+          "transfer",
+          -1.6687500476837158
+        ],
+        [
+          "TH",
+          -1.662500023841858
+        ]
+      ],
+      "cos_frames": {
+        "sentiment": -0.08376633595897548,
+        "formality": -0.23563711440377377,
+        "politeness": -0.12486346033110626,
+        "tense": 0.19984224605182666,
+        "number": 0.021442273213542612
+      }
+    },
+    "pc6": {
+      "var": 0.02325318342783161,
+      "top": [
+        {
+          "text": "Bennet and of Lady Catherine de Bourgh.",
+          "proj": 10.287987894852936
+        },
+        {
+          "text": "Snodhead, a very learned man, professor of Low Dutch and High German in the college of Santa Claus and St.",
+          "proj": 9.257303092160265
+        },
+        {
+          "text": "Fitzwilliam Darcy formerly spoken of as a very proud, ill-natured boy.",
+          "proj": 8.660482448742963
+        }
+      ],
+      "bottom": [
+        {
+          "text": "We passed each other several times.",
+          "proj": -10.494174375033548
+        },
+        {
+          "text": "When I reached it, it had subsided to a creamy pool.",
+          "proj": -9.48455032599318
+        },
+        {
+          "text": "And yesterday things went on just as usual.",
+          "proj": -9.383577486192022
+        }
+      ],
+      "promoted": [
+        [
+          "Square",
+          1.138085961341858
+        ],
+        [
+          "Square",
+          0.9750000238418579
+        ],
+        [
+          "Ordered",
+          0.96875
+        ],
+        [
+          "niezb",
+          0.961132824420929
+        ],
+        [
+          "Manufact",
+          0.9515625238418579
+        ],
+        [
+          "ategorical",
+          0.9408203363418579
+        ],
+        [
+          "Limits",
+          0.917285144329071
+        ],
+        [
+          "Constructed",
+          0.9125000238418579
+        ],
+        [
+          "Limits",
+          0.8882812261581421
+        ],
+        [
+          "Secure",
+          0.885937511920929
+        ]
+      ],
+      "suppressed": [
+        [
+          "Dale",
+          -1.529687523841858
+        ],
+        [
+          "sst",
+          -1.4851562976837158
+        ],
+        [
+          "Alejandro",
+          -1.4171874523162842
+        ],
+        [
+          "deen",
+          -1.402929663658142
+        ],
+        [
+          "Jenn",
+          -1.392578125
+        ],
+        [
+          "sus",
+          -1.3865234851837158
+        ],
+        [
+          "OUCH",
+          -1.3624999523162842
+        ],
+        [
+          "wu",
+          -1.362280249595642
+        ],
+        [
+          "Tome",
+          -1.359765648841858
+        ],
+        [
+          "CORE",
+          -1.357812523841858
+        ]
+      ],
+      "cos_frames": {
+        "sentiment": -0.005019329127044635,
+        "formality": 0.003130943041645448,
+        "politeness": 0.054114952050943646,
+        "tense": 0.264036527018761,
+        "number": -0.024306867080484948
+      }
+    },
+    "pc7": {
+      "var": 0.019685645420413584,
+      "top": [
+        {
+          "text": "Can he warm his blue hands by holding them up to the grand northern lights?",
+          "proj": 9.785942149531598
+        },
+        {
+          "text": "Not handsome enough to dance with!",
+          "proj": 8.451217174444132
+        },
+        {
+          "text": "You forced me into visiting him last year, and promised, if I went to see him, he should marry one of my daughters.",
+          "proj": 8.412972399254288
+        }
+      ],
+      "bottom": [
+        {
+          "text": "\u201cRather queer, that, I should say,\u201d said Stubb.",
+          "proj": -8.553194270399885
+        },
+        {
+          "text": "\u201cFrom what we have seen of him,\u201d continued Mrs.",
+          "proj": -8.009525233010248
+        },
+        {
+          "text": "Darcy!\u201d repeated Elizabeth, in utter amazement.",
+          "proj": -7.988207572958475
+        }
+      ],
+      "promoted": [
+        [
+          "BaseModel",
+          0.972216784954071
+        ],
+        [
+          "National",
+          0.8968750238418579
+        ],
+        [
+          "Archive",
+          0.8968750238418579
+        ],
+        [
+          "phinx",
+          0.896484375
+        ],
+        [
+          "Camden",
+          0.8374999761581421
+        ],
+        [
+          "Labs",
+          0.8257812261581421
+        ],
+        [
+          "Nev",
+          0.7906249761581421
+        ],
+        [
+          "Product",
+          0.784375011920929
+        ],
+        [
+          "ApplicationDbContext",
+          0.768750011920929
+        ],
+        [
+          "QR",
+          0.745312511920929
+        ]
+      ],
+      "suppressed": [
+        [
+          "amen",
+          -1.9070312976837158
+        ],
+        [
+          "OMB",
+          -1.893896460533142
+        ],
+        [
+          "asan",
+          -1.884374976158142
+        ],
+        [
+          "BY",
+          -1.873046875
+        ],
+        [
+          "oman",
+          -1.8583984375
+        ],
+        [
+          "am",
+          -1.8562500476837158
+        ],
+        [
+          "om",
+          -1.8175780773162842
+        ],
+        [
+          "array",
+          -1.804785132408142
+        ],
+        [
+          "imen",
+          -1.7898437976837158
+        ],
+        [
+          "acy",
+          -1.7785155773162842
+        ]
+      ],
+      "cos_frames": {
+        "sentiment": -0.07843957840420102,
+        "formality": -0.12615674483639033,
+        "politeness": 0.0072189764451386085,
+        "tense": 0.23447769530192608,
+        "number": -0.0458547874230035
+      }
+    },
+    "pc8": {
+      "var": 0.01846730318513562,
+      "top": [
+        {
+          "text": "But it may possibly be conceived that, in the internal parts of the whale, in his anatomy\u2014there, at least, we shall be able to hit the right classification.",
+          "proj": 7.823445395059552
+        },
+        {
+          "text": "Now, in the whale ship, it is not every one that goes in the boats.",
+          "proj": 6.926073899652684
+        },
+        {
+          "text": "Now in getting under weigh, the station generally occupied by the pilot is the forward part of the ship.",
+          "proj": 6.922823794519047
+        }
+      ],
+      "bottom": [
+        {
+          "text": "Wondrous flutterings and throbbings shook it.",
+          "proj": -11.981921222770257
+        },
+        {
+          "text": "Such a waggish leering as lurks in all your horribles!",
+          "proj": -10.365550956305647
+        },
+        {
+          "text": "A pale, death-glimmer lit up Fedallah\u2019s sunken eyes; a hideous motion gnawed his mouth.",
+          "proj": -10.269694025327754
+        }
+      ],
+      "promoted": [
+        [
+          "Frameworks",
+          0.9898437261581421
+        ],
+        [
+          "essential",
+          0.9097656011581421
+        ],
+        [
+          "mejores",
+          0.87933349609375
+        ],
+        [
+          "Tools",
+          0.8773437738418579
+        ],
+        [
+          "True",
+          0.848437488079071
+        ],
+        [
+          "code",
+          0.836718738079071
+        ],
+        [
+          "articles",
+          0.830273449420929
+        ],
+        [
+          "archives",
+          0.827099621295929
+        ],
+        [
+          "Editor",
+          0.823437511920929
+        ],
+        [
+          "Vision",
+          0.818554699420929
+        ]
+      ],
+      "suppressed": [
+        [
+          "dart",
+          -1.2697265148162842
+        ],
+        [
+          "Huss",
+          -1.2683594226837158
+        ],
+        [
+          "arriving",
+          -1.256250023841858
+        ],
+        [
+          "playing",
+          -1.243749976158142
+        ],
+        [
+          "Fat",
+          -1.2421875
+        ],
+        [
+          "mah",
+          -1.2377808094024658
+        ],
+        [
+          "Reyn",
+          -1.2214844226837158
+        ],
+        [
+          "skipping",
+          -1.2156250476837158
+        ],
+        [
+          "registering",
+          -1.2069823741912842
+        ],
+        [
+          "dong",
+          -1.2041015625
+        ]
+      ],
+      "cos_frames": {
+        "sentiment": 0.15382359082688615,
+        "formality": -0.016940253508246073,
+        "politeness": 0.06915240234896446,
+        "tense": 0.043001446094306575,
+        "number": -0.048054600568592246
+      }
+    }
+  },
+  "intersections": {
+    "pc1+pc2": {
+      "count": 9,
+      "jaccard": 0.015228426395939087,
+      "mean_proj": [
+        1.4483507676529637,
+        8.481470542920727
+      ],
+      "examples": [
+        "For a carpet to the organ we have a rug of the softest Turkey\u2014the tongue, which is glued, as it were, to the floor of the mouth.",
+        "Some hands now jumped into a boat alongside, and pushed a little off from the ship.",
+        "Out of the trunk, the branches grow; out of them, the twigs.",
+        "An instant more, and all four boats were diagonically in the whale\u2019s immediate wake, while stretching from them, on both sides, was the foam"
+      ]
+    },
+    "pc1+pc3": {
+      "count": 30,
+      "jaccard": 0.05263157894736842,
+      "mean_proj": [
+        1.8121209974626005,
+        7.382797664064941
+      ],
+      "examples": [
+        "Would you, you could not compress him.",
+        "Let me know everything that I am to know without delay.",
+        "It would be a hopeless, endless task to catalogue all these things.",
+        "It is an advantage to have it so far from this part of the kingdom."
+      ]
+    },
+    "pc1+pc4": {
+      "count": 43,
+      "jaccard": 0.07719928186714542,
+      "mean_proj": [
+        1.5708669931572015,
+        6.571473402807714
+      ],
+      "examples": [
+        "Besides, for some way, where I now saw but a naked spine, all that had been once wrapped round with tons of added bulk in flesh, muscle, blo",
+        "She had not herself forgotten to feel that the marriage of her sister must bring them more frequently together.",
+        "How dost thou know that some entire, living, thinking thing may not be invisibly and uninterpenetratingly standing precisely where thou now ",
+        "Elizabeth had not before believed him quite equal to such assurance; but she sat down, resolving within herself to draw no limits in future "
+      ]
+    },
+    "pc1+pc5": {
+      "count": 33,
+      "jaccard": 0.0582010582010582,
+      "mean_proj": [
+        1.6211130814147934,
+        5.958924302953826
+      ],
+      "examples": [
+        "And I will tell you why.",
+        "\u201cOh yes!--if one could but go to Brighton!",
+        "Believe ye, men, in the things called omens?",
+        "And who knows what _may_ happen?"
+      ]
+    },
+    "pc1+pc6": {
+      "count": 17,
+      "jaccard": 0.029159519725557463,
+      "mean_proj": [
+        1.640492860503167,
+        4.828467189635623
+      ],
+      "examples": [
+        "Darcy is not coming here again with our dear Bingley!",
+        "Believe ye, men, in the things called omens?",
+        "And what is the will of God?\u2014to do to my fellow man what I would have my fellow man to do to me\u2014_that_ is the will of God.",
+        "It is because he will not give himself the trouble.\u201d \u201cI certainly have not the talent which some people possess,\u201d said Darcy, \u201cof conversing"
+      ]
+    },
+    "pc1+pc7": {
+      "count": 56,
+      "jaccard": 0.10294117647058823,
+      "mean_proj": [
+        1.6266638763684804,
+        4.9115017358190745
+      ],
+      "examples": [
+        "His friend had left him that morning for London, but was to return home in ten days\u2019 time.",
+        "You must send John with the young ladies, Mrs.",
+        "You both did as much as you could in planning the marriage.",
+        "Darcy is not coming here again with our dear Bingley!"
+      ]
+    },
+    "pc1+pc8": {
+      "count": 46,
+      "jaccard": 0.08303249097472924,
+      "mean_proj": [
+        1.5479851498332473,
+        4.329130879281227
+      ],
+      "examples": [
+        "And I will tell you why.",
+        "His friend had left him that morning for London, but was to return home in ten days\u2019 time.",
+        "Upon searching, it was found that the casks last struck into the hold were perfectly sound, and that the leak must be further off.",
+        "The best whales were catched in his own country, of which some were forty-eight, some fifty yards long."
+      ]
+    },
+    "pc2+pc3": {
+      "count": 13,
+      "jaccard": 0.022146507666098807,
+      "mean_proj": [
+        8.655750784622787,
+        6.905286974984713
+      ],
+      "examples": [
+        "Like the great dome of St.",
+        "In no living thing are the lines of beauty more exquisitely defined than in the crescentic borders of these flukes.",
+        "The fissure is about a foot across.",
+        "A thin joist of a spine never yet upheld a full and noble soul."
+      ]
+    },
+    "pc2+pc4": {
+      "count": 6,
+      "jaccard": 0.010101010101010102,
+      "mean_proj": [
+        8.049128080389256,
+        5.9179681103436055
+      ],
+      "examples": [
+        "In no living thing are the lines of beauty more exquisitely defined than in the crescentic borders of these flukes.",
+        "He looked like a man cut away from the stake, when the fire has overrunningly wasted all the limbs without consuming them, or taking away on",
+        "For some time past, though at intervals only, the unaccompanied, secluded White Whale had haunted those uncivilized seas mostly frequented b",
+        "He burns, too, the purest of oil, in its unmanufactured, and, therefore, unvitiated state; a fluid unknown to solar, lunar, or astral contri"
+      ]
+    },
+    "pc2+pc5": {
+      "count": 10,
+      "jaccard": 0.01694915254237288,
+      "mean_proj": [
+        8.513541007709401,
+        5.86755655271086
+      ],
+      "examples": [
+        "In vain we hailed the other boats; as well roar to the live coals down the chimney of a flaming furnace as hail those boats in that storm.",
+        "Hark ye, lad\u2014fleet interlacings of the limbs\u2014lithe swayings\u2014coyings\u2014flutterings!",
+        "ye three unsurrendered spires of mine; thou uncracked keel; and only god-bullied hull; thou firm deck, and haughty helm, and Pole-pointed pr",
+        "Round and round, then, and ever contracting towards the button-like black bubble at the axis of that slowly wheeling circle, like another Ix"
+      ]
+    },
+    "pc2+pc6": {
+      "count": 27,
+      "jaccard": 0.04712041884816754,
+      "mean_proj": [
+        8.395726213778758,
+        5.065908083522893
+      ],
+      "examples": [
+        "Human or animal, the mystical brow is as that great golden seal affixed by the German emperors to their decrees.",
+        "The jaws of it stand for a gate in the garden of Pitferren.\u201d \u2014_Sibbald\u2019s Fife and Kinross_.",
+        "ye three unsurrendered spires of mine; thou uncracked keel; and only god-bullied hull; thou firm deck, and haughty helm, and Pole-pointed pr",
+        "The Hindoo whale referred to, occurs in a separate department of the wall, depicting the incarnation of Vishnu in the form of leviathan, lea"
+      ]
+    },
+    "pc2+pc7": {
+      "count": 14,
+      "jaccard": 0.023890784982935155,
+      "mean_proj": [
+        8.291306978314429,
+        4.250767267489672
+      ],
+      "examples": [
+        "Sink all coffins and all hearses to one common pool!",
+        "What\u2019s the mighty difference between holding a mast\u2019s lightning-rod in the storm, and standing close by a mast that hasn\u2019t got any lightning",
+        "He looked like a man cut away from the stake, when the fire has overrunningly wasted all the limbs without consuming them, or taking away on",
+        "He sometimes takes the great Folio whales by the lip, and hangs there like a leech, till the mighty brute is worried to death."
+      ]
+    },
+    "pc2+pc8": {
+      "count": 37,
+      "jaccard": 0.06571936056838366,
+      "mean_proj": [
+        8.889816065559256,
+        4.589894847015858
+      ],
+      "examples": [
+        "The fibres in the upper and lower layers, are long and horizontal; those of the middle one, very short, and running crosswise between the ou",
+        "What\u2019s the mighty difference between holding a mast\u2019s lightning-rod in the storm, and standing close by a mast that hasn\u2019t got any lightning",
+        "First comes white-horse, so called, which is obtained from the tapering part of the fish, and also from the thicker portions of his flukes.",
+        "The four whales slain that evening had died wide apart; one, far to windward; one, less distant, to leeward; one ahead; one astern."
+      ]
+    },
+    "pc3+pc4": {
+      "count": 13,
+      "jaccard": 0.022146507666098807,
+      "mean_proj": [
+        6.5583644508252865,
+        6.228127521967401
+      ],
+      "examples": [
+        "In no living thing are the lines of beauty more exquisitely defined than in the crescentic borders of these flukes.",
+        "There is so much of gratitude or vanity in almost every attachment, that it is not safe to leave any to itself.",
+        "How obvious is it, too, that this necessity for the whale\u2019s rising exposes him to all the fatal hazards of the chase.",
+        "But nothing like this, in the present case, had been done."
+      ]
+    },
+    "pc3+pc5": {
+      "count": 13,
+      "jaccard": 0.022146507666098807,
+      "mean_proj": [
+        7.430399979735933,
+        5.4789576054424725
+      ],
+      "examples": [
+        "What, all five out at once?",
+        "It ain\u2019t the White Whale to-day!",
+        "But it must not, shall not be!",
+        "Yet is it no easy task."
+      ]
+    },
+    "pc3+pc6": {
+      "count": 24,
+      "jaccard": 0.041666666666666664,
+      "mean_proj": [
+        6.91725453191795,
+        5.345275752515505
+      ],
+      "examples": [
+        "Some of the Sperm Whale drawings in J.",
+        "Webster, \u201cis a very striking and peculiar portion of the National interest.",
+        "Wickham is by no means a respectable young man.",
+        "Better sleep with a sober cannibal than a drunken Christian."
+      ]
+    },
+    "pc3+pc7": {
+      "count": 33,
+      "jaccard": 0.0582010582010582,
+      "mean_proj": [
+        7.272501717941498,
+        4.9849176241556385
+      ],
+      "examples": [
+        "Would you, you could not compress him.",
+        "Does your charge give you much trouble?",
+        "no time to think about Death then.",
+        "let us fly these deadly waters!"
+      ]
+    },
+    "pc3+pc8": {
+      "count": 24,
+      "jaccard": 0.041666666666666664,
+      "mean_proj": [
+        7.5961769905746115,
+        4.36261365055952
+      ],
+      "examples": [
+        "With respect to their ears, this important difference is to be observed between the sperm whale and the right.",
+        "Certainly, it needs a definition, and should be incorporated into the Lexicon.",
+        "In the first place, the amount of butter, and Texel and Leyden cheese consumed, seems amazing.",
+        "Of what precise species this sea-monster was, is not mentioned."
+      ]
+    },
+    "pc4+pc5": {
+      "count": 14,
+      "jaccard": 0.023890784982935155,
+      "mean_proj": [
+        6.1171768886617075,
+        5.450206026448259
+      ],
+      "examples": [
+        "That ghastly whiteness it is which imparts such an abhorrent mildness, even more loathsome than terrific, to the dumb gloating of their aspe",
+        "How dost thou know that some entire, living, thinking thing may not be invisibly and uninterpenetratingly standing precisely where thou now ",
+        "I promise nothing complete; because any human thing supposed to be complete, must for that very reason infallibly be faulty.",
+        "\u201cDo not give way to useless alarm,\u201d added he: \u201cthough it is right to be prepared for the worst, there is no occasion to look on it as certai"
+      ]
+    },
+    "pc4+pc6": {
+      "count": 17,
+      "jaccard": 0.029159519725557463,
+      "mean_proj": [
+        6.132511917258718,
+        4.613890464034995
+      ],
+      "examples": [
+        "The Netherfield ladies would have had difficulty in believing that a man who lived by trade, and within view of his own warehouses, could ha",
+        "He is certainly a curious example of the Unicornism to be found in almost every kingdom of animated nature.",
+        "She does not disguise from herself or anybody that she resents Darcy\u2019s first ill-mannered personality with as personal a feeling.",
+        "Though not in the least \u201cimpudent and mannish grown,\u201d she has no mere sensibility, no nasty niceness about her."
+      ]
+    },
+    "pc4+pc7": {
+      "count": 12,
+      "jaccard": 0.02040816326530612,
+      "mean_proj": [
+        6.367928397745736,
+        4.344057866687857
+      ],
+      "examples": [
+        "Where there is fortune to make the expense of travelling unimportant, distance becomes no evil.",
+        "She had not herself forgotten to feel that the marriage of her sister must bring them more frequently together.",
+        "\u201cWhatever can give his sister any pleasure, is sure to be done in a moment.",
+        "1851), it should still remain a problem, whether these spoutings are, after all, really water, or nothing but vapor\u2014this is surely a notewor"
+      ]
+    },
+    "pc4+pc8": {
+      "count": 27,
+      "jaccard": 0.04712041884816754,
+      "mean_proj": [
+        6.5191943670456585,
+        4.588226096252935
+      ],
+      "examples": [
+        "But though no other nation has ever had any written whaling law, yet the American fishermen have been their own legislators and lawyers in t",
+        "I do not mean, however, to assert that we can be justified in devoting too much of our time to music, for there are certainly other things t",
+        "I shall enumerate them by their fore-castle appellations; for possibly such a list may be valuable to future investigators, who may complete",
+        "1851), it should still remain a problem, whether these spoutings are, after all, really water, or nothing but vapor\u2014this is surely a notewor"
+      ]
+    },
+    "pc5+pc6": {
+      "count": 34,
+      "jaccard": 0.06007067137809187,
+      "mean_proj": [
+        6.3714665099592835,
+        4.929434827418898
+      ],
+      "examples": [
+        "Where sayest thou Pip was, boy?",
+        "Believe ye, men, in the things called omens?",
+        "And what is the will of God?\u2014to do to my fellow man what I would have my fellow man to do to me\u2014_that_ is the will of God.",
+        "\u201cDo you take me for a dunce?"
+      ]
+    },
+    "pc5+pc7": {
+      "count": 33,
+      "jaccard": 0.0582010582010582,
+      "mean_proj": [
+        6.350804218468718,
+        4.554810255586221
+      ],
+      "examples": [
+        "Will you, won\u2019t you, will you, won\u2019t you, won\u2019t you join the dance?",
+        "Slope downwards to thy depths, O sea, that ere it be for ever too late, Ahab may slide this last, last time upon his mark!",
+        "\u201cIf ye see a white one, split your lungs for him!",
+        "Do clear _them_, too, or we shall be obliged to think ill of somebody.\u201d \u201cLaugh as much as you choose, but you will not laugh me out of my op"
+      ]
+    },
+    "pc5+pc8": {
+      "count": 8,
+      "jaccard": 0.013513513513513514,
+      "mean_proj": [
+        6.744137464377676,
+        4.592808905450127
+      ],
+      "examples": [
+        "And I will tell you why.",
+        "\u201cYes,\u201d said I, \u201cwe have just signed the articles.\u201d \u201cAnything down there about your souls?\u201d \u201cAbout what?\u201d \u201cOh, perhaps you hav\u2019n\u2019t got any,\u201d ",
+        "\u201cNow, three to three, ye stand.",
+        "\u201cOh yes!--if one could but go to Brighton!"
+      ]
+    },
+    "pc6+pc7": {
+      "count": 21,
+      "jaccard": 0.03626943005181347,
+      "mean_proj": [
+        4.641246116001932,
+        4.471628986214419
+      ],
+      "examples": [
+        "and his sisters are charming women.",
+        "Darcy is not coming here again with our dear Bingley!",
+        "She finds Miss Pope a treasure.",
+        "Better sleep with a sober cannibal than a drunken Christian."
+      ]
+    },
+    "pc6+pc8": {
+      "count": 25,
+      "jaccard": 0.043478260869565216,
+      "mean_proj": [
+        5.026104131464413,
+        4.030506532727924
+      ],
+      "examples": [
+        "Now the Cinque Ports are partially or somehow under the jurisdiction of a sort of policeman or beadle, called a Lord Warden.",
+        "of France, at his own personal expense, fit out whaling ships from Dunkirk, and politely invite to that town some score or two of families f",
+        "The title was, \u201cDan Coopman,\u201d wherefore I concluded that this must be the invaluable memoirs of some Amsterdam cooper in the fishery, as eve",
+        "(_Right Whale_).\u2014In one respect this is the most venerable of the leviathans, being the one first regularly hunted by man."
+      ]
+    },
+    "pc7+pc8": {
+      "count": 32,
+      "jaccard": 0.056338028169014086,
+      "mean_proj": [
+        5.443230610764505,
+        4.290555187092501
+      ],
+      "examples": [
+        "His friend had left him that morning for London, but was to return home in ten days\u2019 time.",
+        "The carriage was sent to meet them at----, and they were to return in it by dinnertime.",
+        "No officer is ever to enter my house again, nor even to pass through the village.",
+        "But it is very likely that he _may_ fall in love with one of them, and therefore you must visit him as soon as he comes.\u201d \u201cI see no occasion"
+      ]
+    }
+  },
+  "frame_cos": {
+    "sentiment": {
+      "pc1": -0.006650819216305236,
+      "pc2": -0.02770217746190135,
+      "pc3": -0.025911923784802372,
+      "pc4": -0.05952010799088273,
+      "pc5": -0.08376633595897548,
+      "pc6": -0.005019329127044635,
+      "pc7": -0.07843957840420102,
+      "pc8": 0.15382359082688615
+    },
+    "formality": {
+      "pc1": -0.027668248690398724,
+      "pc2": 0.11503466763438877,
+      "pc3": 0.006520249955521029,
+      "pc4": 0.19925498345494716,
+      "pc5": -0.23563711440377377,
+      "pc6": 0.003130943041645448,
+      "pc7": -0.12615674483639033,
+      "pc8": -0.016940253508246073
+    },
+    "politeness": {
+      "pc1": 0.05869689958825207,
+      "pc2": -0.09394910390558223,
+      "pc3": -0.14625065281983354,
+      "pc4": 0.32499022056375837,
+      "pc5": -0.12486346033110626,
+      "pc6": 0.054114952050943646,
+      "pc7": 0.0072189764451386085,
+      "pc8": 0.06915240234896446
+    },
+    "tense": {
+      "pc1": 0.011990721791193672,
+      "pc2": -0.030723060518557346,
+      "pc3": 0.23538654146157117,
+      "pc4": -0.1672470691673874,
+      "pc5": 0.19984224605182666,
+      "pc6": 0.264036527018761,
+      "pc7": 0.23447769530192608,
+      "pc8": 0.043001446094306575
+    },
+    "number": {
+      "pc1": -0.047564333849488924,
+      "pc2": -0.0652618688213453,
+      "pc3": 0.10460393237088124,
+      "pc4": -0.09872585092206074,
+      "pc5": 0.021442273213542612,
+      "pc6": -0.024306867080484948,
+      "pc7": -0.0458547874230035,
+      "pc8": -0.048054600568592246
+    }
+  }
+}

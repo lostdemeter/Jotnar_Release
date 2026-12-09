@@ -1,0 +1,209 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "quads": {
+    "gender x age": {
+      "words": [
+        "man",
+        "woman",
+        "boy",
+        "girl"
+      ],
+      "axis_gender": {
+        "scale": 0.45,
+        "retrieves_female_top1": true,
+        "top1": "woman"
+      },
+      "axis_second": {
+        "scale": 0.55,
+        "retrieves_young_top1": true,
+        "top1": "boy"
+      },
+      "joint": {
+        "scales": [
+          0.30000000000000004,
+          0.5
+        ],
+        "found_intersection_top1": true,
+        "top5": [
+          [
+            "girl",
+            0.6995392652841321
+          ],
+          [
+            "boy",
+            0.6399439718579398
+          ],
+          [
+            "Man",
+            0.619929954457278
+          ],
+          [
+            "Man",
+            0.5986067271858475
+          ],
+          [
+            "_man",
+            0.5638743727688248
+          ]
+        ]
+      },
+      "same_on_two_axes": {
+        "female_plus_second_axis_top1": "girl",
+        "young_plus_gender_axis_top1": "girl"
+      }
+    },
+    "gender x age (royal)": {
+      "words": [
+        "king",
+        "queen",
+        "prince",
+        "princess"
+      ],
+      "axis_gender": {
+        "scale": 0.4,
+        "retrieves_female_top1": true,
+        "top1": "queen"
+      },
+      "axis_second": {
+        "scale": 0.5,
+        "retrieves_young_top1": true,
+        "top1": "prince"
+      },
+      "joint": {
+        "scales": [
+          0.1,
+          0.5
+        ],
+        "found_intersection_top1": true,
+        "top5": [
+          [
+            "princess",
+            0.7002886233306608
+          ],
+          [
+            "prince",
+            0.6870211513867182
+          ],
+          [
+            "King",
+            0.6725095576367421
+          ],
+          [
+            "kings",
+            0.6393445899860422
+          ],
+          [
+            "King",
+            0.6291413350675789
+          ]
+        ]
+      },
+      "same_on_two_axes": {
+        "female_plus_second_axis_top1": "princess",
+        "young_plus_gender_axis_top1": "princess"
+      }
+    },
+    "gender x royalty": {
+      "words": [
+        "man",
+        "woman",
+        "king",
+        "queen"
+      ],
+      "axis_gender": {
+        "scale": 0.5,
+        "retrieves_female_top1": true,
+        "top1": "woman"
+      },
+      "axis_second": {
+        "scale": 0.7000000000000001,
+        "retrieves_young_top1": true,
+        "top1": "king"
+      },
+      "joint": {
+        "scales": [
+          0.2,
+          0.7000000000000001
+        ],
+        "found_intersection_top1": true,
+        "top5": [
+          [
+            "queen",
+            0.6430041823325718
+          ],
+          [
+            "king",
+            0.5904209236853921
+          ],
+          [
+            "Man",
+            0.5539415927314217
+          ],
+          [
+            "Man",
+            0.5500554355674465
+          ],
+          [
+            "Queen",
+            0.5133939410328607
+          ]
+        ]
+      },
+      "same_on_two_axes": {
+        "female_plus_second_axis_top1": "queen",
+        "young_plus_gender_axis_top1": "queen"
+      }
+    },
+    "species x age": {
+      "words": [
+        "dog",
+        "cat",
+        "puppy",
+        "kitten"
+      ],
+      "axis_gender": {
+        "scale": 0.55,
+        "retrieves_female_top1": true,
+        "top1": "cat"
+      },
+      "axis_second": {
+        "scale": 0.5,
+        "retrieves_young_top1": true,
+        "top1": "puppy"
+      },
+      "joint": {
+        "scales": [
+          0.4,
+          0.4
+        ],
+        "found_intersection_top1": true,
+        "top5": [
+          [
+            "kitten",
+            0.7359850749055892
+          ],
+          [
+            "Dog",
+            0.6960329004763347
+          ],
+          [
+            "Dog",
+            0.6698434305839118
+          ],
+          [
+            "dog",
+            0.6495862026986237
+          ],
+          [
+            "dogs",
+            0.6437134479843183
+          ]
+        ]
+      },
+      "same_on_two_axes": {
+        "female_plus_second_axis_top1": "kitten",
+        "young_plus_gender_axis_top1": "kitten"
+      }
+    }
+  }
+}
