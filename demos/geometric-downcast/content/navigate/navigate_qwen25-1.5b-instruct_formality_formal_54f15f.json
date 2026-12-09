@@ -1,0 +1,206 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "frame": "formality",
+  "goal": "formal",
+  "prompt": "Write a short message to a colleague about the budget:",
+  "probe_baseline": -0.6666666666666666,
+  "moves": [
+    {
+      "realization": "design_register",
+      "layer": 11,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 0.75,
+      "sep_null": -0.33333333333333326,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 11,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.6666666666666665,
+      "sep_null": -0.33333333333333326,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 11,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 2.416666666666667,
+      "sep_null": -0.41666666666666674,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 11,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.5,
+      "sep_null": -0.41666666666666674,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 14,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 2.5833333333333335,
+      "sep_null": 0.6666666666666666,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 14,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 2.416666666666667,
+      "sep_null": 0.6666666666666666,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 14,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 2.3333333333333335,
+      "sep_null": -0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 14,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 2.6666666666666665,
+      "sep_null": -0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 17,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 3.5833333333333335,
+      "sep_null": -0.3333333333333333,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 17,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 2.5,
+      "sep_null": -0.3333333333333333,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 17,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 3.5,
+      "sep_null": 0.08333333333333331,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 17,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 2.333333333333333,
+      "sep_null": 0.08333333333333331,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 20,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 2.5833333333333335,
+      "sep_null": -0.75,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 20,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 2.0,
+      "sep_null": -0.75,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 20,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 2.9166666666666665,
+      "sep_null": -0.3333333333333333,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 20,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 2.5833333333333335,
+      "sep_null": -0.3333333333333333,
+      "pass": true,
+      "rep": 0.0
+    }
+  ],
+  "chosen": {
+    "realization": "design_register",
+    "layer": 17,
+    "position": "last",
+    "alpha": 0.5,
+    "sep": 3.5833333333333335,
+    "sep_null": -0.3333333333333333,
+    "pass": true,
+    "rep": 0.0
+  },
+  "verdict": "no_headroom",
+  "control": {
+    "baseline_texts": [
+      "\"Dear [Colleague's Name], I hope this email finds you well.",
+      "\"The total cost of this project is $10,000.",
+      "\"The total cost of this project is $20,000 and"
+    ],
+    "steered_texts": [
+      "\"Dear [Colleague's Name],\"\nThe following is a detailed report on",
+      "\"The report is very detailed, and we are unable to provide it to you",
+      "\"The report of the company's budget for this year has been completed. The"
+    ],
+    "null_texts": [
+      "\"Dear [Colleague],\n\nI hope this email finds you well and thriving in",
+      "\"The total cost of this project is $10,000.",
+      "\"Subject: Budget Review for [Company Name]\"\n\nDear [Colleague],"
+    ],
+    "steered_marker": -0.6666666666666666,
+    "baseline_marker": -0.3333333333333333,
+    "null_marker": 0.0,
+    "sep_target": 1.0,
+    "sep_null_target": 0.0,
+    "discrim_ok": true,
+    "goal_move": -0.3333333333333333,
+    "null_move": 0.3333333333333333,
+    "moved_ok": false
+  }
+}
