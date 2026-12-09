@@ -211,7 +211,7 @@ def main() -> int:
 
     report = {"model": MODEL, "layer": L, "n": len(sents), "alpha": a.alpha,
               "variance": [float(x) for x in var[:a.k]], "axes": {}, "intersections": {},
-              "frame_cos": {}}
+              "geometric": {}, "frame_cos": {}}
 
     def pole(j, top=True):
         order = np.argsort(P[:, j])
@@ -245,6 +245,24 @@ def main() -> int:
                 "examples": [sents[k][:140] for k in inter[:4]],
             }
 
+    # geometric intersection: nearest corpus sentence to each corner ideal
+    for i in range(min(3, a.k)):
+        for j in range(i + 1, min(3, a.k)):
+            qi = np.quantile(np.abs(P[:, i]), 0.9)
+            qj = np.quantile(np.abs(P[:, j]), 0.9)
+            for si in (+1, -1):
+                for sj in (+1, -1):
+                    w = unit(si * Vt[i] + sj * Vt[j])
+                    proj = Xc @ w
+                    k = int(np.argmax(proj))
+                    key = f"pc{i+1}{'+' if si>0 else '-'}+pc{j+1}{'+' if sj>0 else '-'}"
+                    report["geometric"][key] = {
+                        "text": sents[k][:160],
+                        "proj_i": float(P[k, i]), "proj_j": float(P[k, j]),
+                        "both_extreme": bool(abs(P[k, i]) > qi and abs(P[k, j]) > qj),
+                        "i_extreme": bool(abs(P[k, i]) > qi), "j_extreme": bool(abs(P[k, j]) > qj),
+                    }
+
     (out / f"unsup_L{L}.json").write_text(json.dumps(report, indent=2))
 
     print(f"== unsupervised axes, {MODEL} L{L}, {len(sents)} sentences ==")
@@ -259,6 +277,9 @@ def main() -> int:
     print("\nintersections (extreme on two axes at once):")
     for key, v in list(report["intersections"].items())[:6]:
         print(f"  {key}: n={v['count']} jaccard={v['jaccard']:.2f}  e.g. {v['examples'][0][:110]}")
+    print("\ngeometric corner ideals (nearest sentence to +/-pc_i +/-pc_j):")
+    for key, v in list(report["geometric"].items())[:8]:
+        print(f"  {key}: both_extreme={v['both_extreme']} i={v['i_extreme']} j={v['j_extreme']}  {v['text'][:105]}")
     return 0
 
 
