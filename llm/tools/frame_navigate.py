@@ -18,6 +18,7 @@ Site has two axes: layer, and token-position:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -54,6 +55,7 @@ def main() -> int:
     realizations = [x.strip() for x in a.realizations.split(",") if x.strip()]
     alphas = [float(x) for x in a.alphas.split(",")]
     name = fsd.REGISTRY.get(a.model, a.model)
+    tag = f"{a.model}_{a.frame}_{a.goal}_{hashlib.md5(a.prompt.encode()).hexdigest()[:6]}"
 
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -162,7 +164,7 @@ def main() -> int:
         result["verdict"] = "refused"
         best = max(moves, key=lambda m: m["sep"]) if moves else None
         print(f"\n   REFUSED: no move beat 2x the null. best sep {best['sep'] if best else None}", flush=True)
-        (out / f"navigate_{a.model}_{a.frame}.json").write_text(json.dumps(result, indent=2))
+        (out / f"navigate_{tag}.json").write_text(json.dumps(result, indent=2))
         return 2
 
     best = max(passing, key=lambda m: m["sep"])
@@ -186,27 +188,28 @@ def main() -> int:
     tnm = cond(v_null, -best["alpha"], mean_norm, L, best["position"], [a.prompt], a.samples)
     sep_target = tp["mean"] - tm["mean"]
     sep_null_target = tnp["mean"] - tnm["mean"]
-    transfer_ok = (sep_target > 0 and sep_target > 2 * abs(sep_null_target))
+    discrim_ok = (sep_target > 0 and sep_target > 2 * abs(sep_null_target))
     baseline = cond(None, 0.0, mean_norm, L, "last", [a.prompt], a.samples)
 
     steered = tp if want > 0 else tm
     nulled = tnp if want > 0 else tnm
-    # discrimination (sep vs null) is necessary but not sufficient: the goal side must
-    # also move off the baseline, else the prompt is already at the marker's ceiling.
+    # Direct control criterion: did the GOAL side move off the baseline, by more than a
+    # random-direction side does on the same prompt? (sep-vs-null on one prompt is noisy.)
     goal_move = (steered["mean"] - baseline["mean"]) * want
-    headroom_ok = goal_move > 0.5
-    if not transfer_ok:
-        verdict = "probe_only"
-    elif headroom_ok:
+    null_move = (nulled["mean"] - baseline["mean"]) * want
+    moved_ok = goal_move > max(0.5, 2 * abs(null_move))
+    if moved_ok:
         verdict = "accepted"
+    elif discrim_ok and goal_move <= 0.5:
+        verdict = "no_headroom"   # discrimination exists, but the prompt is at the ceiling
     else:
-        verdict = "no_headroom"
+        verdict = "probe_only"    # gate held on probes but not on this prompt
     result["control"] = {"baseline_texts": baseline["texts"], "steered_texts": steered["texts"],
                          "null_texts": nulled["texts"],
                          "steered_marker": steered["mean"], "baseline_marker": baseline["mean"],
                          "null_marker": nulled["mean"], "sep_target": sep_target,
-                         "sep_null_target": sep_null_target, "transfer_ok": transfer_ok,
-                         "goal_move": goal_move, "headroom_ok": headroom_ok}
+                         "sep_null_target": sep_null_target, "discrim_ok": discrim_ok,
+                         "goal_move": goal_move, "null_move": null_move, "moved_ok": moved_ok}
     result["verdict"] = verdict
     print(f"\n   APPLIED to prompt (want {a.goal}):", flush=True)
     for t in baseline["texts"][:3]:
@@ -216,11 +219,11 @@ def main() -> int:
     for t in nulled["texts"][:2]:
         print(f"     null    : {t!r}", flush=True)
     print(f"   target: baseline marker {baseline['mean']:+.2f} -> steered {steered['mean']:+.2f} "
-          f"(null {nulled['mean']:+.2f}); sep {sep_target:+.2f} vs null {sep_null_target:+.2f}; "
-          f"goal_move {goal_move:+.2f} -> {verdict}", flush=True)
+          f"(null {nulled['mean']:+.2f}); goal_move {goal_move:+.2f} vs null_move {null_move:+.2f} "
+          f"-> {verdict}", flush=True)
 
-    (out / f"navigate_{a.model}_{a.frame}.json").write_text(json.dumps(result, indent=2))
-    print("\nwrote", out / f"navigate_{a.model}_{a.frame}.json", flush=True)
+    (out / f"navigate_{tag}.json").write_text(json.dumps(result, indent=2))
+    print("\nwrote", out / f"navigate_{tag}.json", flush=True)
     return 0
 
 
