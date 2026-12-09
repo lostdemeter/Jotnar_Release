@@ -1,0 +1,16 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "layer": 14,
+  "hidden": 256,
+  "steps": 500,
+  "mse_linear": 99.50296902759037,
+  "mse_mlp": 74.42037200927734,
+  "sensitivity": {
+    "median_linear": 1.6215313822031021,
+    "median_mlp": 1.0214649885892868,
+    "null_frac_linear": 0.0,
+    "null_frac_mlp": 0.0
+  },
+  "nonlinear_section_prose_rate": 0.0,
+  "note": "MLP prose->code fiber vs linear; measurement"
+}
