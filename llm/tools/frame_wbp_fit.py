@@ -228,8 +228,11 @@ def main() -> int:
         print(f"   peel {it}: +{best}  residual AR(2) R2 = {a2}", flush=True)
 
     final = res["peel"][-1]
+    gen = res["interaction_generalizes"]
     if final.get("status") == "underpowered":
         verdict = "underpowered"
+    elif not gen and (int_te is None or int_te <= 0.0):
+        verdict = "no-signal"   # readout does not predict; peel ergodicity is not meaningful
     elif final.get("ar2") is not None and final["ar2"] < a.ergodic:
         verdict = "ergodic"   # ran until no structure
     else:

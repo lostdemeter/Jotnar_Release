@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Write train/val payloads for interact3.asm from a features JSON.
+"""Write train/val payloads + an exact-shape interact listing for jotnar-fit.
 
-Features JSON: {"F":[...], "S":[...], "T":[...]} (lists, length <= 64).
-Pads to 64 rows. Params A,B,C init to 0.0 (a linear-probability readout fit by jotnar-fit).
+Features JSON: {"F":[...], "S":[...], "T":[...]}.
+Emits  outdir/interact3_n.asm  with shape [n,1] (no zero padding -> no loss dilution),
+then train.json / val.json for that n. Params A,B,C start at 0.
 
     python make_payload.py features.json outdir
 """
@@ -15,14 +16,26 @@ import numpy as np
 feat = json.load(open(sys.argv[1]))
 out = sys.argv[2]
 os.makedirs(out, exist_ok=True)
-n = 64
+F = np.asarray(feat["F"], dtype=np.float64).reshape(-1, 1)
+S = np.asarray(feat["S"], dtype=np.float64).reshape(-1, 1)
+T = np.asarray(feat["T"], dtype=np.float64).reshape(-1, 1)
+n = len(F)
 
-
-def col(x):
-    a = np.zeros((n, 1), dtype=np.float64)
-    v = np.asarray(x, dtype=np.float64).reshape(-1)
-    a[:len(v), 0] = v
-    return a
+listing = f"""IN F AS F:[{n},1]
+IN S AS F:[{n},1]
+IN T AS F:[{n},1]
+IN A AS F:[1,1]
+IN B AS F:[1,1]
+IN C AS F:[1,1]
+FA = MATMUL(F, A)
+SB = MATMUL(S, B)
+FS = MUL(F, S)
+FSC = MATMUL(FS, C)
+P = ADD(ADD(FA, SB), FSC)
+D = SUB(P, T)
+L = MUL(D, D)
+"""
+open(os.path.join(out, "interact3_n.asm"), "w").write(listing)
 
 
 def payload(arrays):
@@ -30,11 +43,10 @@ def payload(arrays):
                         for k, v in arrays.items()}}
 
 
-F, S, T = col(feat["F"]), col(feat["S"]), col(feat["T"])
-split = max(1, int(round(0.7 * len(feat["F"]))))
+split = max(1, int(round(0.7 * n)))
 init = {"A": np.zeros((1, 1)), "B": np.zeros((1, 1)), "C": np.zeros((1, 1))}
 json.dump(payload({"F": F[:split], "S": S[:split], "T": T[:split], **init}),
           open(os.path.join(out, "train.json"), "w"))
 json.dump(payload({"F": F[split:], "S": S[split:], "T": T[split:], **init}),
           open(os.path.join(out, "val.json"), "w"))
-print("wrote", out)
+print("wrote", n, "rows ->", out)
