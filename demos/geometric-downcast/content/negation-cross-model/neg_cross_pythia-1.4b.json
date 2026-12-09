@@ -1,0 +1,70 @@
+{
+  "model": "EleutherAI/pythia-1.4b",
+  "n_layers": 24,
+  "spec_layer": 12,
+  "ctrl_layers": [
+    14,
+    19
+  ],
+  "spec": {
+    "remove_cert_only": {
+      "transfer": 1.0,
+      "content": 0.9939512852787137,
+      "orth_cross": 0.43333333333333335,
+      "cross_frames": {
+        "certainty": 0.43333333333333335,
+        "tense": 0.0,
+        "number": 0.1
+      }
+    },
+    "resid_all": {
+      "transfer": 1.0,
+      "content": 0.993883612947144,
+      "orth_cross": 0.5,
+      "cross_frames": {
+        "certainty": 0.38333333333333336,
+        "tense": 0.2,
+        "number": 0.5
+      }
+    },
+    "wrong_spec_certainty": {
+      "transfer": 0.8666666666666667,
+      "content": 0.9800203898584484,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 1.0,
+        "tense": 0.6,
+        "number": 0.5
+      }
+    }
+  },
+  "truth_modal": {
+    "raw_neg_on_certainty_pairs": 1.0,
+    "raw_cert_on_negation_pairs": 0.8666666666666667
+  },
+  "causal": {
+    "14": {
+      "shift": 2.7747395833333335,
+      "sign": 1.0,
+      "null": -0.03602430555555556
+    },
+    "19": {
+      "shift": 4.720052083333333,
+      "sign": 1.0,
+      "null": -0.41851128472222227
+    },
+    "wrong_ctrl_certainty": {
+      "shift": 0.6962890625,
+      "sign": 0.7916666666666666,
+      "null": null
+    }
+  },
+  "verdicts": {
+    "remove_cert_only|Lc14": true,
+    "remove_cert_only|Lc19": true,
+    "resid_all|Lc14": true,
+    "resid_all|Lc19": true,
+    "wrong_spec|Lc14": false,
+    "wrong_ctrl|Lc14": false
+  }
+}
