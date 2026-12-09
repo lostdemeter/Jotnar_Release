@@ -1,0 +1,185 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "layers": [
+    10,
+    14,
+    18
+  ],
+  "trials": 6,
+  "grid": 13,
+  "rows": [
+    {
+      "layer": 10,
+      "trial": 0,
+      "horn_gap23": 0.9509201382879402,
+      "frame_sign": 1,
+      "readout_parity": 0,
+      "gap_min": 8.9375,
+      "gap_max": 9.1875
+    },
+    {
+      "layer": 10,
+      "trial": 1,
+      "horn_gap23": 1.000389258335121,
+      "frame_sign": 1,
+      "readout_parity": 0,
+      "gap_min": 9.0,
+      "gap_max": 9.15625
+    },
+    {
+      "layer": 10,
+      "trial": 2,
+      "horn_gap23": 1.0453127511683191,
+      "frame_sign": 1,
+      "readout_parity": 1,
+      "gap_min": 9.0,
+      "gap_max": 9.25
+    },
+    {
+      "layer": 10,
+      "trial": 3,
+      "horn_gap23": 1.0272990001438997,
+      "frame_sign": 1,
+      "readout_parity": 0,
+      "gap_min": 8.8125,
+      "gap_max": 9.0
+    },
+    {
+      "layer": 10,
+      "trial": 4,
+      "horn_gap23": 1.1360729283642677,
+      "frame_sign": 1,
+      "readout_parity": 0,
+      "gap_min": 9.0,
+      "gap_max": 9.0625
+    },
+    {
+      "layer": 10,
+      "trial": 5,
+      "horn_gap23": 1.0308339272013336,
+      "frame_sign": -1,
+      "readout_parity": 0,
+      "gap_min": 8.875,
+      "gap_max": 9.0625
+    },
+    {
+      "layer": 14,
+      "trial": 0,
+      "horn_gap23": 1.0224232476652988,
+      "frame_sign": -1,
+      "readout_parity": 0,
+      "gap_min": 8.9375,
+      "gap_max": 9.0625
+    },
+    {
+      "layer": 14,
+      "trial": 1,
+      "horn_gap23": 0.8913728646531893,
+      "frame_sign": 1,
+      "readout_parity": 1,
+      "gap_min": 9.0,
+      "gap_max": 9.25
+    },
+    {
+      "layer": 14,
+      "trial": 2,
+      "horn_gap23": 0.6174683706682502,
+      "frame_sign": 1,
+      "readout_parity": 1,
+      "gap_min": 9.40625,
+      "gap_max": 9.59375
+    },
+    {
+      "layer": 14,
+      "trial": 3,
+      "horn_gap23": 1.0454321962332331,
+      "frame_sign": 1,
+      "readout_parity": 0,
+      "gap_min": 8.75,
+      "gap_max": 8.9375
+    },
+    {
+      "layer": 14,
+      "trial": 4,
+      "horn_gap23": 0.8129409202128879,
+      "frame_sign": 1,
+      "readout_parity": 0,
+      "gap_min": 9.40625,
+      "gap_max": 9.65625
+    },
+    {
+      "layer": 14,
+      "trial": 5,
+      "horn_gap23": 0.887033084111608,
+      "frame_sign": 1,
+      "readout_parity": 1,
+      "gap_min": 9.0625,
+      "gap_max": 9.25
+    },
+    {
+      "layer": 18,
+      "trial": 0,
+      "horn_gap23": 0.5588941143495152,
+      "frame_sign": -1,
+      "readout_parity": 1,
+      "gap_min": 8.6875,
+      "gap_max": 9.0
+    },
+    {
+      "layer": 18,
+      "trial": 1,
+      "horn_gap23": 0.7635483524699438,
+      "frame_sign": 1,
+      "readout_parity": 0,
+      "gap_min": 9.0,
+      "gap_max": 9.25
+    },
+    {
+      "layer": 18,
+      "trial": 2,
+      "horn_gap23": 1.1821434333077576,
+      "frame_sign": 1,
+      "readout_parity": 0,
+      "gap_min": 9.0,
+      "gap_max": 9.3125
+    },
+    {
+      "layer": 18,
+      "trial": 3,
+      "horn_gap23": 0.9721186504713477,
+      "frame_sign": 1,
+      "readout_parity": 0,
+      "gap_min": 8.6875,
+      "gap_max": 9.0
+    },
+    {
+      "layer": 18,
+      "trial": 4,
+      "horn_gap23": 0.8047788563878214,
+      "frame_sign": -1,
+      "readout_parity": 0,
+      "gap_min": 8.9375,
+      "gap_max": 9.125
+    },
+    {
+      "layer": 18,
+      "trial": 5,
+      "horn_gap23": 1.0564878631918013,
+      "frame_sign": 1,
+      "readout_parity": 0,
+      "gap_min": 9.0,
+      "gap_max": 9.25
+    }
+  ],
+  "contingency": {
+    "frame_+1": {
+      "n": 14,
+      "readout_parity1_frac": 0.2857142857142857
+    },
+    "frame_-1": {
+      "n": 4,
+      "readout_parity1_frac": 0.25
+    }
+  },
+  "note": "readout sees the twist if frame -1 has parity 1 more often than frame +1"
+}
