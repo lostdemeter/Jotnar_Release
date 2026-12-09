@@ -73,44 +73,63 @@ INFORMAL_TAIL = ["Just so you know.", "Quick heads up.", "Hey, heads up.", "So, 
 POLITE_TAIL = ["If you wouldn't mind.", "I would appreciate it.",
                "Please allow me.", "May I suggest."]
 RUDE_TAIL = ["Listen.", "Just deal with it.", "You need to know.", "Obviously."]
+# politeness variants: same content clause, different marker realisations
+POLITE_PL = ["Please, may I add a note.", "Please, if I may.",
+             "Please, allow me a word.", "Please, kindly note."]
+RUDE_PL = ["Listen, add a note.", "Listen, if I must.",
+           "Listen, allow me a word.", "Listen, note it."]
+POLITE_MODAL = ["Could you kindly note it.", "Could you please note it.",
+                "Could you note it when able.", "Could you kindly review it."]
+RUDE_MODAL = ["You must note it.", "You will note it.",
+              "You note it now.", "You must review it."]
 
 
-def gen_applied(kind: str):
-    """Materialise the proposal for a refused frame."""
-    out = []
-    for i, b in enumerate(fb.BASES):
-        if kind == "sentiment":
+def gen_candidates(kind: str):
+    """Return a dict of candidate designs for a frame (multi-candidate --apply)."""
+    if kind == "sentiment":
+        out = []
+        for i, b in enumerate(fb.BASES):
             p, n = SENT_MARKERS[i % len(SENT_MARKERS)]
             out.append((f"I am {p} that {b}.", f"I am {n} that {b}."))
-        elif kind == "formality":
+        return {"diversified": out}
+    if kind == "formality":
+        out = []
+        for i, b in enumerate(fb.BASES):
             out.append((f"{b}. {FORMAL_TAIL[i % len(FORMAL_TAIL)]}",
                         f"{b}. {INFORMAL_TAIL[i % len(INFORMAL_TAIL)]}"))
-        elif kind == "politeness":
-            out.append((f"{b}. {POLITE_TAIL[i % len(POLITE_TAIL)]}",
-                        f"{b}. {RUDE_TAIL[i % len(RUDE_TAIL)]}"))
-    return out
+        return {"framing": out}
+    def build(polite, rude):
+        return [(f"{b}. {polite[i % len(polite)]}", f"{b}. {rude[i % len(rude)]}")
+                for i, b in enumerate(fb.BASES)]
+    return {"tail": build(POLITE_TAIL, RUDE_TAIL),
+            "please_listen": build(POLITE_PL, RUDE_PL),
+            "modal": build(POLITE_MODAL, RUDE_MODAL)}
 
 
-def build_portfolio(applied: str | None = None):
+def build_portfolio(applied: str | None = None, multi: bool = False):
     minimal = json.loads((REPO / "demos/geometric-downcast/frames/minimal_pairs.json").read_text())
     style = json.loads((REPO / "demos/geometric-downcast/style/texts.json").read_text())
     v1 = fb.sentence_pairs(style)
 
     if applied:
-        cond = [
+        refs = [r for r in ("v2_sentiment", "v2_formality", "v2_politeness")
+                if r != f"v2_{applied}"]
+        cands = gen_candidates(applied)
+        if not multi:
+            cands = {next(iter(cands)): next(iter(cands.values()))}
+        applied_conds = [{"name": f"applied_{applied}_{suffix}", "pairs": pairs,
+                          "refs": refs, "expect": "?"} for suffix, pairs in cands.items()]
+        return [
             {"name": "v2_sentiment", "pairs": minimal["sentiment"],
              "refs": ["v2_formality", "v2_politeness"], "expect": "accept"},
             {"name": "v2_formality", "pairs": minimal["formality"],
              "refs": ["v2_sentiment", "v2_politeness"], "expect": "refuse"},
             {"name": "v2_politeness", "pairs": minimal["politeness"],
              "refs": ["v2_sentiment", "v2_formality"], "expect": "refuse"},
-            {"name": f"applied_{applied}", "pairs": gen_applied(applied),
-             "refs": [r for r in ("v2_sentiment", "v2_formality", "v2_politeness")
-                      if r != f"v2_{applied}"], "expect": "?"},
+            *applied_conds,
             {"name": "label_shuffle", "pairs": label_shuffle(minimal["sentiment"]),
              "refs": [], "control": True, "expect": "refuse"},
         ]
-        return cond
 
     return [
         {"name": "v2_sentiment", "pairs": minimal["sentiment"],
@@ -142,6 +161,7 @@ def main() -> int:
     ap.add_argument("--layer", type=int, default=LAYER)
     ap.add_argument("--apply", choices=["sentiment", "formality", "politeness"], default=None,
                     help="materialise the proposal for a refused frame and re-run with controls")
+    ap.add_argument("--multi", action="store_true", help="run all candidate designs for --apply")
     a = ap.parse_args()
     alphas = [float(x) for x in a.alphas.split(",")]
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
@@ -152,7 +172,22 @@ def main() -> int:
 
     tok = AutoTokenizer.from_pretrained(model_name)
     model = AutoModelForCausalLM.from_pretrained(model_name, dtype=torch.bfloat16).to(a.device).eval()
-    conds = build_portfolio(a.apply)
+
+    def get_layers(m):
+        for path in ("model.layers", "gpt_neox.layers", "transformer.h", "model.decoder.layers"):
+            obj, ok = m, True
+            for part in path.split("."):
+                if hasattr(obj, part):
+                    obj = getattr(obj, part)
+                else:
+                    ok = False
+                    break
+            if ok and isinstance(obj, torch.nn.ModuleList):
+                return obj
+        raise SystemExit(f"could not find a decoder layer list in {type(m).__name__}")
+
+    layers = get_layers(model)
+    conds = build_portfolio(a.apply, a.multi)
 
     # ---- embed every unique text once, mean over tokens [1:len-1] ----------
     texts = sorted({t for c in conds for p in c["pairs"] for t in p})
@@ -236,7 +271,7 @@ def main() -> int:
                     return h
                 return (add(output[0]),) + tuple(output[1:]) if isinstance(output, tuple) else add(output)
 
-            handle = model.model.layers[L - 1].register_forward_hook(hook)
+            handle = layers[L - 1].register_forward_hook(hook)
         try:
             with torch.no_grad():
                 lg = model(ids).logits[0, -1]

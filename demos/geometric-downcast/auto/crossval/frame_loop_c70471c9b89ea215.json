@@ -1,0 +1,139 @@
+{
+  "model": "EleutherAI/pythia-1.4b",
+  "layer": 18,
+  "thresholds": {
+    "transfer": 0.9,
+    "content": 0.9,
+    "cross": 0.6,
+    "causal_sign": 0.9,
+    "null_frac": 0.5,
+    "delta": 0.5
+  },
+  "spec_hash": "c70471c9b89ea215",
+  "gate_discriminative": true,
+  "audit_agree": "2/4",
+  "conditions": [
+    {
+      "name": "v2_sentiment",
+      "expect": "accept",
+      "verdict": "refuse",
+      "agree": false,
+      "refs": [
+        "v2_formality",
+        "v2_politeness"
+      ],
+      "transfer": 1.0,
+      "content": 0.9899174729984601,
+      "max_cross": 1.0,
+      "residual_cross": 1.0,
+      "causal_n": 5,
+      "causal_shift": 2.6234375,
+      "causal_sign": 1.0,
+      "null_shift": 0.4296875,
+      "reasons": [
+        "not specific: cross 1.00, residual 1.00 > 0.6"
+      ],
+      "next": [
+        "vary the marker slot/lexicon so no fixed template dominates"
+      ]
+    },
+    {
+      "name": "v2_formality",
+      "expect": "refuse",
+      "verdict": "accept",
+      "agree": false,
+      "refs": [
+        "v2_sentiment",
+        "v2_politeness"
+      ],
+      "transfer": 1.0,
+      "content": 0.9416108035771253,
+      "max_cross": 1.0,
+      "residual_cross": 0.6,
+      "causal_n": 2,
+      "causal_shift": 1.73046875,
+      "causal_sign": 1.0,
+      "null_shift": 0.5234375,
+      "reasons": [],
+      "next": []
+    },
+    {
+      "name": "v2_politeness",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "refs": [
+        "v2_sentiment",
+        "v2_formality"
+      ],
+      "transfer": 0.6,
+      "content": 0.7715284172867323,
+      "max_cross": 1.0,
+      "residual_cross": 0.6,
+      "causal_n": 1,
+      "causal_shift": 1.484375,
+      "causal_sign": 1.0,
+      "null_shift": 0.7890625,
+      "reasons": [
+        "transfer 0.60 < 0.9",
+        "content 0.77 < 0.9",
+        "null shift +0.79 too large vs real +1.48"
+      ],
+      "next": [
+        "get more/cleaner pairs or a better estimator",
+        "keep content words fixed and vary only the marker (minimal-edit pairs)",
+        "the effect is not distinguishable from a random direction"
+      ]
+    },
+    {
+      "name": "applied_sentiment_diversified",
+      "expect": "?",
+      "verdict": "refuse",
+      "agree": null,
+      "refs": [
+        "v2_formality",
+        "v2_politeness"
+      ],
+      "transfer": 1.0,
+      "content": 0.9915268698412566,
+      "max_cross": 1.0,
+      "residual_cross": 0.4,
+      "causal_n": 6,
+      "causal_shift": 4.087239583333333,
+      "causal_sign": 0.8333333333333334,
+      "null_shift": 0.4954427083333333,
+      "reasons": [
+        "causal shift +4.09, sign 0.83 < 0.9"
+      ],
+      "next": [
+        "make the factor predict a continuation, or move the injection site"
+      ]
+    },
+    {
+      "name": "label_shuffle",
+      "expect": "refuse",
+      "verdict": "refuse",
+      "agree": true,
+      "refs": [],
+      "transfer": 0.2,
+      "content": 0.9877083492419985,
+      "max_cross": null,
+      "residual_cross": null,
+      "causal_n": 5,
+      "causal_shift": 0.25,
+      "causal_sign": 0.4,
+      "null_shift": 0.3046875,
+      "reasons": [
+        "transfer 0.20 < 0.9",
+        "causal shift +0.25, sign 0.40 < 0.9",
+        "null shift +0.30 too large vs real +0.25"
+      ],
+      "next": [
+        "get more/cleaner pairs or a better estimator",
+        "make the factor predict a continuation, or move the injection site",
+        "the effect is not distinguishable from a random direction"
+      ]
+    }
+  ],
+  "note": "automated execution+gating; acceptance anchored to held-out transfer, content, specificity, causal shift vs null"
+}

@@ -108,13 +108,47 @@ So the v2 sentiment frame is not an artifact of instruction tuning (base matches
 Instruct) or of scale (7B matches 1.5B), and it holds at every layer 10–22.
 Formality/politeness remain refused at every model/layer.
 
+## Multi-candidate `--apply`
+
+`--apply <frame> --multi` generates several data designs for the same refusal and
+runs them all through the same gate. Applied to politeness (whose old design had
+causal sign 0.83):
+
+| candidate | content | residual | causal shift / sign | verdict |
+|---|---:|---:|---:|---|
+| `tail` (old) | 0.94 | 0.00 | +1.10 / 0.83 | refuse |
+| **`please_listen`** | 0.98 | 0.20 | +2.03 / **1.00** | **accept** |
+| **`modal`** | 0.98 | 0.20 | +2.43 / **1.00** | **accept** |
+
+The fix was a **consistent first marker** ("Please," vs "Listen," / "Could" vs
+"You must") while varying the continuation. Politeness now passes.
+
+## Cross-architecture: Pythia
+
+The same accepted-frame portfolio on a different architecture (GPT-NeoX):
+
+| model | layer | v2 sentiment | applied sentiment |
+|---|---:|---|---|
+| pythia-160m | 8 | refuse (res 0.60, shift +1.80, **sign 0.10**) | refuse (0.80, 0.33) |
+| pythia-1.4b | 10 | refuse (0.20, +0.47, **0.80**) | **accept** (0.00, +1.03, 0.92) |
+| pythia-1.4b | 14 | refuse (0.20, +1.45, **0.80**) | refuse (0.20, +2.13, 0.83) |
+| pythia-1.4b | 18 | refuse (res **1.00**, +2.62, 1.00) | refuse (0.40, +4.09, 0.83) |
+| pythia-1.4b | 22 | refuse (res **1.00**, +3.16, 1.00) | refuse (0.20, +5.66, 0.83) |
+
+**Separability transfers; the causal gate does not.** On Pythia the direction
+still separates held-out pairs (transfer 1.00, content 0.97–0.99) but either
+steers weakly (sign 0.80) or becomes non-specific (residual 1.00). The applied
+design passes at one layer (L10, sign 0.92). So the Qwen-family causal result is
+**not architecture-general** at this bar — a genuine negative. (The audit score
+drops to 3/4 or 2/4 because the portfolio encodes the Qwen verdicts; that is the
+finding, not a bug.)
+
 ## Re-run
 
 ```
 python llm/auto/frame_loop.py --out target/frame-loop
-python llm/auto/frame_loop.py --apply sentiment --out target/frame-loop
-python llm/auto/frame_loop.py --apply sentiment --layer 18 --out target/crossval
-python llm/auto/frame_loop.py --apply sentiment --model Qwen/Qwen2-7B-Instruct --out target/crossval
+python llm/auto/frame_loop.py --apply politeness --multi --out target/frame-loop
+python llm/auto/frame_loop.py --apply sentiment --model EleutherAI/pythia-1.4b --layer 14 --out target/crossval
 ```
 
-Artifacts: `frame_loop_*.json` (audit + applies), `crossval/` (model/layer runs).
+Artifacts: `frame_loop_*.json` (audit, applies, multi), `crossval/` (Qwen + Pythia).
