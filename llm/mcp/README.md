@@ -32,7 +32,10 @@ calling these tools **cannot move the bar or cherry-pick a split**.
 - `frame_wbp_fit(model, goal1, goal2)` — fitted interaction readout `P=aF+bS+cF·S` (held-out)
   then peel the residual until AR(2) is ergodic, with a data-sufficiency guard. Mirrors the
   Jotnar listing `wbp-fit/interact3.asm` trained with `jotnar-fit`. Verdict: ergodic /
-  structure-remains / underpowered.
+  structure-remains / no-signal / underpowered.
+- `frame_wbp_grid(model, goal1, goal2, layers)` — two-axis WBP grid: site (layer) × basis
+  (linear vs product interaction); per layer held-out R², `c(L)`, residual AR(2). Verdict:
+  navigable-cell (a layer where the interaction generalizes) or no-signal-across-sites.
 - `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
 
 ## Autonomous driver
