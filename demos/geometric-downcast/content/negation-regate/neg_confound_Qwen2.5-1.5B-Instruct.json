@@ -1,0 +1,267 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layers": [
+    14,
+    16,
+    18,
+    22
+  ],
+  "per_layer": {
+    "14": {
+      "raw_mean": {
+        "certainty": 1.0,
+        "tense": 0.0,
+        "number": 0.0
+      },
+      "resid_all": {
+        "certainty": 0.6111111111111112,
+        "tense": 0.0,
+        "number": 0.6666666666666666
+      },
+      "remove_certainty_only": {
+        "certainty": 0.6666666666666666,
+        "tense": 0.0,
+        "number": 0.0
+      },
+      "remove_tense_only": {
+        "certainty": 1.0,
+        "tense": 0.3333333333333333,
+        "number": 0.0
+      },
+      "remove_number_only": {
+        "certainty": 1.0,
+        "tense": 0.0,
+        "number": 0.6666666666666666
+      },
+      "remove_all_but_certainty": {
+        "certainty": 1.0,
+        "tense": 0.0,
+        "number": 0.6666666666666666
+      },
+      "remove_all_but_tense": {
+        "certainty": 0.6666666666666666,
+        "tense": 0.0,
+        "number": 0.6666666666666666
+      },
+      "remove_all_but_number": {
+        "certainty": 0.6666666666666666,
+        "tense": 0.3333333333333333,
+        "number": 0.0
+      },
+      "sv": [
+        95.30134814391393,
+        21.885621455581695,
+        17.642071580553193,
+        15.475675575460595,
+        13.040171332315463,
+        12.801901567686754
+      ],
+      "u1_cross": {
+        "certainty": 0.3333333333333333,
+        "tense": 0.6666666666666666,
+        "number": 0.3333333333333333
+      },
+      "u2_cross": {
+        "certainty": 0.8333333333333334,
+        "tense": 0.6666666666666666,
+        "number": 0.0
+      },
+      "u1_transfer": 0.0,
+      "u2_transfer": 0.3333333333333333,
+      "u1_u2_absdot": 3.122502256758253e-17,
+      "mean_resid_u1_absdot": 0.9999454155767739
+    },
+    "16": {
+      "raw_mean": {
+        "certainty": 1.0,
+        "tense": 0.3333333333333333,
+        "number": 0.3333333333333333
+      },
+      "resid_all": {
+        "certainty": 0.2777777777777778,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "remove_certainty_only": {
+        "certainty": 0.6666666666666666,
+        "tense": 0.3333333333333333,
+        "number": 0.3333333333333333
+      },
+      "remove_tense_only": {
+        "certainty": 1.0,
+        "tense": 0.3333333333333333,
+        "number": 0.0
+      },
+      "remove_number_only": {
+        "certainty": 1.0,
+        "tense": 0.0,
+        "number": 0.6666666666666666
+      },
+      "remove_all_but_certainty": {
+        "certainty": 1.0,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "remove_all_but_tense": {
+        "certainty": 0.3888888888888889,
+        "tense": 0.0,
+        "number": 0.6666666666666666
+      },
+      "remove_all_but_number": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 0.0
+      },
+      "sv": [
+        98.85807780507886,
+        23.317983340880442,
+        18.777900978534856,
+        15.477067337919861,
+        13.167378681769973,
+        12.798428633405264
+      ],
+      "u1_cross": {
+        "certainty": 0.3333333333333333,
+        "tense": 0.6666666666666666,
+        "number": 0.3333333333333333
+      },
+      "u2_cross": {
+        "certainty": 1.0,
+        "tense": 0.6666666666666666,
+        "number": 0.3333333333333333
+      },
+      "u1_transfer": 0.0,
+      "u2_transfer": 0.3333333333333333,
+      "u1_u2_absdot": 1.734723475976807e-17,
+      "mean_resid_u1_absdot": 0.9999570150700033
+    },
+    "18": {
+      "raw_mean": {
+        "certainty": 1.0,
+        "tense": 0.3333333333333333,
+        "number": 0.3333333333333333
+      },
+      "resid_all": {
+        "certainty": 0.2777777777777778,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "remove_certainty_only": {
+        "certainty": 0.5,
+        "tense": 0.3333333333333333,
+        "number": 0.3333333333333333
+      },
+      "remove_tense_only": {
+        "certainty": 1.0,
+        "tense": 0.3333333333333333,
+        "number": 0.0
+      },
+      "remove_number_only": {
+        "certainty": 1.0,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "remove_all_but_certainty": {
+        "certainty": 1.0,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "remove_all_but_tense": {
+        "certainty": 0.3888888888888889,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "remove_all_but_number": {
+        "certainty": 0.3888888888888889,
+        "tense": 0.3333333333333333,
+        "number": 0.0
+      },
+      "sv": [
+        113.43947202288065,
+        27.834393168379876,
+        21.017417307392563,
+        16.941749264223308,
+        14.760743087488562,
+        14.038022605734287
+      ],
+      "u1_cross": {
+        "certainty": 0.4444444444444444,
+        "tense": 0.6666666666666666,
+        "number": 0.3333333333333333
+      },
+      "u2_cross": {
+        "certainty": 0.2777777777777778,
+        "tense": 1.0,
+        "number": 0.6666666666666666
+      },
+      "u1_transfer": 0.0,
+      "u2_transfer": 0.6666666666666666,
+      "u1_u2_absdot": 5.551115123125783e-17,
+      "mean_resid_u1_absdot": 0.9999633434868858
+    },
+    "22": {
+      "raw_mean": {
+        "certainty": 1.0,
+        "tense": 0.3333333333333333,
+        "number": 0.3333333333333333
+      },
+      "resid_all": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "remove_certainty_only": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 0.3333333333333333
+      },
+      "remove_tense_only": {
+        "certainty": 1.0,
+        "tense": 0.3333333333333333,
+        "number": 0.3333333333333333
+      },
+      "remove_number_only": {
+        "certainty": 1.0,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "remove_all_but_certainty": {
+        "certainty": 1.0,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "remove_all_but_tense": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "remove_all_but_number": {
+        "certainty": 0.6666666666666666,
+        "tense": 0.3333333333333333,
+        "number": 0.3333333333333333
+      },
+      "sv": [
+        173.140776561612,
+        38.978054747997305,
+        35.60979166524232,
+        26.496745601870632,
+        25.35205371185041,
+        22.37494575421644
+      ],
+      "u1_cross": {
+        "certainty": 0.3888888888888889,
+        "tense": 0.6666666666666666,
+        "number": 0.3333333333333333
+      },
+      "u2_cross": {
+        "certainty": 0.9444444444444444,
+        "tense": 0.3333333333333333,
+        "number": 0.3333333333333333
+      },
+      "u1_transfer": 0.0,
+      "u2_transfer": 0.3333333333333333,
+      "u1_u2_absdot": 9.194034422677078e-17,
+      "mean_resid_u1_absdot": 0.9999703804660633
+    }
+  }
+}

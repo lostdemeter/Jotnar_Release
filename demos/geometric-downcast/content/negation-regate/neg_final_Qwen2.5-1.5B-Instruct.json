@@ -1,0 +1,73 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "spec_layer": 14,
+  "ctrl_layers": [
+    16,
+    22
+  ],
+  "nouns": 40,
+  "seed": 0,
+  "test_sizes": {
+    "certainty": 60,
+    "tense": 10,
+    "number": 10,
+    "negation": 60
+  },
+  "final": {
+    "remove_cert_only": {
+      "transfer": 1.0,
+      "content": 0.9860655891789044,
+      "orth_cross": 0.43333333333333335,
+      "cross_frames": {
+        "certainty": 0.43333333333333335,
+        "tense": 0.4,
+        "number": 0.2
+      }
+    },
+    "resid_all": {
+      "transfer": 1.0,
+      "content": 0.9860019128590168,
+      "orth_cross": 0.6,
+      "cross_frames": {
+        "certainty": 0.4,
+        "tense": 0.6,
+        "number": 0.5
+      }
+    },
+    "wrong_spec_certainty": {
+      "transfer": 0.95,
+      "content": 0.9454491988274144,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 1.0,
+        "tense": 0.4,
+        "number": 0.3
+      }
+    },
+    "causal": {
+      "16": {
+        "shift": 1.4580729166666666,
+        "sign": 0.9833333333333333,
+        "null": 0.18526041666666665
+      },
+      "22": {
+        "shift": 2.4752604166666665,
+        "sign": 0.9916666666666667,
+        "null": -0.19197916666666667
+      },
+      "wrong_ctrl_certainty": {
+        "shift": 0.42942708333333335,
+        "sign": 0.625
+      }
+    },
+    "verdicts": {
+      "remove_cert_only|Lc16": true,
+      "remove_cert_only|Lc22": true,
+      "resid_all|Lc16": true,
+      "resid_all|Lc22": true,
+      "wrong_spec|Lc16": false,
+      "wrong_ctrl|Lc16": false
+    }
+  },
+  "note": "final negation gate on expanded pairs; thresholds unchanged"
+}

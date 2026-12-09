@@ -1,0 +1,1405 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layers": [
+    14,
+    16,
+    18,
+    22
+  ],
+  "grid": {
+    "mean_resid|14/14": {
+      "method": "mean_resid",
+      "Ls": 14,
+      "Lc": 14,
+      "transfer": 1.0,
+      "content": 0.9882934951098332,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6111111111111112,
+        "tense": 0.0,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 4.073358469746247e-05,
+        "tense": 0.0014023353075949844,
+        "number": 0.0006372771295555861
+      },
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|14/16": {
+      "method": "mean_resid",
+      "Ls": 14,
+      "Lc": 16,
+      "transfer": 1.0,
+      "content": 0.9882934951098332,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6111111111111112,
+        "tense": 0.0,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 4.073358469746247e-05,
+        "tense": 0.0014023353075949844,
+        "number": 0.0006372771295555861
+      },
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|14/18": {
+      "method": "mean_resid",
+      "Ls": 14,
+      "Lc": 18,
+      "transfer": 1.0,
+      "content": 0.9882934951098332,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6111111111111112,
+        "tense": 0.0,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 4.073358469746247e-05,
+        "tense": 0.0014023353075949844,
+        "number": 0.0006372771295555861
+      },
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|14/22": {
+      "method": "mean_resid",
+      "Ls": 14,
+      "Lc": 22,
+      "transfer": 1.0,
+      "content": 0.9882934951098332,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6111111111111112,
+        "tense": 0.0,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 4.073358469746247e-05,
+        "tense": 0.0014023353075949844,
+        "number": 0.0006372771295555861
+      },
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|16/14": {
+      "method": "mean_resid",
+      "Ls": 16,
+      "Lc": 14,
+      "transfer": 1.0,
+      "content": 0.9890697671056528,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.2777777777777778,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 3.374121227810452e-05,
+        "tense": 0.002734821191867572,
+        "number": 0.001047550744971809
+      },
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|16/16": {
+      "method": "mean_resid",
+      "Ls": 16,
+      "Lc": 16,
+      "transfer": 1.0,
+      "content": 0.9890697671056528,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.2777777777777778,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 3.374121227810452e-05,
+        "tense": 0.002734821191867572,
+        "number": 0.001047550744971809
+      },
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|16/18": {
+      "method": "mean_resid",
+      "Ls": 16,
+      "Lc": 18,
+      "transfer": 1.0,
+      "content": 0.9890697671056528,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.2777777777777778,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 3.374121227810452e-05,
+        "tense": 0.002734821191867572,
+        "number": 0.001047550744971809
+      },
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|16/22": {
+      "method": "mean_resid",
+      "Ls": 16,
+      "Lc": 22,
+      "transfer": 1.0,
+      "content": 0.9890697671056528,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.2777777777777778,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 3.374121227810452e-05,
+        "tense": 0.002734821191867572,
+        "number": 0.001047550744971809
+      },
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|18/14": {
+      "method": "mean_resid",
+      "Ls": 18,
+      "Lc": 14,
+      "transfer": 1.0,
+      "content": 0.9886310331447381,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.2777777777777778,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 8.251347779829933e-05,
+        "tense": 0.0009679507070417542,
+        "number": 0.000910980013051445
+      },
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|18/16": {
+      "method": "mean_resid",
+      "Ls": 18,
+      "Lc": 16,
+      "transfer": 1.0,
+      "content": 0.9886310331447381,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.2777777777777778,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 8.251347779829933e-05,
+        "tense": 0.0009679507070417542,
+        "number": 0.000910980013051445
+      },
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|18/18": {
+      "method": "mean_resid",
+      "Ls": 18,
+      "Lc": 18,
+      "transfer": 1.0,
+      "content": 0.9886310331447381,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.2777777777777778,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 8.251347779829933e-05,
+        "tense": 0.0009679507070417542,
+        "number": 0.000910980013051445
+      },
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|18/22": {
+      "method": "mean_resid",
+      "Ls": 18,
+      "Lc": 22,
+      "transfer": 1.0,
+      "content": 0.9886310331447381,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.2777777777777778,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 8.251347779829933e-05,
+        "tense": 0.0009679507070417542,
+        "number": 0.000910980013051445
+      },
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|22/14": {
+      "method": "mean_resid",
+      "Ls": 22,
+      "Lc": 14,
+      "transfer": 1.0,
+      "content": 0.9891665402761767,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 7.906443969647842e-05,
+        "tense": 0.00017688596874179457,
+        "number": 0.0013704993784147926
+      },
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|22/16": {
+      "method": "mean_resid",
+      "Ls": 22,
+      "Lc": 16,
+      "transfer": 1.0,
+      "content": 0.9891665402761767,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 7.906443969647842e-05,
+        "tense": 0.00017688596874179457,
+        "number": 0.0013704993784147926
+      },
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|22/18": {
+      "method": "mean_resid",
+      "Ls": 22,
+      "Lc": 18,
+      "transfer": 1.0,
+      "content": 0.9891665402761767,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 7.906443969647842e-05,
+        "tense": 0.00017688596874179457,
+        "number": 0.0013704993784147926
+      },
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false,
+      "diag": {}
+    },
+    "mean_resid|22/22": {
+      "method": "mean_resid",
+      "Ls": 22,
+      "Lc": 22,
+      "transfer": 1.0,
+      "content": 0.9891665402761767,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 7.906443969647842e-05,
+        "tense": 0.00017688596874179457,
+        "number": 0.0013704993784147926
+      },
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false,
+      "diag": {}
+    },
+    "residual|14/14": {
+      "method": "residual",
+      "Ls": 14,
+      "Lc": 14,
+      "transfer": 1.0,
+      "content": 0.9900013154586104,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6666666666666666,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.00020811224223815192,
+        "tense": 0.0015183456516277142,
+        "number": 0.002539393329927075
+      },
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          95.30134814391393,
+          21.885621455581695,
+          17.642071580553193,
+          15.475675575460595
+        ]
+      }
+    },
+    "residual|14/16": {
+      "method": "residual",
+      "Ls": 14,
+      "Lc": 16,
+      "transfer": 1.0,
+      "content": 0.9900013154586104,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6666666666666666,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.00020811224223815192,
+        "tense": 0.0015183456516277142,
+        "number": 0.002539393329927075
+      },
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          95.30134814391393,
+          21.885621455581695,
+          17.642071580553193,
+          15.475675575460595
+        ]
+      }
+    },
+    "residual|14/18": {
+      "method": "residual",
+      "Ls": 14,
+      "Lc": 18,
+      "transfer": 1.0,
+      "content": 0.9900013154586104,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6666666666666666,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.00020811224223815192,
+        "tense": 0.0015183456516277142,
+        "number": 0.002539393329927075
+      },
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          95.30134814391393,
+          21.885621455581695,
+          17.642071580553193,
+          15.475675575460595
+        ]
+      }
+    },
+    "residual|14/22": {
+      "method": "residual",
+      "Ls": 14,
+      "Lc": 22,
+      "transfer": 1.0,
+      "content": 0.9900013154586104,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6666666666666666,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.00020811224223815192,
+        "tense": 0.0015183456516277142,
+        "number": 0.002539393329927075
+      },
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          95.30134814391393,
+          21.885621455581695,
+          17.642071580553193,
+          15.475675575460595
+        ]
+      }
+    },
+    "residual|16/14": {
+      "method": "residual",
+      "Ls": 16,
+      "Lc": 14,
+      "transfer": 1.0,
+      "content": 0.9904777702166585,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6666666666666666,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.0005163483500864177,
+        "tense": 0.002731094458461756,
+        "number": 0.007074822678283348
+      },
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          98.85807780507886,
+          23.317983340880442,
+          18.777900978534856,
+          15.477067337919861
+        ]
+      }
+    },
+    "residual|16/16": {
+      "method": "residual",
+      "Ls": 16,
+      "Lc": 16,
+      "transfer": 1.0,
+      "content": 0.9904777702166585,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6666666666666666,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.0005163483500864177,
+        "tense": 0.002731094458461756,
+        "number": 0.007074822678283348
+      },
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          98.85807780507886,
+          23.317983340880442,
+          18.777900978534856,
+          15.477067337919861
+        ]
+      }
+    },
+    "residual|16/18": {
+      "method": "residual",
+      "Ls": 16,
+      "Lc": 18,
+      "transfer": 1.0,
+      "content": 0.9904777702166585,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6666666666666666,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.0005163483500864177,
+        "tense": 0.002731094458461756,
+        "number": 0.007074822678283348
+      },
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          98.85807780507886,
+          23.317983340880442,
+          18.777900978534856,
+          15.477067337919861
+        ]
+      }
+    },
+    "residual|16/22": {
+      "method": "residual",
+      "Ls": 16,
+      "Lc": 22,
+      "transfer": 1.0,
+      "content": 0.9904777702166585,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6666666666666666,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.0005163483500864177,
+        "tense": 0.002731094458461756,
+        "number": 0.007074822678283348
+      },
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          98.85807780507886,
+          23.317983340880442,
+          18.777900978534856,
+          15.477067337919861
+        ]
+      }
+    },
+    "residual|18/14": {
+      "method": "residual",
+      "Ls": 18,
+      "Lc": 14,
+      "transfer": 1.0,
+      "content": 0.9906399863616971,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.0005739939802435664,
+        "tense": 0.0011671356556509497,
+        "number": 0.006078774590688454
+      },
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          113.43947202288065,
+          27.834393168379876,
+          21.017417307392563,
+          16.941749264223308
+        ]
+      }
+    },
+    "residual|18/16": {
+      "method": "residual",
+      "Ls": 18,
+      "Lc": 16,
+      "transfer": 1.0,
+      "content": 0.9906399863616971,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.0005739939802435664,
+        "tense": 0.0011671356556509497,
+        "number": 0.006078774590688454
+      },
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          113.43947202288065,
+          27.834393168379876,
+          21.017417307392563,
+          16.941749264223308
+        ]
+      }
+    },
+    "residual|18/18": {
+      "method": "residual",
+      "Ls": 18,
+      "Lc": 18,
+      "transfer": 1.0,
+      "content": 0.9906399863616971,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.0005739939802435664,
+        "tense": 0.0011671356556509497,
+        "number": 0.006078774590688454
+      },
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          113.43947202288065,
+          27.834393168379876,
+          21.017417307392563,
+          16.941749264223308
+        ]
+      }
+    },
+    "residual|18/22": {
+      "method": "residual",
+      "Ls": 18,
+      "Lc": 22,
+      "transfer": 1.0,
+      "content": 0.9906399863616971,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.0005739939802435664,
+        "tense": 0.0011671356556509497,
+        "number": 0.006078774590688454
+      },
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          113.43947202288065,
+          27.834393168379876,
+          21.017417307392563,
+          16.941749264223308
+        ]
+      }
+    },
+    "residual|22/14": {
+      "method": "residual",
+      "Ls": 22,
+      "Lc": 14,
+      "transfer": 1.0,
+      "content": 0.9907172794570241,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6111111111111112,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.0003449393153046006,
+        "tense": 0.0017347733780814915,
+        "number": 0.006092987326977983
+      },
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          173.140776561612,
+          38.978054747997305,
+          35.60979166524232,
+          26.496745601870632
+        ]
+      }
+    },
+    "residual|22/16": {
+      "method": "residual",
+      "Ls": 22,
+      "Lc": 16,
+      "transfer": 1.0,
+      "content": 0.9907172794570241,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6111111111111112,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.0003449393153046006,
+        "tense": 0.0017347733780814915,
+        "number": 0.006092987326977983
+      },
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          173.140776561612,
+          38.978054747997305,
+          35.60979166524232,
+          26.496745601870632
+        ]
+      }
+    },
+    "residual|22/18": {
+      "method": "residual",
+      "Ls": 22,
+      "Lc": 18,
+      "transfer": 1.0,
+      "content": 0.9907172794570241,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6111111111111112,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.0003449393153046006,
+        "tense": 0.0017347733780814915,
+        "number": 0.006092987326977983
+      },
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          173.140776561612,
+          38.978054747997305,
+          35.60979166524232,
+          26.496745601870632
+        ]
+      }
+    },
+    "residual|22/22": {
+      "method": "residual",
+      "Ls": 22,
+      "Lc": 22,
+      "transfer": 1.0,
+      "content": 0.9907172794570241,
+      "orth_cross": 0.6666666666666666,
+      "cross_frames": {
+        "certainty": 0.6111111111111112,
+        "tense": 0.3333333333333333,
+        "number": 0.6666666666666666
+      },
+      "subspace_energy": {
+        "certainty": 0.0003449393153046006,
+        "tense": 0.0017347733780814915,
+        "number": 0.006092987326977983
+      },
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false,
+      "diag": {
+        "sv": [
+          173.140776561612,
+          38.978054747997305,
+          35.60979166524232,
+          26.496745601870632
+        ]
+      }
+    },
+    "contrast|14/14": {
+      "method": "contrast",
+      "Ls": 14,
+      "Lc": 14,
+      "transfer": 1.0,
+      "content": 0.950627753343714,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.8333333333333334,
+        "tense": 0.0,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 0.00011237078860929325,
+        "tense": 0.0012274809853593885,
+        "number": 0.0008611413489011036
+      },
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          23.06453162960678,
+          7.619107007701162,
+          5.492030288706737,
+          4.841841542380753
+        ]
+      }
+    },
+    "contrast|14/16": {
+      "method": "contrast",
+      "Ls": 14,
+      "Lc": 16,
+      "transfer": 1.0,
+      "content": 0.950627753343714,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.8333333333333334,
+        "tense": 0.0,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 0.00011237078860929325,
+        "tense": 0.0012274809853593885,
+        "number": 0.0008611413489011036
+      },
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          23.06453162960678,
+          7.619107007701162,
+          5.492030288706737,
+          4.841841542380753
+        ]
+      }
+    },
+    "contrast|14/18": {
+      "method": "contrast",
+      "Ls": 14,
+      "Lc": 18,
+      "transfer": 1.0,
+      "content": 0.950627753343714,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.8333333333333334,
+        "tense": 0.0,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 0.00011237078860929325,
+        "tense": 0.0012274809853593885,
+        "number": 0.0008611413489011036
+      },
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          23.06453162960678,
+          7.619107007701162,
+          5.492030288706737,
+          4.841841542380753
+        ]
+      }
+    },
+    "contrast|14/22": {
+      "method": "contrast",
+      "Ls": 14,
+      "Lc": 22,
+      "transfer": 1.0,
+      "content": 0.950627753343714,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.8333333333333334,
+        "tense": 0.0,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 0.00011237078860929325,
+        "tense": 0.0012274809853593885,
+        "number": 0.0008611413489011036
+      },
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          23.06453162960678,
+          7.619107007701162,
+          5.492030288706737,
+          4.841841542380753
+        ]
+      }
+    },
+    "contrast|16/14": {
+      "method": "contrast",
+      "Ls": 16,
+      "Lc": 14,
+      "transfer": 1.0,
+      "content": 0.9545076296522961,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.3888888888888889,
+        "tense": 0.3333333333333333,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 7.9228319285747e-05,
+        "tense": 0.0012142698176771153,
+        "number": 0.0006648875861269991
+      },
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          24.96227258156385,
+          7.367468036270751,
+          5.542265203957947,
+          4.969145315775341
+        ]
+      }
+    },
+    "contrast|16/16": {
+      "method": "contrast",
+      "Ls": 16,
+      "Lc": 16,
+      "transfer": 1.0,
+      "content": 0.9545076296522961,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.3888888888888889,
+        "tense": 0.3333333333333333,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 7.9228319285747e-05,
+        "tense": 0.0012142698176771153,
+        "number": 0.0006648875861269991
+      },
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          24.96227258156385,
+          7.367468036270751,
+          5.542265203957947,
+          4.969145315775341
+        ]
+      }
+    },
+    "contrast|16/18": {
+      "method": "contrast",
+      "Ls": 16,
+      "Lc": 18,
+      "transfer": 1.0,
+      "content": 0.9545076296522961,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.3888888888888889,
+        "tense": 0.3333333333333333,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 7.9228319285747e-05,
+        "tense": 0.0012142698176771153,
+        "number": 0.0006648875861269991
+      },
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          24.96227258156385,
+          7.367468036270751,
+          5.542265203957947,
+          4.969145315775341
+        ]
+      }
+    },
+    "contrast|16/22": {
+      "method": "contrast",
+      "Ls": 16,
+      "Lc": 22,
+      "transfer": 1.0,
+      "content": 0.9545076296522961,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.3888888888888889,
+        "tense": 0.3333333333333333,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 7.9228319285747e-05,
+        "tense": 0.0012142698176771153,
+        "number": 0.0006648875861269991
+      },
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          24.96227258156385,
+          7.367468036270751,
+          5.542265203957947,
+          4.969145315775341
+        ]
+      }
+    },
+    "contrast|18/14": {
+      "method": "contrast",
+      "Ls": 18,
+      "Lc": 14,
+      "transfer": 1.0,
+      "content": 0.9524956030442235,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 0.00013425938811931028,
+        "tense": 0.0006904608930447344,
+        "number": 0.000936815978088207
+      },
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          24.090562488332278,
+          9.389464318836525,
+          6.44646535199939,
+          5.033749054013425
+        ]
+      }
+    },
+    "contrast|18/16": {
+      "method": "contrast",
+      "Ls": 18,
+      "Lc": 16,
+      "transfer": 1.0,
+      "content": 0.9524956030442235,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 0.00013425938811931028,
+        "tense": 0.0006904608930447344,
+        "number": 0.000936815978088207
+      },
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          24.090562488332278,
+          9.389464318836525,
+          6.44646535199939,
+          5.033749054013425
+        ]
+      }
+    },
+    "contrast|18/18": {
+      "method": "contrast",
+      "Ls": 18,
+      "Lc": 18,
+      "transfer": 1.0,
+      "content": 0.9524956030442235,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 0.00013425938811931028,
+        "tense": 0.0006904608930447344,
+        "number": 0.000936815978088207
+      },
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          24.090562488332278,
+          9.389464318836525,
+          6.44646535199939,
+          5.033749054013425
+        ]
+      }
+    },
+    "contrast|18/22": {
+      "method": "contrast",
+      "Ls": 18,
+      "Lc": 22,
+      "transfer": 1.0,
+      "content": 0.9524956030442235,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.5555555555555556,
+        "tense": 0.3333333333333333,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 0.00013425938811931028,
+        "tense": 0.0006904608930447344,
+        "number": 0.000936815978088207
+      },
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          24.090562488332278,
+          9.389464318836525,
+          6.44646535199939,
+          5.033749054013425
+        ]
+      }
+    },
+    "contrast|22/14": {
+      "method": "contrast",
+      "Ls": 22,
+      "Lc": 14,
+      "transfer": 1.0,
+      "content": 0.95907795587872,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.3333333333333333,
+        "tense": 0.3333333333333333,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 0.00029027037493788,
+        "tense": 0.0005033133171836312,
+        "number": 0.0026975027436638758
+      },
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          26.062896534214907,
+          9.08911648267158,
+          6.5766400960424605,
+          5.996875271745548
+        ]
+      }
+    },
+    "contrast|22/16": {
+      "method": "contrast",
+      "Ls": 22,
+      "Lc": 16,
+      "transfer": 1.0,
+      "content": 0.95907795587872,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.3333333333333333,
+        "tense": 0.3333333333333333,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 0.00029027037493788,
+        "tense": 0.0005033133171836312,
+        "number": 0.0026975027436638758
+      },
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          26.062896534214907,
+          9.08911648267158,
+          6.5766400960424605,
+          5.996875271745548
+        ]
+      }
+    },
+    "contrast|22/18": {
+      "method": "contrast",
+      "Ls": 22,
+      "Lc": 18,
+      "transfer": 1.0,
+      "content": 0.95907795587872,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.3333333333333333,
+        "tense": 0.3333333333333333,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 0.00029027037493788,
+        "tense": 0.0005033133171836312,
+        "number": 0.0026975027436638758
+      },
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          26.062896534214907,
+          9.08911648267158,
+          6.5766400960424605,
+          5.996875271745548
+        ]
+      }
+    },
+    "contrast|22/22": {
+      "method": "contrast",
+      "Ls": 22,
+      "Lc": 22,
+      "transfer": 1.0,
+      "content": 0.95907795587872,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 0.3333333333333333,
+        "tense": 0.3333333333333333,
+        "number": 1.0
+      },
+      "subspace_energy": {
+        "certainty": 0.00029027037493788,
+        "tense": 0.0005033133171836312,
+        "number": 0.0026975027436638758
+      },
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false,
+      "diag": {
+        "rank_other": 72,
+        "sv": [
+          26.062896534214907,
+          9.08911648267158,
+          6.5766400960424605,
+          5.996875271745548
+        ]
+      }
+    }
+  },
+  "best": "residual|22/16",
+  "best_result": {
+    "method": "residual",
+    "Ls": 22,
+    "Lc": 16,
+    "transfer": 1.0,
+    "content": 0.9907172794570241,
+    "orth_cross": 0.6666666666666666,
+    "cross_frames": {
+      "certainty": 0.6111111111111112,
+      "tense": 0.3333333333333333,
+      "number": 0.6666666666666666
+    },
+    "subspace_energy": {
+      "certainty": 0.0003449393153046006,
+      "tense": 0.0017347733780814915,
+      "number": 0.006092987326977983
+    },
+    "causal_shift": 1.4262152777777777,
+    "causal_sign": 1.0,
+    "null_shift": -0.07881944444444446,
+    "verdict": false,
+    "diag": {
+      "sv": [
+        173.140776561612,
+        38.978054747997305,
+        35.60979166524232,
+        26.496745601870632
+      ]
+    }
+  },
+  "controls": {
+    "wrong_spec": {
+      "kind": "wrong_spec",
+      "orth_cross": 1.0,
+      "causal_sign": 1.0,
+      "transfer": 0.7222222222222222,
+      "content": 0.9582251418715244,
+      "verdict": false
+    },
+    "wrong_control": {
+      "kind": "wrong_control",
+      "orth_cross": 0.6666666666666666,
+      "causal_sign": 0.5,
+      "transfer": 1.0,
+      "content": 0.9891665402761767,
+      "verdict": false
+    }
+  },
+  "note": "2-D specific subspace for negation; leading direction gated at orth<=0.60"
+}
