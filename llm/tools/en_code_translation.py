@@ -33,6 +33,7 @@ def unit(v):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--model", default=MODEL)
     ap.add_argument("--layer", type=int, default=14)
     ap.add_argument("--train", type=float, default=0.75)
     ap.add_argument("--alphas", default="0.25,0.5,1.0,2.0")
@@ -46,10 +47,10 @@ def main() -> int:
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    tok = AutoTokenizer.from_pretrained(MODEL)
+    tok = AutoTokenizer.from_pretrained(a.model)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
-    model = AutoModelForCausalLM.from_pretrained(MODEL, dtype=torch.bfloat16).to(a.device).eval()
+    model = AutoModelForCausalLM.from_pretrained(a.model, dtype=torch.bfloat16).to(a.device).eval()
 
     def embed(texts, mode="mean"):
         H = np.zeros((len(texts), model.config.hidden_size), dtype=np.float64)
@@ -129,12 +130,12 @@ def main() -> int:
         steer[str(al)] = float(np.mean(predict(probe, steered) > 0.5))
 
     result = {
-        "model": MODEL, "layer": L, "pairs": len(pairs), "train": ntr, "test": len(te),
+        "model": a.model, "layer": L, "pairs": len(pairs), "train": ntr, "test": len(te),
         "retrieval": retrieval,
         "classifier": {"heldout_accuracy": acc, "nl_steered_to_code_frac": steer},
         "note": "HumanEval docstring<->solution; retrieval is 1-of-N held-out; measurement",
     }
-    (out / f"en_code_L{L}.json").write_text(json.dumps(result, indent=2))
+    (out / f"en_code_{a.model.split('/')[-1]}_L{L}.json").write_text(json.dumps(result, indent=2))
     print(json.dumps(result, indent=2))
     return 0
 
