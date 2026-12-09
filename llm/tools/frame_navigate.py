@@ -68,6 +68,10 @@ def main() -> int:
     from transformers import AutoModelForCausalLM, AutoTokenizer
     style = json.loads((REPO / "demos/geometric-downcast/frames/minimal_pairs.json").read_text())
     cfg = fsd.portfolio(a.frame, style)
+    # keep only realizations this frame defines (frames have different design names)
+    realizations = [r for r in realizations if r.startswith("content") or r in cfg["realizations"]]
+    if not realizations:
+        raise SystemExit(f"no usable realizations for {a.frame}: {a.realizations}")
     marker = cfg["marker"]
     probe_prompts = cfg["gen_prompts"][:a.probes]
     want = want_of(a.goal)

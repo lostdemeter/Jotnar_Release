@@ -282,7 +282,11 @@ def surface(model: str, discover: bool = False) -> dict:
                 seen.add(k)
                 ch = d.get("chosen") or {}
                 ctl = d.get("control") or {}
-                rows.append({"goal": d.get("goal"), "prompt": d.get("prompt"),
+                comp = d.get("compose") or {}
+                label = d.get("goal")
+                if comp:
+                    label = f"{label} + {comp.get('frame2')}:{comp.get('goal2')}"
+                rows.append({"goal": label, "prompt": d.get("prompt"),
                              "verdict": d.get("verdict"),
                              "chosen": {k2: ch.get(k2) for k2 in ("realization", "layer", "position", "alpha")},
                              "goal_move": ctl.get("goal_move"), "null_move": ctl.get("null_move")})
