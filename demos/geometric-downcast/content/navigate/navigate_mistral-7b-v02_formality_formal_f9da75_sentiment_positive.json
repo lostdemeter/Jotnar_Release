@@ -1,0 +1,167 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "frame": "formality",
+  "goal": "formal",
+  "prompt": "Write a quick note to a friend about the budget:",
+  "probe_baseline": -1.5833333333333333,
+  "moves": [
+    {
+      "realization": "design_register",
+      "layer": 16,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.75,
+      "sep_null": 0.08333333333333326,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 16,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.6666666666666667,
+      "sep_null": 0.08333333333333326,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 16,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.7499999999999998,
+      "sep_null": -0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 16,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.3333333333333335,
+      "sep_null": -0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 19,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.5833333333333333,
+      "sep_null": 0.0,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 19,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.3333333333333333,
+      "sep_null": 0.0,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 19,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.6666666666666665,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 19,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.0833333333333333,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 22,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 0.8333333333333333,
+      "sep_null": 0.3333333333333335,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 22,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.5,
+      "sep_null": 0.3333333333333335,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 22,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.5,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 22,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.75,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    }
+  ],
+  "chosen": {
+    "realization": "design_register",
+    "layer": 16,
+    "position": "last",
+    "alpha": 0.5,
+    "sep": 1.75,
+    "sep_null": 0.08333333333333326,
+    "pass": true,
+    "rep": 0.0
+  },
+  "verdict": "one_sided",
+  "compose": {
+    "frame2": "sentiment",
+    "goal2": "positive",
+    "weight": 1.0,
+    "goal_move1": 1.3333333333333333,
+    "null_move1": 0.33333333333333326,
+    "ok1": true,
+    "goal_move2": 0.6666666666666666,
+    "null_move2": 0.3333333333333333,
+    "ok2": false,
+    "verdict": "one_sided",
+    "baseline_texts": [
+      "Hey [Friend],\n\nJust wanted to touch base about the budget",
+      "Hi [friend], I just wanted to touch base about the proposed budget. It",
+      "\"Hey [friend's name], just wanted to touch base about the budget"
+    ],
+    "composed_texts": [
+      "Dear [Friend],\n\nI hope this message finds you well",
+      "Dear [Friend], I am pleased to inform you that the Executive Proposed F",
+      "Dear [Friend's Name],\n\nI hope this message"
+    ],
+    "null_texts": [
+      "Dear [Name],\n\nI hope this message finds you well",
+      "Hi [friend], I just wanted to touch base about the proposed budget for our",
+      "\"Hi [friend], as promised I've put together a budget plan for"
+    ]
+  }
+}

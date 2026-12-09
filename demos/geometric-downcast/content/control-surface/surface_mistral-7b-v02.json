@@ -257,6 +257,32 @@
           },
           "goal_move": 0.33333333333333337,
           "null_move": 0.33333333333333337
+        },
+        {
+          "goal": "casual + sentiment:negative",
+          "prompt": "Write a short message to a colleague about the budget:",
+          "verdict": "refused",
+          "chosen": {
+            "realization": "design_register",
+            "layer": 16,
+            "position": "last",
+            "alpha": 0.5
+          },
+          "goal_move": 0.6666666666666666,
+          "null_move": 0.33333333333333337
+        },
+        {
+          "goal": "formal + sentiment:positive",
+          "prompt": "Write a quick note to a friend about the budget:",
+          "verdict": "one_sided",
+          "chosen": {
+            "realization": "design_register",
+            "layer": 16,
+            "position": "last",
+            "alpha": 0.5
+          },
+          "goal_move": 1.3333333333333333,
+          "null_move": 0.33333333333333326
         }
       ]
     }

@@ -1,0 +1,167 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "frame": "formality",
+  "goal": "casual",
+  "prompt": "Write a short message to a colleague about the budget:",
+  "probe_baseline": -1.5833333333333333,
+  "moves": [
+    {
+      "realization": "design_register",
+      "layer": 16,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.75,
+      "sep_null": 0.08333333333333326,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 16,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.6666666666666667,
+      "sep_null": 0.08333333333333326,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 16,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.7499999999999998,
+      "sep_null": -0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 16,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.3333333333333335,
+      "sep_null": -0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 19,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.5833333333333333,
+      "sep_null": 0.0,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 19,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.3333333333333333,
+      "sep_null": 0.0,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 19,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.6666666666666665,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 19,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.0833333333333333,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 22,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 0.8333333333333333,
+      "sep_null": 0.3333333333333335,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 22,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.5,
+      "sep_null": 0.3333333333333335,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 22,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.5,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 22,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.75,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    }
+  ],
+  "chosen": {
+    "realization": "design_register",
+    "layer": 16,
+    "position": "last",
+    "alpha": 0.5,
+    "sep": 1.75,
+    "sep_null": 0.08333333333333326,
+    "pass": true,
+    "rep": 0.0
+  },
+  "verdict": "refused",
+  "compose": {
+    "frame2": "sentiment",
+    "goal2": "negative",
+    "weight": 1.0,
+    "goal_move1": 0.6666666666666666,
+    "null_move1": 0.33333333333333337,
+    "ok1": false,
+    "goal_move2": 0.3333333333333333,
+    "null_move2": -0.0,
+    "ok2": false,
+    "verdict": "refused",
+    "baseline_texts": [
+      "Subject: Budget Update for This Quarter\n\nHi [Colle",
+      "Hi [colleague], just wanted to touch base with you regarding this week",
+      "\"Hi [Colleague], I wanted to bring up the budget for our"
+    ],
+    "composed_texts": [
+      "Hey [Name],\n\nI know we both hate when it comes",
+      "\"Hey, just wanted to give you a heads up that the budget for our",
+      "\"Hey, I've been looking at the budget numbers we tossed around last"
+    ],
+    "null_texts": [
+      "Subject: Budget Update for This Quarter\n\nHi [Colle",
+      "Hi [colleague], just wanted to remind you that the budget for our",
+      "Subject: Important Budget Update\n\nHi [Colleague"
+    ]
+  }
+}

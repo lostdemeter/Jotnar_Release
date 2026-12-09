@@ -88,6 +88,27 @@ both markers** on the target prompt (`goal_move > max(0.5, 2×null_move)` per ax
 - The controller never sums individual effects silently: it reports per-axis
   `goal_move / null_move` and `ok`, then `composed` / `one_sided` / `refused`.
 
+### Mistral — the decision-level "additive" pair does not certify two-sided
+
+The decision-level compose gate called `sentiment+formality` **additive** on Mistral
+(interaction ≈1, low leak). At the controller:
+
+| primary + compose | formality move | sentiment move | verdict |
+|---|---|---|---|
+| formality:casual + sentiment:negative | +0.667 vs null +0.333 (thr 0.667) — **tie, fail** | +0.333 vs 0.000 | **refused** |
+| formality:formal + sentiment:positive | **OK** (+1.333 vs +0.333) | +0.667 vs +0.333 (thr 0.667) — **tie, fail** | **one_sided** |
+
+- The **text shows both axes**: formal+positive → *"Dear [Friend], I am pleased to inform
+  you that…"*; casual+negative → *"Hey, I've been looking at the budget numbers we tossed
+  around last…"*.
+- But the **sentiment side lands exactly on the 2×null bar** (0.6667 vs threshold 0.6667),
+  and the strict `>` fails it. So even where the decision margin is additive, the controller
+  does **not** certify a two-sided composed move. The effect is present in the text; the gate
+  is conservative. We do **not** loosen it to pass.
+- Reading: **"additive at the decision margin" ≠ "additive at the control level."** The
+  generation marker for the second axis is noisy at the threshold; a cleaner sentiment
+  marker (or more samples) is needed to certify it, not a lower bar.
+
 ## Honest limits
 
 - Acceptance-lane; marker is a lexicon (formality = formal − casual words − contractions),
