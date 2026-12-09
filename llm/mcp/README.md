@@ -23,6 +23,8 @@ calling these tools **cannot move the bar or cherry-pick a split**.
   pair composition verdicts; writes `SURFACE_<model>.md`.
 - `frame_calibrate(model)` — alpha dose-response per axis: linear slope, linear regime,
   crossover alpha, saturation ratio.
+- `frame_steer(model)` — generation steering gate: content vs design direction vs null on
+  free generation; per-frame verdict (content_control / design_control / both / none).
 - `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
 
 ## Autonomous driver

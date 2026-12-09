@@ -87,5 +87,12 @@ def frame_calibrate(model: str, frames: str = "", alphas: str = "0,0.25,0.5,1,2,
     return fc.calibrate(model, frames, alphas)
 
 
+@mcp.tool()
+def frame_steer(model: str, frames: str = "", alphas: str = "0.5,1.0") -> dict:
+    """Generation steering gate: content vs design direction vs null on free generation;
+    per-frame verdict (content_control / design_control / both / none)."""
+    return fc.steer(model, frames, alphas)
+
+
 if __name__ == "__main__":
     mcp.run()

@@ -400,3 +400,21 @@ def calibrate(model: str, frames: str = "", alphas: str = "0,0.25,0.5,1,2,4,8") 
     if not d:
         return {"ok": False, "error": "calibrate failed", **r}
     return {"ok": True, "model": d["model"], "layer": d["layer"], "axes": d["axes"]}
+
+
+def steer(model: str, frames: str = "", alphas: str = "0.5,1.0") -> dict:
+    """Generation steering gate: content vs design direction vs null on free generation.
+    Returns per-frame verdict (content_control / design_control / both / none) and the
+    separations. Acceptance-lane."""
+    key = resolve(model)
+    args = ["--model", key, "--alphas", alphas]
+    if frames:
+        args += ["--frames", frames]
+    r = _run("frame_steer_gate.py", args)
+    d = None
+    for cand in (OUT / "steer-gate", REPO / "target" / "steer-gate"):
+        d = d or _json(cand / f"steer_{key}.json")
+        d = d or _json(cand / f"steer_{hfid(key).replace('/', '_')}.json")
+    if not d:
+        return {"ok": False, "error": "steer failed", **r}
+    return {"ok": True, "model": d["model"], "layer": d["layer"], "frames": d["frames"]}
