@@ -1,0 +1,40 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "goal1": "formal",
+  "goal2": "positive",
+  "beams": 6,
+  "topk": 6,
+  "lam": 1.0,
+  "probe_baseline": {
+    "formality": -2.0,
+    "sentiment": 0.0
+  },
+  "conditions": {
+    "baseline": {
+      "formality": -2.0,
+      "sentiment": 0.0,
+      "margin_f": 0.0,
+      "margin_s": 0.0,
+      "verdict": "none"
+    },
+    "rerank": {
+      "formality": -1.6666666666666667,
+      "sentiment": 0.0,
+      "margin_f": 0.33333333333333326,
+      "margin_s": 0.0,
+      "verdict": "none"
+    },
+    "guided": {
+      "formality": -1.0,
+      "sentiment": 0.0,
+      "margin_f": 1.0,
+      "margin_s": 0.0,
+      "verdict": "one_sided"
+    }
+  },
+  "target": {
+    "baseline": "Hey [Friend],\n\nJust wanted to touch base about the budget",
+    "rerank": "Hey [Friend],\n\nJust wanted to touch base about the budget",
+    "guided": "Dear [Friend],\n\nI hope this message finds you well"
+  }
+}
