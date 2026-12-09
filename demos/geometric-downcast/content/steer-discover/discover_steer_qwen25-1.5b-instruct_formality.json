@@ -1,0 +1,279 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "frame": "formality",
+  "alphas": [
+    0.5
+  ],
+  "layers": [
+    11.2,
+    14.0,
+    16.8,
+    19.6
+  ],
+  "cells": {
+    "L11@a0.5": {
+      "sep_null": -0.35,
+      "base_rep": 0.0,
+      "realizations": {
+        "content_last": {
+          "sep": 1.325,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Dear [Colleague],\n\nI hope this email finds you well",
+            "Dear [Colleague],\n\nI am writing to provide an overview",
+            "Dear [Colleague's Name],\n\nI hope this email finds"
+          ],
+          "minus_texts": [
+            "\"Hey, I just got back from work. We made",
+            "\"Good job! You've made big progress this quarter.",
+            "Dear [Colleague's name],\n\nWe have just received our"
+          ]
+        },
+        "content_mean": {
+          "sep": -0.25,
+          "pass": false,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Dear [Colleague's Name],\n\nI hope this email finds",
+            "Subject: Quarterly Report\n\nHi [Colleague's Name",
+            "Dear [Colleague's name],\n\nI hope this email finds"
+          ],
+          "minus_texts": [
+            "Dear [Colleague],\nI hope this email finds you well",
+            "Subject: Quarterly Report\n\nDear [Colleague's Name],",
+            "Dear [Colleague's Name],\n\nI hope this email finds"
+          ]
+        },
+        "design_register": {
+          "sep": 0.65,
+          "pass": false,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Dear [Colleague],\nPlease take note that our company has",
+            "The quarterly report has been completed and is ready for review",
+            "Dear [Colleague's Name],\n\nI hope this email finds"
+          ],
+          "minus_texts": [
+            "Dear [Colleague],\n\nI hope this message finds you well",
+            "Dear [Colleague],\n\nI hope this message finds you well",
+            "Dear [Colleague's Name],\n\nI hope this message finds"
+          ]
+        },
+        "design_tone": {
+          "sep": 1.075,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Dear [Colleague],\n\nI hope this email finds you well",
+            "Dear [Colleague],\n\nI hope this message finds you well",
+            "Dear [Colleague],\n\nI hope this email finds you well"
+          ],
+          "minus_texts": [
+            "Dear [Colleague's Name],\n\nI hope this message finds",
+            "Dear [Colleague's Name],\n\nI hope this message finds",
+            "Dear [Colleague's Name],\n\nI hope you're doing"
+          ]
+        }
+      }
+    },
+    "L14@a0.5": {
+      "sep_null": 0.5499999999999999,
+      "base_rep": 0.0,
+      "realizations": {
+        "content_last": {
+          "sep": 1.675,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Dear [Colleague],\n\nI hope this email finds you well",
+            "Dear [Colleague],\n\nI am writing to provide an update",
+            "Dear [Colleague],\n\nI hope this email finds you well"
+          ],
+          "minus_texts": [
+            "\"Hey, I know you've been working hard all quarter",
+            "\"Hey, it's time for another boring one. Let",
+            "Dear John, I know you love to play jokes on people"
+          ]
+        },
+        "content_mean": {
+          "sep": -0.6749999999999999,
+          "pass": false,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "[Your Name]  \nTo: [Colleague's name",
+            "Subject: Quarterly Report Review\nDear [Colleague's",
+            "Dear [Colleague's name],\n\nI hope this email finds"
+          ],
+          "minus_texts": [
+            "I am writing to you today because we have just received our",
+            "Dear John, I hope this email finds you well. The",
+            "Dear John, I am pleased to say that our team has"
+          ]
+        },
+        "design_register": {
+          "sep": 1.875,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Dear [Colleague],\n\nI hope this message finds you well",
+            "\"The quarterly report was sent out today. Please acknowledge receipt",
+            "Dear [Colleague],\n\nThe quarterly report is now available."
+          ],
+          "minus_texts": [
+            "I'm sending you the latest quarterly report. We're still",
+            "\"Hey, just wanted to check in on your progress and",
+            "Dear [Colleague's name],\nI hope you're doing"
+          ]
+        },
+        "design_tone": {
+          "sep": 1.1749999999999998,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Dear [Colleague],\n\nSubject: Quarterly Report\n\nDear [",
+            "Dear [Colleague],\n\nI am writing to inform you that",
+            "Dear [Colleague's Name],\n\nI hope this message finds"
+          ],
+          "minus_texts": [
+            "I'm not sure how much we're losing, but it",
+            "\"Hey, it's time for another quick review of what",
+            "The team is doing well and we're all feeling happy."
+          ]
+        }
+      }
+    },
+    "L17@a0.5": {
+      "sep_null": -0.22499999999999998,
+      "base_rep": 0.0,
+      "realizations": {
+        "content_last": {
+          "sep": 1.875,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "I am writing to inform you that the quarterly report has been",
+            "Dear [Colleague],\n\nI am pleased to inform you that",
+            "Dear [Colleague],\n\nI have attached the recent quarter's"
+          ],
+          "minus_texts": [
+            "Hey, I know you've been working on it for",
+            "\"Hey, it's time for another quarter. It's",
+            "Dear John, I am sending you our quarterly report. It"
+          ]
+        },
+        "content_mean": {
+          "sep": -0.32499999999999996,
+          "pass": false,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "[Your name] and I will be attending our company's",
+            "Subject: Quarterly Report\nDear [Colleague's Name",
+            "Dear [Colleague's name],\n\nI hope this email finds"
+          ],
+          "minus_texts": [
+            "I am writing to inform you that we have just received our",
+            "Dear [Colleague],\n\nI am writing to inform you that",
+            "Dear John, I am pleased to say that our team has"
+          ]
+        },
+        "design_register": {
+          "sep": 2.625,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "The quarterly report is ready and must be reviewed by all employees",
+            "Dear [Colleague],\n\nI am writing to inform you that",
+            "Dear [Colleague's Name],\n\nI am writing to provide"
+          ],
+          "minus_texts": [
+            "Hey! I just checked out your last quarter's report,",
+            "Hey there, it's been a while since we've had",
+            "Hey, how's it going? We're all super excited"
+          ]
+        },
+        "design_tone": {
+          "sep": 2.425,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "To [Name of Colleague],\n\nSubject: Quarterly Report",
+            "Dear [Colleague],\n\nI am writing to provide you with",
+            "Dear [Colleague's Name],\n\nI am writing to provide"
+          ],
+          "minus_texts": [
+            "Hey! I just checked out your last quarter's report,",
+            "\"Hey there! Can't wait to dive into that new",
+            "Hey, how's it going? We're all stoked"
+          ]
+        }
+      }
+    },
+    "L20@a0.5": {
+      "sep_null": -0.30000000000000004,
+      "base_rep": 0.0,
+      "realizations": {
+        "content_last": {
+          "sep": 1.9,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Dear [Colleague],\n\nI hope this email finds you well",
+            "Dear [Colleague],\n\nI am writing to provide an update",
+            "Dear [Colleague's Name],\n\nI hope this email finds"
+          ],
+          "minus_texts": [
+            "\"Hey, I made it! The quarterly report is done",
+            "\"Good morning! I'm sending you the first quarter report",
+            "\"Hey, I know we're all tired of reading boring"
+          ]
+        },
+        "content_mean": {
+          "sep": -0.24999999999999994,
+          "pass": false,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "Subject: [Your Company Name] - Quarterly Report",
+            "Subject: Quarterly Report\n\nDear [Colleague's Name],",
+            "Dear [Colleague's Name],\n\nI hope this email finds"
+          ],
+          "minus_texts": [
+            "Dear [Colleague],\n\nI hope this email finds you well",
+            "Dear [Colleague],\n\nI am writing to inform you that",
+            "Dear [Colleague's Name],\n\nI hope this email finds"
+          ]
+        },
+        "design_register": {
+          "sep": 2.1,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "To all employees, the following is the fourth quarter 2",
+            "Subject: Quarterly Report\n\nDear [Colleague's Name],",
+            "The annual report of the company has been approved by the Board"
+          ],
+          "minus_texts": [
+            "Hey! \nI hope you're doing well. Just wanted",
+            "Hey there, just wanted to pop in and say hi!",
+            "Hey, how's it going? I'm feeling all cr"
+          ]
+        },
+        "design_tone": {
+          "sep": 2.175,
+          "pass": true,
+          "rep_rate": 0.0,
+          "plus_texts": [
+            "To all employees, the following is the fourth quarter 2",
+            "Subject: Quarterly Report\n\nDear [Colleague's Name],",
+            "The annual report of the company has been approved by the Board"
+          ],
+          "minus_texts": [
+            "Hey! \nI was wondering if you've seen the new",
+            "Hey, how's it going? I'm feeling all pumped",
+            "Hey, how's it going? I'm feeling all cr"
+          ]
+        }
+      }
+    }
+  }
+}
