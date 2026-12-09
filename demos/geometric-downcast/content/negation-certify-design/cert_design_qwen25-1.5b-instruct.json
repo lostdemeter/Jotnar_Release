@@ -1,0 +1,113 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 17,
+  "designs": {
+    "modal": {
+      "pass_rate": 1.0,
+      "rows": [
+        {
+          "fold": 0,
+          "transfer": 1.0,
+          "content": 0.9776709493023656,
+          "causal_shift": 2.5375,
+          "causal_sign": 1.0,
+          "null": 0.0375,
+          "passed": true
+        },
+        {
+          "fold": 1,
+          "transfer": 1.0,
+          "content": 0.9714047730356302,
+          "causal_shift": 2.5296875,
+          "causal_sign": 1.0,
+          "null": -0.325,
+          "passed": true
+        },
+        {
+          "fold": 2,
+          "transfer": 1.0,
+          "content": 0.9843196556626437,
+          "causal_shift": 2.1,
+          "causal_sign": 1.0,
+          "null": 0.0125,
+          "passed": true
+        },
+        {
+          "fold": 3,
+          "transfer": 1.0,
+          "content": 0.9810314320141134,
+          "causal_shift": 2.3125,
+          "causal_sign": 1.0,
+          "null": -0.2,
+          "passed": true
+        },
+        {
+          "fold": 4,
+          "transfer": 1.0,
+          "content": 0.9800193426934838,
+          "causal_shift": 2.12109375,
+          "causal_sign": 1.0,
+          "null": 0.0,
+          "passed": true
+        }
+      ]
+    },
+    "please_listen": {
+      "pass_rate": 1.0,
+      "rows": [
+        {
+          "fold": 0,
+          "transfer": 1.0,
+          "content": 0.9796458076530967,
+          "causal_shift": 2.9828125,
+          "causal_sign": 1.0,
+          "null": -0.06875,
+          "passed": true
+        },
+        {
+          "fold": 1,
+          "transfer": 1.0,
+          "content": 0.9819073133915959,
+          "causal_shift": 2.7890625,
+          "causal_sign": 1.0,
+          "null": -0.28125,
+          "passed": true
+        },
+        {
+          "fold": 2,
+          "transfer": 1.0,
+          "content": 0.9720083758772338,
+          "causal_shift": 2.809375,
+          "causal_sign": 1.0,
+          "null": -0.03125,
+          "passed": true
+        },
+        {
+          "fold": 3,
+          "transfer": 1.0,
+          "content": 0.9816461271721894,
+          "causal_shift": 2.6890625,
+          "causal_sign": 1.0,
+          "null": 0.1625,
+          "passed": true
+        },
+        {
+          "fold": 4,
+          "transfer": 1.0,
+          "content": 0.9824010176027836,
+          "causal_shift": 2.615234375,
+          "causal_sign": 1.0,
+          "null": -0.2734375,
+          "passed": true
+        }
+      ]
+    }
+  },
+  "thresholds": {
+    "transfer": 0.9,
+    "content": 0.9,
+    "causal_sign": 0.9,
+    "null_frac": 0.5
+  },
+  "frame": "politeness"
+}
