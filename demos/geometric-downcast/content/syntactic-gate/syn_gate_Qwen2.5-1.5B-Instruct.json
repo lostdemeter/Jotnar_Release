@@ -1,0 +1,165 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layers": [
+    14,
+    22
+  ],
+  "sets": {
+    "original": {
+      "14": {
+        "certainty": {
+          "transfer": 1.0,
+          "content": 0.9950562968600792,
+          "orth_cross": 0.3333333333333333,
+          "causal_shift": 1.546875,
+          "causal_sign": 1.0,
+          "null_shift": -0.05625,
+          "verdict": true
+        },
+        "tense": {
+          "transfer": 1.0,
+          "content": 0.9810770927566832,
+          "orth_cross": 0.6666666666666666,
+          "causal_shift": 0.31640625,
+          "causal_sign": 1.0,
+          "null_shift": -0.04427083333333333,
+          "verdict": false
+        },
+        "number": {
+          "transfer": 1.0,
+          "content": 0.969481612290474,
+          "orth_cross": 0.6666666666666666,
+          "causal_shift": 0.4192708333333333,
+          "causal_sign": 1.0,
+          "null_shift": 0.043229166666666666,
+          "verdict": false
+        },
+        "negation": {
+          "transfer": 1.0,
+          "content": 0.9962853137136839,
+          "orth_cross": 1.0,
+          "causal_shift": -1.546875,
+          "causal_sign": 0.0,
+          "null_shift": 0.125,
+          "verdict": false
+        }
+      },
+      "22": {
+        "certainty": {
+          "transfer": 1.0,
+          "content": 0.9970831650289115,
+          "orth_cross": 0.5,
+          "causal_shift": 2.625,
+          "causal_sign": 1.0,
+          "null_shift": 0.04375,
+          "verdict": true
+        },
+        "tense": {
+          "transfer": 1.0,
+          "content": 0.990721600371817,
+          "orth_cross": 0.5,
+          "causal_shift": 0.4466145833333333,
+          "causal_sign": 1.0,
+          "null_shift": -0.0010416666666666686,
+          "verdict": true
+        },
+        "number": {
+          "transfer": 1.0,
+          "content": 0.9788061614441429,
+          "orth_cross": 0.8333333333333334,
+          "causal_shift": 0.4440104166666667,
+          "causal_sign": 1.0,
+          "null_shift": 0.007812499999999998,
+          "verdict": false
+        },
+        "negation": {
+          "transfer": 1.0,
+          "content": 0.99746104212698,
+          "orth_cross": 0.6666666666666666,
+          "causal_shift": -1.078125,
+          "causal_sign": 0.0,
+          "null_shift": 0.05,
+          "verdict": false
+        }
+      }
+    },
+    "matched": {
+      "14": {
+        "certainty": {
+          "transfer": 1.0,
+          "content": 0.9962668358566419,
+          "orth_cross": 0.6666666666666666,
+          "causal_shift": 1.5,
+          "causal_sign": 1.0,
+          "null_shift": 0.15,
+          "verdict": false
+        },
+        "tense": {
+          "transfer": 1.0,
+          "content": 0.9901742857021923,
+          "orth_cross": 1.0,
+          "causal_shift": 2.1484375,
+          "causal_sign": 1.0,
+          "null_shift": -0.041666666666666664,
+          "verdict": false
+        },
+        "number": {
+          "transfer": 1.0,
+          "content": 0.9579370436801783,
+          "orth_cross": 0.5555555555555556,
+          "causal_shift": 0.3385416666666667,
+          "causal_sign": 1.0,
+          "null_shift": 0.0390625,
+          "verdict": true
+        },
+        "negation": {
+          "transfer": 1.0,
+          "content": 0.9884575192565066,
+          "orth_cross": 0.6666666666666666,
+          "causal_shift": -0.9800347222222222,
+          "causal_sign": 0.05555555555555555,
+          "null_shift": 0.0638888888888889,
+          "verdict": false
+        }
+      },
+      "22": {
+        "certainty": {
+          "transfer": 1.0,
+          "content": 0.9973128738024292,
+          "orth_cross": 0.6666666666666666,
+          "causal_shift": 2.53125,
+          "causal_sign": 1.0,
+          "null_shift": 0.11875,
+          "verdict": false
+        },
+        "tense": {
+          "transfer": 1.0,
+          "content": 0.99244486823628,
+          "orth_cross": 0.5,
+          "causal_shift": 1.8541666666666667,
+          "causal_sign": 1.0,
+          "null_shift": -0.10416666666666667,
+          "verdict": true
+        },
+        "number": {
+          "transfer": 1.0,
+          "content": 0.9685397363252434,
+          "orth_cross": 0.3333333333333333,
+          "causal_shift": 0.2838541666666667,
+          "causal_sign": 1.0,
+          "null_shift": -0.0296875,
+          "verdict": true
+        },
+        "negation": {
+          "transfer": 1.0,
+          "content": 0.9892907013249458,
+          "orth_cross": 0.6666666666666666,
+          "causal_shift": -0.5199652777777778,
+          "causal_sign": 0.027777777777777776,
+          "null_shift": 0.0076388888888888895,
+          "verdict": false
+        }
+      }
+    }
+  }
+}
