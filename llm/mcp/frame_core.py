@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""frame_core — the discovery engine behind the frame MCP and the map driver.
+
+Consolidates the proven, self-gating scripts into one callable layer. Each function
+subprocesses the torch venv to run a script and returns its JSON. Thresholds,
+held-out splits, and nulls stay inside the scripts: callers cannot move the bar.
+All outputs are acceptance-lane measurements, not exact certificates.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from pathlib import Path
+
+REPO = Path(os.environ.get("FRAME_REPO", str(Path(__file__).resolve().parents[2])))
+PY = os.environ.get("FRAME_PY", os.path.expanduser("~/jotnar-venv/bin/python"))
+OUT = Path(os.environ.get("FRAME_OUT", str(REPO / "target" / "frame-mcp")))
+
+REGISTRY = {
+    "qwen25-1.5b-instruct": "Qwen/Qwen2.5-1.5B-Instruct",
+    "qwen25-1.5b-base": "Qwen/Qwen2.5-1.5B",
+    "qwen25-coder-1.5b": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "qwen25-7b-instruct": "Qwen/Qwen2.5-7B-Instruct",
+    "qwen2-7b-instruct": "Qwen/Qwen2-7B-Instruct",
+    "tinyllama-1.1b": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    "mistral-7b": "mistralai/Mistral-7B-Instruct-v0.3",
+    "mistral-7b-v02": "mistralai/Mistral-7B-Instruct-v0.2",
+    "pythia-1.4b": "EleutherAI/pythia-1.4b",
+}
+FRAMES = ["negation", "certainty", "tense", "number", "sentiment", "formality", "politeness"]
+
+
+def resolve(model: str) -> str:
+    if model in REGISTRY:
+        return model
+    for k, v in REGISTRY.items():
+        if v == model:
+            return k
+    return model
+
+
+def hfid(model: str) -> str:
+    return REGISTRY.get(resolve(model), model)
+
+
+def _run(script: str, args: list[str], timeout: int = 3600) -> dict:
+    OUT.mkdir(parents=True, exist_ok=True)
+    cmd = [PY, str(REPO / "llm" / "tools" / script)] + args
+    p = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True, timeout=timeout)
+    return {"returncode": p.returncode, "stderr_tail": (p.stderr or "")[-600:]}
+
+
+def _json(path: Path):
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def atlas(model: str) -> dict:
+    key = resolve(model)
+    r = _run("negation_certify_atlas.py", ["--models", key, "--out", str(OUT / "atlas")])
+    d = _json(OUT / "atlas" / f"neg_atlas_{key}.json")
+    if not d:
+        return {"ok": False, "error": "atlas failed", **r}
+    return {"ok": True, "model": d["model"], "layer": d["layer"],
+            "matrix": d["M"], "diagonal_dominance": d["diag_dominance"],
+            "valid_decisions": d["valid_decisions"]}
+
+
+def certify(model: str, carriers: str = "Request:,Rewrite:", folds: int = 5,
+            layer_frac: float = 0.6) -> dict:
+    key = resolve(model)
+    r = _run("negation_certify_prereg.py",
+             ["--models", key, "--carriers", carriers, "--folds", str(folds),
+              "--ctrl-frac", str(layer_frac), "--out", str(OUT / "certify")])
+    d = _json(OUT / "certify" / f"neg_pre_{key}.json")
+    if not d:
+        return {"ok": False, "error": "certify failed", **r}
+    return {"ok": True, "model": d["model"], "layer": d["layer"], "folds": d["folds"],
+            "pass_rate": {c: d["per_carrier"][c]["pass_rate"] for c in d["per_carrier"]}}
+
+
+def explain(model: str) -> dict:
+    key = resolve(model)
+    r = _run("negation_explain_mistral.py", ["--models", key, "--out", str(OUT / "explain")])
+    d = _json(OUT / "explain" / "neg_mistral_all.json")
+    if not d:
+        return {"ok": False, "error": "explain failed", **r}
+    return {"ok": True, "model": key, "diag": d.get(key, {}).get("per_layer", {})}
+
+
+def site_sweep(model: str, layers: str = "8,10,12,14,16,18,22") -> dict:
+    hf = hfid(model); base = hf.split("/")[-1]
+    r = _run("negation_site.py", ["--model", hf, "--layers", layers, "--out", str(OUT / "site")])
+    d = _json(OUT / "site" / f"negation_{base}.json")
+    if not d:
+        return {"ok": False, "error": "site sweep failed", **r}
+    return {"ok": True, "model": d["model"], "results": d["results"]}
+
+
+def two_site(model: str, layers: str = "14,16,18,22") -> dict:
+    hf = hfid(model); base = hf.split("/")[-1]
+    r = _run("two_site_compose.py", ["--model", hf, "--layers", layers, "--out", str(OUT / "two-site")])
+    d = _json(OUT / "two-site" / f"two_site_{base}.json")
+    if not d:
+        return {"ok": False, "error": "two-site failed", **r}
+    return {"ok": True, "model": d["model"], "best": d.get("best"),
+            "best_result": d.get("best_result"), "controls": d.get("controls")}
+
+
+def report(model: str, deep: bool = True) -> dict:
+    """Map a model: atlas + (deep) negation site sweep, two-site composition, register
+    certification. Writes ATLAS_<model>.md. Draft only; acceptance-lane."""
+    a = atlas(model)
+    if not a.get("ok"):
+        return a
+    parts = [f"# Frame atlas — {a['model']}",
+             "",
+             f"Layer {a['layer']}. **Acceptance-lane measurement**, not an exact certificate.",
+             "", "## Cross-decision matrix (x1e3; rows=direction, cols=decision)", ""]
+    dd = a["diagonal_dominance"]; M = a["matrix"]; decs = a["valid_decisions"]
+    parts.append("| dir | " + " | ".join(decs) + " |")
+    parts.append("|---|" + "---:|" * len(decs))
+    for f in FRAMES:
+        if f in M:
+            parts.append(f"| {f} | " + " | ".join(f"{M[f][g]*1e3:+.1f}" if g in M[f] else "-" for g in decs) + " |")
+    parts += ["", "## Diagonal dominance", "",
+              "| decision | diagonal-dominant |", "|---|---|"]
+    for g in decs:
+        parts.append(f"| {g} | {'yes' if dd.get(g) else 'no'} |")
+
+    if deep:
+        s = site_sweep(model)
+        if s.get("ok"):
+            parts += ["", "## Negation site sweep (causal sign: mean vs last-token)", "",
+                      "| layer | mean | last |", "|---:|---:|---:|"]
+            for L, row in s["results"].items():
+                m = row.get("mean", {}).get("sign"); l = row.get("last", {}).get("sign")
+                parts.append(f"| {L} | {m} | {l} |")
+        t = two_site(model)
+        if t.get("ok"):
+            br = t.get("best_result") or {}
+            parts += ["", "## Two-site negation composition", "",
+                      f"best `{t.get('best')}`: transfer {br.get('transfer')}, "
+                      f"content {br.get('content')}, orth {br.get('orth_cross')}, "
+                      f"causal {br.get('causal_sign')}."]
+        c = certify(model)
+        if c.get("ok"):
+            parts += ["", "## Politeness (pre-registered framing) — OOF pass rate", "",
+                      "| carrier | OOF |", "|---|---:|"]
+            for carrier, rate in c["pass_rate"].items():
+                parts.append(f"| {carrier} | {rate} |")
+
+    parts += ["", "## Honest limits",
+              "- Acceptance-lane; thresholds/held-out/null fixed inside the scripts.",
+              "- One base model, relative-depth layer (0.6n) unless noted.",
+              "- The atlas is measurement; deep-dive sections are negation/politeness specific."]
+    md = "\n".join(parts)
+    safe = resolve(model).replace("/", "_")
+    p = OUT / f"ATLAS_{safe}.md"
+    OUT.mkdir(parents=True, exist_ok=True)
+    p.write_text(md)
+    return {"ok": True, "model": a["model"], "markdown_path": str(p), "markdown": md}
