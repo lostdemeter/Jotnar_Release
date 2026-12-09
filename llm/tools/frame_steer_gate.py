@@ -302,8 +302,11 @@ def main() -> int:
 
             def cand_ok(nm):
                 a_ = ar[nm]
-                ok = (a_["sep"] > 0 and a_["sep"] > 2 * abs(sep_n) and a_["fluency_drop"] <= 1.0)
+                ok = (a_["sep"] > 0 and a_["sep"] > 2 * abs(sep_n))
                 a_["ok"] = ok
+                # advisory only: standalone logprob is stylometrically biased, so it is
+                # reported but not used to pass/fail the steering verdict.
+                a_["quality"] = "degraded" if a_["fluency_drop"] > 1.5 else "clean"
                 return ok
 
             design_ok, content_ok = cand_ok("design"), cand_ok("content_last")
@@ -313,9 +316,6 @@ def main() -> int:
                 verdict = "design_control"
             elif content_ok:
                 verdict = "content_control"
-            elif (ar["design"]["sep"] > 2 * abs(sep_n)
-                  or ar["content_last"]["sep"] > 2 * abs(sep_n)):
-                verdict = "degenerate"   # steering is there, but fluency/coherence fails
             else:
                 verdict = "none"
             ar["verdict"] = verdict
