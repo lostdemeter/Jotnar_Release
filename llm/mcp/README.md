@@ -18,6 +18,8 @@ calling these tools **cannot move the bar or cherry-pick a split**.
 - `frame_two_site(model, layers)` — two-site negation composition + controls.
 - `frame_discover(model, frame, layer)` — auto-discovery: the audited portfolio loop for a
   style frame (candidate designs → gate each → audit → propose next).
+- `frame_surface(model)` — control surface: each axis's effect (own decision) + leak
+  (coupling) + certified realizations; writes `SURFACE_<model>.md`.
 - `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
 
 ## Autonomous driver

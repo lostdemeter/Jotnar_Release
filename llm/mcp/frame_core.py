@@ -186,3 +186,65 @@ def report(model: str, deep: bool = True) -> dict:
     OUT.mkdir(parents=True, exist_ok=True)
     p.write_text(md)
     return {"ok": True, "model": a["model"], "markdown_path": str(p), "markdown": md}
+
+
+def surface(model: str, discover: bool = False) -> dict:
+    """Assemble a control surface for a model at the atlas layer: for each axis its
+    effect on its own decision (authority) and leak into the others (coupling), plus any
+    prior certified realization (e.g. discovered politeness designs). Writes
+    surface_<model>.json + SURFACE_<model>.md. Acceptance-lane."""
+    a = atlas(model)
+    if not a.get("ok"):
+        return a
+    key = resolve(model)
+    M = a["matrix"]; dd = a["diagonal_dominance"]; decs = a["valid_decisions"]
+    axes = []
+    for f in decs:
+        if f not in M:
+            continue
+        own = M[f][f]
+        leak = {g: (M[f][g] / own if abs(own) > 1e-9 else None) for g in decs if g != f}
+        top = None
+        if leak:
+            tg = max(leak, key=lambda g: abs(leak[g]) if leak[g] is not None else -1)
+            top = [tg, leak[tg]]
+        axes.append({"frame": f, "effect_own": own, "diagonal_dominant": bool(dd.get(f)),
+                     "leak": leak, "top_leak": top})
+    surf = {"model": a["model"], "layer": a["layer"], "diagonal_dominance": dd,
+            "matrix": M, "axes": axes}
+    # attach prior discovered-design certificate if present (no re-run)
+    cd = None
+    for cand in (OUT / "certify" / f"cert_design_{key}.json",
+                 REPO / "target" / "certify-design" / f"cert_design_{key}.json"):
+        if cand.exists():
+            cd = cand
+            break
+    if cd:
+        try:
+            d = json.loads(cd.read_text())
+            surf["politeness_designs"] = {k: v["pass_rate"] for k, v in d.get("designs", {}).items()}
+        except Exception:
+            pass
+    lines = [f"# Control surface — {a['model']}", "",
+             f"layer {a['layer']}; **acceptance-lane**, not exact.", "",
+             "| axis | effect (own) | diagonal-dominant | top leak (coupling) |", "|---|---:|---:|---|"]
+    for ax in axes:
+        tl = ax["top_leak"]
+        tls = f"{tl[0]} {tl[1]:+.2f}" if tl and tl[1] is not None else "-"
+        lines.append(f"| {ax['frame']} | {ax['effect_own']*1e3:+.1f} | "
+                     f"{'yes' if ax['diagonal_dominant'] else 'no'} | {tls} |")
+    if surf.get("politeness_designs"):
+        lines += ["", "## Discovered politeness realizations (OOF pass rate)", "",
+                  "| design | pass |", "|---|---:|"]
+        for k, v in surf["politeness_designs"].items():
+            lines.append(f"| {k} | {v} |")
+    lines += ["", "## Notes",
+              "- `effect` = per-unit (x1e3) effect of the axis direction on its own decision.",
+              "- `leak` = effect on another decision relative to its own; large = coupled.",
+              "- Coupled axes must be re-gated when composed. Acceptance-lane."]
+    md = "\n".join(lines)
+    OUT.mkdir(parents=True, exist_ok=True)
+    p = OUT / f"SURFACE_{key}.md"; p.write_text(md)
+    jp = OUT / f"surface_{key}.json"; jp.write_text(json.dumps(surf, indent=2))
+    return {"ok": True, "model": a["model"], "surface_json": str(jp),
+            "markdown_path": str(p), "axes": axes, "markdown": md}

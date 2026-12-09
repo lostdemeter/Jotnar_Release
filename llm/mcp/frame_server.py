@@ -74,5 +74,12 @@ def frame_discover(model: str, frame: str = "sentiment", layer: int = 14) -> dic
     return fc.discover(model, frame, layer)
 
 
+@mcp.tool()
+def frame_surface(model: str) -> dict:
+    """Build a control surface: each axis's effect on its own decision + leak (coupling),
+    plus certified realizations. Writes SURFACE_<model>.md. Acceptance-lane."""
+    return fc.surface(model)
+
+
 if __name__ == "__main__":
     mcp.run()
