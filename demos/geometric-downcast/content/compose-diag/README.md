@@ -75,21 +75,39 @@ Shared site, `formal + positive`, resolution gate (12 samples, 4-prompt probe):
 - So the second axis is suppressed by **competition** (the formal register consumes the
   capacity), and strength can win some back — at the cost of target transfer.
 
+## Context-estimated direction (does aligning help?)
+
+If the suppression were a misaligned second direction, estimating it on states already
+perturbed by formality would fix it. It does not (Mistral, L16 + L22, 12 samples, 4 probes):
+
+- **cos(v_s, v_sᶜ) = +0.992.** The formality perturbation barely changes the sentiment
+  direction — the linear contrast is stable.
+
+| composition | positive probe | positive target | verdict |
+|---|---|---:|---|
+| clean sentiment @ L22 | +0.04 / +0.04 (no) | −0.25 | one_sided |
+| context-estimated @ L22 | +0.00 / +0.04 (no) | −0.25 | one_sided |
+
+Context estimation is a **no-op**: the direction is already aligned, yet the output still
+does not express sentiment. So the suppression is **not** a direction-alignment problem.
+
 ## What this implies
 
-1. **Per-axis sites** was the natural fix, but the multi-site test **refutes it** as
-   sufficient (suppression is not site-separable). **Weight** recovers two-sidedness on the
-   probe set at w=3, but not target transfer. The principled next lever is a
-   **context-estimated direction** (estimate the second axis on states already perturbed by
-   the first).
-2. **Measure on probes with headroom** (the review prompts are already positive).
-3. **Weight matters**: a larger second-axis weight may overcome suppression — a knobs test
-   (watch degeneration), not a resolution test.
-4. The honest rule stands: a composition must be **re-gated**, and this pair is refused /
-   one-sided for a *behavioral* reason, not a numerical one.
+1. **The linear levers are all ruled out**: geometry (cos 0.05 — orthogonal), alignment
+   (cos 0.992 — context-estimation is a no-op), site (multi-site no help), and the marker
+   (broad scorer agrees). The failure is **output-level competition**: the formal register
+   dominates the emitted text, and the model has limited bandwidth to express two style
+   features at once. This is a *nonlinear/output* limitation, not a residual-stream one.
+2. **Weight** recovers two-sidedness on the probe set at w=3, but not target transfer.
+3. The honest options are: accept the boundary for this pair, try a pair whose output
+   realizations don't compete, or use a decoding-time method that enforces both markers.
+4. Always **re-gate** a composition: this pair is refused / one-sided for a *behavioral*
+   reason, not a numerical one.
 
 ## Re-run
 
 ```
 python llm/tools/frame_compose_diag.py --model mistral-7b-v02 --layers 16,19 --probes 3 --samples 8
+python llm/tools/frame_context_direction.py --model mistral-7b-v02 --layer1 16 --layer2 22 \
+    --goal1 formal --goal2 positive --weight 1.0
 ```
