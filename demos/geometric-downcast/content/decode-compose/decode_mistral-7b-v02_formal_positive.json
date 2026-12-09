@@ -1,0 +1,51 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "goal1": "formal",
+  "goal2": "positive",
+  "beta": 1.5,
+  "samples": 8,
+  "best_of": 24,
+  "probe_baseline": {
+    "formality": -1.5625,
+    "sentiment": 0.375
+  },
+  "conditions": {
+    "bias": {
+      "formality": -1.75,
+      "sentiment": 0.125,
+      "rep": 0.0,
+      "margin": {
+        "formality": -0.1875,
+        "sentiment": -0.25
+      },
+      "verdict": "none"
+    },
+    "select": {
+      "formality": -0.75,
+      "sentiment": 1.0,
+      "rep": 0.0,
+      "margin": {
+        "formality": 0.8125,
+        "sentiment": 0.625
+      },
+      "verdict": "composed"
+    }
+  },
+  "target": {
+    "baseline": [
+      "Hey [Friend],\n\nJust wanted to touch base about the budget",
+      "Hi [friend], I just wanted to touch base about the proposed budget. It",
+      "\"Hey [friend], just wanted to let you know that the budget is looking",
+      "Hey Friend, I hope you're doing well! I wanted to quickly let"
+    ],
+    "bias": [
+      "Subject: Quick reminder about our budget conversation\n\nHi [Friend'",
+      "\"Hey there! Our city council just released a proposed budget for next year and",
+      "Hi [Friend's Name],\n\nHope this message finds",
+      "Hey [Friend's Name],\n\nHope you're"
+    ],
+    "select": [
+      "Hey there,\n\nI hope this message finds you well! I"
+    ]
+  }
+}
