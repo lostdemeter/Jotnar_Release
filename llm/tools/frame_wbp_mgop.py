@@ -62,6 +62,7 @@ def main() -> int:
     ap.add_argument("--goal1", default="formal")
     ap.add_argument("--goal2", default="positive")
     ap.add_argument("--position", default="last", choices=["last","all","content"])
+    ap.add_argument("--positions", default="", help="comma list of positions for a position projection family")
     ap.add_argument("--models", default="", help="comma list for cross-model projection scores")
     ap.add_argument("--out", default=str(REPO / "target" / "wbp-mgop"))
     a = ap.parse_args()
@@ -149,18 +150,40 @@ def main() -> int:
             print(f"   profile corr: { {k: round(v, 2) for k, v in corr.items()} }  -> {note}", flush=True)
             res["model_corr_note"] = note
 
+    positions = [p.strip() for p in a.positions.split(",") if p.strip()]
+    if positions:
+        k = a.model.replace("/", "_")
+        proj = {}
+        for pos in positions:
+            g = find((REPO / "target" / "wbp-grid",
+                      REPO / "demos/geometric-downcast/content/wbp-grid"),
+                     f"wbpgrid_{k}_{a.goal1}_{a.goal2}_{pos}.json") or find(
+                     (REPO / "target" / "wbp-grid", REPO / "demos/geometric-downcast/content/wbp-grid"),
+                     f"wbpgrid_{k}_{a.goal1}_{a.goal2}.json")
+            if g and g.get("layers"):
+                best = max(g["layers"].items(), key=lambda kv: (kv[1].get("ar2") if kv[1].get("ar2") is not None else -1))
+                proj[pos] = best[1].get("ar2")
+        res["position_projections"] = proj
+        res["position_gate"] = gate(proj)
+        print("\n== MGOP position gate (max residual AR(2) per token position) ==", flush=True)
+        for kk, vv in proj.items():
+            print(f"   {kk}: {vv}", flush=True)
+        gg = res["position_gate"]
+        print(f"   -> convergence_ratio {gg['ratio']}  {gg['verdict']}", flush=True)
+
     # overall: a certified bound needs every available projection family to converge.
     sg = res.get("site_gate", {}).get("verdict")
     bg = res.get("basis_gate", {}).get("verdict")
     mg = res.get("model_gate", {}).get("verdict")
-    fams = [x for x in (sg, bg, mg) if x]
+    pg = res.get("position_gate", {}).get("verdict")
+    fams = [x for x in (sg, bg, mg, pg) if x]
     if fams and all(x == "holographic-bound" for x in fams):
         res["verdict"] = "certified-bound"
     elif "new-structure" in fams:
         res["verdict"] = "promote-recurse"
     else:
         res["verdict"] = "inconclusive"
-    print(f"\n   OVERALL: {res['verdict']}  (site={sg}, basis={bg}, models={mg})", flush=True)
+    print(f"\n   OVERALL: {res['verdict']}  (site={sg}, basis={bg}, models={mg}, positions={pg})", flush=True)
     (out / f"mgop_{key}_{a.goal1}_{a.goal2}.json").write_text(json.dumps(res, indent=2))
     print("wrote", out / f"mgop_{key}_{a.goal1}_{a.goal2}.json", flush=True)
     return 0

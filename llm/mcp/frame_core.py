@@ -625,14 +625,15 @@ def wbp_mgop(model: str, goal1: str = "formal", goal2: str = "positive",
 
 def wall_break(model: str, goal1: str = "formal", goal2: str = "positive",
                models: str = "qwen25-1.5b-instruct,qwen25-7b-instruct,mistral-7b-v02",
-               position: str = "last") -> dict:
+               position: str = "last", positions: str = "") -> dict:
     """Full wall-breaking protocol (GOP/MGOP) as one decision: runs the MGOP multi-projection
-    gate, applies the §9/§10 calibration guardrail, and returns status/action
-    (certified-bound→contract, promote-recurse→specialize, numerology→reject,
-    underpowered→collect-data, inconclusive→monitor)."""
+    gate (site, basis, model, position families), applies the §9/§10 calibration guardrail, and
+    returns status/action (certified-bound→contract, promote-recurse→specialize,
+    numerology→reject, underpowered→collect-data, inconclusive→monitor)."""
     key = resolve(model)
     r = _run("frame_wall_break.py", ["--model", key, "--goal1", goal1, "--goal2", goal2,
-                                     "--models", models, "--position", position])
+                                     "--models", models, "--position", position,
+                                     "--positions", positions])
     d = None
     for cand in (OUT / "wall-break", REPO / "target" / "wall-break"):
         d = d or _json(cand / f"wallbreak_{key}_{goal1}_{goal2}_{position}.json")
