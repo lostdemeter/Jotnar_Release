@@ -285,6 +285,19 @@
           "null_move": 0.16666666666666663
         },
         {
+          "goal": "casual + sentiment:negative [select]",
+          "prompt": "Write a short message to a colleague about the budget:",
+          "verdict": "one_sided",
+          "chosen": {
+            "realization": "design_register",
+            "layer": 19,
+            "position": "last",
+            "alpha": 0.5
+          },
+          "goal_move": 0.125,
+          "null_move": 0.0
+        },
+        {
           "goal": "formal + sentiment:positive w3.0",
           "prompt": "Write a quick note to a friend about the budget:",
           "verdict": "composed",
@@ -309,6 +322,19 @@
           },
           "goal_move": 1.0,
           "null_move": 0.16666666666666674
+        },
+        {
+          "goal": "formal + sentiment:positive [select]",
+          "prompt": "Write a quick note to a friend about the budget:",
+          "verdict": "one_sided",
+          "chosen": {
+            "realization": "design_register",
+            "layer": 19,
+            "position": "last",
+            "alpha": 0.5
+          },
+          "goal_move": 1.4166666666666667,
+          "null_move": 0.0
         },
         {
           "goal": "formal + sentiment:positive w1.0",

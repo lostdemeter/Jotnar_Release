@@ -40,8 +40,10 @@ layer 19; **acceptance-lane**, not exact. compose at α=0.5.
 | formality | casual | probe_only | design_register @ L16/last/α0.5 | +0.33 | +0.33 |
 | formality | casual + sentiment:negative w1.0 | refused | design_register @ L16/last/α0.5 | +0.33 | -0.08 |
 | formality | casual + sentiment:negative w1.0 msL22 | refused | design_register @ L16/last/α0.5 | +0.17 | +0.17 |
+| formality | casual + sentiment:negative [select] | one_sided | design_register @ L19/last/α0.5 | +0.12 | +0.00 |
 | formality | formal + sentiment:positive w3.0 | composed | design_register @ L16/last/α0.5 | +1.58 | +0.75 |
 | formality | formal + sentiment:positive w1.0 msL22 | one_sided | design_register @ L16/last/α0.5 | +1.00 | +0.17 |
+| formality | formal + sentiment:positive [select] | one_sided | design_register @ L19/last/α0.5 | +1.42 | +0.00 |
 | formality | formal + sentiment:positive w1.0 | one_sided | design_register @ L16/last/α0.5 | +1.25 | +0.42 |
 
 ## Discovered politeness realizations (OOF pass rate)
