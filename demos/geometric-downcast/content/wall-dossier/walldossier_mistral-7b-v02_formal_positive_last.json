@@ -1,0 +1,61 @@
+{
+  "dossier": {
+    "model": "mistral-7b-v02",
+    "goal1": "formal",
+    "goal2": "positive",
+    "position": "last",
+    "triage": "multi-projection residual (MGOP)",
+    "stages": {
+      "site": {
+        "n": 4,
+        "mean": 0.18235460933854075,
+        "std": 0.18873794026266041,
+        "ratio": 1.0350050429066426,
+        "divergent": "19",
+        "verdict": "new-structure"
+      },
+      "basis": {
+        "n": 2,
+        "mean": 0.18481283577009477,
+        "std": 0.038000028465561164,
+        "ratio": 0.20561357823020907,
+        "divergent": "rank1",
+        "verdict": "new-structure"
+      },
+      "models": {
+        "n": 3,
+        "mean": 0.29789682574363024,
+        "std": 0.16245866715792429,
+        "ratio": 0.5453521256978283,
+        "divergent": "mistral-7b-v02",
+        "verdict": "new-structure"
+      },
+      "position": {
+        "n": 3,
+        "mean": 0.4632952774497035,
+        "std": 0.05277361323468837,
+        "ratio": 0.11390924061473431,
+        "divergent": "content",
+        "verdict": "new-structure"
+      }
+    },
+    "model_profile_corr": {
+      "qwen25-1.5b-instruct|qwen25-7b-instruct": 0.7340966768058007,
+      "qwen25-1.5b-instruct|mistral-7b-v02": -0.5671013525049516,
+      "qwen25-7b-instruct|mistral-7b-v02": -0.5149566217505991
+    },
+    "calibration_ratio": {
+      "rank1": 0.9679515038005637,
+      "rank2": 0.6140105269065704
+    },
+    "basis_credibility": "numerology",
+    "status": "promote-recurse",
+    "action": "specialize:mistral-7b-v02 (reject numerology basis; try another term)",
+    "divergent": "mistral-7b-v02"
+  },
+  "action_plan": [
+    "The current basis is **numerology** (\u00a710 \u22642). Try a different term at the divergent site: a nonlinear readout (`frame_wbp_basis`, MLP) or a post-move marker-margin feature (`frame_wbp_fit --feature-mode post`).",
+    "**mistral-7b-v02** is the divergent witness; the next independent view must be a **different marker pair** (not another layer/position/model of the same view) \u2014 correlated views cannot certify.",
+    "Re-run `frame_wall_break` after each new witness; stop only at `certified-bound` or an exhausted portfolio."
+  ]
+}

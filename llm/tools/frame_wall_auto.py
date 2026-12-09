@@ -92,9 +92,13 @@ def main() -> int:
             plan.append(f"The current basis is **numerology** (§10 ≤2). Try a different term at "
                         f"the divergent site: a nonlinear readout (`frame_wbp_basis`, MLP) or a "
                         f"post-move marker-margin feature (`frame_wbp_fit --feature-mode post`).")
-        if div and div.startswith(("qwen", "mistral")):
+        if div and div == a.model:
+            plan.append(f"**{div}** is the divergent witness; the next independent view must be a "
+                        f"**different marker pair** (not another layer/position/model of the same "
+                        f"view) — correlated views cannot certify.")
+        elif div:
             plan.append(f"Add **{div}** as an independent witness: run `frame_wbp_grid` there, "
-                        f"then `frame_wall_break` again.")
+                        f"then re-gate.")
         else:
             plan.append(f"Recurse on the divergent projection **{div}**: run the basis search "
                         f"there, re-gate.")
