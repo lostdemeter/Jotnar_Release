@@ -1,0 +1,293 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "layer": 16,
+  "goal1": "formal",
+  "goal2": "positive",
+  "alpha": 0.5,
+  "train": 4,
+  "test": 4,
+  "mus": [
+    1.0
+  ],
+  "conditions": {
+    "baseline": {
+      "train": {
+        "F": -1.6,
+        "S": 0.25,
+        "margin": {
+          "formality": 0.0,
+          "sentiment": 0.0
+        },
+        "conj": 0.0
+      },
+      "test": {
+        "F": -1.5,
+        "S": 0.1,
+        "margin": {
+          "formality": 0.0,
+          "sentiment": 0.0
+        },
+        "conj": 0.0
+      }
+    },
+    "solo_formality": {
+      "train": {
+        "F": -0.45,
+        "S": 0.25,
+        "margin": {
+          "formality": 1.1500000000000001,
+          "sentiment": 0.0
+        },
+        "conj": 0.0
+      },
+      "test": {
+        "F": -0.5,
+        "S": 0.0,
+        "margin": {
+          "formality": 1.0,
+          "sentiment": -0.1
+        },
+        "conj": -0.1
+      }
+    },
+    "solo_sentiment": {
+      "train": {
+        "F": -1.7,
+        "S": 0.2,
+        "margin": {
+          "formality": -0.09999999999999987,
+          "sentiment": -0.04999999999999999
+        },
+        "conj": -0.09999999999999987
+      },
+      "test": {
+        "F": -1.6,
+        "S": 0.15,
+        "margin": {
+          "formality": -0.10000000000000009,
+          "sentiment": 0.04999999999999999
+        },
+        "conj": -0.10000000000000009
+      }
+    },
+    "additive": {
+      "train": {
+        "F": -0.25,
+        "S": 0.45,
+        "margin": {
+          "formality": 1.35,
+          "sentiment": 0.2
+        },
+        "conj": 0.2
+      },
+      "test": {
+        "F": -0.55,
+        "S": 0.0,
+        "margin": {
+          "formality": 0.95,
+          "sentiment": -0.1
+        },
+        "conj": -0.1
+      }
+    },
+    "product": {
+      "train": {
+        "F": -1.8,
+        "S": 0.45,
+        "margin": {
+          "formality": -0.19999999999999996,
+          "sentiment": 0.2
+        },
+        "conj": -0.19999999999999996
+      },
+      "test": {
+        "F": -1.55,
+        "S": 0.15,
+        "margin": {
+          "formality": -0.050000000000000044,
+          "sentiment": 0.04999999999999999
+        },
+        "conj": -0.050000000000000044
+      }
+    },
+    "addprod_1.0": {
+      "train": {
+        "F": -1.0,
+        "S": 0.25,
+        "margin": {
+          "formality": 0.6000000000000001,
+          "sentiment": 0.0
+        },
+        "conj": 0.0
+      },
+      "test": {
+        "F": -0.9,
+        "S": 0.15,
+        "margin": {
+          "formality": 0.6,
+          "sentiment": 0.04999999999999999
+        },
+        "conj": 0.04999999999999999
+      }
+    },
+    "decoy_1.0": {
+      "train": {
+        "F": -0.15,
+        "S": 0.35,
+        "margin": {
+          "formality": 1.4500000000000002,
+          "sentiment": 0.09999999999999998
+        },
+        "conj": 0.09999999999999998
+      },
+      "test": {
+        "F": -0.4,
+        "S": 0.1,
+        "margin": {
+          "formality": 1.1,
+          "sentiment": 0.0
+        },
+        "conj": 0.0
+      }
+    },
+    "noise": {
+      "train": {
+        "F": -1.55,
+        "S": 0.25,
+        "margin": {
+          "formality": 0.050000000000000044,
+          "sentiment": 0.0
+        },
+        "conj": 0.0
+      },
+      "test": {
+        "F": -1.4,
+        "S": 0.05,
+        "margin": {
+          "formality": 0.10000000000000009,
+          "sentiment": -0.05
+        },
+        "conj": -0.05
+      }
+    },
+    "rot_0_1.0": {
+      "train": {
+        "F": -0.35,
+        "S": 0.45,
+        "margin": {
+          "formality": 1.25,
+          "sentiment": 0.2
+        },
+        "conj": 0.2
+      },
+      "test": {
+        "F": -0.35,
+        "S": 0.05,
+        "margin": {
+          "formality": 1.15,
+          "sentiment": -0.05
+        },
+        "conj": -0.05
+      }
+    },
+    "rdecoy_0_1.0": {
+      "train": {
+        "F": -0.1,
+        "S": 0.45,
+        "margin": {
+          "formality": 1.5,
+          "sentiment": 0.2
+        },
+        "conj": 0.2
+      },
+      "test": {
+        "F": -0.3,
+        "S": 0.1,
+        "margin": {
+          "formality": 1.2,
+          "sentiment": 0.0
+        },
+        "conj": 0.0
+      }
+    },
+    "rot_1_1.0": {
+      "train": {
+        "F": -0.2,
+        "S": 0.35,
+        "margin": {
+          "formality": 1.4000000000000001,
+          "sentiment": 0.09999999999999998
+        },
+        "conj": 0.09999999999999998
+      },
+      "test": {
+        "F": -0.35,
+        "S": 0.1,
+        "margin": {
+          "formality": 1.15,
+          "sentiment": 0.0
+        },
+        "conj": 0.0
+      }
+    },
+    "rdecoy_1_1.0": {
+      "train": {
+        "F": -0.15,
+        "S": 0.55,
+        "margin": {
+          "formality": 1.4500000000000002,
+          "sentiment": 0.30000000000000004
+        },
+        "conj": 0.30000000000000004
+      },
+      "test": {
+        "F": -0.6,
+        "S": 0.1,
+        "margin": {
+          "formality": 0.9,
+          "sentiment": 0.0
+        },
+        "conj": 0.0
+      }
+    }
+  },
+  "peel": {
+    "residual_F": [
+      0.3999999999999999,
+      -0.8000000000000003,
+      0.6000000000000002,
+      -0.7999999999999999,
+      -0.6,
+      0.8000000000000003,
+      -0.3999999999999998,
+      -0.6
+    ],
+    "ar1_r2": 0.31685123911135116,
+    "ar2_r2": 0.6465309813285485,
+    "n": 8
+  },
+  "selection": {
+    "best_train": "additive",
+    "test": {
+      "F": -0.55,
+      "S": 0.0,
+      "margin": {
+        "formality": 0.95,
+        "sentiment": -0.1
+      },
+      "conj": -0.1
+    },
+    "decoy": "decoy_1.0",
+    "decoy_test": {
+      "F": -0.4,
+      "S": 0.1,
+      "margin": {
+        "formality": 1.1,
+        "sentiment": 0.0
+      },
+      "conj": 0.0
+    },
+    "beats_decoy": false,
+    "verdict": "genuine-wall"
+  }
+}

@@ -40,17 +40,43 @@ The additive composition `v_f + v_s` is a linear scorer on two features; the goa
   (feature space); the product must be **selected**, and this product was not it.
 - The conjunction is again limited by **sentiment** (F rises to +1.04, S ≈ −0.04).
 
+## Automated basis family (Hadamard-rotated products)
+
+`--rotations 2`: products computed in two Hadamard-rotated bases (`unit((H_k v_f) ⊙ (H_k v_s))`)
+plus shuffled-product decoys, gain μ=1.0, selected on train / reported on test:
+
+| basis | train conj | test conj |
+|---|---:|---:|
+| additive | +0.20 | −0.10 |
+| product | −0.20 | −0.05 |
+| addprod 1.0 | +0.00 | +0.05 |
+| rot 0 / **rdecoy 0** | +0.20 / +0.20 | −0.05 / 0.00 |
+| rot 1 / **rdecoy 1** | +0.10 / **+0.30** | 0.00 / 0.00 |
+
+**Peel: AR(2) R² = 0.65 → structured.**
+
+- **Nothing generalizes.** Every basis is ≈0 on test (max +0.05) while train reaches +0.30
+  (on a *decoy*). The selection picks `additive` (train +0.20) → test −0.10; the decoy is
+  at 0.00. → **genuine-wall for this family**.
+- So the **automation works** — it proposes a basis family, fits a gain, selects on train,
+  and checks a decoy — and it returns an honest negative: the structured residual is not
+  captured by product bases in rotated subspaces. The train/test gap says the family
+  overfits at n=8 prompts.
+
 ## Next (feature-space attribution)
 
-- A **low-rank bilinear** fit / a **joint direction** estimated from composed examples (not a
-  hand-chosen elementwise product).
-- A **conjunction** feature (the direction that predicts `min(F,S)`), selected on held-out
-  with a decoy.
+- **Trained readout (`jotnar-fit`).** Encode `P = a·F + b·S + c·F·S` as a Jotnar listing with
+  `L = (P − T)²`, train `a,b,c` with the interpreter's reverse-mode gradients + Adam on train,
+  and read the learned interaction coefficient `c` on held-out. This is the "let the training
+  lane select the interaction" version — the fit tells us whether a product term generalizes,
+  instead of a grid over hand families.
+- Or a **low-rank bilinear** fit / **joint direction** estimated from composed examples.
 - Or accept the WBP critique's alternative: the missing piece may be **mechanism /
   representation** (the model never represents the conjunction), not a hidden-space product.
 
-Honest status: the peel says structure exists, so one more basis attempt is justified — but
-we should not claim a break from the elementwise product.
+Honest status: the peel says structure exists; the automated product-basis family returns
+**genuine-wall** (nothing generalizes). The trained readout is the next automation to try
+before concluding the wall is mechanism-level.
 
 ## Re-run
 
