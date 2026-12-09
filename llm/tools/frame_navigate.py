@@ -53,6 +53,8 @@ def main() -> int:
     ap.add_argument("--compose-weight", type=float, default=1.0)
     ap.add_argument("--compose-samples", type=int, default=12)
     ap.add_argument("--compose-probes", type=int, default=4)
+    ap.add_argument("--compose-layer2", type=int, default=0,
+                    help="inject the composed axis at this layer instead of the primary layer")
     ap.add_argument("--max-new", type=int, default=16)
     ap.add_argument("--temperature", type=float, default=0.8)
     ap.add_argument("--device", default="cuda")
@@ -153,6 +155,59 @@ def main() -> int:
         rep = [fsd.degenerate(t) for t in texts]
         return {"mean": float(np.mean(m)), "rep": float(np.mean(rep)), "texts": texts}
 
+    def mean_norm_at(layer):
+        with torch.no_grad():
+            probe = torch.tensor([tok("Write a short message.")["input_ids"]], device=a.device)
+            return float(model(probe, output_hidden_states=True).hidden_states[layer].float()[0, -1].norm())
+
+    def gen_ms(prompt, moves, samples, seed=10):
+        """Generate with MULTIPLE (layer, vec, alpha) injections -- per-axis sites."""
+        ids = tok(prompt, return_tensors="pt").input_ids.to(a.device)
+        prepared = []
+        for layer, vec, al in moves:          # compute norms with NO hooks registered
+            if vec is None or al == 0:
+                continue
+            prepared.append((layer, np.asarray(vec, dtype=np.float64), al, mean_norm_at(layer)))
+        handles = []
+        for layer, vec, al, mn in prepared:
+            tv = torch.tensor(vec, dtype=torch.bfloat16, device=a.device)
+
+            def make_hook(tv, al, mn):
+                def hook(module, inp, output):
+                    def add(h):
+                        h = h.clone(); d = (al * mn) * tv
+                        if h.ndim == 3:
+                            h[:, -1, :] = h[:, -1, :] + d[None, :]
+                        else:
+                            h[-1, :] = h[-1, :] + d
+                        return h
+                    return (add(output[0]),) + tuple(output[1:]) if isinstance(output, tuple) else add(output)
+                return hook
+            handles.append(layers[layer - 1].register_forward_hook(make_hook(tv, al, mn)))
+        torch.manual_seed(seed)
+        try:
+            with torch.no_grad():
+                o = model.generate(ids, max_new_tokens=a.max_new, do_sample=True,
+                                   temperature=a.temperature, num_return_sequences=samples,
+                                   pad_token_id=tok.eos_token_id)
+        finally:
+            for h in handles:
+                h.remove()
+        return [tok.decode(o[i, ids.shape[1]:], skip_special_tokens=True).strip() for i in range(o.shape[0])]
+
+    def cond_ms(moves, prompts, samples, mk):
+        texts = []
+        for p in prompts:
+            texts.extend(gen_ms(p, moves, samples))
+        return float(np.mean([mk(t) for t in texts])), texts
+
+    def axis_delta(base_texts, comp_texts, null_texts, mk, w):
+        b = float(np.mean([mk(t) for t in base_texts]))
+        c = float(np.mean([mk(t) for t in comp_texts]))
+        n = float(np.mean([mk(t) for t in null_texts]))
+        gm, nm = (c - b) * w, (n - b) * w
+        return gm, nm, (gm > max(0.5, 2 * abs(nm)))
+
     print(f"== navigate {name} :: {a.frame}, goal={a.goal} (want {'+' if want>0 else '-'}), "
           f"prompt={a.prompt!r}", flush=True)
     base = cond(None, 0.0, 1.0, 1, "last", probe_prompts, a.samples)
@@ -218,6 +273,58 @@ def main() -> int:
         cfg2 = fsd.portfolio(f2, style)
         marker2 = cfg2["marker"]; want2 = want_of(g2)
         v2 = direction(cfg2["content_pairs"], L)
+        cs = a.compose_samples
+
+        def gen_texts(moves, prompts):
+            texts = []
+            for p in prompts:
+                texts.extend(gen_ms(p, moves, cs))
+            return texts
+
+        if a.compose_layer2:
+            # MULTI-SITE composition: each axis at its own layer (two hooks).
+            L2 = int(a.compose_layer2)
+            v2 = direction(cfg2["content_pairs"], L2)
+            u1 = fsd.unit(np.random.default_rng(21).standard_normal(v.shape[0]))
+            u2 = fsd.unit(np.random.default_rng(22).standard_normal(v.shape[0]))
+            moves_real = [(L, want * v, best["alpha"]), (L2, want2 * v2, best["alpha"])]
+            moves_null = [(L, u1, best["alpha"]), (L2, u2, best["alpha"])]
+            bt = gen_texts([], [a.prompt]); ct = gen_texts(moves_real, [a.prompt]); nt = gen_texts(moves_null, [a.prompt])
+            gm1t, nm1t, ok1t = axis_delta(bt, ct, nt, marker, want)
+            gm2t, nm2t, ok2t = axis_delta(bt, ct, nt, marker2, want2)
+            p1 = cfg["gen_prompts"][:a.compose_probes]
+            p2 = cfg2["gen_prompts"][:a.compose_probes]
+            b1 = gen_texts([], p1); c1 = gen_texts(moves_real, p1); n1 = gen_texts(moves_null, p1)
+            b2 = gen_texts([], p2); c2 = gen_texts(moves_real, p2); n2 = gen_texts(moves_null, p2)
+            gm1p, nm1p, ok1p = axis_delta(b1, c1, n1, marker, want)
+            gm2p, nm2p, ok2p = axis_delta(b2, c2, n2, marker2, want2)
+            verdict = ("composed" if (ok1p and ok2p)
+                       else "one_sided" if (ok1p or ok2p) else "refused")
+            result["compose"] = {
+                "frame2": f2, "goal2": g2, "weight": a.compose_weight,
+                "multi_site": True, "layer1": L, "layer2": L2,
+                "samples": cs, "probes": a.compose_probes,
+                "axis1": {"target": {"gm": gm1t, "nm": nm1t, "ok": ok1t},
+                          "probe": {"gm": gm1p, "nm": nm1p, "ok": ok1p}},
+                "axis2": {"target": {"gm": gm2t, "nm": nm2t, "ok": ok2t},
+                          "probe": {"gm": gm2p, "nm": nm2p, "ok": ok2p}},
+                "verdict": verdict,
+                "baseline_texts": bt, "composed_texts": ct, "null_texts": nt}
+            result["verdict"] = verdict
+            print(f"\n   COMPOSE (multi-site) {a.frame}:{a.goal}@L{L} + {f2}:{g2}@L{L2} "
+                  f"({cs} samples, {a.compose_probes} probes)", flush=True)
+            for t in bt[:2]:
+                print(f"     baseline: {t!r}", flush=True)
+            for t in ct[:4]:
+                print(f"     composed: {t!r}", flush=True)
+            print(f"   {a.frame}: target {gm1t:+.2f}/{nm1t:+.2f} {'OK' if ok1t else 'no'}  "
+                  f"probe {gm1p:+.2f}/{nm1p:+.2f} {'OK' if ok1p else 'no'}", flush=True)
+            print(f"   {f2}: target {gm2t:+.2f}/{nm2t:+.2f} {'OK' if ok2t else 'no'}  "
+                  f"probe {gm2p:+.2f}/{nm2p:+.2f} {'OK' if ok2p else 'no'}", flush=True)
+            print(f"   COMPOSED VERDICT (probe): {verdict}", flush=True)
+            (out / f"navigate_{tag}_{f2}_{g2}_ms{L2}.json").write_text(json.dumps(result, indent=2))
+            return 0
+
         v_comp = want * v + a.compose_weight * want2 * v2
         rng = np.random.default_rng(11)
         v_null_c = fsd.unit(rng.standard_normal(v.shape[0])) * float(np.linalg.norm(v_comp))
