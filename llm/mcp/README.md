@@ -57,6 +57,8 @@ calling these tools **cannot move the bar or cherry-pick a split**.
   code via a decision-site direction; gate on realization flip + idea persistence.
 - `frame_length(model)` — length control: terse vs expansive direction, measured token length;
   compared to the `max_new` constraint.
+- `frame_realization_atlas(model, idea)` — realization atlas: per-realization (English/code/SQL/
+  LaTeX/JSON) direction vs English; target hit, leakage, idea persistence.
 - `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
 
 ## Autonomous driver

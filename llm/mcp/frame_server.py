@@ -195,5 +195,12 @@ def frame_length(model: str, samples: int = 5) -> dict:
     return fc.length_control(model, samples)
 
 
+@mcp.tool()
+def frame_realization_atlas(model: str, idea: str = "hello world", alpha: float = 0.5) -> dict:
+    """Realization atlas: per-realization (English/code/SQL/LaTeX/JSON) direction vs English;
+    apply +alpha; measure target hit (diagonal), leakage (off-diagonal), idea persistence."""
+    return fc.realization_atlas(model, idea, alpha)
+
+
 if __name__ == "__main__":
     mcp.run()

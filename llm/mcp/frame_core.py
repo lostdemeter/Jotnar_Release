@@ -736,3 +736,19 @@ def length_control(model: str, samples: int = 5) -> dict:
         return {"ok": False, "error": "length_control failed", **r}
     return {"ok": True, "model": d.get("model"), "baseline_len": d.get("baseline_len"),
             "alphas": d.get("alphas"), "constraint_baseline": d.get("constraint_baseline")}
+
+
+def realization_atlas(model: str, idea: str = "hello world", alpha: float = 0.5) -> dict:
+    """Realization atlas: per-realization (English/code/SQL/LaTeX/JSON) direction vs English;
+    apply +alpha and measure target hit (diagonal), leakage (off-diagonal), idea persistence."""
+    key = resolve(model)
+    r = _run("frame_realization_atlas.py", ["--model", key, "--idea", idea,
+                                            "--alpha", str(alpha)])
+    d = None
+    for cand in (OUT / "realization-atlas", REPO / "target" / "realization-atlas"):
+        d = d or _json(cand / f"ratlas_{key}.json")
+    if not d:
+        return {"ok": False, "error": "realization_atlas failed", **r}
+    return {"ok": True, "model": d.get("model"), "idea": d.get("idea"), "alpha": d.get("alpha"),
+            "baseline": d.get("baseline"), "directions": d.get("directions"),
+            "examples": d.get("examples")}
