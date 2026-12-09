@@ -288,7 +288,9 @@ def surface(model: str, discover: bool = False) -> dict:
                 ctl = d.get("control") or {}
                 gm, nm = ctl.get("goal_move"), ctl.get("null_move")
                 if comp:
-                    gm, nm = comp.get("goal_move1"), comp.get("null_move1")
+                    a1 = (comp.get("axis1") or {}).get("target") or {}
+                    gm = a1.get("gm", comp.get("goal_move1"))
+                    nm = a1.get("nm", comp.get("null_move1"))
                 rows.append({"goal": label, "prompt": d.get("prompt"),
                              "verdict": d.get("verdict"),
                              "chosen": {k2: ch.get(k2) for k2 in ("realization", "layer", "position", "alpha")},

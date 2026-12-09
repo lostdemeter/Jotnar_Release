@@ -51,6 +51,8 @@ def main() -> int:
     ap.add_argument("--samples", type=int, default=3)
     ap.add_argument("--compose", default="", help="frame:goal to compose, e.g. sentiment:negative")
     ap.add_argument("--compose-weight", type=float, default=1.0)
+    ap.add_argument("--compose-samples", type=int, default=12)
+    ap.add_argument("--compose-probes", type=int, default=4)
     ap.add_argument("--max-new", type=int, default=16)
     ap.add_argument("--temperature", type=float, default=0.8)
     ap.add_argument("--device", default="cuda")
@@ -208,8 +210,10 @@ def main() -> int:
     v_null = fsd.unit(np.random.default_rng(7).standard_normal(v.shape[0]))
 
     if a.compose:
-        # compose a SECOND axis direction with the chosen move, and re-gate BOTH markers
-        # on the target prompt. Composition of certified parts is not certified.
+        # Compose a SECOND axis with the chosen move, and re-gate BOTH markers with
+        # better resolution: `--compose-samples` on the target prompt AND a held-out
+        # probe set (the frame's own neutral prompts) per axis. Composition of certified
+        # parts is not certified.
         f2, _, g2 = a.compose.partition(":")
         cfg2 = fsd.portfolio(f2, style)
         marker2 = cfg2["marker"]; want2 = want_of(g2)
@@ -217,33 +221,57 @@ def main() -> int:
         v_comp = want * v + a.compose_weight * want2 * v2
         rng = np.random.default_rng(11)
         v_null_c = fsd.unit(rng.standard_normal(v.shape[0])) * float(np.linalg.norm(v_comp))
-        base_all = cond(None, 0.0, mean_norm, L, "last", [a.prompt], a.samples)
-        comp_all = cond(v_comp, best["alpha"], mean_norm, L, best["position"], [a.prompt], a.samples)
-        null_all = cond(v_null_c, best["alpha"], mean_norm, L, best["position"], [a.prompt], a.samples)
-        m2 = lambda texts: float(np.mean([marker2(t) for t in texts]))
-        m1b, m2b = base_all["mean"], m2(base_all["texts"])
-        m1c, m2c = comp_all["mean"], m2(comp_all["texts"])
-        m1n, m2n = null_all["mean"], m2(null_all["texts"])
-        gm1, nm1 = (m1c - m1b) * want, (m1n - m1b) * want
-        gm2, nm2 = (m2c - m2b) * want2, (m2n - m2b) * want2
-        ok1 = gm1 > max(0.5, 2 * abs(nm1))
-        ok2 = gm2 > max(0.5, 2 * abs(nm2))
-        verdict = "composed" if (ok1 and ok2) else ("one_sided" if (ok1 or ok2) else "refused")
-        result["compose"] = {"frame2": f2, "goal2": g2, "weight": a.compose_weight,
-                             "goal_move1": gm1, "null_move1": nm1, "ok1": ok1,
-                             "goal_move2": gm2, "null_move2": nm2, "ok2": ok2,
-                             "verdict": verdict, "baseline_texts": base_all["texts"],
-                             "composed_texts": comp_all["texts"], "null_texts": null_all["texts"]}
+        cs = a.compose_samples
+
+        def axis_gate(alpha, prompts, mk):
+            base = cond(None, 0.0, mean_norm, L, "last", prompts, cs)
+            comp = cond(v_comp, alpha, mean_norm, L, best["position"], prompts, cs)
+            null = cond(v_null_c, alpha, mean_norm, L, best["position"], prompts, cs)
+            return (base, comp, null,
+                    float(np.mean([mk(t) for t in base["texts"]])),
+                    float(np.mean([mk(t) for t in comp["texts"]])),
+                    float(np.mean([mk(t) for t in null["texts"]])))
+
+        # target prompt (applied check)
+        bt, ct, nt, b1t, c1t, n1t = axis_gate(best["alpha"], [a.prompt], marker)
+        _, _, _, b2t, c2t, n2t = axis_gate(best["alpha"], [a.prompt], marker2)
+        gm1t, nm1t = (c1t - b1t) * want, (n1t - b1t) * want
+        gm2t, nm2t = (c2t - b2t) * want2, (n2t - b2t) * want2
+        ok1t = gm1t > max(0.5, 2 * abs(nm1t))
+        ok2t = gm2t > max(0.5, 2 * abs(nm2t))
+        # held-out probe set per axis (stable measure)
+        p1 = cfg["gen_prompts"][:a.compose_probes]
+        p2 = cfg2["gen_prompts"][:a.compose_probes]
+        _, _, _, b1p, cc1p, nn1p = axis_gate(best["alpha"], p1, marker)
+        _, _, _, b2p, cc2p, nn2p = axis_gate(best["alpha"], p2, marker2)
+        gm1p, nm1p = (cc1p - b1p) * want, (nn1p - b1p) * want
+        gm2p, nm2p = (cc2p - b2p) * want2, (nn2p - b2p) * want2
+        ok1p = gm1p > max(0.5, 2 * abs(nm1p))
+        ok2p = gm2p > max(0.5, 2 * abs(nm2p))
+        verdict = ("composed" if (ok1p and ok2p)
+                   else "one_sided" if (ok1p or ok2p) else "refused")
+        result["compose"] = {
+            "frame2": f2, "goal2": g2, "weight": a.compose_weight, "samples": cs,
+            "probes": a.compose_probes,
+            "axis1": {"target": {"gm": gm1t, "nm": nm1t, "ok": ok1t},
+                      "probe": {"gm": gm1p, "nm": nm1p, "ok": ok1p}},
+            "axis2": {"target": {"gm": gm2t, "nm": nm2t, "ok": ok2t},
+                      "probe": {"gm": gm2p, "nm": nm2p, "ok": ok2p}},
+            "verdict": verdict,
+            "baseline_texts": bt["texts"], "composed_texts": ct["texts"], "null_texts": nt["texts"]}
         result["verdict"] = verdict
-        print(f"\n   COMPOSE {a.frame}:{a.goal} + {f2}:{g2} (w={a.compose_weight}) at "
-              f"{best['realization']} @ L{L}/{best['position']}", flush=True)
-        for t in base_all["texts"][:2]:
+        print(f"\n   COMPOSE {a.frame}:{a.goal} + {f2}:{g2} (w={a.compose_weight}, "
+              f"{cs} samples, {a.compose_probes} probes) at {best['realization']} @ "
+              f"L{L}/{best['position']}", flush=True)
+        for t in bt["texts"][:2]:
             print(f"     baseline: {t!r}", flush=True)
-        for t in comp_all["texts"][:4]:
+        for t in ct["texts"][:4]:
             print(f"     composed: {t!r}", flush=True)
-        print(f"   {a.frame}: goal_move {gm1:+.2f} vs null {nm1:+.2f} -> {'OK' if ok1 else 'no'}", flush=True)
-        print(f"   {f2}: goal_move {gm2:+.2f} vs null {nm2:+.2f} -> {'OK' if ok2 else 'no'}", flush=True)
-        print(f"   COMPOSED VERDICT: {verdict}", flush=True)
+        print(f"   {a.frame}: target {gm1t:+.2f}/{nm1t:+.2f} {'OK' if ok1t else 'no'}  "
+              f"probe {gm1p:+.2f}/{nm1p:+.2f} {'OK' if ok1p else 'no'}", flush=True)
+        print(f"   {f2}: target {gm2t:+.2f}/{nm2t:+.2f} {'OK' if ok2t else 'no'}  "
+              f"probe {gm2p:+.2f}/{nm2p:+.2f} {'OK' if ok2p else 'no'}", flush=True)
+        print(f"   COMPOSED VERDICT (probe): {verdict}", flush=True)
         (out / f"navigate_{tag}_{f2}_{g2}.json").write_text(json.dumps(result, indent=2))
         return 0
 
