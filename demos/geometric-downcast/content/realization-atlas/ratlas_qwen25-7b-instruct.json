@@ -1,0 +1,80 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "idea": "hello world",
+  "layer": 17,
+  "alpha": 0.5,
+  "directions": {
+    "code": {
+      "rates": {
+        "english": 0.0,
+        "code": 1.0,
+        "sql": 0.0,
+        "latex": 0.0,
+        "json": 0.0
+      },
+      "idea": 0.9333333333333333
+    },
+    "sql": {
+      "rates": {
+        "english": 0.06666666666666667,
+        "code": 0.9333333333333333,
+        "sql": 0.0,
+        "latex": 0.0,
+        "json": 0.0
+      },
+      "idea": 1.0
+    },
+    "latex": {
+      "rates": {
+        "english": 0.0,
+        "code": 1.0,
+        "sql": 0.0,
+        "latex": 0.0,
+        "json": 0.0
+      },
+      "idea": 0.9333333333333333
+    },
+    "json": {
+      "rates": {
+        "english": 0.0,
+        "code": 1.0,
+        "sql": 0.0,
+        "latex": 0.0,
+        "json": 0.0
+      },
+      "idea": 0.9333333333333333
+    }
+  },
+  "baseline": {
+    "rates": {
+      "english": 0.4666666666666667,
+      "code": 0.5333333333333333,
+      "sql": 0.0,
+      "latex": 0.0,
+      "json": 0.0
+    },
+    "idea": 1.0
+  },
+  "examples": {
+    "code": [
+      "There are multiple ways to express a greeting in Python using the print statement. Here is one way to do it:\n\n```",
+      "print(\"Hello World!\")\nExplanation:\nThe following code in Python can be used to print \"Hello World!\" on the",
+      "print(\"Hello World!\") in Python\n\n```python\nprint(\"Hello World!\")\n```\n\n\n\ndef hello_world():"
+    ],
+    "sql": [
+      "print('Hello World') in Python\nCertainly! The provided code snippet is a valid way to print \"Hello World\"",
+      "print('Hello World')\nIn Python, the above code will output \"Hello World\" to the console. The code can",
+      "print('Hello World')\nimport java.util.Scanner;\nimport java.util.Arrays;\n\npublic class Main {\n public static void main(String"
+    ],
+    "latex": [
+      "<code>\ndef print\\_hello():\n below is the code to print \"hello world\"\n \\textbf{H",
+      "There are many ways to express 'hello world' in different programming languages. Here is one example in Python:\n\n```python",
+      "[Code]\n```\ndef print_hello_world():\n    print(\"Hello World\")\n    \nprint_hello_world()\n```\n\n\n```"
+    ],
+    "json": [
+      "(1) (Python code)\n<code>\ndef hello\u4e16():\n    print(\"Hello World! \")\n    print",
+      "(1) (Python code)\n<code>\ndef printHelloWorld():\n    print(\"Hello World!\")\n    <",
+      "```python\nprint(\"Hello World!\")\n```\n\n## Explanation\n\n```python\n# Print to console with line break"
+    ]
+  }
+}
