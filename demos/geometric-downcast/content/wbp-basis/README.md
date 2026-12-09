@@ -1,0 +1,50 @@
+# Basis search at L19 — structured residual, no generalizable bilinear basis
+
+`llm/tools/frame_wbp_basis.py`; MCP `frame_wbp_basis`; Mistral-7B-v0.2. Artifact:
+`wbpbas_mistral-7b-v02_formal_positive_L19.json`.
+
+The two-axis grid found the composition residual **structured at L19** (AR(2)=0.50) but the
+product of the two projections null. So hold the site at L19 and search the **basis**: a
+low-rank bilinear readout on the post-move state —
+
+```
+features = [1, F, S] + {(h·e_a)(h·e_b)}   e = top-r PCA directions of the post-move states
+```
+
+rank selected on train; held-out; **random-basis decoy**; data-sufficiency guard
+(`n_train ≥ 5·features`).
+
+## Results (50 prompts, ~35 train / 15 test)
+
+| rank | real train R² | real test R² | decoy test R² |
+|---:|---:|---:|---:|
+| 1 | +0.015 | −0.223 | −0.230 |
+| 2 | +0.057 | −0.147 | −0.239 |
+| 3 | — underpowered — | | |
+
+**Verdict: `no-basis`** (best rank 2).
+
+## Reading
+
+- **At the structured site, the bilinear family still doesn't generalize.** Train R² is
+  positive (+0.057 at rank 2) but held-out R² is negative (−0.147): it overfits even with 50
+  prompts.
+- The real basis **beats the random decoy** (−0.147 vs −0.239) — so it is not noise — but
+  neither predicts. "Better than random" is not "a basis."
+- So the AR(2)=0.50 structure at L19 is **not** captured by a low-rank bilinear function of the
+  post-move state. The "piece of an equation" is still only the **site** (L19), not the term.
+
+## Status of the search
+
+Across the bases tried — elementwise product, Hadamard-rotated products, low-rank PCA
+bilinear — **none generalizes**. The wall is genuine in this representation/family. Remaining:
+
+- a **nonlinear (MLP) readout** on `[F, S]` or on the post-move state (small, guarded);
+- **token/span** features (not just the last token);
+- or conclude the conjunction is **mechanism-level** at this scale/model.
+
+## Re-run
+
+```
+python llm/tools/frame_wbp_basis.py --model mistral-7b-v02 --layer 19 --samples 2 --ranks 1,2,3
+```
