@@ -216,7 +216,8 @@ def main() -> int:
         cell = {"L": L, "mean_norm": mean_norm, "r2_linear": {"train": ltr, "test": lte},
                 "r2_interaction": {"train": itr, "test": ite}, "c": float(wi[-1]),
                 "ar2": ar2(resid),
-                "generalizes": bool(ite is not None and lte is not None and ite - lte > 0.05 and abs(wi[-1]) > 1e-3)}
+                "generalizes": bool(ite is not None and ite > 0.05 and lte is not None
+                                    and ite - lte > 0.05 and abs(wi[-1]) > 1e-3)}
         res["layers"][str(L)] = cell
         def fnum(x):
             return f"{x:+.3f}" if isinstance(x, (int, float)) else "None"
