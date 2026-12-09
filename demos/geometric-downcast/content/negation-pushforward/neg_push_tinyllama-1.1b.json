@@ -1,0 +1,25 @@
+{
+  "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+  "n_layers": 22,
+  "layer": 13,
+  "effect_per_unit": {
+    "negation": 0.5691897203339581,
+    "certainty": 0.1763942583782554,
+    "tense": 0.03611016482264728,
+    "number": -0.06988226141936775,
+    "content": -0.10962942126012337,
+    "random": -0.05091793025351701,
+    "negation_mean_spec": 0.49696939068866347
+  },
+  "effect_ratio_to_negation_last": {
+    "negation": 1.0,
+    "certainty": 0.3099041533546326,
+    "tense": 0.06344135098128709,
+    "number": -0.12277498858968508,
+    "content": -0.19260611592879964,
+    "random": -0.08945686900958466,
+    "negation_mean_spec": 0.8731172980374257
+  },
+  "mean_margin": -3.7265625,
+  "mean_norm": 6.265188217163086
+}
