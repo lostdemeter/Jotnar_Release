@@ -280,6 +280,11 @@ def surface(model: str, discover: bool = False) -> dict:
                 label = d.get("goal")
                 if comp:
                     label = f"{label} + {comp.get('frame2')}:{comp.get('goal2')}"
+                    wv = comp.get("weight")
+                    if wv is not None:
+                        label += f" w{wv}"
+                    if comp.get("multi_site"):
+                        label += f" msL{comp.get('layer2')}"
                 k = (label, d.get("prompt"))
                 if k in seen:
                     continue

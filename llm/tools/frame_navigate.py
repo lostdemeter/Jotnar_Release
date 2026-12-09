@@ -323,7 +323,7 @@ def main() -> int:
             print(f"   {f2}: target {gm2t:+.2f}/{nm2t:+.2f} {'OK' if ok2t else 'no'}  "
                   f"probe {gm2p:+.2f}/{nm2p:+.2f} {'OK' if ok2p else 'no'}", flush=True)
             print(f"   COMPOSED VERDICT (probe): {verdict}", flush=True)
-            (out / f"navigate_{tag}_{f2}_{g2}_ms{L2}.json").write_text(json.dumps(result, indent=2))
+            (out / f"navigate_{tag}_{f2}_{g2}_ms{L2}_w{a.compose_weight}.json").write_text(json.dumps(result, indent=2))
             return 0
 
         v_comp = want * v + a.compose_weight * want2 * v2
@@ -380,7 +380,7 @@ def main() -> int:
         print(f"   {f2}: target {gm2t:+.2f}/{nm2t:+.2f} {'OK' if ok2t else 'no'}  "
               f"probe {gm2p:+.2f}/{nm2p:+.2f} {'OK' if ok2p else 'no'}", flush=True)
         print(f"   COMPOSED VERDICT (probe): {verdict}", flush=True)
-        (out / f"navigate_{tag}_{f2}_{g2}.json").write_text(json.dumps(result, indent=2))
+        (out / f"navigate_{tag}_{f2}_{g2}_w{a.compose_weight}.json").write_text(json.dumps(result, indent=2))
         return 0
 
     tp = cond(v, +best["alpha"], mean_norm, L, best["position"], [a.prompt], a.samples)

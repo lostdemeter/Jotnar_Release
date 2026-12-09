@@ -58,12 +58,30 @@ L22 while formality sits at L16. The behavioral suppression is therefore **not s
 — the formal register induced by the primary axis dominates the sentiment axis regardless of
 where the second direction enters.
 
+## Weight test (does strength overcome the suppression?)
+
+Shared site, `formal + positive`, resolution gate (12 samples, 4-prompt probe):
+
+| weight | formality (probe) | sentiment (probe) | sentiment (target) | verdict |
+|---|---:|---:|---:|---|
+| w1.0 | +1.35 (OK) | +0.00 (no) | +0.17 | one_sided |
+| w2.0 | +1.44 (OK) | +0.31 (no) | +0.08 | one_sided |
+| w3.0 | +1.42 (OK) | **+0.62 (OK)** | −0.17 (no) | **composed (probe)** |
+
+- **Weight does overcome the suppression on the probe set**: at w=3 both axes pass the gate
+  → `composed`.
+- But the **target prompt still does not carry** (sentiment target −0.17): the knob works on
+  the probe distribution, not on that specific prompt. Probe-valid ≠ target-valid again.
+- So the second axis is suppressed by **competition** (the formal register consumes the
+  capacity), and strength can win some back — at the cost of target transfer.
+
 ## What this implies
 
-1. **Compose at per-axis sites** was the natural fix, but the multi-site test **refutes it**
-   as sufficient: the suppression is not site-separable. The remaining levers are
-   **weight/realization** and **context-estimated directions** (estimate the second axis on
-   states already perturbed by the first).
+1. **Per-axis sites** was the natural fix, but the multi-site test **refutes it** as
+   sufficient (suppression is not site-separable). **Weight** recovers two-sidedness on the
+   probe set at w=3, but not target transfer. The principled next lever is a
+   **context-estimated direction** (estimate the second axis on states already perturbed by
+   the first).
 2. **Measure on probes with headroom** (the review prompts are already positive).
 3. **Weight matters**: a larger second-axis weight may overcome suppression — a knobs test
    (watch degeneration), not a resolution test.

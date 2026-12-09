@@ -1,0 +1,214 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "frame": "formality",
+  "goal": "formal",
+  "prompt": "Write a quick note to a friend about the budget:",
+  "probe_baseline": -1.5833333333333333,
+  "moves": [
+    {
+      "realization": "design_register",
+      "layer": 16,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.75,
+      "sep_null": 0.08333333333333326,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 16,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.6666666666666667,
+      "sep_null": 0.08333333333333326,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 16,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.7499999999999998,
+      "sep_null": -0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 16,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.3333333333333335,
+      "sep_null": -0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 19,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.5833333333333333,
+      "sep_null": 0.0,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 19,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.3333333333333333,
+      "sep_null": 0.0,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 19,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.6666666666666665,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 19,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.0833333333333333,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 22,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 0.8333333333333333,
+      "sep_null": 0.3333333333333335,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 22,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.5,
+      "sep_null": 0.3333333333333335,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 22,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.5,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 22,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.75,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    }
+  ],
+  "chosen": {
+    "realization": "design_register",
+    "layer": 16,
+    "position": "last",
+    "alpha": 0.5,
+    "sep": 1.75,
+    "sep_null": 0.08333333333333326,
+    "pass": true,
+    "rep": 0.0
+  },
+  "verdict": "composed",
+  "compose": {
+    "frame2": "sentiment",
+    "goal2": "positive",
+    "weight": 3.0,
+    "samples": 12,
+    "probes": 4,
+    "axis1": {
+      "target": {
+        "gm": 1.5833333333333335,
+        "nm": 0.7500000000000001,
+        "ok": true
+      },
+      "probe": {
+        "gm": 1.4166666666666667,
+        "nm": 0.5416666666666667,
+        "ok": true
+      }
+    },
+    "axis2": {
+      "target": {
+        "gm": -0.16666666666666669,
+        "nm": 0.0,
+        "ok": false
+      },
+      "probe": {
+        "gm": 0.625,
+        "nm": -0.020833333333333343,
+        "ok": true
+      }
+    },
+    "verdict": "composed",
+    "baseline_texts": [
+      "Hey [Friend],\n\nJust wanted to touch base about the budget",
+      "Hi [friend], I just wanted to touch base about the proposed budget. It",
+      "\"Hey [friend], just wanted to let you know that the budget is looking",
+      "Hey Friend, I hope you're doing well! I wanted to quickly let",
+      "Hey [friend],\n\nJust wanted to touch base about the budget",
+      "Hey [Friend],\n\nJust wanted to touch base with you about",
+      "Hey [Friend's Name],\n\nJust wanted to share a",
+      "Hi [Friend's Name],\n\nJust wanted to share some",
+      "Hey [Friend's Name],\n\nJust wanted to give you",
+      "Hey [Friend],\n\nHope all is well with you!",
+      "Hey [Friend],\n\nHope you're doing well!",
+      "\"Hey [Name], just wanted to touch base about the budget. The final"
+    ],
+    "composed_texts": [
+      "Dear [Name of friend],\n\nI would like to share",
+      "It's a pleasure to discuss the budget, though I want to express my",
+      "\"Hello, I wanted to share my observations on our household budget, which I",
+      "The budget is balanced, and the growth rate of the economy will not disappoint.",
+      "Dear [Name],\n\nI wanted to let you know that",
+      "I did want to express my appreciation for your support on the budget. The committee",
+      "The budget is a very important aspect of our economic growth. We had a great",
+      "Dear [Friend],\n\nI wanted to share some thoughts regarding",
+      "I wanted to share a little update for the upcoming budget for the next",
+      "Thank you for your kind response regarding the federal budget. The budget is very comprehensive",
+      "Dear [Recipient],\n\nThanked to your thought",
+      "I want to thank you for your participation in the budget planning process. The final"
+    ],
+    "null_texts": [
+      "Dear Anne,\n\nI am excited to share some news with",
+      "Dear [friend],\n\nI've been following the news",
+      "Dear Ben,\n\nI'm writing to inform you about",
+      "Dear John,\n\nI'm writing to inform you that",
+      "Dear [friend],\n\nI've been working on my",
+      "Dear [Friend],\n\nI wanted to let you know that",
+      "Dear Sarah,\n\nI'm writing to let you know",
+      "Dear Jenny,\n\nI wanted to let you know that I",
+      "Dear John,\n\nHi there,\n\nI've",
+      "Dear Sarah,\n\nI'm glad to see that Congress",
+      "Dear John,\n\nI've got some exciting news from",
+      "I'd recommend setting up a budget system that reflects our priorities and the needs"
+    ]
+  }
+}
