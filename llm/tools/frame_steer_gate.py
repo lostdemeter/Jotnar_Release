@@ -200,6 +200,26 @@ def main() -> int:
         H = mean_hidden([t for p in pairs for t in p], L)
         return unit((H[0::2] - H[1::2]).mean(0))
 
+    def fluency(texts):
+        """Mean per-token log-prob of the emitted text (higher = more fluent).
+        An independent naturalness read on the output, so injection-induced
+        gibberish is caught even when it is not literal repetition."""
+        texts = [t if t.strip() else "." for t in texts]
+        if not texts:
+            return 0.0
+        vals = []
+        for i in range(0, len(texts), 8):
+            enc = tok(texts[i:i + 8], return_tensors="pt", padding=True, truncation=True,
+                      max_length=80).to(a.device)
+            with torch.no_grad():
+                lg = model(**enc).logits[:, :-1].float()
+            tgt = enc["input_ids"][:, 1:]
+            mask = enc["attention_mask"][:, 1:].float()
+            lp = torch.log_softmax(lg, -1).gather(-1, tgt[..., None]).squeeze(-1)
+            per = (lp * mask).sum(1) / mask.sum(1).clamp(min=1)
+            vals.extend(per.cpu().tolist())
+        return float(np.mean(vals)) if vals else 0.0
+
     def gen(prompt, vec, alpha, samples, temp, seed):
         ids = tok(prompt, return_tensors="pt").input_ids.to(a.device)
         handle = None
@@ -249,7 +269,8 @@ def main() -> int:
             m = [marker(t) for t in texts]
             rep = [degenerate(t) for t in texts]
             return {"mean": float(np.mean(m)), "frac_pos": float(np.mean([x > 0 for x in m])),
-                    "rep_rate": float(np.mean(rep)), "marks": m, "texts": texts}
+                    "rep_rate": float(np.mean(rep)), "fluency": fluency(texts),
+                    "marks": m, "texts": texts}
 
         def condition(vec, alpha, sign, samples, temp, seed):
             texts = []
@@ -258,10 +279,10 @@ def main() -> int:
             return score(texts)
 
         base = condition(None, 0.0, 0, a.samples, a.temperature, 1)
-        row = {"baseline": {k: base[k] for k in ("mean", "frac_pos", "rep_rate")},
+        row = {"baseline": {k: base[k] for k in ("mean", "frac_pos", "rep_rate", "fluency")},
                "baseline_texts": base["texts"][:8], "alphas": {}}
         print(f"  baseline: marker {base['mean']:+.2f}  frac_pos {base['frac_pos']:.2f}  "
-              f"rep {base['rep_rate']:.2f}", flush=True)
+              f"rep {base['rep_rate']:.2f}  fluency {base['fluency']:+.2f}", flush=True)
 
         for alpha in alphas:
             ar = {}
@@ -274,31 +295,35 @@ def main() -> int:
                           "sep": plus["mean"] - minus["mean"],
                           "plus_frac_pos": plus["frac_pos"], "minus_frac_pos": minus["frac_pos"],
                           "rep_rate": max(plus["rep_rate"], minus["rep_rate"]),
+                          "plus_fluency": plus["fluency"], "minus_fluency": minus["fluency"],
+                          "fluency_drop": base["fluency"] - min(plus["fluency"], minus["fluency"]),
                           "plus_texts": plus["texts"][:5], "minus_texts": minus["texts"][:5]}
             sep_n = ar["null"]["sep"]
-            rep_ok = (max(ar["design"]["rep_rate"], ar["content_last"]["rep_rate"]) - base["rep_rate"]) <= 0.15
 
-            def passes(nm):
-                return ar[nm]["sep"] > 0 and ar[nm]["sep"] > 2 * abs(sep_n)
+            def cand_ok(nm):
+                a_ = ar[nm]
+                ok = (a_["sep"] > 0 and a_["sep"] > 2 * abs(sep_n) and a_["fluency_drop"] <= 1.0)
+                a_["ok"] = ok
+                return ok
 
-            design_ok, content_ok = passes("design"), passes("content_last")
+            design_ok, content_ok = cand_ok("design"), cand_ok("content_last")
             if design_ok and content_ok:
                 verdict = "both"
             elif design_ok:
                 verdict = "design_control"
             elif content_ok:
                 verdict = "content_control"
-            elif (ar["design"]["sep"] > 2 * abs(sep_n) or ar["content_last"]["sep"] > 2 * abs(sep_n)) and not rep_ok:
-                verdict = "degenerate"
+            elif (ar["design"]["sep"] > 2 * abs(sep_n)
+                  or ar["content_last"]["sep"] > 2 * abs(sep_n)):
+                verdict = "degenerate"   # steering is there, but fluency/coherence fails
             else:
                 verdict = "none"
             ar["verdict"] = verdict
-            ar["rep_ok"] = rep_ok
             row["alphas"][str(alpha)] = ar
-            print(f"  a={alpha}: design {ar['design']['sep']:+.2f}  "
-                  f"content_last {ar['content_last']['sep']:+.2f}  "
+            print(f"  a={alpha}: design {ar['design']['sep']:+.2f} (fl {ar['design']['fluency_drop']:+.2f})  "
+                  f"content_last {ar['content_last']['sep']:+.2f} (fl {ar['content_last']['fluency_drop']:+.2f})  "
                   f"content_mean {ar['content_mean']['sep']:+.2f}  "
-                  f"null {sep_n:+.2f}  rep {ar['design']['rep_rate']:.2f}  -> {verdict}", flush=True)
+                  f"null {sep_n:+.2f}  -> {verdict}", flush=True)
 
         results["frames"][frame] = row
         (out / f"steer_{name.replace('/', '_')}.json").write_text(json.dumps(results, indent=2))
