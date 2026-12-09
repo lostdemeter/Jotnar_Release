@@ -1,0 +1,145 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B",
+  "n_layers": 28,
+  "layer": 17,
+  "M": {
+    "negation": {
+      "negation": 0.09297874094001161,
+      "certainty": 0.01368249030555355,
+      "tense": 0.0006996727997158063,
+      "number": 0.0015289146364160214,
+      "sentiment": 0.08939226999628318,
+      "formality": -0.005251864965768028
+    },
+    "certainty": {
+      "negation": -0.002124932206544302,
+      "certainty": 0.13060558928028387,
+      "tense": -0.016740319578385593,
+      "number": 0.0032133121172133335,
+      "sentiment": 0.02039934918282529,
+      "formality": 0.004837244047417921
+    },
+    "tense": {
+      "negation": 0.011713040943390537,
+      "certainty": -0.03151118979460817,
+      "tense": 0.09437808653944323,
+      "number": -0.001995363169559892,
+      "sentiment": 0.014014187040233635,
+      "formality": -0.0031787603740174907
+    },
+    "number": {
+      "negation": -0.0219749086725557,
+      "certainty": 0.0273649806111071,
+      "tense": -0.01671440577098871,
+      "number": 0.008111021715223979,
+      "sentiment": 0.009702129489392516,
+      "formality": -0.0031787603740174907
+    },
+    "sentiment": {
+      "negation": 0.04648937047000581,
+      "certainty": -0.03275505254965849,
+      "tense": 0.03357133748266027,
+      "number": 0.0019176217473692472,
+      "sentiment": 0.09047028438399347,
+      "formality": 0.006495727720818352
+    },
+    "formality": {
+      "negation": 0.005286416708963871,
+      "certainty": -0.01160938571380301,
+      "tense": 0.020873571858188226,
+      "number": 0.00165848367340043,
+      "sentiment": 0.008209494183332128,
+      "formality": 0.02156028775420559
+    },
+    "politeness": {
+      "negation": -0.0033169673468008603,
+      "certainty": -0.01160938571380301,
+      "tense": 0.012283144706121935,
+      "number": 0.0020471907843536558,
+      "sentiment": 0.019570107346125076,
+      "formality": 0.006081106802468244
+    }
+  },
+  "norm": {
+    "negation": {
+      "negation": 1.0,
+      "certainty": 0.10476190476190476,
+      "tense": 0.007413509060955517,
+      "number": 0.18849840255591052,
+      "sentiment": 0.988084326306141,
+      "formality": -0.24358974358974358
+    },
+    "certainty": {
+      "negation": -0.022853957636566342,
+      "certainty": 1.0,
+      "tense": -0.17737506864360242,
+      "number": 0.39616613418530355,
+      "sentiment": 0.22548120989917503,
+      "formality": 0.22435897435897437
+    },
+    "tense": {
+      "negation": 0.12597547380156074,
+      "certainty": -0.24126984126984127,
+      "tense": 1.0,
+      "number": -0.24600638977635778,
+      "sentiment": 0.15490375802016498,
+      "formality": -0.1474358974358974
+    },
+    "number": {
+      "negation": -0.2363433667781494,
+      "certainty": 0.20952380952380953,
+      "tense": -0.1771004942339374,
+      "number": 1.0,
+      "sentiment": 0.1072410632447296,
+      "formality": -0.1474358974358974
+    },
+    "sentiment": {
+      "negation": 0.5,
+      "certainty": -0.2507936507936508,
+      "tense": 0.35571114772103246,
+      "number": 0.2364217252396166,
+      "sentiment": 1.0,
+      "formality": 0.3012820512820513
+    },
+    "formality": {
+      "negation": 0.056856187290969896,
+      "certainty": -0.08888888888888888,
+      "tense": 0.22116968698517298,
+      "number": 0.2044728434504792,
+      "sentiment": 0.0907424381301558,
+      "formality": 1.0
+    },
+    "politeness": {
+      "negation": -0.03567447045707915,
+      "certainty": -0.08888888888888888,
+      "tense": 0.1301482701812191,
+      "number": 0.2523961661341853,
+      "sentiment": 0.21631530705774518,
+      "formality": 0.28205128205128205
+    }
+  },
+  "valid_decisions": [
+    "negation",
+    "certainty",
+    "tense",
+    "number",
+    "sentiment",
+    "formality"
+  ],
+  "diag_dominance": {
+    "negation": true,
+    "certainty": true,
+    "tense": true,
+    "number": true,
+    "sentiment": true,
+    "formality": true
+  },
+  "n_prompts": {
+    "negation": 8,
+    "certainty": 8,
+    "tense": 8,
+    "number": 8,
+    "sentiment": 5,
+    "formality": 3
+  }
+}
