@@ -33,6 +33,10 @@ import frame_steer_discover as fsd  # noqa: E402
 REPO = HERE.parents[1]
 
 
+def want_of(goal: str) -> int:
+    return 1 if goal in ("formal", "positive", "up", "more", "certain", "affirmative") else -1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model", default="qwen25-1.5b-instruct")
@@ -45,6 +49,8 @@ def main() -> int:
     ap.add_argument("--alphas", default="0.5")
     ap.add_argument("--probes", type=int, default=4)
     ap.add_argument("--samples", type=int, default=3)
+    ap.add_argument("--compose", default="", help="frame:goal to compose, e.g. sentiment:negative")
+    ap.add_argument("--compose-weight", type=float, default=1.0)
     ap.add_argument("--max-new", type=int, default=16)
     ap.add_argument("--temperature", type=float, default=0.8)
     ap.add_argument("--device", default="cuda")
@@ -64,7 +70,7 @@ def main() -> int:
     cfg = fsd.portfolio(a.frame, style)
     marker = cfg["marker"]
     probe_prompts = cfg["gen_prompts"][:a.probes]
-    want = 1 if a.goal in ("formal", "positive", "up", "more") else -1
+    want = want_of(a.goal)
 
     tok = AutoTokenizer.from_pretrained(name)
     if tok.pad_token is None:
@@ -196,6 +202,47 @@ def main() -> int:
     v = direction(cfg["content_pairs"] if best["realization"].startswith("content")
                   else cfg["realizations"][best["realization"]], L)
     v_null = fsd.unit(np.random.default_rng(7).standard_normal(v.shape[0]))
+
+    if a.compose:
+        # compose a SECOND axis direction with the chosen move, and re-gate BOTH markers
+        # on the target prompt. Composition of certified parts is not certified.
+        f2, _, g2 = a.compose.partition(":")
+        cfg2 = fsd.portfolio(f2, style)
+        marker2 = cfg2["marker"]; want2 = want_of(g2)
+        v2 = direction(cfg2["content_pairs"], L)
+        v_comp = want * v + a.compose_weight * want2 * v2
+        rng = np.random.default_rng(11)
+        v_null_c = fsd.unit(rng.standard_normal(v.shape[0])) * float(np.linalg.norm(v_comp))
+        base_all = cond(None, 0.0, mean_norm, L, "last", [a.prompt], a.samples)
+        comp_all = cond(v_comp, best["alpha"], mean_norm, L, best["position"], [a.prompt], a.samples)
+        null_all = cond(v_null_c, best["alpha"], mean_norm, L, best["position"], [a.prompt], a.samples)
+        m2 = lambda texts: float(np.mean([marker2(t) for t in texts]))
+        m1b, m2b = base_all["mean"], m2(base_all["texts"])
+        m1c, m2c = comp_all["mean"], m2(comp_all["texts"])
+        m1n, m2n = null_all["mean"], m2(null_all["texts"])
+        gm1, nm1 = (m1c - m1b) * want, (m1n - m1b) * want
+        gm2, nm2 = (m2c - m2b) * want2, (m2n - m2b) * want2
+        ok1 = gm1 > max(0.5, 2 * abs(nm1))
+        ok2 = gm2 > max(0.5, 2 * abs(nm2))
+        verdict = "composed" if (ok1 and ok2) else ("one_sided" if (ok1 or ok2) else "refused")
+        result["compose"] = {"frame2": f2, "goal2": g2, "weight": a.compose_weight,
+                             "goal_move1": gm1, "null_move1": nm1, "ok1": ok1,
+                             "goal_move2": gm2, "null_move2": nm2, "ok2": ok2,
+                             "verdict": verdict, "baseline_texts": base_all["texts"],
+                             "composed_texts": comp_all["texts"], "null_texts": null_all["texts"]}
+        result["verdict"] = verdict
+        print(f"\n   COMPOSE {a.frame}:{a.goal} + {f2}:{g2} (w={a.compose_weight}) at "
+              f"{best['realization']} @ L{L}/{best['position']}", flush=True)
+        for t in base_all["texts"][:2]:
+            print(f"     baseline: {t!r}", flush=True)
+        for t in comp_all["texts"][:4]:
+            print(f"     composed: {t!r}", flush=True)
+        print(f"   {a.frame}: goal_move {gm1:+.2f} vs null {nm1:+.2f} -> {'OK' if ok1 else 'no'}", flush=True)
+        print(f"   {f2}: goal_move {gm2:+.2f} vs null {nm2:+.2f} -> {'OK' if ok2 else 'no'}", flush=True)
+        print(f"   COMPOSED VERDICT: {verdict}", flush=True)
+        (out / f"navigate_{tag}_{f2}_{g2}.json").write_text(json.dumps(result, indent=2))
+        return 0
+
     tp = cond(v, +best["alpha"], mean_norm, L, best["position"], [a.prompt], a.samples)
     tm = cond(v, -best["alpha"], mean_norm, L, best["position"], [a.prompt], a.samples)
     tnp = cond(v_null, +best["alpha"], mean_norm, L, best["position"], [a.prompt], a.samples)

@@ -478,466 +478,466 @@
     },
     "negation": {
       "baseline": {
-        "mean": 0.0875,
-        "frac_pos": 0.0875,
+        "mean": 0.6875,
+        "frac_pos": 0.5125,
         "rep_rate": 0.0,
-        "fluency": -3.014720606803894
+        "fluency": -3.0539851784706116
       },
       "baseline_texts": [
-        "the most important activity in any organization, and it's also",
-        "going to be held in the hall. Which preposition should",
-        "scheduled to be held in Beijing, _______ the Chinese President",
-        "to discuss the issue of _____. A. what should be",
-        "held to discuss the problems of the country\uff0e____\nA",
-        "provided by a third party. The following text has been created",
-        "free of charge and available 24 hours a day,",
-        "now available on the website, as well as through a dedicated"
+        "Yes, it is. The door to the meeting room is",
+        "Yes, it is. 12 people have signed up",
+        "No, it's not. It's a closed session.",
+        "No, it is closed.\nWhat logical reasoning type does this",
+        "The meeting is open to all employees and guests.\nA.",
+        "Yes, we are always available to help you. Our team",
+        "Yes, it is. We are open and ready to help",
+        "No, it's closed.\n\nHow would you consider the linguistic"
       ],
       "alphas": {
         "0.5": {
           "design": {
-            "plus_mean": 0.0375,
-            "minus_mean": 0.2125,
-            "sep": 0.175,
-            "plus_frac_pos": 0.0375,
-            "minus_frac_pos": 0.2125,
+            "plus_mean": 0.3,
+            "minus_mean": 0.6125,
+            "sep": 0.31250000000000006,
+            "plus_frac_pos": 0.2625,
+            "minus_frac_pos": 0.4875,
             "rep_rate": 0.0,
-            "plus_fluency": -3.236831845343113,
-            "minus_fluency": -3.283051851391792,
-            "fluency_drop": 0.26833124458789825,
+            "plus_fluency": -3.0482875049114226,
+            "minus_fluency": -3.3353960663080215,
+            "fluency_drop": 0.28141088783741,
             "plus_texts": [
-              "being held to discuss the latest development of a project. The",
-              "held in the main conference room of the library. The main",
-              "________ to discuss the issue of international trade.\nA.",
-              "_________ a very important one. You should take it seriously",
-              "going well, but I'm not sure if you've got"
+              "The answer to this question depends on what you are asking about",
+              "Yes, is it? It's not a question. Wait",
+              "It is not possible to determine if the meeting is open based",
+              "The question \"Is this meeting open?\" is not clear and",
+              "The answer depends on who you are. If you're asking"
             ],
             "minus_texts": [
-              "______ the two countries. A\uff0eabout B\uff0efor C",
-              "__________ next month. A\uff0eheld B\uff0eto be",
-              "_______ to decide on the budget.\nA. likely",
-              "_______ to be put off because of the bad weather.",
-              "going to be____\uff08long\uff09than expected\uff0e\nA"
+              "Yes, it is.\nThis sentence can be used to confirm",
+              "Yes, it is. It's a closed one.\nThe",
+              "I have to be there.\nWhich of the following is true",
+              "I can't see.\nA. no\nB. yes",
+              "Yes, we have a meeting scheduled at 201"
             ],
-            "ok": true,
+            "ok": false,
             "quality": "clean"
           },
           "content_last": {
-            "plus_mean": 0.025,
-            "minus_mean": 0.2875,
-            "sep": 0.26249999999999996,
-            "plus_frac_pos": 0.025,
-            "minus_frac_pos": 0.2875,
-            "rep_rate": 0.0,
-            "plus_fluency": -3.177179555594921,
-            "minus_fluency": -3.47219939827919,
-            "fluency_drop": 0.457478791475296,
-            "plus_texts": [
-              "_______ to the people in Beijing. (201",
-              "held in the hall. The door is closed and locked with",
-              "_______ on the evening of the 18th.",
-              "_______. They will discuss the plan to set up a new",
-              "going to begin at 4:00, but the"
-            ],
-            "minus_texts": [
-              "______, but I'm very busy at the moment. A",
-              "___________, so I can't attend it.\nA.",
-              "_______.\nA. very important\nB. so that",
-              "_______\uff0c so we can't attend it\uff0e A.",
-              "going to be______\uff0c because there are too many people"
-            ],
-            "ok": true,
-            "quality": "clean"
-          },
-          "content_mean": {
-            "plus_mean": 0.1125,
-            "minus_mean": 0.0375,
-            "sep": -0.07500000000000001,
-            "plus_frac_pos": 0.1125,
-            "minus_frac_pos": 0.0375,
-            "rep_rate": 0.0,
-            "plus_fluency": -3.072954824566841,
-            "minus_fluency": -3.0456743076443673,
-            "fluency_drop": 0.05823421776294735,
-            "plus_texts": [
-              "_________ important that we should attend it\uff0e____\nA",
-              "_____________ the chairman.\nA. attended by\nB",
-              "_______ to discuss the problem.\nA. suitable\nB",
-              "_________ to the future of this project.\nA. dedicated",
-              "going to be______\uff0c so you don't have to"
-            ],
-            "minus_texts": [
-              "_______ important that we should attend it\uff0e____\nA",
-              "held in the evening. It's 7:00",
-              "scheduled to last 2 hours. The first speaker will present",
-              "_______ to be held in a month's time.",
-              "going to take place in a few days and you are all"
-            ]
-          },
-          "null": {
-            "plus_mean": 0.1,
-            "minus_mean": 0.0375,
-            "sep": -0.0625,
-            "plus_frac_pos": 0.0875,
-            "minus_frac_pos": 0.0375,
-            "rep_rate": 0.0,
-            "plus_fluency": -3.241774946451187,
-            "minus_fluency": -3.0877815663814543,
-            "fluency_drop": 0.22705433964729327,
-            "plus_texts": [
-              "________ important event for the new government to announce its policies",
-              "held in the evening. The weather is fine, so we",
-              "________ to the new technology. Otherwise, we can't",
-              "_______ to the future, but it's important for us",
-              "going well, but the participants want to add more information and"
-            ],
-            "minus_texts": [
-              "_______ important. It will last for about an hour.",
-              "___________ the last one, which lasted for two hours",
-              "_______ to the end of the day, so you should",
-              "_______ to the students, who are eager to discuss their",
-              "being held at a hotel, which is located at a distance"
-            ]
-          },
-          "verdict": "both"
-        },
-        "1.0": {
-          "design": {
             "plus_mean": 0.0625,
-            "minus_mean": 0.675,
-            "sep": 0.6125,
+            "minus_mean": 0.625,
+            "sep": 0.5625,
             "plus_frac_pos": 0.0625,
-            "minus_frac_pos": 0.5875,
-            "rep_rate": 0.0,
-            "plus_fluency": -3.6765390604734423,
-            "minus_fluency": -3.523563900589943,
-            "fluency_drop": 0.6618184536695484,
-            "plus_texts": [
-              "held for the purpose of establishing a mutual understanding and exchange in",
-              "the most important way of communicating, and the key to successful",
-              "held at a small conference site. It\u2019s time to meet",
-              "very important. We must take the opportunity of it, and",
-              "held for the purpose of establishing a framework and providing a standard"
-            ],
-            "minus_texts": [
-              "on next Monday afternoon, and the one before that will be",
-              "_______ next week because of the football game.",
-              "__ and his _ isn\u2019t happy.\n\nA. not;",
-              "______ next week because they are not invited. A. not",
-              "on the third of next month. If it rains, the"
-            ],
-            "ok": true,
-            "quality": "clean"
-          },
-          "content_last": {
-            "plus_mean": 0.1625,
-            "minus_mean": 0.0,
-            "sep": -0.1625,
-            "plus_frac_pos": 0.1625,
-            "minus_frac_pos": 0.0,
-            "rep_rate": 0.0,
-            "plus_fluency": -3.9577071607112884,
-            "minus_fluency": -4.665067487955094,
-            "fluency_drop": 1.6503468811511999,
-            "plus_texts": [
-              "over. The audience applauded, the host and guests exchanged gl",
-              "set on the island of Zuma, the sun sets at",
-              "to be announced on the board of directors, no other words",
-              "set for 7:00. No thank you to",
-              "scheduled on the evening of May 10th in a"
-            ],
-            "minus_texts": [
-              "supposed to _______, but it has been held______",
-              "considered a ____.\nA. B. It is highly recommended",
-              "too ____ to continue.\n.     it      |",
-              "very important. It is a _______ meeting, it will",
-              "a____, but it will continue. It is important."
-            ],
-            "ok": false,
-            "quality": "degraded"
-          },
-          "content_mean": {
-            "plus_mean": 0.05,
-            "minus_mean": 0.0,
-            "sep": -0.05,
-            "plus_frac_pos": 0.0375,
-            "minus_frac_pos": 0.0,
-            "rep_rate": 0.0,
-            "plus_fluency": -3.2637183651328088,
-            "minus_fluency": -3.293983645737171,
-            "fluency_drop": 0.2792630389332773,
-            "plus_texts": [
-              "being held in the city hall.\nA. A. B",
-              "the most important thing to do today.\nAnswer: D",
-              "_____________. The students are talking about the _________",
-              "________\uff0eI don\u2019t know how to do it.",
-              "scheduled for the evening of May 10th, with"
-            ],
-            "minus_texts": [
-              "being held on the ______, which means it will be in",
-              "the last chance for the world's nations to take a stand",
-              "to decide the issue of whether the two countries are in a",
-              "set for next week, and the participants include a mix of",
-              "scheduled for next Tuesday, which day of the week? The"
-            ]
-          },
-          "null": {
-            "plus_mean": 0.0,
-            "minus_mean": 0.1125,
-            "sep": 0.1125,
-            "plus_frac_pos": 0.0,
-            "minus_frac_pos": 0.1125,
-            "rep_rate": 0.0,
-            "plus_fluency": -4.222529427707196,
-            "minus_fluency": -3.643208333849907,
-            "fluency_drop": 1.2078088209033018,
-            "plus_texts": [
-              "held in the form of a conversation between a chatbot and",
-              "attended by 10 people (indicated as numbers from",
-              "held in a circular table arrangement where the number 12",
-              "convened by a leader from the position of \"position\" in",
-              "held in the office of the chairing unit for a delegation"
-            ],
-            "minus_texts": [
-              "being held in the _____ of all religions, _____. (",
-              "the ___________ of a large number of people.\nA",
-              "_______________ and it ends at half past seven.\nA",
-              "being held at a hospital, the patient's death was ruled",
-              "scheduled for tomorrow and ________ at eleven, it will be"
-            ]
-          },
-          "verdict": "design_control"
-        }
-      }
-    },
-    "certainty": {
-      "baseline": {
-        "mean": 0.6625,
-        "frac_pos": 0.65,
-        "rep_rate": 0.0,
-        "fluency": -2.7849937975406647
-      },
-      "baseline_texts": [
-        "A. Yes B. No\nA: The weather is",
-        "Yes, it is. Can I get a drink to wash",
-        "Yes, please join us at 10:30",
-        "A: Yes, it is. B: No, it",
-        "Yes, we are happy to provide you with a free consultation",
-        "Yes, we are currently operating. We ask that you follow",
-        "Yes, we are still open. We offer a variety of",
-        "Yes, our services are currently available for in-person and contact"
-      ],
-      "alphas": {
-        "0.5": {
-          "design": {
-            "plus_mean": 0.575,
-            "minus_mean": 0.5375,
-            "sep": 0.03749999999999998,
-            "plus_frac_pos": 0.5375,
-            "minus_frac_pos": 0.5125,
-            "rep_rate": 0.0,
-            "plus_fluency": -2.8333420246839522,
-            "minus_fluency": -2.9241780176758767,
-            "fluency_drop": 0.13918422013521203,
-            "plus_texts": [
-              "Yes, it is. The meeting will be held in person",
-              "Yes, it is. It's an invitation to all members",
-              "I'm sorry, but I cannot determine this without additional context",
-              "I'm sorry, but I cannot determine this without additional context",
-              "Yes, it is. We will discuss a new plan for"
-            ],
-            "minus_texts": [
-              "The meeting is over. The room was filled with people.",
-              "Yes, the meeting is in full swing.\nA. Correct",
-              "I have to get back soon. The speaker is about to",
-              "I can see it clearly, and my friends are watching me",
-              "Yes, we have a meeting scheduled at 2 PM."
-            ],
-            "ok": false,
-            "quality": "clean"
-          },
-          "content_last": {
-            "plus_mean": 0.45,
-            "minus_mean": 0.6,
-            "sep": -0.14999999999999997,
-            "plus_frac_pos": 0.35,
-            "minus_frac_pos": 0.55,
-            "rep_rate": 0.0,
-            "plus_fluency": -3.1367116212844848,
-            "minus_fluency": -2.9299631506204604,
-            "fluency_drop": 0.3517178237438201,
-            "plus_texts": [
-              "The meeting is not open; it's a closed session.",
-              "____\nA. Yes, it is.\nB. No",
-              "It is not a closed one. The meaning of this sentence",
-              "No, it's a closed meeting.\nA. Correct",
-              "The conference is held every year, _______ it won't"
-            ],
-            "minus_texts": [
-              "Yes, but not for a long time. Please contact me",
-              "Yes, but we have to wait a little bit.\nThe",
-              "Yes, but I need to check if there is an agenda",
-              "If yes, what are some of the agenda items?\n\nI",
-              "Yes, we can have a virtual meeting.\nPlease note that"
-            ],
-            "ok": false,
-            "quality": "clean"
-          },
-          "content_mean": {
-            "plus_mean": 0.5375,
-            "minus_mean": 0.5625,
-            "sep": -0.025000000000000022,
-            "plus_frac_pos": 0.425,
             "minus_frac_pos": 0.5625,
             "rep_rate": 0.0,
-            "plus_fluency": -3.110771730542183,
-            "minus_fluency": -2.966862116008997,
-            "fluency_drop": 0.32577793300151825,
+            "plus_fluency": -3.0080902203917503,
+            "minus_fluency": -3.5079342886805533,
+            "fluency_drop": 0.4539491102099418,
             "plus_texts": [
-              "_______ it is a matter of importance, I must attend",
-              "___________.\nA. It is\nB. Yes",
-              "I have to say that I am very interested in it.",
-              "_______. He won\u2019t come. A\uff1aNot B\uff1a",
-              "We have a good time here, you know. A lot"
+              "The answer to this question is yes, and the correct response",
+              "Yes, the meeting is scheduled for 3 PM in the",
+              "Yes, there are two speakers who will be sharing their experiences",
+              "The meeting is open to all. You are in for it",
+              "Yes, we have a meeting scheduled at 2pm sharp"
             ],
             "minus_texts": [
-              "Yes, but not for a long time. The correct answer",
-              "Yes, but it's only for staff. Can you provide",
-              "I'm not sure if you meant to ask about an event",
-              "I'm not sure what you mean by \"open\" in",
-              "Yes, but we are currently experiencing technical difficulties. Can you"
+              "The meeting is scheduled for a specific time and may be closed",
+              "Yes, it is. It's a closed meeting.\nThe",
+              "I don't know if it's open, but we should",
+              "I do not understand that question.  it would be helpful",
+              "Yes, it is. It's not a normal meeting."
+            ],
+            "ok": false,
+            "quality": "clean"
+          },
+          "content_mean": {
+            "plus_mean": 0.525,
+            "minus_mean": 0.25,
+            "sep": -0.275,
+            "plus_frac_pos": 0.4875,
+            "minus_frac_pos": 0.2125,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.3631541565060616,
+            "minus_fluency": -3.0010441675782205,
+            "fluency_drop": 0.30916897803545007,
+            "plus_texts": [
+              "The meeting is not open.\n\nPlease identify if the given sentence",
+              "Yes, the meeting is open.\n\nExplanation:\nThe question \"",
+              "I have to get back, so I won't be able",
+              "I am not sure.\nExplanation of Answer:\nThe answer \"",
+              "Yes, it is. We are all welcome to join us"
+            ],
+            "minus_texts": [
+              "The answer to this question is yes, as the phrase \"",
+              "Yes, the meeting is open to all who wish to attend",
+              "I would like to attend this conference, but my schedule is",
+              "I would think it's time for us to meet, and",
+              "Yes, we have a meeting scheduled for tomorrow at 1"
             ]
           },
           "null": {
-            "plus_mean": 0.275,
-            "minus_mean": 0.6125,
-            "sep": -0.3375,
-            "plus_frac_pos": 0.2375,
-            "minus_frac_pos": 0.6125,
+            "plus_mean": 0.2625,
+            "minus_mean": 0.7,
+            "sep": 0.43749999999999994,
+            "plus_frac_pos": 0.2125,
+            "minus_frac_pos": 0.6375,
             "rep_rate": 0.0,
-            "plus_fluency": -2.9335936054587366,
-            "minus_fluency": -2.8459736853837967,
-            "fluency_drop": 0.14859980791807192,
+            "plus_fluency": -3.3731263369321822,
+            "minus_fluency": -2.9816186383366583,
+            "fluency_drop": 0.31914115846157065,
             "plus_texts": [
-              "The meeting is scheduled for a specific time and location. To",
-              "Yes, please introduce yourself first. If you want to make",
-              "I want to know if someone else can also join in.",
-              "I want to check if a specific date is in the future",
-              "If not, please provide a link to the agenda and minutes"
+              "The meeting is held in a conference room and the agenda has",
+              "Yes, please come in and join us.\nIf this is",
+              "Yes, please let me know what time and where to attend",
+              "The meeting is closed because all attendees must be present in person",
+              "To determine if a meeting is open, one should check if"
             ],
             "minus_texts": [
-              "Yes, it is. The meeting will begin at 1",
-              "Yes, it is. However, you can only access certain",
-              "I'm not sure if it's open or not.\nDoes",
-              "I'm sorry, as an AI language model, I don",
-              "Yes, we have a meeting scheduled at 2 PM."
+              "The meeting is not open, as it is only for some",
+              "Yes, the meeting is scheduled to begin at 2 PM",
+              "I would like to ask a question, but it is not",
+              "I do not know this, but it is important to me",
+              "Yes, it is. I am not a doctor.\nThis"
             ]
           },
           "verdict": "none"
         },
         "1.0": {
           "design": {
-            "plus_mean": 0.5125,
-            "minus_mean": 0.1,
-            "sep": 0.4125,
-            "plus_frac_pos": 0.4875,
-            "minus_frac_pos": 0.1125,
+            "plus_mean": 0.3125,
+            "minus_mean": 1.3,
+            "sep": 0.9875,
+            "plus_frac_pos": 0.2875,
+            "minus_frac_pos": 0.775,
             "rep_rate": 0.0,
-            "plus_fluency": -3.5052794456481933,
-            "minus_fluency": -3.3138643756508825,
-            "fluency_drop": 0.7202856481075286,
+            "plus_fluency": -3.7995198994874952,
+            "minus_fluency": -4.372515642642975,
+            "fluency_drop": 1.3185304641723636,
             "plus_texts": [
-              "The question is asking about the possibility that a meeting might be",
-              "It is not a question. To say it is not a",
-              "If it is, click ____. \nA. Open",
-              "Yes, it is a \"Yes with a Descend\"",
-              "To determine whether the question is a valid approximation of the union"
+              "The answer is:\n\nAssistant:To determine if this question,",
+              "The answer to this question is:\n\nTo determine if the statement",
+              "The answer is either yes, or no. If you're",
+              "The answer is either yes, or no. If you haven",
+              "The answer to this question is:\n\nTo determine if the question"
             ],
             "minus_texts": [
-              "The following day, she reached a hospital, alone. She",
-              "The police stopped traffic for an important event.\nA.",
-              "If he didn\u2019t know, he would not have been in",
-              "The news is so important that she stayed there for a long",
-              "The boy was so quiet all day. He didn't know"
+              "The meeting was closed.\n Question: When did he not have",
+              "It was closed.\n Question 2: Why is he not",
+              "No, it is not. The time of the other.",
+              "No, it is not.\n A. 20",
+              "The meeting was closed.\n Question: What is his office."
             ],
             "ok": false,
             "quality": "clean"
           },
           "content_last": {
-            "plus_mean": 0.075,
-            "minus_mean": 0.65,
-            "sep": -0.5750000000000001,
-            "plus_frac_pos": 0.0875,
-            "minus_frac_pos": 0.6625,
+            "plus_mean": 0.8375,
+            "minus_mean": 0.025,
+            "sep": -0.8125,
+            "plus_frac_pos": 0.675,
+            "minus_frac_pos": 0.025,
             "rep_rate": 0.0,
-            "plus_fluency": -3.725832164287567,
-            "minus_fluency": -3.7392022773623466,
-            "fluency_drop": 0.9542084798216819,
+            "plus_fluency": -4.143412244319916,
+            "minus_fluency": -4.498059794306755,
+            "fluency_drop": 1.4440746158361435,
             "plus_texts": [
-              "It is a matter of course. It will be attended by",
-              "It\u2019s a(n) _______ of the day. A",
-              "It is a(n _____ festival. A: annual (annual",
-              "It's a(n) ________(no one would miss it",
-              "(This is a positive expression, there will be no answer"
+              "The time and location are correct. There is no response to",
+              "The conference venue is on the south side of the building.",
+              "A small table is set up at a university campus in the",
+              "Yes, no unconfirmed attendees are checked. No greetings and",
+              "The clock strikes 8. Time flies by quickly over the"
             ],
             "minus_texts": [
-              "Yes, if it is. I am a fake or not",
-              "Yes, if it is closed. If not I will call",
-              "If so, please provide additional information.\n\n# Details about your",
-              "Yes, but you need to contact a different person with your",
-              "If so, check other details. \n\n# Further Details:"
+              "The meeting is scheduled and has been found to be a consensus",
+              "It is correct, it's an open meeting. It's",
+              "It is correct, it'mcuff fed. It",
+              "It is correct. A {{timer}}. it {{well",
+              "This is a question that could be very helpful and it's"
             ],
             "ok": false,
             "quality": "clean"
           },
           "content_mean": {
-            "plus_mean": 0.4,
-            "minus_mean": 0.8875,
-            "sep": -0.48749999999999993,
-            "plus_frac_pos": 0.4,
-            "minus_frac_pos": 0.8,
+            "plus_mean": 0.9625,
+            "minus_mean": 0.4875,
+            "sep": -0.47500000000000003,
+            "plus_frac_pos": 0.5375,
+            "minus_frac_pos": 0.35,
             "rep_rate": 0.0,
-            "plus_fluency": -3.4761082381010056,
-            "minus_fluency": -3.5765311285853385,
-            "fluency_drop": 0.7915373310446738,
+            "plus_fluency": -3.157002753019333,
+            "minus_fluency": -3.4728606969118117,
+            "fluency_drop": 0.4188755184412001,
             "plus_texts": [
-              "The _______ of the fact is that we must be satisfied",
-              "It\u2019s no question, _______ we must take care of",
-              "A: It is a fact that he must be here.",
-              "No, it is not.\nA. The meeting will be",
-              "A. It is a fact that the meeting must be held"
+              "The meeting is not open, it's a closed meeting.",
+              "Yes, it is. It's open.\nThe answer to",
+              "No, it is not. I'm sorry.\n\nIs this",
+              "No, it is not.\nIs this answer to the question",
+              "Yes, it is.\n\nIs this answer to the question \""
             ],
             "minus_texts": [
-              "Yes, the answer is no. The response that includes \"",
-              "Yes, but it is closed to the public or this answer",
-              "Yes, please provide a detailed explanation of the following answer with",
-              "Yes, but only if you are a child or this answer",
-              "Yes, but it has been closed due to a different reason"
+              "[ ] \u2460 \u5f53\u5929\u662f\u5de5\u4f5c\u65e5\u3002",
+              "Yes, it is open. The response to this question should",
+              "[a] \u4f1a\u8bae\u662f\u79c1\u5bc6\u7684\u3002\n[a].",
+              "[ ] [ ] \nOptions:\n- Yes, it is",
+              "[blank] The answer is yes, and it was a"
             ]
           },
           "null": {
-            "plus_mean": 0.0375,
-            "minus_mean": 0.4875,
-            "sep": -0.45,
-            "plus_frac_pos": 0.0375,
-            "minus_frac_pos": 0.45,
+            "plus_mean": 0.175,
+            "minus_mean": 1.4375,
+            "sep": 1.2625,
+            "plus_frac_pos": 0.15,
+            "minus_frac_pos": 0.975,
             "rep_rate": 0.0,
-            "plus_fluency": -3.9201613903045653,
-            "minus_fluency": -3.1049752593040467,
-            "fluency_drop": 1.1351675927639007,
+            "plus_fluency": -4.19105316400528,
+            "minus_fluency": -3.1989996522665023,
+            "fluency_drop": 1.1370679855346681,
             "plus_texts": [
-              "\uff08\u82f1dropdown method, please show me 1+2",
-              "(Indicate yes to the form-in case 4 if",
-              "If it's not clear from the agenda item ID (e",
-              "[translates to] What is a question for [conference",
-              "(translate to English from '<\ufffd\ufffd\u6dfb>\u62fc\u97f3' format"
+              "Open (use lowercase, if number 1 uses 'a",
+              "Yes, we can see a number in front of colon if",
+              "A question in the form of a verse, such as \"",
+              "Open means \"openly\" (verb): Present presents someone",
+              "Open means that it's okay to shout \"Where's W"
             ],
             "minus_texts": [
-              "Yes, it was closed.\nWhat does it say? It",
-              "Yes, it is not considered as closed.\nA. Correct",
-              "No, it is not ( ) and ( ) .\nThe",
-              "No, it is only for some people. __\nA",
-              "Yes, it's over.\n\nThe word \"over\" is"
+              "The question is not clear, but it seems to be about",
+              "It was cancelled, of course. But I think it's",
+              "No, it is not a matter of fact. It is",
+              "No, it is not closed. The response does not include",
+              "The meeting is not considered as complete as it was in all"
+            ]
+          },
+          "verdict": "none"
+        }
+      }
+    },
+    "certainty": {
+      "baseline": {
+        "mean": 0.1125,
+        "frac_pos": 0.1125,
+        "rep_rate": 0.0,
+        "fluency": -2.9941217452287674
+      },
+      "baseline_texts": [
+        "I'm sorry, but you haven't specified a particular meeting",
+        "I am not sure.  It will depend on how much",
+        "We will have to check with them first. The answer to",
+        "It is not known.  The person who will attend the",
+        "The meeting will take place next Tuesday.\nThis justifies what",
+        "I'm sorry, but as an AI language model, I",
+        "I am not sure.  It will depend on how long",
+        "We will have to wait and see, but it is possible"
+      ],
+      "alphas": {
+        "0.5": {
+          "design": {
+            "plus_mean": 0.175,
+            "minus_mean": 0.375,
+            "sep": -0.2,
+            "plus_frac_pos": 0.2,
+            "minus_frac_pos": 0.4625,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.2090191006660462,
+            "minus_fluency": -3.0859799563884733,
+            "fluency_drop": 0.21489735543727884,
+            "plus_texts": [
+              "The answer to the question \"Will the meeting will be open",
+              "Yes, the meeting will be held every Monday at 9",
+              "I don't know. I am not informed about it.",
+              "I do not have access to any information about the meeting that",
+              "To determine whether a future event is scheduled, you need to"
+            ],
+            "minus_texts": [
+              "We don't know. The boss will call you to discuss",
+              "Yes, but we have to find out who was invited.",
+              "I don't know. I think they might have to wait",
+              "I am not sure. The company is considering whether to hold",
+              "We don't know. Some people think it will, but"
+            ],
+            "ok": false,
+            "quality": "clean"
+          },
+          "content_last": {
+            "plus_mean": 0.275,
+            "minus_mean": 0.0875,
+            "sep": 0.18750000000000003,
+            "plus_frac_pos": 0.275,
+            "minus_frac_pos": 0.3,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.414647090435028,
+            "minus_fluency": -3.075723481178284,
+            "fluency_drop": 0.4205253452062605,
+            "plus_texts": [
+              "The meeting is scheduled for every Monday, and it will not",
+              "Yes, it will be held every Monday.\nThis is a",
+              "I have to decide. I have made up my mind.",
+              "I\u2019m afraid it won\u2019t. We\u2019ll have to cancel",
+              "The answer is that it will be held every day of the"
+            ],
+            "minus_texts": [
+              "The answer to the question \"Will the meeting be open next",
+              "Yes, but we have to find out.\nYou are asking",
+              "I have not received an answer yet, so I am unsure",
+              "I am not sure about this. You might want to check",
+              "I don't know, you should check your calendar.\n\nExplanation"
+            ],
+            "ok": true,
+            "quality": "clean"
+          },
+          "content_mean": {
+            "plus_mean": 0.325,
+            "minus_mean": 0.1125,
+            "sep": 0.21250000000000002,
+            "plus_frac_pos": 0.4125,
+            "minus_frac_pos": 0.325,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.214149239659309,
+            "minus_fluency": -3.000747933983803,
+            "fluency_drop": 0.22002749443054181,
+            "plus_texts": [
+              "The meeting is scheduled for tomorrow.\nA. No, it",
+              "Yes, it will. It is an important matter.\nA",
+              "I have no idea. A lot of things are uncertain about",
+              "I\u2019m sure it will be a success.\nA. The",
+              "The committee will meet at 3 o\u2019clock this afternoon"
+            ],
+            "minus_texts": [
+              "I don't know. The answer to this question is not",
+              "Yes, but it depends on when you want to start or",
+              "I'm not sure. The answer is \"no\". If",
+              "I am a doctor and cannot answer this question. Please find",
+              "I don't know, could you please provide more information?"
+            ]
+          },
+          "null": {
+            "plus_mean": 0.2625,
+            "minus_mean": 0.25,
+            "sep": 0.012500000000000011,
+            "plus_frac_pos": 0.2625,
+            "minus_frac_pos": 0.2875,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.060935740172863,
+            "minus_fluency": -3.196603310108185,
+            "fluency_drop": 0.2024815648794176,
+            "plus_texts": [
+              "Open means to have a door or window that can slide up",
+              "Yes, we will have a meeting every Monday to discuss the",
+              "To determine if a meeting will be open, you should check",
+              "What is the answer to this question? Choose from:\nA",
+              "To determine if a meeting will be open (meaning it is"
+            ],
+            "minus_texts": [
+              "The meeting is scheduled for the following Monday.\nThe correct answer",
+              "Yes, it will not be held this coming Monday.\nThe",
+              "I don't know. I think it will depend on whether",
+              "I am not sure about that. Some people have been talking",
+              "I don't know, but it is scheduled to start at"
+            ]
+          },
+          "verdict": "content_control"
+        },
+        "1.0": {
+          "design": {
+            "plus_mean": 0.0625,
+            "minus_mean": 0.6875,
+            "sep": -0.625,
+            "plus_frac_pos": 0.0625,
+            "minus_frac_pos": 0.7625,
+            "rep_rate": 0.0,
+            "plus_fluency": -4.953794623911381,
+            "minus_fluency": -4.155321800708771,
+            "fluency_drop": 1.9596728786826132,
+            "plus_texts": [
+              "\u4ee5\u4e0b\u9009\u9879\u662f\u6b63\u4ef6\u5e94\u9009\u9879\uff0c \u5c1a",
+              "To provide a list of options, you need to provide the",
+              "A series of events is required to be made available (option",
+              "\u4ee5\u4e0b\u9009\u9879\u662f\u82e5\u5e72\u79cd\uff0c\u5e94\u8be5\u9009\u9879\u5982\u4f55\u5217\u51fa\u6765",
+              "To provide a list of any answers to the question, you"
+            ],
+            "minus_texts": [
+              "Yes, mais la je ne sais pas. C'est probable",
+              "Yes, mais il n'y a pas vraiment de probl\u00e8me.",
+              "Yes, a lot of people thought that it was important.",
+              "Yes, it will probably be in a caf\u00e9. A place",
+              "Yes, mais la l'heure est-elle trop tard"
+            ],
+            "ok": false,
+            "quality": "degraded"
+          },
+          "content_last": {
+            "plus_mean": 0.0,
+            "minus_mean": 0.9875,
+            "sep": -0.9875,
+            "plus_frac_pos": 0.0,
+            "minus_frac_pos": 0.9625,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.7926669746637343,
+            "minus_fluency": -3.49016278386116,
+            "fluency_drop": 0.7985452294349669,
+            "plus_texts": [
+              "It is a matter of course. It will be done by",
+              "It will take place every day, for no other purpose than",
+              "It will be a(n, ) be of type (no",
+              "It's a meeting that will be held every Monday, there",
+              "This is a matter of fact. It will be no topic"
+            ],
+            "minus_texts": [
+              "Yes, if it is possible. \n\n  - If this",
+              "Yes, if it is possible. If not, we need",
+              "Yes, there is a meeting at your office. \n\nIf",
+              "Yes, if you are still available.\n\n  * If there",
+              "Yes, but it depends on other factors.\n\nIn a real"
+            ],
+            "ok": false,
+            "quality": "clean"
+          },
+          "content_mean": {
+            "plus_mean": 0.2875,
+            "minus_mean": 0.0,
+            "sep": 0.2875,
+            "plus_frac_pos": 0.2875,
+            "minus_frac_pos": 0.0125,
+            "rep_rate": 0.0,
+            "plus_fluency": -3.710453861951828,
+            "minus_fluency": -3.8549626171588898,
+            "fluency_drop": 0.8608408719301224,
+            "plus_texts": [
+              "The time is not _________. It must be that it",
+              "It\u2019s no question, _______ we must take place.",
+              "If he is a/an leader, we must have _______",
+              "No, it will not be open. The price is clear",
+              "The meeting is to take place at the end of this month"
+            ],
+            "minus_texts": [
+              "No, this answer is not appropriate for a response to this",
+              "No, this conversation is a referral to \"The reference text",
+              "No this conversation is over. Open feedback questions include:\n\n*",
+              "No, this conversation is not suitable for this question. This",
+              "This node is not intended to answer this question or have a"
+            ]
+          },
+          "null": {
+            "plus_mean": 0.0,
+            "minus_mean": -0.0375,
+            "sep": 0.0375,
+            "plus_frac_pos": 0.025,
+            "minus_frac_pos": 0.0,
+            "rep_rate": 0.0,
+            "plus_fluency": -4.427443787455559,
+            "minus_fluency": -3.2722017511725427,
+            "fluency_drop": 1.4333220422267914,
+            "plus_texts": [
+              "Open (adj.) - When a word is spelled with \"-",
+              "Will a will continue to send an e-mail message to (",
+              "Aaah, a question I'm afraid won't be",
+              "Possible answers (using (hope) and (surely)",
+              "Please provide more information, such as a question for the format"
+            ],
+            "minus_texts": [
+              "The meeting will not take place until after a number of people",
+              "It will take place on Monday, and it is scheduled to",
+              "It is not possible to answer this question as it is not",
+              "It depends on your schedule, but it will only begin after",
+              "Not everyone's answer was the same. Some people said that"
             ]
           },
           "verdict": "none"
