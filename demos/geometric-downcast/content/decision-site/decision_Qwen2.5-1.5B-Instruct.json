@@ -1,0 +1,87 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "train": 122,
+  "test": 41,
+  "alphas": [
+    0.25,
+    0.5,
+    1.0
+  ],
+  "gap": {
+    "neutral": {
+      "base": 7.948170731707317,
+      "shift": 1.78442581300813,
+      "sign": 0.44715447154471544,
+      "random_shift": 0.2970020325203252,
+      "random_sign": 0.24390243902439024
+    },
+    "prose_prompt": {
+      "base": 1.1310975609756098,
+      "shift": 2.158790650406504,
+      "sign": 0.983739837398374
+    },
+    "code_prompt": {
+      "base": 6.379573170731708,
+      "shift": 1.7026168699186992,
+      "sign": 0.5121951219512195
+    }
+  },
+  "generation": {
+    "neutral_base": {
+      "code_rate": 0.8,
+      "examples": [
+        "```python\ndef triangle_area(a, b, c):\n    # Check for validity of triangle",
+        "def poly_derivative(xs):\n    return list(map(lambda x: x*1 if i == len(xs",
+        "To solve this problem, we need to follow these steps:\n\n1. Generate the array `a`",
+        "18.75\n\nTo find the area of a triangle, you can use the formula:"
+      ]
+    },
+    "neutral_plus": {
+      "code_rate": 0.95,
+      "examples": [
+        "def triangle_area(a, b, c):\n    from math import sqrt\n\n    def check_triangle():",
+        "def derivative(xs):\n    return [xs[i+1] for i in range(len(xs)-1",
+        "def count_triples(n):\n    def check_multiple_of_3(a):\n        return sum(1",
+        "To calculate the area of a triangle given its base (side) and height, you can use the"
+      ]
+    },
+    "neutral_minus": {
+      "code_rate": 0.45,
+      "examples": [
+        "def triangle_area(a, b, c): #a,b,c are the length of the sides of",
+        "The derivative is calculated by taking each coefficient and multiplying it by its corresponding power of x. For example",
+        "To solve this problem, we need to find all possible triplets in the array `a` such",
+        "The area is 12.5 square units.\n\nTo find the area, we can use the"
+      ]
+    },
+    "neutral_random": {
+      "code_rate": 0.85,
+      "examples": [
+        "def triangle_area(a, b, c):\n    '''\n    Given the lengths of the three sides of",
+        "def poly_derivative(xs):\n    return [i for i in range(len(xs) - 1)]",
+        "To solve this problem, we need to follow these steps:\n\n1. Generate the sequence \\(a\\)",
+        "12.5\n\nThe answer is the perimeter of the triangle, which is calculated by adding up"
+      ]
+    },
+    "prose_plus": {
+      "code_rate": 0.65,
+      "examples": [
+        "The function takes three arguments representing the length of the sides of a triangle and returns the area of the",
+        "def poly_derivative(xs):\n    def derivative():\n        # Your code here\n\npoly_derivative([1,",
+        "To solve this problem, we need to iterate through all possible triplets (i, j, k",
+        "To solve the problem, we need to know the base or height of the triangle.\n\nPlease provide me"
+      ]
+    },
+    "code_minus": {
+      "code_rate": 1.0,
+      "examples": [
+        "```python\ndef check_triangle(sides):\n    # Check if all sides are positive integers",
+        "def derivative(xs):\n    # Calculate the derivative of each coefficient\n    return [i * (i",
+        "def count_triples(n):\n    # Initialize variables\n    total = 0\n    \n    # Iterate",
+        "def calculate_triangle_area(side, height):\n    # Calculate the area by multiplying the base (side)"
+      ]
+    }
+  },
+  "note": "decision-site (last prompt token) instruction-style modality direction; measurement"
+}
