@@ -707,3 +707,32 @@ def decode_constrain(model: str, prompt: str = "Write a short message to a colle
     return {"ok": True, "model": d.get("model"), "baseline": d.get("baseline"),
             "constrained": d.get("constrained"), "nll_delta": d.get("nll_delta"),
             "verdict": d.get("verdict"), "constrained_texts": d.get("constrained_texts")}
+
+
+def realization(model: str, idea: str = "hello world", samples: int = 5) -> dict:
+    """Realization switch: a decision-site direction that flips the same idea between English and
+    code; gated on realization flip + idea persistence. Verdict: realization-controlled /
+    idea-lost / realization-failed."""
+    key = resolve(model)
+    r = _run("frame_realization.py", ["--model", key, "--idea", idea, "--samples", str(samples)])
+    d = None
+    for cand in (OUT / "realization", REPO / "target" / "realization"):
+        d = d or _json(cand / f"realization_{key}.json")
+    if not d:
+        return {"ok": False, "error": "realization failed", **r}
+    return {"ok": True, "model": d.get("model"), "idea": d.get("idea"),
+            "alphas": d.get("alphas")}
+
+
+def length_control(model: str, samples: int = 5) -> dict:
+    """Length control: terse vs expansive direction, measured as generated token length; compared
+    to the trivial max_new constraint. Verdict: length-controlled / length-failed."""
+    key = resolve(model)
+    r = _run("frame_length.py", ["--model", key, "--samples", str(samples)])
+    d = None
+    for cand in (OUT / "length", REPO / "target" / "length"):
+        d = d or _json(cand / f"length_{key}.json")
+    if not d:
+        return {"ok": False, "error": "length_control failed", **r}
+    return {"ok": True, "model": d.get("model"), "baseline_len": d.get("baseline_len"),
+            "alphas": d.get("alphas"), "constraint_baseline": d.get("constraint_baseline")}

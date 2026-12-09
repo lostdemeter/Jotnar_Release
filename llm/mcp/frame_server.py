@@ -181,5 +181,19 @@ def frame_decode_constrain(model: str,
     return fc.decode_constrain(model, prompt, samples, max_new)
 
 
+@mcp.tool()
+def frame_realization(model: str, idea: str = "hello world", samples: int = 5) -> dict:
+    """Realization switch: flip the same idea between English and code; gate on realization flip
+    + idea persistence. Verdict: realization-controlled / idea-lost / realization-failed."""
+    return fc.realization(model, idea, samples)
+
+
+@mcp.tool()
+def frame_length(model: str, samples: int = 5) -> dict:
+    """Length control: terse vs expansive direction, measured as generated token length; compared
+    to the max_new constraint. Verdict: length-controlled / length-failed."""
+    return fc.length_control(model, samples)
+
+
 if __name__ == "__main__":
     mcp.run()

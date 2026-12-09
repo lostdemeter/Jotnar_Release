@@ -53,6 +53,10 @@ calling these tools **cannot move the bar or cherry-pick a split**.
 - `frame_decode_constrain(model, ...)` — hard constrained decoder: force both marker classes
   mid-sequence; coherence (both markers, fluency NLL, repetition) vs unconstrained. Verdict:
   coherent-coexpression or forced-degraded (the boundary test).
+- `frame_realization(model, idea)` — realization switch: flip the same idea between English and
+  code via a decision-site direction; gate on realization flip + idea persistence.
+- `frame_length(model)` — length control: terse vs expansive direction, measured token length;
+  compared to the `max_new` constraint.
 - `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
 
 ## Autonomous driver
