@@ -14,7 +14,19 @@ calling these tools **cannot move the bar or cherry-pick a split**.
   pair, out-of-fold pass rate per carrier (runs `negation_certify_prereg.py`).
 - `frame_explain(model)` — politeness coherence/transfer/snr per layer (representation
   vs control).
-- `frame_report(model)` — atlas + short markdown summary (draft, not a certificate).
+- `frame_site_sweep(model, layers)` — negation site/layer sweep (mean vs last-token).
+- `frame_two_site(model, layers)` — two-site negation composition + controls.
+- `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
+
+## Autonomous driver
+
+`llm/mcp/run_map.py --model <key|hf>` runs the full gated battery deterministically
+(no LLM in the loop) and writes `ATLAS_<model>.md`:
+
+```bash
+~/jotnar-venv/bin/python llm/mcp/run_map.py --model qwen25-1.5b-instruct
+```
+
 
 All results are **acceptance-lane measurements**, not exact certificates.
 
