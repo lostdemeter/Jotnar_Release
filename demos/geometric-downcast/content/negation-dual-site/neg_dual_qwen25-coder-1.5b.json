@@ -1,0 +1,192 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "n_layers": 28,
+  "per_layer": {
+    "L8": {
+      "frac": 0.3,
+      "cos": 0.396157933490769,
+      "phi_delta": -1.924188635997029,
+      "mean": {
+        "transfer": 1.0,
+        "content": 0.9884426242208014,
+        "cross": 0.5666666666666667,
+        "steer": {
+          "a_cross": null,
+          "mean_gap": null,
+          "flip": null
+        },
+        "detect_ok": true,
+        "steer_ok": false,
+        "dual": false
+      },
+      "last": {
+        "transfer": 1.0,
+        "content": 0.9405544214622547,
+        "cross": 1.0,
+        "steer": {
+          "a_cross": null,
+          "mean_gap": null,
+          "flip": null
+        },
+        "detect_ok": false,
+        "steer_ok": false,
+        "dual": false
+      }
+    },
+    "L11": {
+      "frac": 0.4,
+      "cos": 0.39486574678910885,
+      "phi_delta": -1.930978012194055,
+      "mean": {
+        "transfer": 1.0,
+        "content": 0.9830701313147009,
+        "cross": 0.6,
+        "steer": {
+          "a_cross": null,
+          "mean_gap": null,
+          "flip": null
+        },
+        "detect_ok": true,
+        "steer_ok": false,
+        "dual": false
+      },
+      "last": {
+        "transfer": 1.0,
+        "content": 0.943424946847279,
+        "cross": 1.0,
+        "steer": {
+          "a_cross": null,
+          "mean_gap": null,
+          "flip": null
+        },
+        "detect_ok": false,
+        "steer_ok": false,
+        "dual": false
+      }
+    },
+    "L14": {
+      "frac": 0.5,
+      "cos": 0.40390996704619386,
+      "phi_delta": -1.883917294816864,
+      "mean": {
+        "transfer": 1.0,
+        "content": 0.9830026108637414,
+        "cross": 0.5166666666666667,
+        "steer": {
+          "a_cross": null,
+          "mean_gap": null,
+          "flip": null
+        },
+        "detect_ok": true,
+        "steer_ok": false,
+        "dual": false
+      },
+      "last": {
+        "transfer": 1.0,
+        "content": 0.9438863991354128,
+        "cross": 1.0,
+        "steer": {
+          "a_cross": -3.0,
+          "mean_gap": -1.380359709262848,
+          "flip": 0.8125
+        },
+        "detect_ok": false,
+        "steer_ok": true,
+        "dual": false
+      }
+    },
+    "L17": {
+      "frac": 0.6,
+      "cos": 0.40482056764325014,
+      "phi_delta": -1.8792375951895504,
+      "mean": {
+        "transfer": 1.0,
+        "content": 0.9840594177794248,
+        "cross": 0.5666666666666667,
+        "steer": {
+          "a_cross": null,
+          "mean_gap": null,
+          "flip": null
+        },
+        "detect_ok": true,
+        "steer_ok": false,
+        "dual": false
+      },
+      "last": {
+        "transfer": 1.0,
+        "content": 0.9486825510294198,
+        "cross": 1.0,
+        "steer": {
+          "a_cross": -2.0,
+          "mean_gap": 0.5008804798126221,
+          "flip": 0.3125
+        },
+        "detect_ok": false,
+        "steer_ok": false,
+        "dual": false
+      }
+    },
+    "L20": {
+      "frac": 0.7,
+      "cos": 0.33239727389751805,
+      "phi_delta": -2.2888556763251757,
+      "mean": {
+        "transfer": 1.0,
+        "content": 0.9866753963208609,
+        "cross": 0.6,
+        "steer": {
+          "a_cross": null,
+          "mean_gap": null,
+          "flip": null
+        },
+        "detect_ok": true,
+        "steer_ok": false,
+        "dual": false
+      },
+      "last": {
+        "transfer": 1.0,
+        "content": 0.9529401076043679,
+        "cross": 1.0,
+        "steer": {
+          "a_cross": -1.0,
+          "mean_gap": -0.4165123701095581,
+          "flip": 0.5
+        },
+        "detect_ok": false,
+        "steer_ok": true,
+        "dual": false
+      }
+    },
+    "L22": {
+      "frac": 0.8,
+      "cos": 0.20042861455939065,
+      "phi_delta": -3.340103150079434,
+      "mean": {
+        "transfer": 1.0,
+        "content": 0.9853476258935335,
+        "cross": 0.5333333333333333,
+        "steer": {
+          "a_cross": null,
+          "mean_gap": null,
+          "flip": null
+        },
+        "detect_ok": true,
+        "steer_ok": false,
+        "dual": false
+      },
+      "last": {
+        "transfer": 1.0,
+        "content": 0.9517519615981238,
+        "cross": 1.0,
+        "steer": {
+          "a_cross": -0.5,
+          "mean_gap": -0.6159425377845764,
+          "flip": 0.5625
+        },
+        "detect_ok": false,
+        "steer_ok": true,
+        "dual": false
+      }
+    }
+  }
+}
