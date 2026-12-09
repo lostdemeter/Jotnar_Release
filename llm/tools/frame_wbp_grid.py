@@ -197,7 +197,9 @@ def main() -> int:
                 "ar2": ar2(resid),
                 "generalizes": bool(ite is not None and lte is not None and ite - lte > 0.05 and abs(wi[-1]) > 1e-3)}
         res["layers"][str(L)] = cell
-        print(f"   L{L:<3} lin {lte:+.3f}  int {ite:+.3f}  c {wi[-1]:+.3f}  ar2 {cell['ar2']}  "
+        def fnum(x):
+            return f"{x:+.3f}" if isinstance(x, (int, float)) else "None"
+        print(f"   L{L:<3} lin {fnum(lte)}  int {fnum(ite)}  c {wi[-1]:+.3f}  ar2 {fnum(cell['ar2'])}  "
               f"{'GEN' if cell['generalizes'] else '---'}", flush=True)
 
     gen_layers = [k for k, v in res["layers"].items() if v["generalizes"]]
