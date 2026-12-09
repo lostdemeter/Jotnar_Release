@@ -32,6 +32,32 @@ The wall is the conjunction "formal AND positive" — a product interaction. Thi
 orthogonal to the contrast direction. The readout has almost no dynamic range, so it cannot
 predict the conjunction; the product coefficient fits noise.
 
+## Post-move feature (retry)
+
+Switched `F = h·v_f` to the **post-move** state (the hidden residual after the additive push),
+which finally has dynamic range: `F ∈ [2.56, 2.77]`, `S ∈ [2.75, 2.91]` (the push moved the
+projection by ~2.7). Result:
+
+| fit | train R² | test R² |
+|---|---:|---:|
+| linear | +0.02 | −0.05 |
+| interaction | +0.01 | −0.03 (`c_hat = +0.009`) |
+
+- **Still `no-signal`.** With dynamic range, the conjunction is still not linearly/bilinearly
+  decodable from the two projections at L; `c ≈ 0`. Peel AR(2) = 0.099 (borderline) but the
+  no-signal guard refuses to call it a discovery.
+- So the wall is **not** a product interaction in the hidden-state projections at L — pre or
+  post. The conjunction is not represented there as a linear/bilinear function of `v_f, v_s`.
+
+## A real bug the retry exposed (affects the whole frame track)
+
+**`output_hidden_states` captures a decoder layer's output *before* its forward hook.** We
+measured `(h_post − h_clean)·v = 0.0` while the push was demonstrably active in `generate`.
+So any "post-move state" read via `hidden_states[L]` was the clean state. Fix: read the
+**input to the next layer** (the hook-modified residual) with a `forward_pre_hook` on
+`layers[L]`. Steering itself was never affected (generation uses the modified stream); only
+*readouts of the post-move state* were.
+
 ## Reading
 
 - The **automation works**: Jotnar trains the listing, the driver fits/peels, and the

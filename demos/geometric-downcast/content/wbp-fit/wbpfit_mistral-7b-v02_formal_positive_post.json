@@ -1,0 +1,32 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "layer": 16,
+  "goal1": "formal",
+  "goal2": "positive",
+  "n": 16,
+  "feature_mode": "post",
+  "train": 11,
+  "test": 5,
+  "r2_linear": {
+    "train": 0.01906852395555325,
+    "test": -0.05172770368511426
+  },
+  "r2_interaction": {
+    "train": 0.006458568266801579,
+    "test": -0.026085725507731583
+  },
+  "c_hat": 0.009444867610466595,
+  "peel": [
+    {
+      "iter": 0,
+      "features": [
+        "F",
+        "S",
+        "FS"
+      ],
+      "ar2": 0.09890522054348727
+    }
+  ],
+  "verdict": "no-signal",
+  "interaction_generalizes": false
+}
