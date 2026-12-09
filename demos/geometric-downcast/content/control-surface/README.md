@@ -5,7 +5,9 @@
 
 A **control surface** per model: for each axis, its **effect on its own decision**
 (authority, per-unit ×1e3) and its **leak** into other decisions (coupling, relative to
-its own effect). Certified realizations (discovered politeness designs) are attached.
+its own effect), its **alpha calibration** (linear ceiling, crossover, saturation), and
+**pair composition verdicts** (additive / sub-additive / entangled at α=0.5). Certified
+realizations (discovered politeness designs) are attached.
 
 ## Axes (authority | strongest coupling)
 
@@ -35,10 +37,37 @@ formality, and tense on Qwen-7B.
 - **Mistral's effects are ~4–5× larger** per unit — a different scale, same coupling
   *structure* (negation↔sentiment, formality↔tense).
 
+## Calibration (α)
+
+Per-axis dose-response is attached from `calibrate-alpha`: **linear-until α ≲ 0.5–1.0**,
+**crossover α ≈ 1.0–1.5** for negation/certainty (the decision flips near saturation).
+The surface's per-unit effects (measured at α=0.2) are valid linear gains.
+
+## Composition verdicts (integrated, at α = 0.5)
+
+| pair | Qwen-1.5B | Qwen-7B | Mistral-7B |
+|---|---|---|---|
+| negation + sentiment | sub-additive | entangled | entangled |
+| negation + tense | entangled | sub-additive | entangled |
+| certainty + tense | sub-additive | entangled | **additive** |
+| sentiment + formality | mixed | entangled | **additive** |
+
+- **No pair is additive on Qwen** — even low-leak pairs are sub-additive (interaction
+  0.6–0.9) because summing two directions saturates.
+- **negation + sentiment is the worst** on all three (sub-additive/entangled; leaks up to
+  0.82), consistent with their shared positivity axis.
+- **Mistral admits `certainty+tense` and `sentiment+formality` as additive** at α=0.5
+  (interaction ≈1, low leak) — its strong formality makes that pair real.
+- **Rule**: only the pairs marked *additive* may be composed by summation; everything else
+  is **re-gated at its target α**. This is the empirical form of "a composition of
+  certified parts is not certified."
+
 ## Honest limits
 
 - Acceptance-lane; per-unit effects are linearized, one layer (0.6n), one decision per axis.
 - Coupling is measured as `M[f][g]/M[f][f]`; for weak axes it is noise — flagged.
+- Composition verdicts are at α=0.5 (and α=1.0 in `compose-gate/`); a pair's label can move
+  with α, so re-gate at the α you intend to use.
 - A "surface" is not a guarantee: composition of coupled knobs is re-gated, never
   inherited (6bf/6bj discipline).
 - Generation-level steering (text) is still the open gap; this surface steers decisions.

@@ -82,7 +82,14 @@
       "top_leak": [
         "sentiment",
         0.9462537462537463
-      ]
+      ],
+      "alpha": {
+        "linear_until": 1.0,
+        "crossover": 0.9501779359430604,
+        "sat_ratio": 0.26700334821428573,
+        "slope": 5.46875,
+        "recommended_alpha": 0.5
+      }
     },
     {
       "frame": "certainty",
@@ -98,7 +105,14 @@
       "top_leak": [
         "sentiment",
         0.18219584569732938
-      ]
+      ],
+      "alpha": {
+        "linear_until": 0.5,
+        "crossover": 1.4,
+        "sat_ratio": 0.14368872549019607,
+        "slope": 6.375,
+        "recommended_alpha": 0.5
+      }
     },
     {
       "frame": "tense",
@@ -114,7 +128,14 @@
       "top_leak": [
         "negation",
         0.21828527091684988
-      ]
+      ],
+      "alpha": {
+        "linear_until": 0.5,
+        "crossover": 0.008620689655172414,
+        "sat_ratio": 0.096448055028463,
+        "slope": 4.1171875,
+        "recommended_alpha": 0.5
+      }
     },
     {
       "frame": "number",
@@ -130,7 +151,14 @@
       "top_leak": [
         "negation",
         -2.4668587896253604
-      ]
+      ],
+      "alpha": {
+        "linear_until": 4.0,
+        "crossover": null,
+        "sat_ratio": 0.693718112244898,
+        "slope": 0.765625,
+        "recommended_alpha": 0.5
+      }
     },
     {
       "frame": "sentiment",
@@ -146,7 +174,14 @@
       "top_leak": [
         "negation",
         0.46409895414320196
-      ]
+      ],
+      "alpha": {
+        "linear_until": 0.5,
+        "crossover": null,
+        "sat_ratio": 0.09762431880108992,
+        "slope": 4.5875,
+        "recommended_alpha": 0.5
+      }
     },
     {
       "frame": "formality",
@@ -162,11 +197,104 @@
       "top_leak": [
         "sentiment",
         0.684375
-      ]
+      ],
+      "alpha": {
+        "linear_until": 0.5,
+        "crossover": 0.0833333333333333,
+        "sat_ratio": 0.05889423076923077,
+        "slope": 1.625,
+        "recommended_alpha": 0.5
+      }
     }
   ],
+  "compose_alpha": 0.5,
   "politeness_designs": {
     "modal": 1.0,
     "please_listen": 1.0
+  },
+  "composition": {
+    "compose_alpha": 0.5,
+    "pairs": {
+      "negation+sentiment": {
+        "alpha": 0.5,
+        "verdict": "sub-additive",
+        "sides": {
+          "negation": {
+            "interaction": 0.6240786240786241,
+            "leak": 0.16285714285714287,
+            "verdict": "sub-additive",
+            "additive": false,
+            "alpha": 0.5
+          },
+          "sentiment": {
+            "interaction": 0.6397608370702541,
+            "leak": 0.8228882833787468,
+            "verdict": "sub-additive",
+            "additive": false,
+            "alpha": 0.5
+          }
+        }
+      },
+      "negation+tense": {
+        "alpha": 0.5,
+        "verdict": "entangled",
+        "sides": {
+          "negation": {
+            "interaction": 0.9901574803149606,
+            "leak": 0.4514285714285714,
+            "verdict": "entangled",
+            "additive": false,
+            "alpha": 0.5
+          },
+          "tense": {
+            "interaction": 1.0957446808510638,
+            "leak": 0.07020872865275142,
+            "verdict": "additive",
+            "additive": true,
+            "alpha": 0.5
+          }
+        }
+      },
+      "certainty+tense": {
+        "alpha": 0.5,
+        "verdict": "sub-additive",
+        "sides": {
+          "certainty": {
+            "interaction": 0.6071428571428571,
+            "leak": 0.09803921568627451,
+            "verdict": "sub-additive",
+            "additive": false,
+            "alpha": 0.5
+          },
+          "tense": {
+            "interaction": 1.0218181818181817,
+            "leak": 0.04364326375711575,
+            "verdict": "additive",
+            "additive": true,
+            "alpha": 0.5
+          }
+        }
+      },
+      "sentiment+formality": {
+        "alpha": 0.5,
+        "verdict": "mixed",
+        "sides": {
+          "sentiment": {
+            "interaction": 1.095238095238095,
+            "leak": 0.20163487738419628,
+            "verdict": "mixed",
+            "additive": null,
+            "alpha": 0.5
+          },
+          "formality": {
+            "interaction": 0.9473684210526313,
+            "leak": -0.02564102564102546,
+            "verdict": "additive",
+            "additive": true,
+            "alpha": 0.5
+          }
+        }
+      }
+    }
   }
 }

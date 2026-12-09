@@ -1,15 +1,24 @@
 # Control surface — Qwen/Qwen2.5-1.5B-Instruct
 
-layer 17; **acceptance-lane**, not exact.
+layer 17; **acceptance-lane**, not exact. compose at α=0.5.
 
-| axis | effect (own) | diagonal-dominant | top leak (coupling) |
-|---|---:|---:|---|
-| negation | +102.8 | yes | sentiment +0.95 |
-| certainty | +138.4 | yes | sentiment +0.18 |
-| tense | +99.2 | yes | negation +0.22 |
-| number | +8.9 | yes | negation -2.47 |
-| sentiment | +102.1 | yes | negation +0.46 |
-| formality | +26.3 | yes | sentiment +0.68 |
+| axis | effect (own) | diag-dominant | top leak | linear-until α | crossover α |
+|---|---:|---:|---|---:|---:|
+| negation | +102.8 | yes | sentiment +0.95 | 1.0 | 0.95 |
+| certainty | +138.4 | yes | sentiment +0.18 | 0.5 | 1.40 |
+| tense | +99.2 | yes | negation +0.22 | 0.5 | 0.01 |
+| number | +8.9 | yes | negation -2.47 | 4.0 | none |
+| sentiment | +102.1 | yes | negation +0.46 | 0.5 | none |
+| formality | +26.3 | yes | sentiment +0.68 | 0.5 | 0.08 |
+
+## Composition verdicts (α = 0.5)
+
+| pair | verdict | interaction (per side) | leak (per side) |
+|---|---|---|---|
+| negation+sentiment | sub-additive | 0.62 / 0.64 | +0.16 / +0.82 |
+| negation+tense | entangled | 0.99 / 1.10 | +0.45 / +0.07 |
+| certainty+tense | sub-additive | 0.61 / 1.02 | +0.10 / +0.04 |
+| sentiment+formality | mixed | 1.10 / 0.95 | +0.20 / -0.03 |
 
 ## Discovered politeness realizations (OOF pass rate)
 
@@ -21,4 +30,7 @@ layer 17; **acceptance-lane**, not exact.
 ## Notes
 - `effect` = per-unit (x1e3) effect of the axis direction on its own decision.
 - `leak` = effect on another decision relative to its own; large = coupled.
-- Coupled axes must be re-gated when composed. Acceptance-lane.
+- `linear-until`/`crossover`: α ceiling before saturation / where the decision flips.
+- `composition`: additive only if interaction≈1 and leak small on every side;
+  **re-gate every composition at its target α** — never sum individual effects.
+- Acceptance-lane.
