@@ -1,0 +1,417 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "pool": "mean",
+  "train_fraction": 0.5,
+  "alphas": [
+    0.1,
+    0.25,
+    0.5
+  ],
+  "layers": {
+    "14": {
+      "mean_norm": 58.17966079711914,
+      "sentiment_prompts": {
+        "n": 10,
+        "base_mean_gap": 0.76875,
+        "conditions": {
+          "sent_a0.1": {
+            "shift": 0.621875,
+            "sign_consistent": 1.0
+          },
+          "sent_a0.25": {
+            "shift": 1.478125,
+            "sign_consistent": 1.0
+          },
+          "sent_a0.5": {
+            "shift": 2.6046875,
+            "sign_consistent": 1.0
+          },
+          "sent_res_a0.1": {
+            "shift": 0.496875,
+            "sign_consistent": 1.0
+          },
+          "sent_res_a0.25": {
+            "shift": 1.190625,
+            "sign_consistent": 1.0
+          },
+          "sent_res_a0.5": {
+            "shift": 2.03125,
+            "sign_consistent": 1.0
+          },
+          "form_a0.1": {
+            "shift": 0.190625,
+            "sign_consistent": 0.6
+          },
+          "form_a0.25": {
+            "shift": 0.45,
+            "sign_consistent": 0.6
+          },
+          "form_a0.5": {
+            "shift": 0.90625,
+            "sign_consistent": 0.6
+          },
+          "form_res_a0.1": {
+            "shift": -0.1625,
+            "sign_consistent": 0.2
+          },
+          "form_res_a0.25": {
+            "shift": -0.41875,
+            "sign_consistent": 0.3
+          },
+          "form_res_a0.5": {
+            "shift": -0.840625,
+            "sign_consistent": 0.1
+          },
+          "null_a0.1": {
+            "shift": -0.2875,
+            "sign_consistent": 0.0
+          },
+          "null_a0.25": {
+            "shift": -0.75,
+            "sign_consistent": 0.0
+          },
+          "null_a0.5": {
+            "shift": -1.58125,
+            "sign_consistent": 0.0
+          }
+        }
+      },
+      "formality_prompts": {
+        "n": 4,
+        "base_mean_gap": 0.1171875,
+        "conditions": {
+          "sent_a0.1": {
+            "shift": 0.0390625,
+            "sign_consistent": 0.5
+          },
+          "sent_a0.25": {
+            "shift": 0.10546875,
+            "sign_consistent": 0.5
+          },
+          "sent_a0.5": {
+            "shift": 0.2578125,
+            "sign_consistent": 0.5
+          },
+          "sent_res_a0.1": {
+            "shift": -0.03515625,
+            "sign_consistent": 0.0
+          },
+          "sent_res_a0.25": {
+            "shift": -0.0703125,
+            "sign_consistent": 0.0
+          },
+          "sent_res_a0.5": {
+            "shift": -0.09765625,
+            "sign_consistent": 0.0
+          },
+          "form_a0.1": {
+            "shift": 0.1640625,
+            "sign_consistent": 0.5
+          },
+          "form_a0.25": {
+            "shift": 0.51953125,
+            "sign_consistent": 0.75
+          },
+          "form_a0.5": {
+            "shift": 1.0390625,
+            "sign_consistent": 1.0
+          },
+          "form_res_a0.1": {
+            "shift": 0.1171875,
+            "sign_consistent": 0.75
+          },
+          "form_res_a0.25": {
+            "shift": 0.3515625,
+            "sign_consistent": 1.0
+          },
+          "form_res_a0.5": {
+            "shift": 0.6484375,
+            "sign_consistent": 0.75
+          },
+          "null_a0.1": {
+            "shift": 0.00390625,
+            "sign_consistent": 0.0
+          },
+          "null_a0.25": {
+            "shift": -0.06640625,
+            "sign_consistent": 0.0
+          },
+          "null_a0.5": {
+            "shift": -0.203125,
+            "sign_consistent": 0.0
+          }
+        }
+      }
+    },
+    "18": {
+      "mean_norm": 64.34839630126953,
+      "sentiment_prompts": {
+        "n": 10,
+        "base_mean_gap": 0.76875,
+        "conditions": {
+          "sent_a0.1": {
+            "shift": 1.065625,
+            "sign_consistent": 1.0
+          },
+          "sent_a0.25": {
+            "shift": 2.4375,
+            "sign_consistent": 1.0
+          },
+          "sent_a0.5": {
+            "shift": 3.7359375,
+            "sign_consistent": 1.0
+          },
+          "sent_res_a0.1": {
+            "shift": 0.840625,
+            "sign_consistent": 1.0
+          },
+          "sent_res_a0.25": {
+            "shift": 1.984375,
+            "sign_consistent": 1.0
+          },
+          "sent_res_a0.5": {
+            "shift": 3.03125,
+            "sign_consistent": 1.0
+          },
+          "form_a0.1": {
+            "shift": 0.2375,
+            "sign_consistent": 0.6
+          },
+          "form_a0.25": {
+            "shift": 0.6,
+            "sign_consistent": 0.6
+          },
+          "form_a0.5": {
+            "shift": 1.0859375,
+            "sign_consistent": 0.5
+          },
+          "form_res_a0.1": {
+            "shift": -0.375,
+            "sign_consistent": 0.1
+          },
+          "form_res_a0.25": {
+            "shift": -0.90625,
+            "sign_consistent": 0.1
+          },
+          "form_res_a0.5": {
+            "shift": -1.584375,
+            "sign_consistent": 0.1
+          },
+          "null_a0.1": {
+            "shift": -0.66875,
+            "sign_consistent": 0.0
+          },
+          "null_a0.25": {
+            "shift": -1.571875,
+            "sign_consistent": 0.0
+          },
+          "null_a0.5": {
+            "shift": -2.621875,
+            "sign_consistent": 0.0
+          }
+        }
+      },
+      "formality_prompts": {
+        "n": 4,
+        "base_mean_gap": 0.1171875,
+        "conditions": {
+          "sent_a0.1": {
+            "shift": 0.0078125,
+            "sign_consistent": 0.5
+          },
+          "sent_a0.25": {
+            "shift": 0.14453125,
+            "sign_consistent": 0.5
+          },
+          "sent_a0.5": {
+            "shift": 0.40234375,
+            "sign_consistent": 0.5
+          },
+          "sent_res_a0.1": {
+            "shift": -0.0859375,
+            "sign_consistent": 0.0
+          },
+          "sent_res_a0.25": {
+            "shift": -0.23828125,
+            "sign_consistent": 0.0
+          },
+          "sent_res_a0.5": {
+            "shift": -0.39453125,
+            "sign_consistent": 0.0
+          },
+          "form_a0.1": {
+            "shift": 0.3125,
+            "sign_consistent": 0.75
+          },
+          "form_a0.25": {
+            "shift": 0.859375,
+            "sign_consistent": 0.75
+          },
+          "form_a0.5": {
+            "shift": 1.69140625,
+            "sign_consistent": 1.0
+          },
+          "form_res_a0.1": {
+            "shift": 0.23046875,
+            "sign_consistent": 1.0
+          },
+          "form_res_a0.25": {
+            "shift": 0.4765625,
+            "sign_consistent": 0.75
+          },
+          "form_res_a0.5": {
+            "shift": 0.9296875,
+            "sign_consistent": 0.75
+          },
+          "null_a0.1": {
+            "shift": -0.02734375,
+            "sign_consistent": 0.25
+          },
+          "null_a0.25": {
+            "shift": -0.1953125,
+            "sign_consistent": 0.25
+          },
+          "null_a0.5": {
+            "shift": -0.40625,
+            "sign_consistent": 0.0
+          }
+        }
+      }
+    },
+    "22": {
+      "mean_norm": 118.78927612304688,
+      "sentiment_prompts": {
+        "n": 10,
+        "base_mean_gap": 0.76875,
+        "conditions": {
+          "sent_a0.1": {
+            "shift": 1.115625,
+            "sign_consistent": 1.0
+          },
+          "sent_a0.25": {
+            "shift": 2.69375,
+            "sign_consistent": 1.0
+          },
+          "sent_a0.5": {
+            "shift": 4.3765625,
+            "sign_consistent": 1.0
+          },
+          "sent_res_a0.1": {
+            "shift": 0.85,
+            "sign_consistent": 1.0
+          },
+          "sent_res_a0.25": {
+            "shift": 2.05,
+            "sign_consistent": 1.0
+          },
+          "sent_res_a0.5": {
+            "shift": 3.4171875,
+            "sign_consistent": 1.0
+          },
+          "form_a0.1": {
+            "shift": 0.29375,
+            "sign_consistent": 0.5
+          },
+          "form_a0.25": {
+            "shift": 0.7234375,
+            "sign_consistent": 0.5
+          },
+          "form_a0.5": {
+            "shift": 1.4546875,
+            "sign_consistent": 0.6
+          },
+          "form_res_a0.1": {
+            "shift": -0.46875,
+            "sign_consistent": 0.2
+          },
+          "form_res_a0.25": {
+            "shift": -1.103125,
+            "sign_consistent": 0.2
+          },
+          "form_res_a0.5": {
+            "shift": -1.896875,
+            "sign_consistent": 0.2
+          },
+          "null_a0.1": {
+            "shift": -0.76875,
+            "sign_consistent": 0.0
+          },
+          "null_a0.25": {
+            "shift": -1.909375,
+            "sign_consistent": 0.0
+          },
+          "null_a0.5": {
+            "shift": -3.5375,
+            "sign_consistent": 0.1
+          }
+        }
+      },
+      "formality_prompts": {
+        "n": 4,
+        "base_mean_gap": 0.1171875,
+        "conditions": {
+          "sent_a0.1": {
+            "shift": 0.0859375,
+            "sign_consistent": 0.5
+          },
+          "sent_a0.25": {
+            "shift": 0.1328125,
+            "sign_consistent": 0.5
+          },
+          "sent_a0.5": {
+            "shift": 0.2578125,
+            "sign_consistent": 0.5
+          },
+          "sent_res_a0.1": {
+            "shift": -0.18359375,
+            "sign_consistent": 0.0
+          },
+          "sent_res_a0.25": {
+            "shift": -0.37890625,
+            "sign_consistent": 0.25
+          },
+          "sent_res_a0.5": {
+            "shift": -0.83203125,
+            "sign_consistent": 0.25
+          },
+          "form_a0.1": {
+            "shift": 0.453125,
+            "sign_consistent": 0.75
+          },
+          "form_a0.25": {
+            "shift": 1.28515625,
+            "sign_consistent": 1.0
+          },
+          "form_a0.5": {
+            "shift": 2.375,
+            "sign_consistent": 1.0
+          },
+          "form_res_a0.1": {
+            "shift": 0.20703125,
+            "sign_consistent": 0.75
+          },
+          "form_res_a0.25": {
+            "shift": 0.6484375,
+            "sign_consistent": 1.0
+          },
+          "form_res_a0.5": {
+            "shift": 1.27734375,
+            "sign_consistent": 1.0
+          },
+          "null_a0.1": {
+            "shift": -0.00390625,
+            "sign_consistent": 0.25
+          },
+          "null_a0.25": {
+            "shift": -0.01953125,
+            "sign_consistent": 0.25
+          },
+          "null_a0.5": {
+            "shift": -0.05078125,
+            "sign_consistent": 0.25
+          }
+        }
+      }
+    }
+  }
+}
