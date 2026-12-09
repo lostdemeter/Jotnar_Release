@@ -1,0 +1,56 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "layer": 14,
+  "test": 41,
+  "alphas": [
+    0.25,
+    0.5,
+    1.0
+  ],
+  "next_token_gap": {
+    "base_gap": 1.2682926829268293,
+    "shift": -0.8513719512195121,
+    "sign_consistent": 0.024390243902439025,
+    "random_shift": -0.4970782520325203,
+    "random_sign": 0.15447154471544716
+  },
+  "generation": {
+    "base": {
+      "code_rate": 0.5,
+      "examples": [
+        "To solve this problem, we need to follow these steps:\n\n1. Check if",
+        "To solve this problem, we need to compute the derivative of a given polynomial represented",
+        "To solve this problem, we need to follow these steps:\n\n1. Generate the",
+        "18.75\n\nHere's the Python code to solve this problem:"
+      ]
+    },
+    "plus": {
+      "code_rate": 0.45,
+      "examples": [
+        "To solve this problem, we need to check if the given sides can form a",
+        "To find the derivative of a polynomial given its coefficients, we can use the following",
+        "To solve this problem, we need to follow these steps:\n\n1. Generate the",
+        "31.875\n\nExplanation:\nThe formula to calculate the area of"
+      ]
+    },
+    "minus": {
+      "code_rate": 0.55,
+      "examples": [
+        "```python\ndef triangle_area(a, b, c):\n    # Check if",
+        "To solve this problem, we need to compute the derivative of a given polynomial represented",
+        "2\n\nExplanation:\nThe triplets that satisfy the condition are (1,",
+        "31.875\n\nHere's a Python code snippet that solves the"
+      ]
+    },
+    "random": {
+      "code_rate": 0.45,
+      "examples": [
+        "To solve this problem, we need to follow these steps:\n\n1. Check if",
+        "To find the derivative of the polynomial represented by `xs`, we need to multiply",
+        "To solve this problem, we need to follow these steps:\n\n1. Create an",
+        "To calculate the area of a triangle given its base and height, you can use"
+      ]
+    }
+  },
+  "note": "code-tuned generative modality test; measurement"
+}

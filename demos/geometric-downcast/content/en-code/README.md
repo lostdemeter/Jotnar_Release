@@ -28,6 +28,23 @@ estimated code direction **never flips** an NL representation across the
 classifier boundary. So the direction is a **within-manifold retrieval nudge**,
 not a modality-crossing operator.
 
+## Code-tuned model (Qwen2.5-Coder-1.5B-Instruct)
+
+The boundary is **model-specific**:
+
+| | instruct 1.5B | coder 1.5B |
+|---|---:|---:|
+| NL-vs-code probe accuracy (held out) | 0.988 | **1.000** |
+| steered NL classified as code | **0.00** | **1.00** |
+| NL→code retrieval (best) | 0.390 | 0.439 |
+| code→NL retrieval (best) | 0.415 | **0.561** |
+
+In the code-tuned model a single direction moves NL across the probe and improves
+code→NL retrieval substantially. So the representation boundary is not
+architecturally fixed; training on code makes it bridgeable at the
+representation level. Whether it reaches generation is the next file
+(`../code-gen/`), and there the answer is no.
+
 ## What this says
 
 The prior "style translates EN ↔ code" observation does **not** reduce to a
