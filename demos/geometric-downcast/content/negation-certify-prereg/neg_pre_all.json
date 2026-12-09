@@ -1,0 +1,530 @@
+{
+  "mistral-7b": {
+    "model": "mistralai/Mistral-7B-Instruct-v0.3",
+    "n_layers": 32,
+    "layer": 19,
+    "folds": 5,
+    "per_carrier": {
+      "Request:": {
+        "rows": [
+          {
+            "fold": 0,
+            "test_pol": 0.012498680061166946,
+            "max_other": 0.01870502493318076,
+            "max_null": 0.017006528144204607,
+            "passed": false
+          },
+          {
+            "fold": 1,
+            "test_pol": 0.031018437226516947,
+            "max_other": 0.010377000603586843,
+            "max_null": 0.02110824120168635,
+            "passed": true
+          },
+          {
+            "fold": 2,
+            "test_pol": 0.0035506730660175997,
+            "max_other": 0.014350605637575332,
+            "max_null": 0.019228738555641448,
+            "passed": false
+          },
+          {
+            "fold": 3,
+            "test_pol": 0.007068504349104442,
+            "max_other": 0.020719404519811517,
+            "max_null": 0.0277427827549653,
+            "passed": false
+          },
+          {
+            "fold": 4,
+            "test_pol": 0.018592460348937176,
+            "max_other": 0.016180720258907568,
+            "max_null": 0.020791104900866452,
+            "passed": false
+          }
+        ],
+        "pass_rate": 0.2
+      },
+      "Rewrite:": {
+        "rows": [
+          {
+            "fold": 0,
+            "test_pol": 0.015202737089343586,
+            "max_other": 0.021195986423257075,
+            "max_null": 0.01747934953815428,
+            "passed": false
+          },
+          {
+            "fold": 1,
+            "test_pol": 0.010574552702437501,
+            "max_other": 0.022857128817907406,
+            "max_null": 0.03012468946966086,
+            "passed": false
+          },
+          {
+            "fold": 2,
+            "test_pol": -0.005699428191968093,
+            "max_other": 0.03593593014397336,
+            "max_null": 0.028552295099113487,
+            "passed": false
+          },
+          {
+            "fold": 3,
+            "test_pol": 0.009405034249216283,
+            "max_other": 0.019713092178711845,
+            "max_null": 0.018484659076721713,
+            "passed": false
+          },
+          {
+            "fold": 4,
+            "test_pol": 0.014505538628805924,
+            "max_other": 0.025187892603458883,
+            "max_null": 0.020663498278639315,
+            "passed": false
+          }
+        ],
+        "pass_rate": 0.0
+      }
+    }
+  },
+  "pythia-1.4b": {
+    "model": "EleutherAI/pythia-1.4b",
+    "n_layers": 24,
+    "layer": 14,
+    "folds": 5,
+    "per_carrier": {
+      "Request:": {
+        "rows": [
+          {
+            "fold": 0,
+            "test_pol": 0.0957783678386465,
+            "max_other": 0.027178827946036162,
+            "max_null": 0.034795337609984905,
+            "passed": true
+          },
+          {
+            "fold": 1,
+            "test_pol": 0.06419321691389746,
+            "max_other": 0.04432370300207587,
+            "max_null": 0.029940063195073228,
+            "passed": true
+          },
+          {
+            "fold": 2,
+            "test_pol": 0.049469641806871516,
+            "max_other": 0.02523179448705136,
+            "max_null": 0.036215783969363466,
+            "passed": true
+          },
+          {
+            "fold": 3,
+            "test_pol": 0.06403624659018117,
+            "max_other": 0.029634124823046074,
+            "max_null": 0.022299215400512558,
+            "passed": true
+          },
+          {
+            "fold": 4,
+            "test_pol": 0.040538032086412774,
+            "max_other": 0.04554054157279595,
+            "max_null": 0.032791030965455395,
+            "passed": false
+          }
+        ],
+        "pass_rate": 0.8
+      },
+      "Rewrite:": {
+        "rows": [
+          {
+            "fold": 0,
+            "test_pol": 0.09190315978628195,
+            "max_other": 0.034683458664030616,
+            "max_null": 0.036173750786023924,
+            "passed": true
+          },
+          {
+            "fold": 1,
+            "test_pol": 0.07104520345718957,
+            "max_other": 0.04962510002334558,
+            "max_null": 0.02882259895311345,
+            "passed": true
+          },
+          {
+            "fold": 2,
+            "test_pol": 0.06992184369598209,
+            "max_other": 0.029047274303348747,
+            "max_null": 0.03361934292477342,
+            "passed": true
+          },
+          {
+            "fold": 3,
+            "test_pol": 0.08623093970132231,
+            "max_other": 0.02524075669570601,
+            "max_null": 0.035013166002707735,
+            "passed": true
+          },
+          {
+            "fold": 4,
+            "test_pol": 0.0396352191129703,
+            "max_other": 0.06013232549018371,
+            "max_null": 0.03296456650895988,
+            "passed": false
+          }
+        ],
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "qwen25-1.5b-base": {
+    "model": "Qwen/Qwen2.5-1.5B",
+    "n_layers": 28,
+    "layer": 17,
+    "folds": 5,
+    "per_carrier": {
+      "Request:": {
+        "rows": [
+          {
+            "fold": 0,
+            "test_pol": 0.09225496374425525,
+            "max_other": 0.06454492965281955,
+            "max_null": 0.029880910162559133,
+            "passed": true
+          },
+          {
+            "fold": 1,
+            "test_pol": 0.023423987777833725,
+            "max_other": 0.031801840728597465,
+            "max_null": 0.02022831425803799,
+            "passed": false
+          },
+          {
+            "fold": 2,
+            "test_pol": 0.09203808111940845,
+            "max_other": 0.02794718718476385,
+            "max_null": 0.03407181054123881,
+            "passed": true
+          },
+          {
+            "fold": 3,
+            "test_pol": 0.10038881187966672,
+            "max_other": 0.027696975961927113,
+            "max_null": 0.03414573701570965,
+            "passed": true
+          },
+          {
+            "fold": 4,
+            "test_pol": 0.06866226417397703,
+            "max_other": 0.056690369854208715,
+            "max_null": 0.04503361678787141,
+            "passed": true
+          }
+        ],
+        "pass_rate": 0.8
+      },
+      "Rewrite:": {
+        "rows": [
+          {
+            "fold": 0,
+            "test_pol": 0.08611718735907467,
+            "max_other": 0.05928514165853671,
+            "max_null": 0.04746275153373804,
+            "passed": true
+          },
+          {
+            "fold": 1,
+            "test_pol": 0.007845715193449503,
+            "max_other": 0.034836717048979345,
+            "max_null": 0.038539342079202836,
+            "passed": false
+          },
+          {
+            "fold": 2,
+            "test_pol": 0.10683837008670416,
+            "max_other": 0.045715486498228125,
+            "max_null": 0.045797574303641835,
+            "passed": true
+          },
+          {
+            "fold": 3,
+            "test_pol": 0.09534545099408502,
+            "max_other": 0.05910665524880018,
+            "max_null": 0.05819465498569406,
+            "passed": true
+          },
+          {
+            "fold": 4,
+            "test_pol": 0.0814510128219292,
+            "max_other": 0.05715947556486886,
+            "max_null": 0.08546314209328132,
+            "passed": false
+          }
+        ],
+        "pass_rate": 0.6
+      }
+    }
+  },
+  "qwen25-1.5b-instruct": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "n_layers": 28,
+    "layer": 17,
+    "folds": 5,
+    "per_carrier": {
+      "Request:": {
+        "rows": [
+          {
+            "fold": 0,
+            "test_pol": 0.09230935079987541,
+            "max_other": 0.07616091800990868,
+            "max_null": 0.03667507013376901,
+            "passed": true
+          },
+          {
+            "fold": 1,
+            "test_pol": 0.020816803995655758,
+            "max_other": 0.0293420394769961,
+            "max_null": 0.028121702412187366,
+            "passed": false
+          },
+          {
+            "fold": 2,
+            "test_pol": 0.11865079988746802,
+            "max_other": 0.04775251137543599,
+            "max_null": 0.0448553422518293,
+            "passed": true
+          },
+          {
+            "fold": 3,
+            "test_pol": 0.10715617351794164,
+            "max_other": 0.043922179848105924,
+            "max_null": 0.04335865061833573,
+            "passed": true
+          },
+          {
+            "fold": 4,
+            "test_pol": 0.1028597876802059,
+            "max_other": 0.08023696913126618,
+            "max_null": 0.04692645847770159,
+            "passed": true
+          }
+        ],
+        "pass_rate": 0.8
+      },
+      "Rewrite:": {
+        "rows": [
+          {
+            "fold": 0,
+            "test_pol": 0.0840811691944209,
+            "max_other": 0.09840017839641459,
+            "max_null": 0.040454312007416705,
+            "passed": false
+          },
+          {
+            "fold": 1,
+            "test_pol": 0.031156728921752457,
+            "max_other": 0.02992801804630334,
+            "max_null": 0.02971028015210122,
+            "passed": true
+          },
+          {
+            "fold": 2,
+            "test_pol": 0.09957407374288514,
+            "max_other": 0.05725038848459754,
+            "max_null": 0.047752680733403996,
+            "passed": true
+          },
+          {
+            "fold": 3,
+            "test_pol": 0.10300957539413286,
+            "max_other": 0.060507894911468976,
+            "max_null": 0.05301320266545656,
+            "passed": true
+          },
+          {
+            "fold": 4,
+            "test_pol": 0.11086659960392214,
+            "max_other": 0.09789306418754301,
+            "max_null": 0.07697793848268267,
+            "passed": true
+          }
+        ],
+        "pass_rate": 0.8
+      }
+    }
+  },
+  "qwen25-coder-1.5b": {
+    "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "n_layers": 28,
+    "layer": 17,
+    "folds": 5,
+    "per_carrier": {
+      "Request:": {
+        "rows": [
+          {
+            "fold": 0,
+            "test_pol": 0.14142283354940852,
+            "max_other": 0.053331149959451735,
+            "max_null": 0.06747425558292539,
+            "passed": true
+          },
+          {
+            "fold": 1,
+            "test_pol": 0.06265280876276055,
+            "max_other": 0.033755744645920044,
+            "max_null": 0.025912084577197857,
+            "passed": true
+          },
+          {
+            "fold": 2,
+            "test_pol": 0.15042013057902248,
+            "max_other": 0.045629620743810675,
+            "max_null": 0.043633303302387925,
+            "passed": true
+          },
+          {
+            "fold": 3,
+            "test_pol": 0.16328831463301666,
+            "max_other": 0.06007181206953084,
+            "max_null": 0.08287847213890158,
+            "passed": true
+          },
+          {
+            "fold": 4,
+            "test_pol": 0.16665191408827187,
+            "max_other": 0.06998052428026952,
+            "max_null": 0.06541676020453778,
+            "passed": true
+          }
+        ],
+        "pass_rate": 1.0
+      },
+      "Rewrite:": {
+        "rows": [
+          {
+            "fold": 0,
+            "test_pol": 0.15156128874633557,
+            "max_other": 0.04418393368818891,
+            "max_null": 0.029742002940524922,
+            "passed": true
+          },
+          {
+            "fold": 1,
+            "test_pol": 0.07125405610011608,
+            "max_other": 0.045688771962560874,
+            "max_null": 0.02462937461915069,
+            "passed": true
+          },
+          {
+            "fold": 2,
+            "test_pol": 0.15762077086447338,
+            "max_other": 0.06835964191155058,
+            "max_null": 0.03271511170205324,
+            "passed": true
+          },
+          {
+            "fold": 3,
+            "test_pol": 0.1350942611586009,
+            "max_other": 0.0755447922792181,
+            "max_null": 0.04812911441169442,
+            "passed": true
+          },
+          {
+            "fold": 4,
+            "test_pol": 0.17467803670254659,
+            "max_other": 0.0610256725206936,
+            "max_null": 0.04199131411111937,
+            "passed": true
+          }
+        ],
+        "pass_rate": 1.0
+      }
+    }
+  },
+  "tinyllama-1.1b": {
+    "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    "n_layers": 22,
+    "layer": 13,
+    "folds": 5,
+    "per_carrier": {
+      "Request:": {
+        "rows": [
+          {
+            "fold": 0,
+            "test_pol": 0.055551953063280375,
+            "max_other": 0.05699383791159361,
+            "max_null": 0.14782877790574234,
+            "passed": false
+          },
+          {
+            "fold": 1,
+            "test_pol": 0.14968888166360858,
+            "max_other": 0.12512584621782452,
+            "max_null": 0.10935796585628854,
+            "passed": true
+          },
+          {
+            "fold": 2,
+            "test_pol": -0.09416813328693728,
+            "max_other": 0.030984351077992536,
+            "max_null": 0.07258552595727605,
+            "passed": false
+          },
+          {
+            "fold": 3,
+            "test_pol": 0.049874602825226655,
+            "max_other": 0.08965563116730185,
+            "max_null": 0.06800528683500148,
+            "passed": false
+          },
+          {
+            "fold": 4,
+            "test_pol": 0.018159605426631992,
+            "max_other": 0.1342402785223774,
+            "max_null": 0.16634609559350247,
+            "passed": false
+          }
+        ],
+        "pass_rate": 0.2
+      },
+      "Rewrite:": {
+        "rows": [
+          {
+            "fold": 0,
+            "test_pol": 0.1643862890564707,
+            "max_other": 0.05783370063532742,
+            "max_null": 0.09767561617078613,
+            "passed": true
+          },
+          {
+            "fold": 1,
+            "test_pol": 0.07118588159937261,
+            "max_other": 0.09978269360681424,
+            "max_null": 0.08584409286149411,
+            "passed": false
+          },
+          {
+            "fold": 2,
+            "test_pol": -0.01106320303778385,
+            "max_other": 0.05002796244356136,
+            "max_null": 0.12909607177138807,
+            "passed": false
+          },
+          {
+            "fold": 3,
+            "test_pol": -0.007479230617246958,
+            "max_other": 0.1115982340278431,
+            "max_null": 0.08169006409290411,
+            "passed": false
+          },
+          {
+            "fold": 4,
+            "test_pol": -0.003861009150431853,
+            "max_other": 0.10261775354873395,
+            "max_null": 0.14464780259641255,
+            "passed": false
+          }
+        ],
+        "pass_rate": 0.2
+      }
+    }
+  }
+}
