@@ -1,0 +1,18 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "layer": 14,
+  "grid": 15,
+  "loop": 16,
+  "horn_gap23": 0.7347118006151563,
+  "horn_grid": [
+    13,
+    7
+  ],
+  "frame_sign": 1,
+  "readout_parity": 0,
+  "gap_range": [
+    -0.04248046875,
+    -0.009521484375
+  ],
+  "note": "frame_sign=-1 means a Z2 twist; readout_parity=1 means it flips. Co-vary if both are the same."
+}

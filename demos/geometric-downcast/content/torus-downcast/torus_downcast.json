@@ -1,0 +1,23 @@
+{
+  "n_points": 1500,
+  "slice_chain_b1": {
+    "T^4": 4,
+    "T^3": 3,
+    "T^2": 2,
+    "S^1": 1,
+    "point": 0
+  },
+  "pca_top2_variance": [
+    0.13683573369832458,
+    0.1361642153257174
+  ],
+  "pca_2d": {
+    "components": 4,
+    "holes": 4
+  },
+  "pca_1d": {
+    "components": 2,
+    "holes": 0
+  },
+  "note": "slice b1 is exact; the 2-D projection is a grid estimate (bins=70). A projection is not a slice."
+}
