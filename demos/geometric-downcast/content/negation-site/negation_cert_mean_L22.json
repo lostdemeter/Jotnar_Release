@@ -1,0 +1,13 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 22,
+  "site": "mean",
+  "frame": "negation",
+  "transfer": 1.0,
+  "content": 0.9892907013249458,
+  "orth_cross": 0.6666666666666666,
+  "causal_shift": -1.4518229166666667,
+  "causal_sign": 0.0,
+  "null_shift": -0.15243055555555557,
+  "verdict": false
+}
