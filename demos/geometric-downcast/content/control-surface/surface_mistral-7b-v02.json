@@ -1,0 +1,172 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "layer": 19,
+  "diagonal_dominance": {
+    "negation": true,
+    "certainty": true,
+    "tense": true,
+    "number": true,
+    "sentiment": true,
+    "formality": true
+  },
+  "matrix": {
+    "negation": {
+      "negation": 0.4189973774157063,
+      "certainty": 0.10697805380826542,
+      "tense": -0.005453072088136352,
+      "number": -0.06341106995566054,
+      "sentiment": 0.20696138871368275,
+      "formality": -0.01248077294429763
+    },
+    "certainty": {
+      "negation": 0.08040497954499437,
+      "certainty": 0.48277275564755684,
+      "tense": -0.0046724712895444805,
+      "number": -0.03395835306809347,
+      "sentiment": -0.04978594042615429,
+      "formality": -0.055820599871748755
+    },
+    "tense": {
+      "negation": 0.1256649253869528,
+      "certainty": -0.03703086477978419,
+      "tense": 0.5172239963834369,
+      "number": 0.007307595422399541,
+      "sentiment": 0.022355670218906748,
+      "formality": 0.005348902690413272
+    },
+    "number": {
+      "negation": -0.05211751339377034,
+      "certainty": 0.02468724318652279,
+      "tense": 0.04935071257928686,
+      "number": 0.11248553774831435,
+      "sentiment": -0.032093416142479625,
+      "formality": 0.018926886443000807
+    },
+    "sentiment": {
+      "negation": 0.38573817478941863,
+      "certainty": 0.012343621593261396,
+      "tense": 0.010649320235245372,
+      "number": 0.005378904548452448,
+      "sentiment": 0.5209008312356309,
+      "formality": 0.0017829675634710896
+    },
+    "formality": {
+      "negation": -0.08023354035619906,
+      "certainty": 0.03291632424869706,
+      "tense": 0.12048223834755126,
+      "number": 0.023004996146468937,
+      "sentiment": -0.05434622284810921,
+      "formality": 0.16183859422276053
+    },
+    "politeness": {
+      "negation": 0.008229081062174263,
+      "certainty": 0.028801783717609927,
+      "tense": 0.023037140994368054,
+      "number": 0.03908813504532775,
+      "sentiment": 0.08496526196694928,
+      "formality": 0.09833751869298245
+    }
+  },
+  "axes": [
+    {
+      "frame": "negation",
+      "effect_own": 0.4189973774157063,
+      "diagonal_dominant": true,
+      "leak": {
+        "certainty": 0.25531914893617014,
+        "tense": -0.013014573317307692,
+        "number": -0.1513400163666121,
+        "sentiment": 0.4939443535188216,
+        "formality": -0.029787234042553182
+      },
+      "top_leak": [
+        "sentiment",
+        0.4939443535188216
+      ]
+    },
+    {
+      "frame": "certainty",
+      "effect_own": 0.48277275564755684,
+      "diagonal_dominant": true,
+      "leak": {
+        "negation": 0.16654829545454544,
+        "tense": -0.009678407148881386,
+        "number": -0.07034024325284091,
+        "sentiment": -0.103125,
+        "formality": -0.11562499999999999
+      },
+      "top_leak": [
+        "negation",
+        0.16654829545454544
+      ]
+    },
+    {
+      "frame": "tense",
+      "effect_own": 0.5172239963834369,
+      "diagonal_dominant": true,
+      "leak": {
+        "negation": 0.242960354248129,
+        "certainty": -0.07159541134733408,
+        "number": 0.014128492632778307,
+        "sentiment": 0.043222414998575744,
+        "formality": 0.010341559416837143
+      },
+      "top_leak": [
+        "negation",
+        0.242960354248129
+      ]
+    },
+    {
+      "frame": "number",
+      "effect_own": 0.11248553774831435,
+      "diagonal_dominant": true,
+      "leak": {
+        "negation": -0.46332634787578586,
+        "certainty": 0.21947037530958277,
+        "tense": 0.4387294008382549,
+        "sentiment": -0.2853114879024576,
+        "formality": 0.16826062107068013
+      },
+      "top_leak": [
+        "negation",
+        -0.46332634787578586
+      ]
+    },
+    {
+      "frame": "sentiment",
+      "effect_own": 0.5209008312356309,
+      "diagonal_dominant": true,
+      "leak": {
+        "negation": 0.740521327014218,
+        "certainty": 0.023696682464454975,
+        "tense": 0.020444045385729328,
+        "number": 0.01032615850447604,
+        "formality": 0.003422854133754606
+      },
+      "top_leak": [
+        "negation",
+        0.740521327014218
+      ]
+    },
+    {
+      "frame": "formality",
+      "effect_own": 0.16183859422276053,
+      "diagonal_dominant": true,
+      "leak": {
+        "negation": -0.4957627118644067,
+        "certainty": 0.2033898305084746,
+        "tense": 0.7444592492055085,
+        "number": 0.1421477754237288,
+        "sentiment": -0.3358050847457627
+      },
+      "top_leak": [
+        "tense",
+        0.7444592492055085
+      ]
+    }
+  ],
+  "politeness_designs": {
+    "modal": 1.0,
+    "please_listen": 1.0
+  }
+}
