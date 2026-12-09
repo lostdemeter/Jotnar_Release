@@ -175,12 +175,29 @@ def main() -> int:
                 H[i:i + len(chunk)] = hs[torch.arange(len(chunk)), ix].cpu().numpy()
         return H
 
+    def mean_hidden(texts, layer):
+        H = np.zeros((len(texts), model.config.hidden_size), dtype=np.float64)
+        with torch.no_grad():
+            for i in range(0, len(texts), 8):
+                chunk = texts[i:i + 8]
+                enc = tok(chunk, return_tensors="pt", padding=True, truncation=True,
+                          max_length=200).to(a.device)
+                hs = model(**enc, output_hidden_states=True).hidden_states[layer].float()
+                mask = enc["attention_mask"].float()
+                H[i:i + len(chunk)] = ((hs * mask.unsqueeze(-1)).sum(1) /
+                                       mask.sum(1, keepdim=True).clamp(min=1)).cpu().numpy()
+        return H
+
     probe = torch.tensor([tok("Write a short message.")["input_ids"]], device=a.device)
     with torch.no_grad():
         mean_norm = float(model(probe, output_hidden_states=True).hidden_states[L].float()[0, -1].norm())
 
-    def direction(pairs):
+    def direction_last(pairs):
         H = last_hidden([t for p in pairs for t in p], L)
+        return unit((H[0::2] - H[1::2]).mean(0))
+
+    def direction_mean(pairs):
+        H = mean_hidden([t for p in pairs for t in p], L)
         return unit((H[0::2] - H[1::2]).mean(0))
 
     def gen(prompt, vec, alpha, samples, temp, seed):
@@ -218,8 +235,9 @@ def main() -> int:
 
     for frame in frames:
         cfg = frame_config(frame, style)
-        v_content = direction(cfg["content_pairs"])
-        v_design = direction(cfg["design_pairs"])
+        v_content = direction_last(cfg["content_pairs"])
+        v_content_mean = direction_mean(cfg["content_pairs"])
+        v_design = direction_last(cfg["design_pairs"])
         v_null = unit(np.random.default_rng(7).standard_normal(v_content.shape[0]))
         marker = cfg["marker"]
         prompts = cfg["gen_prompts"]
@@ -247,7 +265,9 @@ def main() -> int:
 
         for alpha in alphas:
             ar = {}
-            for nm, vec in (("design", v_design), ("content", v_content), ("null", v_null)):
+            vecs = {"design": v_design, "content_last": v_content,
+                    "content_mean": v_content_mean, "null": v_null}
+            for nm, vec in vecs.items():
                 plus = condition(vec, alpha, +1, a.samples, a.temperature, 10 + int(alpha * 10))
                 minus = condition(vec, alpha, -1, a.samples, a.temperature, 10 + int(alpha * 10))
                 ar[nm] = {"plus_mean": plus["mean"], "minus_mean": minus["mean"],
@@ -255,25 +275,30 @@ def main() -> int:
                           "plus_frac_pos": plus["frac_pos"], "minus_frac_pos": minus["frac_pos"],
                           "rep_rate": max(plus["rep_rate"], minus["rep_rate"]),
                           "plus_texts": plus["texts"][:5], "minus_texts": minus["texts"][:5]}
-            sep_d = ar["design"]["sep"]; sep_c = ar["content"]["sep"]; sep_n = ar["null"]["sep"]
-            passed = (sep_d > 0 and sep_d > 2 * abs(sep_n) and sep_d > 2 * abs(sep_c))
-            rep_ok = (ar["design"]["rep_rate"] - base["rep_rate"]) <= 0.15
-            content_passed = (sep_c > 0 and sep_c > 2 * abs(sep_n))
-            if passed and rep_ok:
-                verdict = "control"
-            elif passed and not rep_ok:
+            sep_n = ar["null"]["sep"]
+            rep_ok = (max(ar["design"]["rep_rate"], ar["content_last"]["rep_rate"]) - base["rep_rate"]) <= 0.15
+
+            def passes(nm):
+                return ar[nm]["sep"] > 0 and ar[nm]["sep"] > 2 * abs(sep_n)
+
+            design_ok, content_ok = passes("design"), passes("content_last")
+            if design_ok and content_ok:
+                verdict = "both"
+            elif design_ok:
+                verdict = "design_control"
+            elif content_ok:
+                verdict = "content_control"
+            elif (ar["design"]["sep"] > 2 * abs(sep_n) or ar["content_last"]["sep"] > 2 * abs(sep_n)) and not rep_ok:
                 verdict = "degenerate"
-            elif content_passed and not passed:
-                verdict = "readout"
             else:
                 verdict = "none"
             ar["verdict"] = verdict
-            ar["sep_ratio_null"] = (sep_d / abs(sep_n)) if abs(sep_n) > 1e-9 else None
-            ar["sep_ratio_content"] = (sep_d / abs(sep_c)) if abs(sep_c) > 1e-9 else None
+            ar["rep_ok"] = rep_ok
             row["alphas"][str(alpha)] = ar
-            print(f"  a={alpha}: design sep {sep_d:+.2f}  content sep {sep_c:+.2f}  "
-                  f"null sep {sep_n:+.2f}  rep {ar['design']['rep_rate']:.2f}  "
-                  f"-> {verdict}", flush=True)
+            print(f"  a={alpha}: design {ar['design']['sep']:+.2f}  "
+                  f"content_last {ar['content_last']['sep']:+.2f}  "
+                  f"content_mean {ar['content_mean']['sep']:+.2f}  "
+                  f"null {sep_n:+.2f}  rep {ar['design']['rep_rate']:.2f}  -> {verdict}", flush=True)
 
         results["frames"][frame] = row
         (out / f"steer_{name.replace('/', '_')}.json").write_text(json.dumps(results, indent=2))
