@@ -1,0 +1,70 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.3",
+  "n_layers": 32,
+  "spec_layer": 16,
+  "ctrl_layers": [
+    19,
+    26
+  ],
+  "spec": {
+    "remove_cert_only": {
+      "transfer": 1.0,
+      "content": 0.9684846844155196,
+      "orth_cross": 0.4666666666666667,
+      "cross_frames": {
+        "certainty": 0.4666666666666667,
+        "tense": 0.1,
+        "number": 0.2
+      }
+    },
+    "resid_all": {
+      "transfer": 1.0,
+      "content": 0.9682318486447152,
+      "orth_cross": 0.5333333333333333,
+      "cross_frames": {
+        "certainty": 0.5333333333333333,
+        "tense": 0.3,
+        "number": 0.2
+      }
+    },
+    "wrong_spec_certainty": {
+      "transfer": 0.8833333333333333,
+      "content": 0.9317804022719318,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 1.0,
+        "tense": 0.7,
+        "number": 0.8
+      }
+    }
+  },
+  "truth_modal": {
+    "raw_neg_on_certainty_pairs": 1.0,
+    "raw_cert_on_negation_pairs": 0.8833333333333333
+  },
+  "causal": {
+    "19": {
+      "shift": 1.5647786458333333,
+      "sign": 1.0,
+      "null": -0.11024305555555554
+    },
+    "26": {
+      "shift": 2.9345703125,
+      "sign": 1.0,
+      "null": -0.017903645833333353
+    },
+    "wrong_ctrl_certainty": {
+      "shift": 0.3610026041666667,
+      "sign": 0.7291666666666666,
+      "null": null
+    }
+  },
+  "verdicts": {
+    "remove_cert_only|Lc19": true,
+    "remove_cert_only|Lc26": true,
+    "resid_all|Lc19": true,
+    "resid_all|Lc26": true,
+    "wrong_spec|Lc19": false,
+    "wrong_ctrl|Lc19": false
+  }
+}

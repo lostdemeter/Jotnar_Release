@@ -1,0 +1,422 @@
+{
+  "mistral-7b": {
+    "model": "mistralai/Mistral-7B-Instruct-v0.3",
+    "n_layers": 32,
+    "spec_layer": 16,
+    "ctrl_layers": [
+      19,
+      26
+    ],
+    "spec": {
+      "remove_cert_only": {
+        "transfer": 1.0,
+        "content": 0.9684846844155196,
+        "orth_cross": 0.4666666666666667,
+        "cross_frames": {
+          "certainty": 0.4666666666666667,
+          "tense": 0.1,
+          "number": 0.2
+        }
+      },
+      "resid_all": {
+        "transfer": 1.0,
+        "content": 0.9682318486447152,
+        "orth_cross": 0.5333333333333333,
+        "cross_frames": {
+          "certainty": 0.5333333333333333,
+          "tense": 0.3,
+          "number": 0.2
+        }
+      },
+      "wrong_spec_certainty": {
+        "transfer": 0.8833333333333333,
+        "content": 0.9317804022719318,
+        "orth_cross": 1.0,
+        "cross_frames": {
+          "certainty": 1.0,
+          "tense": 0.7,
+          "number": 0.8
+        }
+      }
+    },
+    "truth_modal": {
+      "raw_neg_on_certainty_pairs": 1.0,
+      "raw_cert_on_negation_pairs": 0.8833333333333333
+    },
+    "causal": {
+      "19": {
+        "shift": 1.5647786458333333,
+        "sign": 1.0,
+        "null": -0.11024305555555554
+      },
+      "26": {
+        "shift": 2.9345703125,
+        "sign": 1.0,
+        "null": -0.017903645833333353
+      },
+      "wrong_ctrl_certainty": {
+        "shift": 0.3610026041666667,
+        "sign": 0.7291666666666666,
+        "null": null
+      }
+    },
+    "verdicts": {
+      "remove_cert_only|Lc19": true,
+      "remove_cert_only|Lc26": true,
+      "resid_all|Lc19": true,
+      "resid_all|Lc26": true,
+      "wrong_spec|Lc19": false,
+      "wrong_ctrl|Lc19": false
+    }
+  },
+  "pythia-1.4b": {
+    "model": "EleutherAI/pythia-1.4b",
+    "n_layers": 24,
+    "spec_layer": 12,
+    "ctrl_layers": [
+      14,
+      19
+    ],
+    "spec": {
+      "remove_cert_only": {
+        "transfer": 1.0,
+        "content": 0.9939512852787137,
+        "orth_cross": 0.43333333333333335,
+        "cross_frames": {
+          "certainty": 0.43333333333333335,
+          "tense": 0.0,
+          "number": 0.1
+        }
+      },
+      "resid_all": {
+        "transfer": 1.0,
+        "content": 0.993883612947144,
+        "orth_cross": 0.5,
+        "cross_frames": {
+          "certainty": 0.38333333333333336,
+          "tense": 0.2,
+          "number": 0.5
+        }
+      },
+      "wrong_spec_certainty": {
+        "transfer": 0.8666666666666667,
+        "content": 0.9800203898584484,
+        "orth_cross": 1.0,
+        "cross_frames": {
+          "certainty": 1.0,
+          "tense": 0.6,
+          "number": 0.5
+        }
+      }
+    },
+    "truth_modal": {
+      "raw_neg_on_certainty_pairs": 1.0,
+      "raw_cert_on_negation_pairs": 0.8666666666666667
+    },
+    "causal": {
+      "14": {
+        "shift": 2.7747395833333335,
+        "sign": 1.0,
+        "null": -0.03602430555555556
+      },
+      "19": {
+        "shift": 4.720052083333333,
+        "sign": 1.0,
+        "null": -0.41851128472222227
+      },
+      "wrong_ctrl_certainty": {
+        "shift": 0.6962890625,
+        "sign": 0.7916666666666666,
+        "null": null
+      }
+    },
+    "verdicts": {
+      "remove_cert_only|Lc14": true,
+      "remove_cert_only|Lc19": true,
+      "resid_all|Lc14": true,
+      "resid_all|Lc19": true,
+      "wrong_spec|Lc14": false,
+      "wrong_ctrl|Lc14": false
+    }
+  },
+  "qwen25-1.5b-base": {
+    "model": "Qwen/Qwen2.5-1.5B",
+    "n_layers": 28,
+    "spec_layer": 14,
+    "ctrl_layers": [
+      17,
+      22
+    ],
+    "spec": {
+      "remove_cert_only": {
+        "transfer": 1.0,
+        "content": 0.9870378148874485,
+        "orth_cross": 0.43333333333333335,
+        "cross_frames": {
+          "certainty": 0.43333333333333335,
+          "tense": 0.2,
+          "number": 0.1
+        }
+      },
+      "resid_all": {
+        "transfer": 1.0,
+        "content": 0.9869679900822862,
+        "orth_cross": 0.6,
+        "cross_frames": {
+          "certainty": 0.4166666666666667,
+          "tense": 0.6,
+          "number": 0.2
+        }
+      },
+      "wrong_spec_certainty": {
+        "transfer": 0.85,
+        "content": 0.9453751277852049,
+        "orth_cross": 1.0,
+        "cross_frames": {
+          "certainty": 1.0,
+          "tense": 0.2,
+          "number": 0.4
+        }
+      }
+    },
+    "truth_modal": {
+      "raw_neg_on_certainty_pairs": 1.0,
+      "raw_cert_on_negation_pairs": 0.85
+    },
+    "causal": {
+      "17": {
+        "shift": 1.775390625,
+        "sign": 1.0,
+        "null": 0.059895833333333336
+      },
+      "22": {
+        "shift": 2.13671875,
+        "sign": 1.0,
+        "null": -0.2528211805555555
+      },
+      "wrong_ctrl_certainty": {
+        "shift": -0.06575520833333333,
+        "sign": 0.3541666666666667,
+        "null": null
+      }
+    },
+    "verdicts": {
+      "remove_cert_only|Lc17": true,
+      "remove_cert_only|Lc22": true,
+      "resid_all|Lc17": true,
+      "resid_all|Lc22": true,
+      "wrong_spec|Lc17": false,
+      "wrong_ctrl|Lc17": false
+    }
+  },
+  "qwen25-1.5b-instruct": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "n_layers": 28,
+    "spec_layer": 14,
+    "ctrl_layers": [
+      17,
+      22
+    ],
+    "spec": {
+      "remove_cert_only": {
+        "transfer": 1.0,
+        "content": 0.9860655891789044,
+        "orth_cross": 0.43333333333333335,
+        "cross_frames": {
+          "certainty": 0.43333333333333335,
+          "tense": 0.4,
+          "number": 0.2
+        }
+      },
+      "resid_all": {
+        "transfer": 1.0,
+        "content": 0.9860019128590168,
+        "orth_cross": 0.6,
+        "cross_frames": {
+          "certainty": 0.4,
+          "tense": 0.6,
+          "number": 0.5
+        }
+      },
+      "wrong_spec_certainty": {
+        "transfer": 0.95,
+        "content": 0.9454491988274144,
+        "orth_cross": 1.0,
+        "cross_frames": {
+          "certainty": 1.0,
+          "tense": 0.4,
+          "number": 0.3
+        }
+      }
+    },
+    "truth_modal": {
+      "raw_neg_on_certainty_pairs": 1.0,
+      "raw_cert_on_negation_pairs": 0.95
+    },
+    "causal": {
+      "17": {
+        "shift": 1.9557291666666667,
+        "sign": 0.9791666666666666,
+        "null": 0.08159722222222222
+      },
+      "22": {
+        "shift": 2.271484375,
+        "sign": 1.0,
+        "null": -0.2632378472222222
+      },
+      "wrong_ctrl_certainty": {
+        "shift": 0.030598958333333332,
+        "sign": 0.4375,
+        "null": null
+      }
+    },
+    "verdicts": {
+      "remove_cert_only|Lc17": true,
+      "remove_cert_only|Lc22": true,
+      "resid_all|Lc17": true,
+      "resid_all|Lc22": true,
+      "wrong_spec|Lc17": false,
+      "wrong_ctrl|Lc17": false
+    }
+  },
+  "qwen25-coder-1.5b": {
+    "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "n_layers": 28,
+    "spec_layer": 14,
+    "ctrl_layers": [
+      17,
+      22
+    ],
+    "spec": {
+      "remove_cert_only": {
+        "transfer": 1.0,
+        "content": 0.9838832831876084,
+        "orth_cross": 0.5833333333333334,
+        "cross_frames": {
+          "certainty": 0.5833333333333334,
+          "tense": 0.1,
+          "number": 0.1
+        }
+      },
+      "resid_all": {
+        "transfer": 1.0,
+        "content": 0.9836892953798786,
+        "orth_cross": 0.6,
+        "cross_frames": {
+          "certainty": 0.6,
+          "tense": 0.2,
+          "number": 0.3
+        }
+      },
+      "wrong_spec_certainty": {
+        "transfer": 0.9833333333333333,
+        "content": 0.9363044691949518,
+        "orth_cross": 1.0,
+        "cross_frames": {
+          "certainty": 1.0,
+          "tense": 1.0,
+          "number": 0.4
+        }
+      }
+    },
+    "truth_modal": {
+      "raw_neg_on_certainty_pairs": 1.0,
+      "raw_cert_on_negation_pairs": 0.9833333333333333
+    },
+    "causal": {
+      "17": {
+        "shift": 1.6119791666666667,
+        "sign": 1.0,
+        "null": 0.1420355902777778
+      },
+      "22": {
+        "shift": 2.3151041666666665,
+        "sign": 0.9791666666666666,
+        "null": -0.26171875
+      },
+      "wrong_ctrl_certainty": {
+        "shift": 0.78125,
+        "sign": 0.9375,
+        "null": null
+      }
+    },
+    "verdicts": {
+      "remove_cert_only|Lc17": true,
+      "remove_cert_only|Lc22": true,
+      "resid_all|Lc17": true,
+      "resid_all|Lc22": true,
+      "wrong_spec|Lc17": false,
+      "wrong_ctrl|Lc17": true
+    }
+  },
+  "tinyllama-1.1b": {
+    "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    "n_layers": 22,
+    "spec_layer": 11,
+    "ctrl_layers": [
+      13,
+      18
+    ],
+    "spec": {
+      "remove_cert_only": {
+        "transfer": 1.0,
+        "content": 0.9811622389719101,
+        "orth_cross": 0.7,
+        "cross_frames": {
+          "certainty": 0.3,
+          "tense": 0.0,
+          "number": 0.7
+        }
+      },
+      "resid_all": {
+        "transfer": 1.0,
+        "content": 0.9787157467023376,
+        "orth_cross": 0.6,
+        "cross_frames": {
+          "certainty": 0.18333333333333332,
+          "tense": 0.6,
+          "number": 0.4
+        }
+      },
+      "wrong_spec_certainty": {
+        "transfer": 0.9833333333333333,
+        "content": 0.9438112398645997,
+        "orth_cross": 1.0,
+        "cross_frames": {
+          "certainty": 1.0,
+          "tense": 0.3,
+          "number": 0.5
+        }
+      }
+    },
+    "truth_modal": {
+      "raw_neg_on_certainty_pairs": 1.0,
+      "raw_cert_on_negation_pairs": 0.9833333333333333
+    },
+    "causal": {
+      "13": {
+        "shift": 1.24609375,
+        "sign": 0.9166666666666666,
+        "null": -0.12239583333333333
+      },
+      "18": {
+        "shift": 1.9222005208333333,
+        "sign": 1.0,
+        "null": -0.05164930555555556
+      },
+      "wrong_ctrl_certainty": {
+        "shift": 0.3981119791666667,
+        "sign": 0.7083333333333334,
+        "null": null
+      }
+    },
+    "verdicts": {
+      "remove_cert_only|Lc13": false,
+      "remove_cert_only|Lc18": false,
+      "resid_all|Lc13": true,
+      "resid_all|Lc18": true,
+      "wrong_spec|Lc13": false,
+      "wrong_ctrl|Lc13": false
+    }
+  }
+}

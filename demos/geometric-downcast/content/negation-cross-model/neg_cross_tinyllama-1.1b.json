@@ -1,0 +1,70 @@
+{
+  "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+  "n_layers": 22,
+  "spec_layer": 11,
+  "ctrl_layers": [
+    13,
+    18
+  ],
+  "spec": {
+    "remove_cert_only": {
+      "transfer": 1.0,
+      "content": 0.9811622389719101,
+      "orth_cross": 0.7,
+      "cross_frames": {
+        "certainty": 0.3,
+        "tense": 0.0,
+        "number": 0.7
+      }
+    },
+    "resid_all": {
+      "transfer": 1.0,
+      "content": 0.9787157467023376,
+      "orth_cross": 0.6,
+      "cross_frames": {
+        "certainty": 0.18333333333333332,
+        "tense": 0.6,
+        "number": 0.4
+      }
+    },
+    "wrong_spec_certainty": {
+      "transfer": 0.9833333333333333,
+      "content": 0.9438112398645997,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 1.0,
+        "tense": 0.3,
+        "number": 0.5
+      }
+    }
+  },
+  "truth_modal": {
+    "raw_neg_on_certainty_pairs": 1.0,
+    "raw_cert_on_negation_pairs": 0.9833333333333333
+  },
+  "causal": {
+    "13": {
+      "shift": 1.24609375,
+      "sign": 0.9166666666666666,
+      "null": -0.12239583333333333
+    },
+    "18": {
+      "shift": 1.9222005208333333,
+      "sign": 1.0,
+      "null": -0.05164930555555556
+    },
+    "wrong_ctrl_certainty": {
+      "shift": 0.3981119791666667,
+      "sign": 0.7083333333333334,
+      "null": null
+    }
+  },
+  "verdicts": {
+    "remove_cert_only|Lc13": false,
+    "remove_cert_only|Lc18": false,
+    "resid_all|Lc13": true,
+    "resid_all|Lc18": true,
+    "wrong_spec|Lc13": false,
+    "wrong_ctrl|Lc13": false
+  }
+}

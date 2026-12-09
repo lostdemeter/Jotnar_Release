@@ -1,0 +1,70 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "n_layers": 28,
+  "spec_layer": 14,
+  "ctrl_layers": [
+    17,
+    22
+  ],
+  "spec": {
+    "remove_cert_only": {
+      "transfer": 1.0,
+      "content": 0.9860655891789044,
+      "orth_cross": 0.43333333333333335,
+      "cross_frames": {
+        "certainty": 0.43333333333333335,
+        "tense": 0.4,
+        "number": 0.2
+      }
+    },
+    "resid_all": {
+      "transfer": 1.0,
+      "content": 0.9860019128590168,
+      "orth_cross": 0.6,
+      "cross_frames": {
+        "certainty": 0.4,
+        "tense": 0.6,
+        "number": 0.5
+      }
+    },
+    "wrong_spec_certainty": {
+      "transfer": 0.95,
+      "content": 0.9454491988274144,
+      "orth_cross": 1.0,
+      "cross_frames": {
+        "certainty": 1.0,
+        "tense": 0.4,
+        "number": 0.3
+      }
+    }
+  },
+  "truth_modal": {
+    "raw_neg_on_certainty_pairs": 1.0,
+    "raw_cert_on_negation_pairs": 0.95
+  },
+  "causal": {
+    "17": {
+      "shift": 1.9557291666666667,
+      "sign": 0.9791666666666666,
+      "null": 0.08159722222222222
+    },
+    "22": {
+      "shift": 2.271484375,
+      "sign": 1.0,
+      "null": -0.2632378472222222
+    },
+    "wrong_ctrl_certainty": {
+      "shift": 0.030598958333333332,
+      "sign": 0.4375,
+      "null": null
+    }
+  },
+  "verdicts": {
+    "remove_cert_only|Lc17": true,
+    "remove_cert_only|Lc22": true,
+    "resid_all|Lc17": true,
+    "resid_all|Lc22": true,
+    "wrong_spec|Lc17": false,
+    "wrong_ctrl|Lc17": false
+  }
+}
