@@ -24,6 +24,26 @@ rank selected on train; held-out; **random-basis decoy**; data-sufficiency guard
 
 **Verdict: `no-basis`** (best rank 2).
 
+## Content-span sites (where the atlas says the structure is)
+
+The wall atlas found the structure at the **content span**, earlier: Qwen-7B L11, Qwen-1.5B L14,
+Mistral L19. Basis search there:
+
+| model | layer | best rank | real train R² | real test R² | decoy test R² | verdict |
+|---|---|---:|---:|---:|---:|---|
+| Qwen-7B | L11 | 2 | +0.141 | −0.534 | +0.019 | **no-basis** |
+| Qwen-1.5B | L14 | 2 | **+0.386** | **−6.156** | −0.075 | **no-basis** |
+| Mistral | L19 | 2 | +0.197 | −0.385 | −0.457 | **no-basis** |
+
+- **Even at the structured sites, the bilinear term overfits.** Train R² is positive (Qwen-1.5B
+  rank-2 reaches **0.386**, the best train fit we have), but held-out collapses (−6.16). The
+  decoys are often no worse.
+- So the **"where" is confirmed** (content span, earlier layers) but the **"term" is absent**:
+  the residual is not a low-order bilinear function of the two direction projections — for any
+  model or position.
+- This is the cleanest form of the wall: **real structure, no low-order term**, across models and
+  sites.
+
 ## Reading
 
 - **At the structured site, the bilinear family still doesn't generalize.** Train R² is
