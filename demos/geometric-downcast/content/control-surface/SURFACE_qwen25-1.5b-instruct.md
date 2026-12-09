@@ -26,8 +26,8 @@ layer 17; **acceptance-lane**, not exact. compose at α=0.5.
 |---|---|---|---|---:|---:|---:|---:|---:|
 | sentiment | both | content_last | +1.23 | +0.33 | +1.23 | +0.10 | +0.10 |
 | formality | design_control | design | +2.80 | +2.80 | +1.12 | -0.50 | -0.68 |
-| negation | both (weak) | content_last | +0.26 | +0.17 | +0.26 | -0.08 | -0.06 |
-| certainty | none (weak) | content_last | -0.15 | +0.04 | -0.15 | -0.03 | -0.34 |
+| negation | none | content_last | +0.56 | +0.31 | +0.56 | -0.28 | +0.44 |
+| certainty | content_control (weak) | design | -0.20 | -0.20 | +0.19 | +0.21 | +0.01 |
 
 ## Discovered best site (realization × layer)
 

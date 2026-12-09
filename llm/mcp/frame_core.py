@@ -276,16 +276,16 @@ def surface(model: str, discover: bool = False) -> dict:
                 d = _json(p)
                 if not d:
                     continue
-                k = (d.get("goal"), d.get("prompt"))
+                comp = d.get("compose") or {}
+                label = d.get("goal")
+                if comp:
+                    label = f"{label} + {comp.get('frame2')}:{comp.get('goal2')}"
+                k = (label, d.get("prompt"))
                 if k in seen:
                     continue
                 seen.add(k)
                 ch = d.get("chosen") or {}
                 ctl = d.get("control") or {}
-                comp = d.get("compose") or {}
-                label = d.get("goal")
-                if comp:
-                    label = f"{label} + {comp.get('frame2')}:{comp.get('goal2')}"
                 rows.append({"goal": label, "prompt": d.get("prompt"),
                              "verdict": d.get("verdict"),
                              "chosen": {k2: ch.get(k2) for k2 in ("realization", "layer", "position", "alpha")},

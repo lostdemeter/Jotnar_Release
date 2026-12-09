@@ -69,6 +69,25 @@ span is the best early site (`content` +2.00 vs `last` +1.67 at L11). So the sit
   (*"Hey [Name], Just wanted to touch base about the budget"*), but the gate is not moved to
   pass on that basis.
 
+## Composition at the controller (Qwen-1.5B, formality + sentiment)
+
+`--compose frame:goal` applies `want·v1 + w·want2·v2` at the chosen site and **re-gates
+both markers** on the target prompt (`goal_move > max(0.5, 2×null_move)` per axis).
+
+| primary + compose | formality move | sentiment move | verdict |
+|---|---|---|---|
+| formality:casual + sentiment:negative | **OK** (+1.67 vs −0.67) | no (+0.33 vs +0.33) | **one_sided** |
+| formality:formal + sentiment:positive | no (+2.67 vs +2.00) | no (−0.33 vs −0.33) | **refused** |
+
+- **Never two-sided** in these runs. The first keeps the casual move but the negative
+  sentiment does *not* clear its null — even though the text reads both casual and
+  negative (*"Hey, I think we're overrunning this project…"*). The second clears neither
+  (the null is large).
+- This is the controller-level echo of the decision-level composition gate: composition is
+  **not additive**; each axis is re-gated, and one often wins.
+- The controller never sums individual effects silently: it reports per-axis
+  `goal_move / null_move` and `ok`, then `composed` / `one_sided` / `refused`.
+
 ## Honest limits
 
 - Acceptance-lane; marker is a lexicon (formality = formal − casual words − contractions),

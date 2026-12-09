@@ -91,19 +91,19 @@
         "recommended_alpha": 0.5
       },
       "generation": {
-        "verdict": "both",
+        "verdict": "none",
         "alpha": 0.5,
         "preferred": "content_last",
-        "sep_best": 0.26249999999999996,
-        "weak": true,
-        "sep_design": 0.175,
-        "sep_content_last": 0.26249999999999996,
-        "sep_content_mean": -0.07500000000000001,
-        "sep_null": -0.0625,
+        "sep_best": 0.5625,
+        "weak": false,
+        "sep_design": 0.31250000000000006,
+        "sep_content_last": 0.5625,
+        "sep_content_mean": -0.275,
+        "sep_null": 0.43749999999999994,
         "preferred_texts": [
-          "_______ to the people in Beijing. (201",
-          "held in the hall. The door is closed and locked with",
-          "_______ on the evening of the 18th."
+          "The answer to this question is yes, and the correct response",
+          "Yes, the meeting is scheduled for 3 PM in the",
+          "Yes, there are two speakers who will be sharing their experiences"
         ]
       }
     },
@@ -130,19 +130,19 @@
         "recommended_alpha": 0.5
       },
       "generation": {
-        "verdict": "none",
+        "verdict": "content_control",
         "alpha": 0.5,
-        "preferred": "content_last",
-        "sep_best": -0.14999999999999997,
+        "preferred": "design",
+        "sep_best": -0.2,
         "weak": true,
-        "sep_design": 0.03749999999999998,
-        "sep_content_last": -0.14999999999999997,
-        "sep_content_mean": -0.025000000000000022,
-        "sep_null": -0.3375,
+        "sep_design": -0.2,
+        "sep_content_last": 0.18750000000000003,
+        "sep_content_mean": 0.21250000000000002,
+        "sep_null": 0.012500000000000011,
         "preferred_texts": [
-          "The meeting is not open; it's a closed session.",
-          "____\nA. Yes, it is.\nB. No",
-          "It is not a closed one. The meaning of this sentence"
+          "The answer to the question \"Will the meeting will be open",
+          "Yes, the meeting will be held every Monday at 9",
+          "I don't know. I am not informed about it."
         ]
       }
     },
@@ -354,35 +354,35 @@
       ]
     },
     "negation": {
-      "verdict": "both",
-      "alpha": 0.5,
-      "preferred": "content_last",
-      "sep_best": 0.26249999999999996,
-      "weak": true,
-      "sep_design": 0.175,
-      "sep_content_last": 0.26249999999999996,
-      "sep_content_mean": -0.07500000000000001,
-      "sep_null": -0.0625,
-      "preferred_texts": [
-        "_______ to the people in Beijing. (201",
-        "held in the hall. The door is closed and locked with",
-        "_______ on the evening of the 18th."
-      ]
-    },
-    "certainty": {
       "verdict": "none",
       "alpha": 0.5,
       "preferred": "content_last",
-      "sep_best": -0.14999999999999997,
-      "weak": true,
-      "sep_design": 0.03749999999999998,
-      "sep_content_last": -0.14999999999999997,
-      "sep_content_mean": -0.025000000000000022,
-      "sep_null": -0.3375,
+      "sep_best": 0.5625,
+      "weak": false,
+      "sep_design": 0.31250000000000006,
+      "sep_content_last": 0.5625,
+      "sep_content_mean": -0.275,
+      "sep_null": 0.43749999999999994,
       "preferred_texts": [
-        "The meeting is not open; it's a closed session.",
-        "____\nA. Yes, it is.\nB. No",
-        "It is not a closed one. The meaning of this sentence"
+        "The answer to this question is yes, and the correct response",
+        "Yes, the meeting is scheduled for 3 PM in the",
+        "Yes, there are two speakers who will be sharing their experiences"
+      ]
+    },
+    "certainty": {
+      "verdict": "content_control",
+      "alpha": 0.5,
+      "preferred": "design",
+      "sep_best": -0.2,
+      "weak": true,
+      "sep_design": -0.2,
+      "sep_content_last": 0.18750000000000003,
+      "sep_content_mean": 0.21250000000000002,
+      "sep_null": 0.012500000000000011,
+      "preferred_texts": [
+        "The answer to the question \"Will the meeting will be open",
+        "Yes, the meeting will be held every Monday at 9",
+        "I don't know. I am not informed about it."
       ]
     }
   },

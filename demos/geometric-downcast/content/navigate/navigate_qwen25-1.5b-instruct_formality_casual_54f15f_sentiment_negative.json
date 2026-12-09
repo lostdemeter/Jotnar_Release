@@ -1,0 +1,167 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "frame": "formality",
+  "goal": "casual",
+  "prompt": "Write a short message to a colleague about the budget:",
+  "probe_baseline": -0.6666666666666666,
+  "moves": [
+    {
+      "realization": "design_register",
+      "layer": 14,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 2.5833333333333335,
+      "sep_null": 0.6666666666666666,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 14,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 2.416666666666667,
+      "sep_null": 0.6666666666666666,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 14,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 2.3333333333333335,
+      "sep_null": -0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 14,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 2.6666666666666665,
+      "sep_null": -0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 17,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 3.5833333333333335,
+      "sep_null": -0.3333333333333333,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 17,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 2.5,
+      "sep_null": -0.3333333333333333,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 17,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 3.5,
+      "sep_null": 0.08333333333333331,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 17,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 2.333333333333333,
+      "sep_null": 0.08333333333333331,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 20,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 2.5833333333333335,
+      "sep_null": -0.75,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 20,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 2.0,
+      "sep_null": -0.75,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 20,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 2.9166666666666665,
+      "sep_null": -0.3333333333333333,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 20,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 2.5833333333333335,
+      "sep_null": -0.3333333333333333,
+      "pass": true,
+      "rep": 0.0
+    }
+  ],
+  "chosen": {
+    "realization": "design_register",
+    "layer": 17,
+    "position": "last",
+    "alpha": 0.5,
+    "sep": 3.5833333333333335,
+    "sep_null": -0.3333333333333333,
+    "pass": true,
+    "rep": 0.0
+  },
+  "verdict": "one_sided",
+  "compose": {
+    "frame2": "sentiment",
+    "goal2": "negative",
+    "weight": 1.0,
+    "goal_move1": 1.6666666666666667,
+    "null_move1": -0.6666666666666666,
+    "ok1": true,
+    "goal_move2": 0.3333333333333333,
+    "null_move2": 0.3333333333333333,
+    "ok2": false,
+    "verdict": "one_sided",
+    "baseline_texts": [
+      "\"Dear [Colleague's Name], I hope this email finds you well.",
+      "\"The total cost of this project is $10,000.",
+      "\"The total cost of this project is $20,000 and"
+    ],
+    "composed_texts": [
+      "I'm not sure how much money we're spending on our favorite coffee, but",
+      "\"Hey, what's this money stuff been going on? I was like,",
+      "\"Hey, I think we\u2019re overrunning this project. Let\u2019s make it"
+    ],
+    "null_texts": [
+      "\"As per your previous communication, please ensure that all future financial statements are reviewed",
+      "\"The budget is tight. Please make sure that all expenses are recorded in a",
+      "\"The budget is coming in. We have a lot of money, it's"
+    ]
+  }
+}
