@@ -1,0 +1,51 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layer": 14,
+  "tokenisation": {
+    "n_pairs": 5,
+    "whole_word_frac": 1.0,
+    "examples": [
+      [
+        "delicious",
+        "disgusting"
+      ],
+      [
+        "smoothly",
+        "poorly"
+      ],
+      [
+        "moving",
+        "tedious"
+      ],
+      [
+        "easy",
+        "hard"
+      ],
+      [
+        "prompt",
+        "slow"
+      ]
+    ]
+  },
+  "v_mean": {
+    "transfer": 1.0,
+    "causal": [
+      1.925,
+      1.0
+    ]
+  },
+  "v_last": {
+    "transfer": 1.0,
+    "causal": [
+      1.834375,
+      1.0
+    ]
+  },
+  "cos_vmean_vlast": 0.8468865156173706,
+  "readout_alignment": {
+    "cos_vmean_grad_mean": 0.12067533433437347,
+    "cos_vlast_grad_mean": 0.1275859832763672,
+    "grad_norm_mean": 0.9493694424629211
+  },
+  "note": "cos > 0 means the direction points along the gap-increasing gradient"
+}

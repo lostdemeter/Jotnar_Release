@@ -1,0 +1,51 @@
+{
+  "model": "EleutherAI/pythia-1.4b",
+  "layer": 14,
+  "tokenisation": {
+    "n_pairs": 5,
+    "whole_word_frac": 1.0,
+    "examples": [
+      [
+        "delicious",
+        "disgusting"
+      ],
+      [
+        "smoothly",
+        "poorly"
+      ],
+      [
+        "moving",
+        "tedious"
+      ],
+      [
+        "easy",
+        "hard"
+      ],
+      [
+        "prompt",
+        "slow"
+      ]
+    ]
+  },
+  "v_mean": {
+    "transfer": 1.0,
+    "causal": [
+      2.0390625,
+      0.8
+    ]
+  },
+  "v_last": {
+    "transfer": 1.0,
+    "causal": [
+      2.1953125,
+      1.0
+    ]
+  },
+  "cos_vmean_vlast": 0.8259038925170898,
+  "readout_alignment": {
+    "cos_vmean_grad_mean": 0.12417937517166137,
+    "cos_vlast_grad_mean": 0.13148055747151374,
+    "grad_norm_mean": 1.0848726749420166
+  },
+  "note": "cos > 0 means the direction points along the gap-increasing gradient"
+}
