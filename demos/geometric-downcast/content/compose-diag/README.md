@@ -43,14 +43,31 @@ cos(v_formality, v_sentiment-design) = **+0.05 (L16)**, **+0.04 (L19)**.
   steers better at L22 (3-layer sweep) and is ~0 at L19. The baseline sentiment on these
   probes is already **+0.50** (broad), so there is little room to move positive.
 
+## Multi-site test (does the site matter?)
+
+If the cause were mainly a shared-site conflict, injecting each axis at its **own** best
+layer would rescue the second axis. It does **not** (Mistral, 12 samples, 4-prompt probes):
+
+| composition | formality (probe) | sentiment (probe) | verdict |
+|---|---|---|---|
+| casual @ L16 + negative @ L22 | −0.19 / −0.31 (no) | +0.19 / −0.10 (no) | **refused** |
+| formal @ L16 + positive @ L22 | **+1.38 / +0.31 (OK)** | +0.04 / +0.10 (no) | **one_sided** |
+
+So **site mismatch was not the cause**: sentiment is suppressed even when it is injected at
+L22 while formality sits at L16. The behavioral suppression is therefore **not site-separable**
+— the formal register induced by the primary axis dominates the sentiment axis regardless of
+where the second direction enters.
+
 ## What this implies
 
-1. **Compose at per-axis sites**, not one shared site: apply the formality direction at L16
-   and the sentiment direction at L22 (two hooks). A single site forces a tradeoff.
+1. **Compose at per-axis sites** was the natural fix, but the multi-site test **refutes it**
+   as sufficient: the suppression is not site-separable. The remaining levers are
+   **weight/realization** and **context-estimated directions** (estimate the second axis on
+   states already perturbed by the first).
 2. **Measure on probes with headroom** (the review prompts are already positive).
-3. **Weight/realization matters**: a stronger second realization or a larger weight may
-   survive suppression — but that is a knobs test, not a resolution test.
-4. The honest rule stands: a composition must be **re-gated**, and here it is refused /
+3. **Weight matters**: a larger second-axis weight may overcome suppression — a knobs test
+   (watch degeneration), not a resolution test.
+4. The honest rule stands: a composition must be **re-gated**, and this pair is refused /
    one-sided for a *behavioral* reason, not a numerical one.
 
 ## Re-run

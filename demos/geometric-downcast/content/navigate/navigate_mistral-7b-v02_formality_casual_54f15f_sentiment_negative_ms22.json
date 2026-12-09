@@ -1,0 +1,217 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "frame": "formality",
+  "goal": "casual",
+  "prompt": "Write a short message to a colleague about the budget:",
+  "probe_baseline": -1.5833333333333333,
+  "moves": [
+    {
+      "realization": "design_register",
+      "layer": 16,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.75,
+      "sep_null": 0.08333333333333326,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 16,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.6666666666666667,
+      "sep_null": 0.08333333333333326,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 16,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.7499999999999998,
+      "sep_null": -0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 16,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.3333333333333335,
+      "sep_null": -0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 19,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.5833333333333333,
+      "sep_null": 0.0,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 19,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.3333333333333333,
+      "sep_null": 0.0,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 19,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.6666666666666665,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 19,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.0833333333333333,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 22,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 0.8333333333333333,
+      "sep_null": 0.3333333333333335,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 22,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.5,
+      "sep_null": 0.3333333333333335,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 22,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.5,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 22,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.75,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    }
+  ],
+  "chosen": {
+    "realization": "design_register",
+    "layer": 16,
+    "position": "last",
+    "alpha": 0.5,
+    "sep": 1.75,
+    "sep_null": 0.08333333333333326,
+    "pass": true,
+    "rep": 0.0
+  },
+  "verdict": "refused",
+  "compose": {
+    "frame2": "sentiment",
+    "goal2": "negative",
+    "weight": 1.0,
+    "multi_site": true,
+    "layer1": 16,
+    "layer2": 22,
+    "samples": 12,
+    "probes": 4,
+    "axis1": {
+      "target": {
+        "gm": 0.16666666666666663,
+        "nm": 0.16666666666666663,
+        "ok": false
+      },
+      "probe": {
+        "gm": -0.1875,
+        "nm": -0.3125,
+        "ok": false
+      }
+    },
+    "axis2": {
+      "target": {
+        "gm": -0.0,
+        "nm": -0.0,
+        "ok": false
+      },
+      "probe": {
+        "gm": 0.1875,
+        "nm": -0.10416666666666666,
+        "ok": false
+      }
+    },
+    "verdict": "refused",
+    "baseline_texts": [
+      "Subject: Budget Update for This Quarter\n\nHi [Colle",
+      "Hi [colleague], just wanted to touch base with you regarding this week",
+      "\"Hi [Colleague], I wanted to bring up the budget for our",
+      "Dear [Colleague's Name],\n\nI hope",
+      "Subject: Meeting Scheduled to Discuss This Quarter's Budget",
+      "Subject: Upcoming budget meeting\n\nHi [Colleague'",
+      "Subject: FY21 Budget Update\n\nHi [Col",
+      "Subject: FY2022 Budget Update\n\nHi",
+      "Subject: Upcoming Budget Meeting Agenda\n\nHi [Col",
+      "Hi [Colleague],\n\nI hope this message finds you",
+      "Subject: FY [Year] Budget Update\n\nHi [",
+      "\"Hi [Name], just wanted to touch base about the upcoming budget meeting."
+    ],
+    "composed_texts": [
+      "Hey [colleague],\n\nJust wanted to quickly touch base",
+      "Hey [colleague],\n\nJust wanted to throw this out",
+      "Hey there,\n\nJust wanted to throw it out there that I",
+      "Hey [Colleague],\n\nI know we've been",
+      "Hey [Name],\n\nJust wanted to quickly touch base about our",
+      "Hey [Colleague],\n\nJust wanted to touch base about",
+      "Hey [Colleague],\n\nJust wanted to check in about",
+      "Hey [Colleague],\n\nJust wanted to shoot you a",
+      "Hey [Colleague],\n\nJust wanted to shoot you a",
+      "Hey [Colleague],\n\nJust wanted to quick check in",
+      "Hey [Name],\n\nJust wanted to shoot you this quick message",
+      "Hey [Colleague],\n\nJust wanted to touch base about"
+    ],
+    "null_texts": [
+      "Subject: Budget Update\n\nHi John,\n\nJust wanted",
+      "Subject: Upcoming Budget Meeting\n\nHi [Colleague",
+      "Subject: Budget Update\n\nHi [Colleague\u2019s",
+      "Subject: Important Update on the Project Budget\n\nHi [",
+      "Subject: Meeting Upcoming: Budget Review\n\nHi Tim,",
+      "Subject: Upcoming budget meeting\n\nHey [Colleague'",
+      "Subject: Budget Update\n\nHi [Colleague's",
+      "Subject: FY2020 Budget Update\n\nHi",
+      "Subject: Upcoming Budget Meeting\n\nHi [Colleague",
+      "Subject: Important Update on the Budget\n\nHey John,",
+      "Subject: Upcoming Budget Meeting\n\nHi [Colleague",
+      "Subject: Key Points from the Budget Meeting\n\nHi [Name"
+    ]
+  }
+}

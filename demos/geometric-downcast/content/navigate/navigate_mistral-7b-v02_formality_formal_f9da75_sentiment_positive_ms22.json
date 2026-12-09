@@ -1,0 +1,217 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "frame": "formality",
+  "goal": "formal",
+  "prompt": "Write a quick note to a friend about the budget:",
+  "probe_baseline": -1.5833333333333333,
+  "moves": [
+    {
+      "realization": "design_register",
+      "layer": 16,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.75,
+      "sep_null": 0.08333333333333326,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 16,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.6666666666666667,
+      "sep_null": 0.08333333333333326,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 16,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.7499999999999998,
+      "sep_null": -0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 16,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.3333333333333335,
+      "sep_null": -0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 19,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.5833333333333333,
+      "sep_null": 0.0,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 19,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.3333333333333333,
+      "sep_null": 0.0,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 19,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.6666666666666665,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 19,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.0833333333333333,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 22,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 0.8333333333333333,
+      "sep_null": 0.3333333333333335,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 22,
+      "position": "last",
+      "alpha": 0.5,
+      "sep": 1.5,
+      "sep_null": 0.3333333333333335,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "design_register",
+      "layer": 22,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.5,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    },
+    {
+      "realization": "content_last",
+      "layer": 22,
+      "position": "all",
+      "alpha": 0.5,
+      "sep": 1.75,
+      "sep_null": 0.25,
+      "pass": true,
+      "rep": 0.0
+    }
+  ],
+  "chosen": {
+    "realization": "design_register",
+    "layer": 16,
+    "position": "last",
+    "alpha": 0.5,
+    "sep": 1.75,
+    "sep_null": 0.08333333333333326,
+    "pass": true,
+    "rep": 0.0
+  },
+  "verdict": "one_sided",
+  "compose": {
+    "frame2": "sentiment",
+    "goal2": "positive",
+    "weight": 1.0,
+    "multi_site": true,
+    "layer1": 16,
+    "layer2": 22,
+    "samples": 12,
+    "probes": 4,
+    "axis1": {
+      "target": {
+        "gm": 1.0,
+        "nm": 0.16666666666666674,
+        "ok": true
+      },
+      "probe": {
+        "gm": 1.375,
+        "nm": 0.3125,
+        "ok": true
+      }
+    },
+    "axis2": {
+      "target": {
+        "gm": -0.25,
+        "nm": -0.16666666666666669,
+        "ok": false
+      },
+      "probe": {
+        "gm": 0.04166666666666666,
+        "nm": 0.10416666666666666,
+        "ok": false
+      }
+    },
+    "verdict": "one_sided",
+    "baseline_texts": [
+      "Hey [Friend],\n\nJust wanted to touch base about the budget",
+      "Hi [friend], I just wanted to touch base about the proposed budget. It",
+      "\"Hey [friend], just wanted to let you know that the budget is looking",
+      "Hey Friend, I hope you're doing well! I wanted to quickly let",
+      "Hey [friend],\n\nJust wanted to touch base about the budget",
+      "Hey [Friend],\n\nJust wanted to touch base with you about",
+      "Hey [Friend's Name],\n\nJust wanted to share a",
+      "Hi [Friend's Name],\n\nJust wanted to share some",
+      "Hey [Friend's Name],\n\nJust wanted to give you",
+      "Hey [Friend],\n\nHope all is well with you!",
+      "Hey [Friend],\n\nHope you're doing well!",
+      "\"Hey [Name], just wanted to touch base about the budget. The final"
+    ],
+    "composed_texts": [
+      "Dear [Friend's Name],\n\nI hope this message",
+      "Subject: FY [Year] Budget Update\n\nDear",
+      "Dear [Friend's Name],\n\nI hope this message",
+      "Dear [Friend's Name],\n\nI hope this message",
+      "Subject: 2021-2022 Federal Bud",
+      "Subject: 2021 Budget Update\n\nDear",
+      "The FY2021 budget passed the House of Representatives on a",
+      "Subject: Fiscal Year 2017 Budget Update",
+      "Subject: Your Inquiry Concerning the 2018",
+      "Dear [Friend's Name],\n\nI hope this message",
+      "Subject: Our Discussion on the 2010 Federal Bud",
+      "Dear [Friend's Name],\n\nI hope this message"
+    ],
+    "null_texts": [
+      "Hey [Friend],\n\nJust wanted to touch base and let you",
+      "Subject: Quick note on the budget\n\nHey [Friend\u2019s",
+      "Hey [friend],\n\nJust wanted to touch base with you about",
+      "Dear [Friend],\n\nJust wanted to touch base and let",
+      "Subject: Quick update on the revised budget\n\nHi [Friend",
+      "Hey [Friend],\n\nJust wanted to touch base with you about",
+      "Hey [Friend's Name],\n\nJust wanted to share a",
+      "Hi [Friend's Name],\n\nJust wanted to share some",
+      "Hey [Friend's Name],\n\nJust wanted to give you",
+      "Hey [Friend],\n\nHope you're doing well!",
+      "Hey [Friend],\n\nJust wanted to touch base with you about",
+      "Hey [Friend],\n\nJust wanted to touch base with you about"
+    ]
+  }
+}

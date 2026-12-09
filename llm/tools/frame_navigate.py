@@ -287,7 +287,8 @@ def main() -> int:
             v2 = direction(cfg2["content_pairs"], L2)
             u1 = fsd.unit(np.random.default_rng(21).standard_normal(v.shape[0]))
             u2 = fsd.unit(np.random.default_rng(22).standard_normal(v.shape[0]))
-            moves_real = [(L, want * v, best["alpha"]), (L2, want2 * v2, best["alpha"])]
+            moves_real = [(L, want * v, best["alpha"]),
+                          (L2, want2 * a.compose_weight * v2, best["alpha"])]
             moves_null = [(L, u1, best["alpha"]), (L2, u2, best["alpha"])]
             bt = gen_texts([], [a.prompt]); ct = gen_texts(moves_real, [a.prompt]); nt = gen_texts(moves_null, [a.prompt])
             gm1t, nm1t, ok1t = axis_delta(bt, ct, nt, marker, want)
