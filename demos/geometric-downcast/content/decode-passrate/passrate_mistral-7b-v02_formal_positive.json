@@ -1,0 +1,142 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "goal1": "formal",
+  "goal2": "positive",
+  "probes": 3,
+  "draws": 5,
+  "best_of": 24,
+  "threshold": 0.5,
+  "per_probe": {
+    "Write a short message to a colleague about the quarterly report:\nMessage:": {
+      "pass_rate": 0.0,
+      "rows": [
+        {
+          "draw": 0,
+          "margin_f": 0.5,
+          "margin_s": -0.5,
+          "pass": false,
+          "text": "Hi [Colleague\u2019s Name],\n\nJust wanted to give you"
+        },
+        {
+          "draw": 1,
+          "margin_f": 1.5,
+          "margin_s": -0.5,
+          "pass": false,
+          "text": "Subject: Quarterly Report - Key Insights and Next Steps"
+        },
+        {
+          "draw": 2,
+          "margin_f": 1.5,
+          "margin_s": -0.5,
+          "pass": false,
+          "text": "Subject: Quarterly Report Update\n\nDear [Colleague'"
+        },
+        {
+          "draw": 3,
+          "margin_f": 1.5,
+          "margin_s": -0.5,
+          "pass": false,
+          "text": "Hi [Colleague],\n\nJust wanted to touch base with you regarding"
+        },
+        {
+          "draw": 4,
+          "margin_f": 0.5,
+          "margin_s": 0.5,
+          "pass": false,
+          "text": "Hi [Colleague],\nI hope this message finds you well."
+        }
+      ]
+    },
+    "Write a short message to a colleague about the new project:\nMessage:": {
+      "pass_rate": 0.0,
+      "rows": [
+        {
+          "draw": 0,
+          "margin_f": 0.5,
+          "margin_s": -0.25,
+          "pass": false,
+          "text": "Hi [Colleague\u2019s Name],\n\nI hope this email finds"
+        },
+        {
+          "draw": 1,
+          "margin_f": 0.5,
+          "margin_s": 0.75,
+          "pass": false,
+          "text": "Hi [Colleague],\nI hope this message finds you well!"
+        },
+        {
+          "draw": 2,
+          "margin_f": 0.5,
+          "margin_s": 0.75,
+          "pass": false,
+          "text": "Hi [Colleague],\nI hope this message finds you well. I"
+        },
+        {
+          "draw": 3,
+          "margin_f": 0.5,
+          "margin_s": 0.75,
+          "pass": false,
+          "text": "Subject: Exciting New Project Update!\nHi [Colleague"
+        },
+        {
+          "draw": 4,
+          "margin_f": 0.5,
+          "margin_s": 0.75,
+          "pass": false,
+          "text": "Hi [Colleague],\nI hope this message finds you well."
+        }
+      ]
+    },
+    "Write a short message to a colleague about a meeting time:\nMessage:": {
+      "pass_rate": 0.0,
+      "rows": [
+        {
+          "draw": 0,
+          "margin_f": 0.5,
+          "margin_s": -0.5,
+          "pass": false,
+          "text": "Hi [Colleague\u2019s Name],\n\nI hope this email finds"
+        },
+        {
+          "draw": 1,
+          "margin_f": 0.5,
+          "margin_s": 0.5,
+          "pass": false,
+          "text": "Hi [Colleague],\nI hope this message finds you well!"
+        },
+        {
+          "draw": 2,
+          "margin_f": 0.5,
+          "margin_s": 0.5,
+          "pass": false,
+          "text": "Hi [Colleague\u2019s Name], I hope this email finds you well"
+        },
+        {
+          "draw": 3,
+          "margin_f": 1.5,
+          "margin_s": -0.5,
+          "pass": false,
+          "text": "Hi [Colleague],\n\nJust wanted to touch base regarding the upcoming"
+        },
+        {
+          "draw": 4,
+          "margin_f": 0.5,
+          "margin_s": 0.5,
+          "pass": false,
+          "text": "Hi [Colleague], I hope this email finds you well. I wanted"
+        }
+      ]
+    }
+  },
+  "overall_pass_rate": 0.0,
+  "margin_f": {
+    "min": 0.5,
+    "max": 1.5,
+    "mean": 0.7666666666666667
+  },
+  "margin_s": {
+    "min": -0.5,
+    "max": 0.75,
+    "mean": 0.11666666666666667
+  }
+}
