@@ -117,10 +117,12 @@ def frame_wbp_fit(model: str, goal1: str = "formal", goal2: str = "positive", la
 
 @mcp.tool()
 def frame_wbp_grid(model: str, goal1: str = "formal", goal2: str = "positive",
-                   layers: str = "0.4,0.5,0.6,0.7", samples: int = 3) -> dict:
+                   layers: str = "0.4,0.5,0.6,0.7", samples: int = 3,
+                   position: str = "last") -> dict:
     """Two-axis WBP grid: site (layer) x basis (linear vs product interaction). Per layer:
-    held-out R^2, c(L), residual AR(2). Verdict: navigable-cell or no-signal-across-sites."""
-    return fc.wbp_grid(model, goal1, goal2, layers, samples)
+    held-out R^2, c(L), residual AR(2). position: last/all/content. Verdict: navigable-cell or
+    no-signal-across-sites."""
+    return fc.wbp_grid(model, goal1, goal2, layers, samples, position)
 
 
 @mcp.tool()

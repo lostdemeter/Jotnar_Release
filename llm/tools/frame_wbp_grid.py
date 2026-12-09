@@ -67,6 +67,7 @@ def main() -> int:
     ap.add_argument("--goal1", default="formal")
     ap.add_argument("--goal2", default="positive")
     ap.add_argument("--samples", type=int, default=3)
+    ap.add_argument("--position", default="last", choices=["last", "all", "content"])
     ap.add_argument("--train-frac", type=float, default=0.7)
     ap.add_argument("--ridge", type=float, default=1e-2)
     ap.add_argument("--max-new", type=int, default=16)
@@ -105,10 +106,18 @@ def main() -> int:
         H = clean_hidden([t for p in pairs for t in p], L)
         return fsd.unit((H[0::2] - H[1::2]).mean(0))
 
-    def post_hidden(texts, vecs, L, mean_norm):
+    def content_index(ids):
+        for j in range(len(ids) - 1, 0, -1):
+            s = tok.decode(ids[j:j + 1]).strip()
+            if s and s.replace("'", "").isalpha():
+                return j
+        return len(ids) - 1
+
+    def post_hidden(texts, vecs, L, mean_norm, pos):
         H = np.zeros((len(texts), model.config.hidden_size))
         for i, t in enumerate(texts):
             enc = tok([t], return_tensors="pt", truncation=True, max_length=220).to(a.device)
+            idx = content_index(enc["input_ids"][0].tolist()) if pos == "content" else None
             handles = []
             for vec in vecs:
                 tv = torch.tensor(vec, dtype=torch.bfloat16, device=a.device)
@@ -116,7 +125,13 @@ def main() -> int:
                 def make(tv):
                     def hook(module, inp, output):
                         def add(h):
-                            h = h.clone(); h[:, -1, :] = h[:, -1, :] + ((0.5 * mean_norm) * tv)[None, :]
+                            h = h.clone(); d = (0.5 * mean_norm) * tv
+                            if pos == "all":
+                                h = h + d[None, None, :]
+                            elif pos == "content" and idx is not None:
+                                h[:, idx, :] = h[:, idx, :] + d[None, :]
+                            else:
+                                h[:, -1, :] = h[:, -1, :] + d[None, :]
                             return h
                         return (add(output[0]),) + tuple(output[1:]) if isinstance(output, tuple) else add(output)
                     return hook
@@ -133,8 +148,9 @@ def main() -> int:
             H[i] = cap["h"][0]
         return H
 
-    def gen(prompt, vecs, L, mean_norm, seed):
+    def gen(prompt, vecs, L, mean_norm, seed, pos):
         ids = tok(prompt, return_tensors="pt").input_ids.to(a.device)
+        idx = content_index(ids[0].tolist()) if pos == "content" else None
         handles = []
         for vec in vecs:
             tv = torch.tensor(vec, dtype=torch.bfloat16, device=a.device)
@@ -144,7 +160,12 @@ def main() -> int:
                     def add(h):
                         h = h.clone(); d = (0.5 * mean_norm) * tv
                         if h.ndim == 3:
-                            h[:, -1, :] = h[:, -1, :] + d[None, :]
+                            if pos == "all" and h.shape[1] > 1:
+                                h = h + d[None, None, :]
+                            elif pos == "content" and h.shape[1] > 1 and idx is not None:
+                                h[:, idx, :] = h[:, idx, :] + d[None, :]
+                            else:
+                                h[:, -1, :] = h[:, -1, :] + d[None, :]
                         else:
                             h[-1, :] = h[-1, :] + d
                         return h
@@ -164,7 +185,7 @@ def main() -> int:
 
     idx = np.arange(len(prompts)); ntr = max(2, int(round(a.train_frac * len(prompts))))
     tr, te = idx[:ntr], idx[ntr:]
-    res = {"model": name, "goal1": a.goal1, "goal2": a.goal2, "layers": {}, "n": len(prompts)}
+    res = {"model": name, "goal1": a.goal1, "goal2": a.goal2, "layers": {}, "n": len(prompts), "position": a.position}
     print(f"== WBP grid {name}: {len(prompts)} prompts, layers {fracs}", flush=True)
     for frac in fracs:
         L = max(1, min(nl - 1, int(round(frac * nl))))
@@ -173,12 +194,12 @@ def main() -> int:
             mean_norm = float(model(probe, output_hidden_states=True).hidden_states[L].float()[0, -1].norm())
         v_f = direction(cfg_f["realizations"]["design_register"], L)
         v_s = direction(cfg_s["content_pairs"], L)
-        Hp = post_hidden(prompts, [v_f, v_s], L, mean_norm)
+        Hp = post_hidden(prompts, [v_f, v_s], L, mean_norm, a.position)
         Fd, Sd = Hp @ v_f, Hp @ v_s
         Fm, Sm = [], []
         for i, p in enumerate(prompts):
-            bt = gen(p, [], L, mean_norm, 10 + i)
-            at = gen(p, [v_f, v_s], L, mean_norm, 100 + i)
+            bt = gen(p, [], L, mean_norm, 10 + i, a.position)
+            at = gen(p, [v_f, v_s], L, mean_norm, 100 + i, a.position)
             Fm.append(float(np.mean([m_f(t) for t in at])) - float(np.mean([m_f(t) for t in bt])))
             Sm.append(float(np.mean([m_s(t) for t in at])) - float(np.mean([m_s(t) for t in bt])))
         y = np.array([min(Fm[i] * w1, Sm[i] * w2) for i in range(len(prompts))])
@@ -205,8 +226,11 @@ def main() -> int:
     gen_layers = [k for k, v in res["layers"].items() if v["generalizes"]]
     res["verdict"] = "navigable-cell" if gen_layers else "no-signal-across-sites"
     print(f"\n   verdict: {res['verdict']}  (generalizing layers: {gen_layers})", flush=True)
-    (out / f"wbpgrid_{a.model}_{a.goal1}_{a.goal2}.json").write_text(json.dumps(res, indent=2))
-    print("wrote", out / f"wbpgrid_{a.model}_{a.goal1}_{a.goal2}.json", flush=True)
+    suf = out / f"wbpgrid_{a.model}_{a.goal1}_{a.goal2}_{a.position}.json"
+    suf.write_text(json.dumps(res, indent=2))
+    if a.position == "last":   # backward-compatible canonical name for the default view
+        (out / f"wbpgrid_{a.model}_{a.goal1}_{a.goal2}.json").write_text(json.dumps(res, indent=2))
+    print("wrote", suf, flush=True)
     return 0
 
 

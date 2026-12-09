@@ -564,21 +564,24 @@ def wbp_fit(model: str, goal1: str = "formal", goal2: str = "positive", layer: i
 
 
 def wbp_grid(model: str, goal1: str = "formal", goal2: str = "positive",
-             layers: str = "0.4,0.5,0.6,0.7", samples: int = 3) -> dict:
+             layers: str = "0.4,0.5,0.6,0.7", samples: int = 3,
+             position: str = "last") -> dict:
     """Two-axis WBP grid: site (layer) x basis (linear vs product interaction). Per layer:
     held-out R^2, c(L), residual AR(2). Verdict: navigable-cell (a layer where the interaction
-    generalizes) or no-signal-across-sites."""
+    generalizes) or no-signal-across-sites. position: last/all/content injection site."""
     key = resolve(model)
     args = ["--model", key, "--goal1", goal1, "--goal2", goal2, "--layers", layers,
-            "--samples", str(samples)]
+            "--samples", str(samples), "--position", position]
     r = _run("frame_wbp_grid.py", args)
     d = None
-    for cand in (OUT / "wbp-grid", REPO / "target" / "wbp-grid"):
+    for cand in (OUT / "wbp-grid", REPO / "target" / "wbp-grid",
+                 REPO / "demos/geometric-downcast/content/wbp-grid"):
+        d = d or _json(cand / f"wbpgrid_{key}_{goal1}_{goal2}_{position}.json")
         d = d or _json(cand / f"wbpgrid_{key}_{goal1}_{goal2}.json")
     if not d:
         return {"ok": False, "error": "wbp_grid failed", **r}
     return {"ok": True, "model": d.get("model"), "layers": d.get("layers"),
-            "verdict": d.get("verdict"), "n": d.get("n")}
+            "verdict": d.get("verdict"), "n": d.get("n"), "position": d.get("position")}
 
 
 def wbp_basis(model: str, goal1: str = "formal", goal2: str = "positive", layer: int = 19,
