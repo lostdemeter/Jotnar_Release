@@ -188,16 +188,49 @@ def report(model: str, deep: bool = True) -> dict:
     return {"ok": True, "model": a["model"], "markdown_path": str(p), "markdown": md}
 
 
+def _artifact(dirs, filename: str):
+    """First existing json among candidate dirs (no re-run)."""
+    for d in dirs:
+        p = Path(d) / filename
+        if p.exists():
+            return _json(p)
+    return None
+
+
+def _composition_verdict(inter, leak):
+    """Classify a pair's decision side at one alpha. Returns (label, ok)."""
+    bad = [x for x in (inter, leak) if x is not None]
+    if not bad:
+        return "unknown", None
+    if inter is not None and inter < 0.85:
+        return "sub-additive", False
+    if leak is not None and abs(leak) >= 0.35:
+        return "entangled", False
+    if inter is not None and abs(inter - 1.0) <= 0.15 and (
+            leak is None or abs(leak) <= 0.2):
+        return "additive", True
+    return "mixed", None
+
+
 def surface(model: str, discover: bool = False) -> dict:
     """Assemble a control surface for a model at the atlas layer: for each axis its
     effect on its own decision (authority) and leak into the others (coupling), plus any
-    prior certified realization (e.g. discovered politeness designs). Writes
-    surface_<model>.json + SURFACE_<model>.md. Acceptance-lane."""
+    prior certified realization (e.g. discovered politeness designs), its alpha
+    calibration (recommended strength / saturation), and pair composition verdicts.
+    Writes surface_<model>.json + SURFACE_<model>.md. Acceptance-lane."""
     a = atlas(model)
     if not a.get("ok"):
         return a
     key = resolve(model)
     M = a["matrix"]; dd = a["diagonal_dominance"]; decs = a["valid_decisions"]
+    cdirs = (OUT / "calibrate-alpha", REPO / "target" / "calibrate-alpha",
+             REPO / "demos/geometric-downcast/content/calibrate-alpha")
+    gdirs = (OUT / "compose-gate", REPO / "target" / "compose-gate",
+             REPO / "demos/geometric-downcast/content/compose-gate")
+    calib = _artifact(cdirs, f"calib_{key}.json")
+    compose = _artifact(gdirs, f"compose_{key}.json")
+    compose_alpha = 0.5  # calibrated composing regime (see calibrate-alpha)
+
     axes = []
     for f in decs:
         if f not in M:
@@ -208,10 +241,18 @@ def surface(model: str, discover: bool = False) -> dict:
         if leak:
             tg = max(leak, key=lambda g: abs(leak[g]) if leak[g] is not None else -1)
             top = [tg, leak[tg]]
-        axes.append({"frame": f, "effect_own": own, "diagonal_dominant": bool(dd.get(f)),
-                     "leak": leak, "top_leak": top})
+        ax = {"frame": f, "effect_own": own, "diagonal_dominant": bool(dd.get(f)),
+              "leak": leak, "top_leak": top}
+        if calib and f in calib.get("axes", {}):
+            c = calib["axes"][f]
+            ax["alpha"] = {"linear_until": c.get("linear_until"),
+                           "crossover": c.get("crossover"),
+                           "sat_ratio": c.get("sat_ratio"),
+                           "slope": c.get("slope"),
+                           "recommended_alpha": compose_alpha}
+        axes.append(ax)
     surf = {"model": a["model"], "layer": a["layer"], "diagonal_dominance": dd,
-            "matrix": M, "axes": axes}
+            "matrix": M, "axes": axes, "compose_alpha": compose_alpha}
     # attach prior discovered-design certificate if present (no re-run)
     cd = None
     for cand in (OUT / "certify" / f"cert_design_{key}.json",
@@ -225,14 +266,63 @@ def surface(model: str, discover: bool = False) -> dict:
             surf["politeness_designs"] = {k: v["pass_rate"] for k, v in d.get("designs", {}).items()}
         except Exception:
             pass
+    # attach composition verdicts (no re-run): classify each pair at compose_alpha
+    if compose:
+        pairs = {}
+        for pairname, rows in compose.get("pairs", {}).items():
+            # pick the row closest to the target alpha
+            keys = [k for k in rows if k.replace(".", "", 1).isdigit()]
+            if not keys:
+                continue
+            ak = min(keys, key=lambda k: abs(float(k) - compose_alpha))
+            row = rows[ak]
+            sides = {}
+            verdicts = []
+            for dec in pairname.split("+"):
+                r = row.get(dec, {})
+                inter = r.get("interaction"); leak = r.get("leak")
+                label, ok = _composition_verdict(inter, leak)
+                sides[dec] = {"interaction": inter, "leak": leak, "verdict": label,
+                              "additive": ok, "alpha": float(ak)}
+                verdicts.append((label, ok))
+            # pair-level: additive only if every side is additive
+            if all(ok is True for _, ok in verdicts):
+                pair_verdict = "additive"
+            elif any(label == "entangled" for label, _ in verdicts):
+                pair_verdict = "entangled"
+            elif any(label == "sub-additive" for label, _ in verdicts):
+                pair_verdict = "sub-additive"
+            else:
+                pair_verdict = "mixed"
+            pairs[pairname] = {"alpha": float(ak), "verdict": pair_verdict, "sides": sides}
+        surf["composition"] = {"compose_alpha": compose_alpha, "pairs": pairs}
+
     lines = [f"# Control surface — {a['model']}", "",
-             f"layer {a['layer']}; **acceptance-lane**, not exact.", "",
-             "| axis | effect (own) | diagonal-dominant | top leak (coupling) |", "|---|---:|---:|---|"]
+             f"layer {a['layer']}; **acceptance-lane**, not exact. compose at α={compose_alpha}.",
+             "", "| axis | effect (own) | diag-dominant | top leak | linear-until α | crossover α |",
+             "|---|---:|---:|---|---:|---:|"]
     for ax in axes:
         tl = ax["top_leak"]
         tls = f"{tl[0]} {tl[1]:+.2f}" if tl and tl[1] is not None else "-"
+        al = ax.get("alpha", {})
+        lu = al.get("linear_until")
+        cx = al.get("crossover")
         lines.append(f"| {ax['frame']} | {ax['effect_own']*1e3:+.1f} | "
-                     f"{'yes' if ax['diagonal_dominant'] else 'no'} | {tls} |")
+                     f"{'yes' if ax['diagonal_dominant'] else 'no'} | {tls} | "
+                     f"{lu if lu is not None else '-'} | "
+                     f"{('%.2f' % cx) if cx is not None else 'none'} |")
+    if surf.get("composition"):
+        lines += ["", f"## Composition verdicts (α = {compose_alpha})", "",
+                  "| pair | verdict | interaction (per side) | leak (per side) |", "|---|---|---|---|"]
+        for pairname, pv in surf["composition"]["pairs"].items():
+            decs_ = pairname.split("+")
+            inter = " / ".join(
+                (f"{pv['sides'][d]['interaction']:.2f}"
+                 if pv["sides"].get(d, {}).get("interaction") is not None else "-") for d in decs_)
+            leak = " / ".join(
+                (f"{pv['sides'][d]['leak']:+.2f}"
+                 if pv["sides"].get(d, {}).get("leak") is not None else "-") for d in decs_)
+            lines.append(f"| {pairname} | {pv['verdict']} | {inter} | {leak} |")
     if surf.get("politeness_designs"):
         lines += ["", "## Discovered politeness realizations (OOF pass rate)", "",
                   "| design | pass |", "|---|---:|"]
@@ -241,13 +331,18 @@ def surface(model: str, discover: bool = False) -> dict:
     lines += ["", "## Notes",
               "- `effect` = per-unit (x1e3) effect of the axis direction on its own decision.",
               "- `leak` = effect on another decision relative to its own; large = coupled.",
-              "- Coupled axes must be re-gated when composed. Acceptance-lane."]
+              "- `linear-until`/`crossover`: α ceiling before saturation / where the decision flips.",
+              "- `composition`: additive only if interaction≈1 and leak small on every side;",
+              "  **re-gate every composition at its target α** — never sum individual effects.",
+              "- Acceptance-lane."]
     md = "\n".join(lines)
     OUT.mkdir(parents=True, exist_ok=True)
     p = OUT / f"SURFACE_{key}.md"; p.write_text(md)
     jp = OUT / f"surface_{key}.json"; jp.write_text(json.dumps(surf, indent=2))
     return {"ok": True, "model": a["model"], "surface_json": str(jp),
-            "markdown_path": str(p), "axes": axes, "markdown": md}
+            "markdown_path": str(p), "axes": axes,
+            "composition": surf.get("composition"),
+            "calibration_attached": bool(calib), "markdown": md}
 
 
 def calibrate(model: str, frames: str = "", alphas: str = "0,0.25,0.5,1,2,4,8") -> dict:
