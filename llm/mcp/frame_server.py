@@ -202,5 +202,15 @@ def frame_realization_atlas(model: str, idea: str = "hello world", alpha: float 
     return fc.realization_atlas(model, idea, alpha)
 
 
+@mcp.tool()
+def frame_capability_realization(model: str, limit: int = 0) -> dict:
+    """Capability vs realization: same exact-answer items under direct / cot / json / latex / code.
+    Exact integer grading with extraction failures separated; paired McNemar gate (gap>=0.15,
+    p<0.05); direction gate on the direct prompt; decomposition into format-only gain, compute
+    gain, and tool (interpreter) gain."""
+    return fc.capability_realization(model, limit)
+
+
 if __name__ == "__main__":
     mcp.run()
+

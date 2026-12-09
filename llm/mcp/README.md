@@ -59,6 +59,9 @@ calling these tools **cannot move the bar or cherry-pick a split**.
   compared to the `max_new` constraint.
 - `frame_realization_atlas(model, idea)` — realization atlas: per-realization (English/code/SQL/
   LaTeX/JSON) direction vs English; target hit, leakage, idea persistence.
+- `frame_capability_realization(model)` — capability vs realization: same exact-answer items under
+  direct / cot / json / latex / code; exact integer grading, paired McNemar gate, direction gate,
+  decomposition into format-only gain, compute gain, and tool gain.
 - `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
 
 ## Autonomous driver

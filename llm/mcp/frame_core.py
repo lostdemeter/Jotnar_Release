@@ -752,3 +752,25 @@ def realization_atlas(model: str, idea: str = "hello world", alpha: float = 0.5)
     return {"ok": True, "model": d.get("model"), "idea": d.get("idea"), "alpha": d.get("alpha"),
             "baseline": d.get("baseline"), "directions": d.get("directions"),
             "examples": d.get("examples")}
+
+
+def capability_realization(model: str, limit: int = 0) -> dict:
+    """Capability vs realization: same exact-answer items under direct / cot / json / latex / code.
+    Exact integer grading; paired McNemar gate; direction gate on the direct prompt; decomposition
+    into format-only gain, compute gain, and tool (interpreter) gain."""
+    key = resolve(model)
+    args = ["--model", key]
+    if limit:
+        args += ["--limit", str(limit)]
+    r = _run("frame_capability_realization.py", args, timeout=7200)
+    d = None
+    for cand in (OUT / "capability-realization", REPO / "target" / "capability-realization"):
+        d = d or _json(cand / f"capreal_{key}.json")
+    if not d:
+        return {"ok": False, "error": "capability_realization failed", **r}
+    return {"ok": True, "model": d.get("model"), "layer": d.get("layer"),
+            "n_items": d.get("n_items"), "gates": d.get("gates"),
+            "acc": {k: v.get("acc") for k, v in d.get("realizations", {}).items()},
+            "extract_fail": {k: v.get("extract_fail") for k, v in d.get("realizations", {}).items()},
+            "comparisons": d.get("comparisons"), "steer": d.get("steer"),
+            "decomposition": d.get("decomposition")}
