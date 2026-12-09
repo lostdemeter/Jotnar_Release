@@ -55,8 +55,17 @@ def _json(path: Path):
     return json.loads(path.read_text()) if path.exists() else None
 
 
-def atlas(model: str) -> dict:
+def atlas(model: str, reuse: bool = False) -> dict:
     key = resolve(model)
+    if reuse:
+        for cand in (OUT / "atlas" / f"neg_atlas_{key}.json",
+                     REPO / "target" / "frame-mcp" / "atlas" / f"neg_atlas_{key}.json",
+                     REPO / "target" / "atlas" / f"neg_atlas_{key}.json"):
+            d = _json(cand)
+            if d:
+                return {"ok": True, "model": d["model"], "layer": d["layer"],
+                        "matrix": d["M"], "diagonal_dominance": d["diag_dominance"],
+                        "valid_decisions": d["valid_decisions"], "cached": True}
     r = _run("negation_certify_atlas.py", ["--models", key, "--out", str(OUT / "atlas")])
     d = _json(OUT / "atlas" / f"neg_atlas_{key}.json")
     if not d:
@@ -218,7 +227,7 @@ def surface(model: str, discover: bool = False) -> dict:
     prior certified realization (e.g. discovered politeness designs), its alpha
     calibration (recommended strength / saturation), and pair composition verdicts.
     Writes surface_<model>.json + SURFACE_<model>.md. Acceptance-lane."""
-    a = atlas(model)
+    a = atlas(model, reuse=True)
     if not a.get("ok"):
         return a
     key = resolve(model)
