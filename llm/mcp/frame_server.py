@@ -133,11 +133,12 @@ def frame_wbp_basis(model: str, goal1: str = "formal", goal2: str = "positive", 
 
 
 @mcp.tool()
-def frame_wbp_mgop(model: str, goal1: str = "formal", goal2: str = "positive") -> dict:
+def frame_wbp_mgop(model: str, goal1: str = "formal", goal2: str = "positive",
+                   models: str = "") -> dict:
     """MGOP gate: multi-projection convergence (sigma/mean; <0.01 bound, >0.05 new-structure ->
     recurse on the divergent projection). Also the §10 real/decoy ratio (>5 likely real, <=2
-    numerology). The step the reduced WBP drops before declaring a wall genuine."""
-    return fc.wbp_mgop(model, goal1, goal2)
+    numerology). `models` adds a cross-model projection family."""
+    return fc.wbp_mgop(model, goal1, goal2, models)
 
 
 if __name__ == "__main__":

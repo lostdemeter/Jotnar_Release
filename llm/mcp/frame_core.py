@@ -600,18 +600,21 @@ def wbp_basis(model: str, goal1: str = "formal", goal2: str = "positive", layer:
             "verdict": d.get("verdict")}
 
 
-def wbp_mgop(model: str, goal1: str = "formal", goal2: str = "positive") -> dict:
+def wbp_mgop(model: str, goal1: str = "formal", goal2: str = "positive",
+             models: str = "") -> dict:
     """MGOP gate: multi-projection convergence (the step the reduced WBP drops). Reads the site
     and basis projection scores and applies convergence_ratio = sigma/mean: <0.01 bound,
     >0.05 new-structure (recurse on the divergent projection), else inconclusive. Also reports
-    the §10 real/decoy ratio (>5 likely real, <=2 numerology)."""
+    the §10 real/decoy ratio (>5 likely real, <=2 numerology). `models` adds a cross-model
+    projection family."""
     key = resolve(model)
-    r = _run("frame_wbp_mgop.py", ["--model", key, "--goal1", goal1, "--goal2", goal2])
+    r = _run("frame_wbp_mgop.py", ["--model", key, "--goal1", goal1, "--goal2", goal2,
+                                   "--models", models])
     d = None
     for cand in (OUT / "wbp-mgop", REPO / "target" / "wbp-mgop"):
         d = d or _json(cand / f"mgop_{key}_{goal1}_{goal2}.json")
     if not d:
         return {"ok": False, "error": "wbp_mgop failed", **r}
     return {"ok": True, "model": d.get("model"), "site_gate": d.get("site_gate"),
-            "basis_gate": d.get("basis_gate"), "calibration_ratio": d.get("calibration_ratio"),
-            "verdict": d.get("verdict")}
+            "basis_gate": d.get("basis_gate"), "model_gate": d.get("model_gate"),
+            "calibration_ratio": d.get("calibration_ratio"), "verdict": d.get("verdict")}
