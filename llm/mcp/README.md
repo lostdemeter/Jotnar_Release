@@ -39,6 +39,9 @@ calling these tools **cannot move the bar or cherry-pick a split**.
 - `frame_wbp_basis(model, layer=19)` — basis search at one site: low-rank bilinear readout on
   the post-move state (PCA coords + products), rank selected on train, held-out, random-basis
   decoy, data-sufficiency guard. Verdict: basis-found / no-basis / underpowered.
+- `frame_wbp_mgop(model, goal1, goal2)` — MGOP gate: multi-projection convergence
+  (`σ/μ`; `<0.01` bound, `>0.05` new-structure → recurse on the divergent projection) plus the
+  §10 real/decoy ratio (`>5` likely real, `≤2` numerology). The step the reduced WBP drops.
 - `frame_report(model, deep)` — atlas + deep dive, writes `ATLAS_<model>.md`.
 
 ## Autonomous driver

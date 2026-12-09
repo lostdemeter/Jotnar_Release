@@ -598,3 +598,20 @@ def wbp_basis(model: str, goal1: str = "formal", goal2: str = "positive", layer:
     return {"ok": True, "model": d.get("model"), "layer": d.get("layer"), "n": d.get("n"),
             "real": d.get("real"), "decoy": d.get("decoy"), "best_rank": d.get("best_rank"),
             "verdict": d.get("verdict")}
+
+
+def wbp_mgop(model: str, goal1: str = "formal", goal2: str = "positive") -> dict:
+    """MGOP gate: multi-projection convergence (the step the reduced WBP drops). Reads the site
+    and basis projection scores and applies convergence_ratio = sigma/mean: <0.01 bound,
+    >0.05 new-structure (recurse on the divergent projection), else inconclusive. Also reports
+    the §10 real/decoy ratio (>5 likely real, <=2 numerology)."""
+    key = resolve(model)
+    r = _run("frame_wbp_mgop.py", ["--model", key, "--goal1", goal1, "--goal2", goal2])
+    d = None
+    for cand in (OUT / "wbp-mgop", REPO / "target" / "wbp-mgop"):
+        d = d or _json(cand / f"mgop_{key}_{goal1}_{goal2}.json")
+    if not d:
+        return {"ok": False, "error": "wbp_mgop failed", **r}
+    return {"ok": True, "model": d.get("model"), "site_gate": d.get("site_gate"),
+            "basis_gate": d.get("basis_gate"), "calibration_ratio": d.get("calibration_ratio"),
+            "verdict": d.get("verdict")}

@@ -1,0 +1,37 @@
+{
+  "model": "mistral-7b-v02",
+  "goal1": "formal",
+  "goal2": "positive",
+  "site_projections": {
+    "13": 0.07940218284085776,
+    "16": 0.14695384907185716,
+    "19": 0.4975645564405179,
+    "22": 0.0054978490009301995
+  },
+  "site_gate": {
+    "n": 4,
+    "mean": 0.18235460933854075,
+    "std": 0.18873794026266041,
+    "ratio": 1.0350050429066426,
+    "divergent": "19",
+    "verdict": "new-structure"
+  },
+  "basis_projections": {
+    "rank1": 0.22281286423565594,
+    "rank2": 0.1468128073045336,
+    "rank3": null
+  },
+  "basis_gate": {
+    "n": 2,
+    "mean": 0.18481283577009477,
+    "std": 0.038000028465561164,
+    "ratio": 0.20561357823020907,
+    "divergent": "rank1",
+    "verdict": "new-structure"
+  },
+  "calibration_ratio": {
+    "rank1": 0.9679515038005637,
+    "rank2": 0.6140105269065704
+  },
+  "verdict": "promote-recurse"
+}
