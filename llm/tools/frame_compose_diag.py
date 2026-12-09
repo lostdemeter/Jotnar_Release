@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -33,6 +34,17 @@ sys.path.insert(0, str(HERE))
 import frame_steer_discover as fsd  # noqa: E402
 
 REPO = HERE.parents[1]
+
+BROAD_POS = set(fsd.POS) | {"enlightening", "inspiring", "magnificent", "exquisite",
+    "breathtaking", "picturesque", "charming", "unforgettable", "exceptional", "must-see",
+    "delicious", "splendid", "marvelous", "remarkable", "outstanding", "engaging",
+    "enriching", "stunning", "glorious", "serene", "cozy", "inviting", "delightful",
+    "vibrant", "superb", "fabulous", "wondrous", "breathtakingly", "radiant"}
+
+
+def polarity_broad(text):
+    w = re.findall(r"[a-z]+", text.lower())
+    return sum(x in BROAD_POS for x in w) - sum(x in fsd.NEG for x in w)
 
 
 def main() -> int:
@@ -130,8 +142,9 @@ def main() -> int:
         for cname, vec in conds.items():
             mf, tf = cond(vec, a.alpha, mean_norm, L, P_f, m_f)
             ms, ts = cond(vec, a.alpha, mean_norm, L, P_s, m_s)
-            cell["means"][cname] = {"formality": mf, "sentiment": ms,
-                                    "f_texts": tf[:2], "s_texts": ts[:2]}
+            msb = float(np.mean([polarity_broad(t) for t in ts]))
+            cell["means"][cname] = {"formality": mf, "sentiment": ms, "sentiment_broad": msb,
+                                    "f_texts": tf, "s_texts": ts}
         results["layers"][str(L)] = cell
         b = cell["means"]
         print(f"\n== L{L}: cos(f, s_design) {cell['cos_f_sd']:+.2f}  cos(f, s_content) "
@@ -139,12 +152,18 @@ def main() -> int:
         print(f"   formality marker on P_f: base {b['baseline']['formality']:+.2f}  "
               f"f {b['formality']['formality']:+.2f}  comp_d {b['compose_design']['formality']:+.2f}  "
               f"null {b['null_unit']['formality']:+.2f}/{b['null_2']['formality']:+.2f}", flush=True)
-        print(f"   sentiment marker on P_s: base {b['baseline']['sentiment']:+.2f}  "
+        print(f"   sentiment marker on P_s (narrow): base {b['baseline']['sentiment']:+.2f}  "
               f"s_design {b['sentiment_design']['sentiment']:+.2f}  "
               f"s_content {b['sentiment_content']['sentiment']:+.2f}  "
               f"comp_d {b['compose_design']['sentiment']:+.2f}  "
               f"comp_c {b['compose_content']['sentiment']:+.2f}  "
               f"null {b['null_unit']['sentiment']:+.2f}/{b['null_2']['sentiment']:+.2f}", flush=True)
+        print(f"   sentiment marker on P_s (broad):  base {b['baseline']['sentiment_broad']:+.2f}  "
+              f"s_design {b['sentiment_design']['sentiment_broad']:+.2f}  "
+              f"s_content {b['sentiment_content']['sentiment_broad']:+.2f}  "
+              f"comp_d {b['compose_design']['sentiment_broad']:+.2f}  "
+              f"comp_c {b['compose_content']['sentiment_broad']:+.2f}  "
+              f"null {b['null_unit']['sentiment_broad']:+.2f}/{b['null_2']['sentiment_broad']:+.2f}", flush=True)
 
     (out / f"diag_{a.model}.json").write_text(json.dumps(results, indent=2))
     print("\nwrote", out / f"diag_{a.model}.json", flush=True)

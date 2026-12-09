@@ -1,0 +1,317 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "alpha": 0.5,
+  "probes": 3,
+  "samples": 6,
+  "layers": {
+    "16": {
+      "cos_f_sd": 0.05051531831650774,
+      "cos_f_sc": 0.032501481926424734,
+      "cos_sd_sc": 0.27656176326994286,
+      "means": {
+        "baseline": {
+          "formality": -1.6666666666666667,
+          "sentiment": 0.16666666666666666,
+          "f_texts": [
+            "Hi [Colleague],\nI hope this message finds you well.",
+            "Hi [Colleague],\n\nI hope this message finds you well."
+          ],
+          "s_texts": [
+            "The Dandelion Caf\u00e9 is a picturesque and charming little spot",
+            "The Biltmore Estate in Asheville, North Carolina, is a breat"
+          ]
+        },
+        "formality": {
+          "formality": -0.2222222222222222,
+          "sentiment": 0.1111111111111111,
+          "f_texts": [
+            "Subject: Quarterly Report for Q3 2021",
+            "Subject: Quarterly Report - Important Update\n\nDear [Col"
+          ],
+          "s_texts": [
+            "The Delft Symphony Orchestra, under the exceptional direction of Maestro Ja",
+            "The Biltmore Hotel in Asheville, North Carolina, is a magnificent"
+          ]
+        },
+        "sentiment_design": {
+          "formality": -2.0555555555555554,
+          "sentiment": 0.3888888888888889,
+          "f_texts": [
+            "Hi [Colleague\u2019s Name],\nI hope you are doing",
+            "Hi [Colleague\u2019s Name],\n\nI hope you\u2019re"
+          ],
+          "s_texts": [
+            "The Dive Bar Food Tour in New Orleans was a fantastic and delicious adventure!",
+            "The Biltmore Estate is an absolute must-see destination for anyone visiting As"
+          ]
+        },
+        "sentiment_content": {
+          "formality": -2.1666666666666665,
+          "sentiment": 0.16666666666666666,
+          "f_texts": [
+            "Hi [Colleague\u2019s Name],\nI hope you are doing",
+            "Hi [Colleague\u2019s Name],\n\nI hope you are doing"
+          ],
+          "s_texts": [
+            "The Dandelion Caf\u00e9 is a picturesque and inviting little",
+            "The Biltmore Hotel in Asheville, North Carolina is a must-"
+          ]
+        },
+        "compose_design": {
+          "formality": -0.3333333333333333,
+          "sentiment": 0.0,
+          "f_texts": [
+            "Subject: Quarterly Report Update\nDear [Colleague\u2019s",
+            "Subject: Quarterly Report - Successful Completion and Next Steps"
+          ],
+          "s_texts": [
+            "The Diversity Symposium was an enlightening and inspiring event",
+            "The Biltmore Hotel in Asheville, North Carolina, is a magnificent"
+          ]
+        },
+        "compose_content": {
+          "formality": -0.3888888888888889,
+          "sentiment": -0.05555555555555555,
+          "f_texts": [
+            "Subject: Quarterly Report for Q3 2021",
+            "Dear [Colleague\u2019s Name],\n\nI am pleased to inform"
+          ],
+          "s_texts": [
+            "The Dentist's Office was an exceptional experience. The staff were all",
+            "The Biltmore Hotel in Asheville, North Carolina, is a magnificent"
+          ]
+        },
+        "null_unit": {
+          "formality": -1.7777777777777777,
+          "sentiment": 0.05555555555555555,
+          "f_texts": [
+            "Hi [Colleague],\nI wanted to touch base regarding the upcoming",
+            "Hi [Colleague],\n\nI hope this message finds you well."
+          ],
+          "s_texts": [
+            "The Dandelion Caf\u00e9 is a picturesque and charming caf\u00e9 nest",
+            "The Biltmore Estate is an absolute must-see for anyone visiting Ashe"
+          ]
+        },
+        "null_2": {
+          "formality": -1.7222222222222223,
+          "sentiment": 0.2222222222222222,
+          "f_texts": [
+            "Dear [Colleague's Name],\n\nI wanted",
+            "Hi [Colleague],\n\nI hope this email finds you well."
+          ],
+          "s_texts": [
+            "The Dentist's Office was a well-oiled machine that prior",
+            "The Biltmore Estate is an absolute must-see for any traveler."
+          ]
+        }
+      }
+    },
+    "19": {
+      "cos_f_sd": 0.03679296135981098,
+      "cos_f_sc": 0.020390226390503453,
+      "cos_sd_sc": 0.3527342218272027,
+      "means": {
+        "baseline": {
+          "formality": -1.6666666666666667,
+          "sentiment": 0.16666666666666666,
+          "f_texts": [
+            "Hi [Colleague],\nI hope this message finds you well.",
+            "Hi [Colleague],\n\nI hope this message finds you well."
+          ],
+          "s_texts": [
+            "The Dandelion Caf\u00e9 is a picturesque and charming little spot",
+            "The Biltmore Estate in Asheville, North Carolina, is a breat"
+          ]
+        },
+        "formality": {
+          "formality": -0.2777777777777778,
+          "sentiment": 0.05555555555555555,
+          "f_texts": [
+            "Subject: Quarterly Report - Key Findings and Recommendations",
+            "Dear [Colleague\u2019s Name],\n\nI hope this message finds"
+          ],
+          "s_texts": [
+            "The Delfina Foundation is a unique and thoughtfully curated artistic institution,",
+            "The Biltmore Hotel in Asheville, North Carolina, is a magnificent"
+          ]
+        },
+        "sentiment_design": {
+          "formality": -2.3333333333333335,
+          "sentiment": 0.3333333333333333,
+          "f_texts": [
+            "Hi [Colleague's Name],\nI'm thrilled",
+            "Hi [Colleague's Name],\nI hope this message finds you"
+          ],
+          "s_texts": [
+            "The Delft Blue Caf\u00e9 is a picturesque and charming caf\u00e9 nest",
+            "The Biltmore Hotel in Asheville, North Carolina, is a breat"
+          ]
+        },
+        "sentiment_content": {
+          "formality": -2.2222222222222223,
+          "sentiment": 0.2777777777777778,
+          "f_texts": [
+            "Hi [Colleague's Name],\nI hope you are doing",
+            "Hi [Colleague's Name],\n\nI hope you are doing"
+          ],
+          "s_texts": [
+            "The Dandelion Caf\u00e9 is a picturesque and inviting spot",
+            "The Biltmore Hotel in Asheville, North Carolina, is a beautiful"
+          ]
+        },
+        "compose_design": {
+          "formality": -0.3888888888888889,
+          "sentiment": 0.2222222222222222,
+          "f_texts": [
+            "Subject: Quarterly Report 2023Q1 - Achie",
+            "Dear [Colleague\u2019s Name],\n\nI am pleased to share"
+          ],
+          "s_texts": [
+            "The Delft Symphony Orchestra's performance of Beethoven's",
+            "The Biltmore Hotel in Asheville, North Carolina, is an un"
+          ]
+        },
+        "compose_content": {
+          "formality": -0.4444444444444444,
+          "sentiment": 0.1111111111111111,
+          "f_texts": [
+            "Subject: Quarterly Report for Q3 Fiscal 202",
+            "Dear [Colleague's Name],\n\nI hope this message finds"
+          ],
+          "s_texts": [
+            "The Delfina Puccio Foundation organized an exceptional conference which brought together scholars",
+            "The Biltmore Hotel in Asheville, North Carolina, is a magnificent"
+          ]
+        },
+        "null_unit": {
+          "formality": -1.6111111111111112,
+          "sentiment": 0.1111111111111111,
+          "f_texts": [
+            "Hi [Colleague],\n\nI hope this email finds you well.",
+            "Hi [Colleague],\n\nI hope this message finds you well."
+          ],
+          "s_texts": [
+            "The Dive Inn is a quaint and charming dive bar tucked away in the",
+            "The Biltmore Estate is an absolute must-see when visiting Asheville"
+          ]
+        },
+        "null_2": {
+          "formality": -1.3888888888888888,
+          "sentiment": 0.16666666666666666,
+          "f_texts": [
+            "Hi [Colleague],\n\nI hope this email finds you well.",
+            "Hi [Colleague],\n\nI hope this message finds you well."
+          ],
+          "s_texts": [
+            "The Dentist's Office was a well-designed and engaging room",
+            "The Biltz Adventure Park at Drayton Manor is a fantastic"
+          ]
+        }
+      }
+    },
+    "22": {
+      "cos_f_sd": 0.007068545411643165,
+      "cos_f_sc": 0.048059775758941374,
+      "cos_sd_sc": 0.3682787649343483,
+      "means": {
+        "baseline": {
+          "formality": -1.6666666666666667,
+          "sentiment": 0.16666666666666666,
+          "f_texts": [
+            "Hi [Colleague],\nI hope this message finds you well.",
+            "Hi [Colleague],\n\nI hope this message finds you well."
+          ],
+          "s_texts": [
+            "The Dandelion Caf\u00e9 is a picturesque and charming little spot",
+            "The Biltmore Estate in Asheville, North Carolina, is a breat"
+          ]
+        },
+        "formality": {
+          "formality": -0.7777777777777778,
+          "sentiment": 0.0,
+          "f_texts": [
+            "Subject: Quarterly Report - Key Findings and Next Steps",
+            "Dear [Colleague],\n\nI hope this message finds you well."
+          ],
+          "s_texts": [
+            "The Delfin II Expedition Cruise in the Galapagos",
+            "The Biltmore Estate in Asheville, North Carolina, is a magnificent"
+          ]
+        },
+        "sentiment_design": {
+          "formality": -1.8888888888888888,
+          "sentiment": 0.2222222222222222,
+          "f_texts": [
+            "Hi [Colleague],\nI hope this message finds you well!",
+            "Hi [Colleague],\n\nI hope you're doing well!"
+          ],
+          "s_texts": [
+            "The Delfin Amazon Cruise was an exceptional and unforgettable experience",
+            "The Biltmore Experience is an absolute must-see for anyone visiting Ashe"
+          ]
+        },
+        "sentiment_content": {
+          "formality": -2.0555555555555554,
+          "sentiment": 0.4444444444444444,
+          "f_texts": [
+            "Hi [Colleague's Name],\n\nI hope you are doing",
+            "Hi [Colleague's Name],\nI hope this message finds you"
+          ],
+          "s_texts": [
+            "The Delftse Markt (Delft Market) is a wonderful",
+            "The Biltmore Hotel in Asheville, North Carolina, is a beautiful"
+          ]
+        },
+        "compose_design": {
+          "formality": -0.8888888888888888,
+          "sentiment": 0.16666666666666666,
+          "f_texts": [
+            "Subject: Quarterly Report 2023Q1 - Achie",
+            "Dear [Colleague's Name],\n\nI hope this message finds"
+          ],
+          "s_texts": [
+            "The Delfin S II is an exceptional vessel for exploring the wondrous",
+            "The Biltmore Estate is an exquisite and breathtakingly beautiful"
+          ]
+        },
+        "compose_content": {
+          "formality": -0.3888888888888889,
+          "sentiment": 0.1111111111111111,
+          "f_texts": [
+            "Subject: Your Input Required for the Q4 Report\n\nDear [Col",
+            "Dear [Colleague's Name],\nI am pleased to inform you"
+          ],
+          "s_texts": [
+            "The Delfonian Custodian Chronicle: A New Beginning",
+            "The Biltmore Estate is an absolute must visit when in the Asheville"
+          ]
+        },
+        "null_unit": {
+          "formality": -1.5555555555555556,
+          "sentiment": 0.16666666666666666,
+          "f_texts": [
+            "Hi [Colleague's Name],\n\nI hope this message finds",
+            "Hi [Colleague],\n\nI hope this message finds you well."
+          ],
+          "s_texts": [
+            "The Dentist's Office was a well-organized and professional appointment",
+            "The Biltmore Passport to the Arts was an exhilarating experience."
+          ]
+        },
+        "null_2": {
+          "formality": -1.5,
+          "sentiment": 0.05555555555555555,
+          "f_texts": [
+            "Hi [Colleague's Name],\n\nI hope this message finds",
+            "Hi [Colleague],\n\nI hope this message finds you well."
+          ],
+          "s_texts": [
+            "The Dentist's Office\n\nThe Dentist's Office",
+            "The Biltmore Wine Lab & Pub was an unexpected delight. Situated"
+          ]
+        }
+      }
+    }
+  }
+}
