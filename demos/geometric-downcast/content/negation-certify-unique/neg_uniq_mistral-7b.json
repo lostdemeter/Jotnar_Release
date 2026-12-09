@@ -1,0 +1,56 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.3",
+  "n_layers": 32,
+  "layer": 19,
+  "M": {
+    "negation": {
+      "negation": 0.45065892315921974,
+      "certainty": 0.05339722923654737,
+      "tense": -0.00928889300260772
+    },
+    "certainty": {
+      "negation": 0.03196987955572772,
+      "certainty": 0.464145146440758,
+      "tense": 0.0003187574982470181
+    },
+    "tense": {
+      "negation": 0.12212904738205196,
+      "certainty": -0.05339722923654737,
+      "tense": 0.5757616143168647
+    },
+    "content": {
+      "negation": -0.1577272002064169,
+      "certainty": 0.006845798620070176,
+      "tense": 0.07858121091013054
+    }
+  },
+  "col_negation": {
+    "negation": 0.45065892315921974,
+    "certainty": 0.03196987955572772,
+    "tense": 0.12212904738205196,
+    "content": -0.1577272002064169
+  },
+  "passed_unique": true,
+  "norm": {
+    "negation": {
+      "negation": 1.0,
+      "certainty": 0.11504424778761059,
+      "tense": -0.016133227314274672
+    },
+    "certainty": {
+      "negation": 0.07094030077472276,
+      "certainty": 1.0,
+      "tense": 0.0005536275609919231
+    },
+    "tense": {
+      "negation": 0.27100106334497953,
+      "certainty": -0.11504424778761059,
+      "tense": 1.0
+    },
+    "content": {
+      "negation": -0.34999240467871795,
+      "certainty": 0.014749262536873154,
+      "tense": 0.1364821984587603
+    }
+  }
+}

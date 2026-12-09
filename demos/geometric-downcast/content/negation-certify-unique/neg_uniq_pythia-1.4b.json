@@ -1,0 +1,56 @@
+{
+  "model": "EleutherAI/pythia-1.4b",
+  "n_layers": 24,
+  "layer": 14,
+  "M": {
+    "negation": {
+      "negation": 0.09672209039214444,
+      "certainty": 0.0037115153642419208,
+      "tense": 0.020441170868562373
+    },
+    "certainty": {
+      "negation": 0.017351334327830974,
+      "certainty": 0.14660485688755584,
+      "tense": 0.009332141443965778
+    },
+    "tense": {
+      "negation": 0.005808521545038605,
+      "certainty": -0.02635175908611763,
+      "tense": 0.16804117781315558
+    },
+    "content": {
+      "negation": 0.0388595658636129,
+      "certainty": -0.027094062158966013,
+      "tense": 0.03206749274705019
+    }
+  },
+  "col_negation": {
+    "negation": 0.09672209039214444,
+    "certainty": 0.017351334327830974,
+    "tense": 0.005808521545038605,
+    "content": 0.0388595658636129
+  },
+  "passed_unique": true,
+  "norm": {
+    "negation": {
+      "negation": 1.0,
+      "certainty": 0.025316455696202538,
+      "tense": 0.12164382048839745
+    },
+    "certainty": {
+      "negation": 0.17939370683039138,
+      "certainty": 1.0,
+      "tense": 0.05553484904957137
+    },
+    "tense": {
+      "negation": 0.06005372217958557,
+      "certainty": -0.17974683544303796,
+      "tense": 1.0
+    },
+    "content": {
+      "negation": 0.4017651573292402,
+      "certainty": -0.18481012658227847,
+      "tense": 0.190831159150205
+    }
+  }
+}

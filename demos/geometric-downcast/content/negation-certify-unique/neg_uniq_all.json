@@ -1,0 +1,338 @@
+{
+  "mistral-7b": {
+    "model": "mistralai/Mistral-7B-Instruct-v0.3",
+    "n_layers": 32,
+    "layer": 19,
+    "M": {
+      "negation": {
+        "negation": 0.45065892315921974,
+        "certainty": 0.05339722923654737,
+        "tense": -0.00928889300260772
+      },
+      "certainty": {
+        "negation": 0.03196987955572772,
+        "certainty": 0.464145146440758,
+        "tense": 0.0003187574982470181
+      },
+      "tense": {
+        "negation": 0.12212904738205196,
+        "certainty": -0.05339722923654737,
+        "tense": 0.5757616143168647
+      },
+      "content": {
+        "negation": -0.1577272002064169,
+        "certainty": 0.006845798620070176,
+        "tense": 0.07858121091013054
+      }
+    },
+    "col_negation": {
+      "negation": 0.45065892315921974,
+      "certainty": 0.03196987955572772,
+      "tense": 0.12212904738205196,
+      "content": -0.1577272002064169
+    },
+    "passed_unique": true,
+    "norm": {
+      "negation": {
+        "negation": 1.0,
+        "certainty": 0.11504424778761059,
+        "tense": -0.016133227314274672
+      },
+      "certainty": {
+        "negation": 0.07094030077472276,
+        "certainty": 1.0,
+        "tense": 0.0005536275609919231
+      },
+      "tense": {
+        "negation": 0.27100106334497953,
+        "certainty": -0.11504424778761059,
+        "tense": 1.0
+      },
+      "content": {
+        "negation": -0.34999240467871795,
+        "certainty": 0.014749262536873154,
+        "tense": 0.1364821984587603
+      }
+    }
+  },
+  "pythia-1.4b": {
+    "model": "EleutherAI/pythia-1.4b",
+    "n_layers": 24,
+    "layer": 14,
+    "M": {
+      "negation": {
+        "negation": 0.09672209039214444,
+        "certainty": 0.0037115153642419208,
+        "tense": 0.020441170868562373
+      },
+      "certainty": {
+        "negation": 0.017351334327830974,
+        "certainty": 0.14660485688755584,
+        "tense": 0.009332141443965778
+      },
+      "tense": {
+        "negation": 0.005808521545038605,
+        "certainty": -0.02635175908611763,
+        "tense": 0.16804117781315558
+      },
+      "content": {
+        "negation": 0.0388595658636129,
+        "certainty": -0.027094062158966013,
+        "tense": 0.03206749274705019
+      }
+    },
+    "col_negation": {
+      "negation": 0.09672209039214444,
+      "certainty": 0.017351334327830974,
+      "tense": 0.005808521545038605,
+      "content": 0.0388595658636129
+    },
+    "passed_unique": true,
+    "norm": {
+      "negation": {
+        "negation": 1.0,
+        "certainty": 0.025316455696202538,
+        "tense": 0.12164382048839745
+      },
+      "certainty": {
+        "negation": 0.17939370683039138,
+        "certainty": 1.0,
+        "tense": 0.05553484904957137
+      },
+      "tense": {
+        "negation": 0.06005372217958557,
+        "certainty": -0.17974683544303796,
+        "tense": 1.0
+      },
+      "content": {
+        "negation": 0.4017651573292402,
+        "certainty": -0.18481012658227847,
+        "tense": 0.190831159150205
+      }
+    }
+  },
+  "qwen25-1.5b-base": {
+    "model": "Qwen/Qwen2.5-1.5B",
+    "n_layers": 28,
+    "layer": 17,
+    "M": {
+      "negation": {
+        "negation": 0.09146537458803372,
+        "certainty": 0.013682490305553546,
+        "tense": 0.00358647094372843
+      },
+      "certainty": {
+        "negation": -0.0009950902040402588,
+        "certainty": 0.13060558928028387,
+        "tense": -0.020171307677732734
+      },
+      "tense": {
+        "negation": 0.00941189484654744,
+        "certainty": -0.031511189794608166,
+        "tense": 0.10058703479173609
+      },
+      "content": {
+        "negation": 0.00941189484654744,
+        "certainty": -0.06468086326261677,
+        "tense": 0.025436993340779097
+      }
+    },
+    "col_negation": {
+      "negation": 0.09146537458803372,
+      "certainty": -0.0009950902040402588,
+      "tense": 0.00941189484654744,
+      "content": 0.00941189484654744
+    },
+    "passed_unique": true,
+    "norm": {
+      "negation": {
+        "negation": 1.0,
+        "certainty": 0.10476190476190475,
+        "tense": 0.03565539983511954
+      },
+      "certainty": {
+        "negation": -0.010879419764279245,
+        "certainty": 1.0,
+        "tense": -0.20053586150041222
+      },
+      "tense": {
+        "negation": 0.10290117860380779,
+        "certainty": -0.24126984126984122,
+        "tense": 1.0
+      },
+      "content": {
+        "negation": 0.10290117860380779,
+        "certainty": -0.49523809523809514,
+        "tense": 0.2528854080791426
+      }
+    }
+  },
+  "qwen25-1.5b-instruct": {
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "n_layers": 28,
+    "layer": 17,
+    "M": {
+      "negation": {
+        "negation": 0.10400215108204035,
+        "certainty": 0.011921195183316878,
+        "tense": -0.010636583633390491
+      },
+      "certainty": {
+        "negation": 0.0028775298718351086,
+        "certainty": 0.136066055368203,
+        "tense": -0.009865816703434657
+      },
+      "tense": {
+        "negation": 0.01763514735738945,
+        "certainty": -0.006577211135623105,
+        "tense": 0.10604725266952317
+      },
+      "content": {
+        "negation": 0.00949584857705586,
+        "certainty": -0.046862629341314625,
+        "tense": 0.031087599508218586
+      }
+    },
+    "col_negation": {
+      "negation": 0.10400215108204035,
+      "certainty": 0.0028775298718351086,
+      "tense": 0.01763514735738945,
+      "content": 0.00949584857705586
+    },
+    "passed_unique": true,
+    "norm": {
+      "negation": {
+        "negation": 1.0,
+        "certainty": 0.08761329305135952,
+        "tense": -0.10030041670704526
+      },
+      "certainty": {
+        "negation": 0.027667984189723323,
+        "certainty": 1.0,
+        "tense": -0.09303227056885356
+      },
+      "tense": {
+        "negation": 0.16956521739130437,
+        "certainty": -0.04833836858006042,
+        "tense": 1.0
+      },
+      "content": {
+        "negation": 0.09130434782608697,
+        "certainty": -0.34441087613293053,
+        "tense": 0.29314856090706465
+      }
+    }
+  },
+  "qwen25-coder-1.5b": {
+    "model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "n_layers": 28,
+    "layer": 17,
+    "M": {
+      "negation": {
+        "negation": 0.12130377169094204,
+        "certainty": 0.024034638984583447,
+        "tense": 0.015879464605439424
+      },
+      "certainty": {
+        "negation": 0.0402105835117077,
+        "certainty": 0.1505327389034437,
+        "tense": 0.004152695436398833
+      },
+      "tense": {
+        "negation": -0.021393991148777235,
+        "certainty": -0.06071908796105291,
+        "tense": 0.1817985231779201
+      },
+      "content": {
+        "negation": 0.06354157681549248,
+        "certainty": 0.017077243489046136,
+        "tense": 0.005505879212288673
+      }
+    },
+    "col_negation": {
+      "negation": 0.12130377169094204,
+      "certainty": 0.0402105835117077,
+      "tense": -0.021393991148777235,
+      "content": 0.06354157681549248
+    },
+    "passed_unique": true,
+    "norm": {
+      "negation": {
+        "negation": 1.0,
+        "certainty": 0.15966386554621848,
+        "tense": 0.08734649945367666
+      },
+      "certainty": {
+        "negation": 0.33148667144626215,
+        "certainty": 1.0,
+        "tense": 0.02284229466668841
+      },
+      "tense": {
+        "negation": -0.1763670729322818,
+        "certainty": -0.403361344537815,
+        "tense": 1.0
+      },
+      "content": {
+        "negation": 0.5238219383432183,
+        "certainty": 0.1134453781512605,
+        "tense": 0.030285610224128463
+      }
+    }
+  },
+  "tinyllama-1.1b": {
+    "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+    "n_layers": 22,
+    "layer": 13,
+    "M": {
+      "negation": {
+        "negation": 0.40827866931850687,
+        "certainty": 0.4115000077631171,
+        "tense": -0.10903191493571986
+      },
+      "certainty": {
+        "negation": 0.15150682104005675,
+        "certainty": 0.5652929399574134,
+        "tense": -0.1503572708289761
+      },
+      "tense": {
+        "negation": 0.12137171946144464,
+        "certainty": -0.2826464699787068,
+        "tense": 0.4569786820743739
+      },
+      "content": {
+        "negation": -0.05071010196676798,
+        "certainty": -0.12469697204942945,
+        "tense": -0.06201076505874751
+      }
+    },
+    "col_negation": {
+      "negation": 0.40827866931850687,
+      "certainty": 0.15150682104005675,
+      "tense": 0.12137171946144464,
+      "content": -0.05071010196676798
+    },
+    "passed_unique": true,
+    "norm": {
+      "negation": {
+        "negation": 1.0,
+        "certainty": 0.7279411764705883,
+        "tense": -0.23859300053295432
+      },
+      "certainty": {
+        "negation": 0.37108679053194193,
+        "certainty": 1.0,
+        "tense": -0.32902469355125247
+      },
+      "tense": {
+        "negation": 0.2972766607279206,
+        "certainty": -0.5000000000000002,
+        "tense": 1.0
+      },
+      "content": {
+        "negation": -0.12420463222193945,
+        "certainty": -0.2205882352941177,
+        "tense": -0.13569728193284775
+      }
+    }
+  }
+}
