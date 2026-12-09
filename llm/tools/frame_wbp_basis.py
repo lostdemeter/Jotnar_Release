@@ -64,6 +64,8 @@ def main() -> int:
     ap.add_argument("--goal2", default="positive")
     ap.add_argument("--samples", type=int, default=2)
     ap.add_argument("--ranks", default="1,2,3")
+    ap.add_argument("--mlp", action="store_true", help="also fit a nonlinear (MLP) readout")
+    ap.add_argument("--mlp-pca", type=int, default=4)
     ap.add_argument("--train-frac", type=float, default=0.7)
     ap.add_argument("--ridge", type=float, default=1e-2)
     ap.add_argument("--max-new", type=int, default=16)
@@ -235,6 +237,40 @@ def main() -> int:
     res["verdict"] = verdict
     res["best_rank"] = best
     print(f"\n   verdict: {verdict}  best rank {best}", flush=True)
+
+    if a.mlp:
+        rp = max(1, min(a.mlp_pca, ntr // 5))
+        Zm = Hc @ Vt[:rp].T
+        Xm = np.concatenate([F[:, None], S[:, None], Zm], axis=1)
+        mu = Xm[tr].mean(0); sd = Xm[tr].std(0) + 1e-9
+        Xs = (Xm - mu) / sd
+        torch.manual_seed(0)
+
+        def train_mlp(ytr, seed):
+            torch.manual_seed(seed)
+            net = torch.nn.Sequential(torch.nn.Linear(Xs.shape[1], 16), torch.nn.ReLU(),
+                                      torch.nn.Linear(16, 1))
+            opt = torch.optim.Adam(net.parameters(), lr=0.02, weight_decay=1e-2)
+            xt = torch.tensor(Xs[tr], dtype=torch.float32)
+            yt = torch.tensor(np.asarray(ytr, dtype=np.float32)[:, None])
+            for _ in range(600):
+                opt.zero_grad(); loss = ((net(xt) - yt) ** 2).mean(); loss.backward(); opt.step()
+            return net
+
+        def pred(net):
+            with torch.no_grad():
+                return net(torch.tensor(Xs, dtype=torch.float32)).numpy().ravel()
+
+        net = train_mlp(T[tr], 0); p = pred(net)
+        rtr, rte = r2(T[tr], p[tr]), r2(T[te], p[te])
+        ysh = T[tr].copy(); np.random.default_rng(0).shuffle(ysh)
+        pd = pred(train_mlp(ysh, 0)); rte_d = r2(T[te], pd[te])
+        mlp_ok = (rte is not None and rte > 0.05 and (rte_d is None or rte > rte_d))
+        res["mlp"] = {"d_in": int(Xs.shape[1]), "r2_train": rtr, "r2_test": rte,
+                      "decoy_test": rte_d, "verdict": "mlp-basis" if mlp_ok else "no-mlp"}
+        print(f"   mlp: d_in {Xs.shape[1]}  train {rtr}  test {rte}  decoy_test {rte_d}  "
+              f"-> {res['mlp']['verdict']}", flush=True)
+
     (out / f"wbpbas_{a.model}_{a.goal1}_{a.goal2}_L{L}_{a.position}.json").write_text(json.dumps(res, indent=2))
     print("wrote", out / f"wbpbas_{a.model}_{a.goal1}_{a.goal2}_L{L}_{a.position}.json", flush=True)
     return 0
