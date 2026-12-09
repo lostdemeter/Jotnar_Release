@@ -1,0 +1,187 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layers": [
+    14,
+    16,
+    18,
+    22
+  ],
+  "grid": {
+    "14/14": {
+      "transfer": 1.0,
+      "content": 0.9884575192565066,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false
+    },
+    "14/16": {
+      "transfer": 1.0,
+      "content": 0.9884575192565066,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false
+    },
+    "14/18": {
+      "transfer": 1.0,
+      "content": 0.9884575192565066,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false
+    },
+    "14/22": {
+      "transfer": 1.0,
+      "content": 0.9884575192565066,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false
+    },
+    "16/14": {
+      "transfer": 1.0,
+      "content": 0.9892114700454253,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false
+    },
+    "16/16": {
+      "transfer": 1.0,
+      "content": 0.9892114700454253,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false
+    },
+    "16/18": {
+      "transfer": 1.0,
+      "content": 0.9892114700454253,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false
+    },
+    "16/22": {
+      "transfer": 1.0,
+      "content": 0.9892114700454253,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false
+    },
+    "18/14": {
+      "transfer": 1.0,
+      "content": 0.9887313342508036,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false
+    },
+    "18/16": {
+      "transfer": 1.0,
+      "content": 0.9887313342508036,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false
+    },
+    "18/18": {
+      "transfer": 1.0,
+      "content": 0.9887313342508036,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false
+    },
+    "18/22": {
+      "transfer": 1.0,
+      "content": 0.9887313342508036,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false
+    },
+    "22/14": {
+      "transfer": 1.0,
+      "content": 0.9892907013249458,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 1.0026041666666667,
+      "causal_sign": 0.8888888888888888,
+      "null_shift": -0.04027777777777777,
+      "verdict": false
+    },
+    "22/16": {
+      "transfer": 1.0,
+      "content": 0.9892907013249458,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false
+    },
+    "22/18": {
+      "transfer": 1.0,
+      "content": 0.9892907013249458,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 2.107638888888889,
+      "causal_sign": 1.0,
+      "null_shift": -0.12170138888888889,
+      "verdict": false
+    },
+    "22/22": {
+      "transfer": 1.0,
+      "content": 0.9892907013249458,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 2.4678819444444446,
+      "causal_sign": 1.0,
+      "null_shift": 0.25364583333333335,
+      "verdict": false
+    }
+  },
+  "passed": [],
+  "best": "14/16",
+  "best_result": {
+    "transfer": 1.0,
+    "content": 0.9884575192565066,
+    "orth_cross": 0.6666666666666666,
+    "causal_shift": 1.4262152777777777,
+    "causal_sign": 1.0,
+    "null_shift": -0.07881944444444446,
+    "verdict": false
+  },
+  "controls": {
+    "wrong_spec (certainty direction on negation pairs)": {
+      "transfer": 0.8333333333333334,
+      "content": 0.9487251321664252,
+      "orth_cross": 1.0,
+      "causal_shift": 1.4262152777777777,
+      "causal_sign": 1.0,
+      "null_shift": -0.07881944444444446,
+      "verdict": false
+    },
+    "wrong_ctrl (certainty direction on negation prompts)": {
+      "transfer": 1.0,
+      "content": 0.9884575192565066,
+      "orth_cross": 0.6666666666666666,
+      "causal_shift": 0.2361111111111111,
+      "causal_sign": 0.5,
+      "null_shift": -0.07881944444444446,
+      "verdict": false
+    }
+  },
+  "note": "two-site negation: mean specificity + last-token control; cross controls must fail"
+}
