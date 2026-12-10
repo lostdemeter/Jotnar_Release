@@ -76,6 +76,7 @@ def main() -> int:
     ap.add_argument("--widths", default="2,3")
     ap.add_argument("--layer-frac", type=float, default=0.6)
     ap.add_argument("--max-new", type=int, default=12)
+    ap.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float32", "float16"])
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "arith"))
     a = ap.parse_args()
@@ -96,7 +97,8 @@ def main() -> int:
     tok = AutoTokenizer.from_pretrained(name)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
-    model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16).to(a.device).eval()
+    dt = {"bfloat16": torch.bfloat16, "float32": torch.float32, "float16": torch.float16}[a.dtype]
+    model = AutoModelForCausalLM.from_pretrained(name, dtype=dt).to(a.device).eval()
 
     class StopOn(StoppingCriteria):
         def __init__(self, plen, kind):
@@ -169,13 +171,14 @@ def main() -> int:
             print(f"     {r['a']}*{r['b']}={r['true']} pred {r['pred']}"
                   f" d={r['delta']} ham={r['hamming']}", flush=True)
 
-    res = {"model": name, "n": len(rows), "exact": exact,
+    res = {"model": name, "dtype": a.dtype, "n": len(rows), "exact": exact,
            "by_width": {k: float(np.mean(v)) for k, v in by_width.items()},
            "by_carries": {w: {str(c): float(np.mean(v)) for c, v in d.items()}
                           for w, d in strat.items()},
            "rows": rows}
-    (out / f"arith_{a.model}.json").write_text(json.dumps(res, indent=2))
-    print("wrote", out / f"arith_{a.model}.json", flush=True)
+    tag = "" if a.dtype == "bfloat16" else f"_{a.dtype}"
+    (out / f"arith_{a.model}{tag}.json").write_text(json.dumps(res, indent=2))
+    print("wrote", out / f"arith_{a.model}{tag}.json", flush=True)
     return 0
 
 
