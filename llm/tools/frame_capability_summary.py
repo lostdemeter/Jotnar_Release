@@ -42,10 +42,11 @@ def main() -> int:
               + f"  {dec['tool_gain']:+.2f}  {dec['interface_tax_model_only']:.2f}"
               + f"  {dec['interface_tax_with_tool']:.2f}")
 
-    print("\ntruncation per realization (must be <= 0.10 for a comparison to be gated):")
+    print("\ntruncation / ambiguity per realization (both must be <= 0.10 to gate):")
     for m, d in zip(models, data):
         print(f"  {m}: " + " ".join(
-            f"{r} {d['realizations'][r]['truncation']:.2f}" for r in REAL))
+            f"{r} {d['realizations'][r]['truncation']:.2f}/{d['realizations'][r].get('ambiguous', 0):.2f}"
+            for r in REAL))
 
     print("\nper-kind accuracy (easy / hard / word):")
     for m, d in zip(models, data):

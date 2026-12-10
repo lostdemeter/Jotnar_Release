@@ -150,8 +150,33 @@ def _code_only(text: str) -> str:
     return t.strip()
 
 
+def _math_segments(t: str):
+    segs = re.findall(r"\$\$(.+?)\$\$", t, re.S)
+    segs += re.findall(r"(?<!\$)\$([^$]+?)\$(?!\$)", t, re.S)
+    segs += re.findall(r"\\\[(.+?)\\\]", t, re.S)
+    segs += re.findall(r"\\\((.+?)\\\)", t, re.S)
+    return segs
+
+
+def _latex_value(t: str):
+    """Declared LaTeX slot: \\boxed{..} wins, else the last math segment that carries a number,
+    else the first integer in the text. Returns (value, how)."""
+    m = re.findall(r"\\boxed\{\s*([^{}]+?)\s*\}", t)
+    if m:
+        v = _ints(m[-1])
+        if v:
+            return v[-1], "boxed"
+    for seg in reversed(_math_segments(t)):
+        v = _ints(seg)
+        if v:
+            return v[-1], "math_tail"
+    v = _ints(t.replace("$", " "))
+    return (v[0], "fallback") if v else (None, "fail")
+
+
 def extract(text: str, real: str):
-    """Return (value, method). method: 'json'|'exec'|'first'|'answer_line'|'fallback'|'fail'."""
+    """Return (value, method). method: 'json'|'exec'|'first'|'answer_line'|'boxed'|'math_tail'
+    |'fallback'|'fail'|'ambiguous'."""
     t = text.strip()
     if real == "json":
         m = re.search(r"\{.*\}", t, re.S)
@@ -167,6 +192,21 @@ def extract(text: str, real: str):
         return (v[0], "fallback") if v else (None, "fail")
     if real == "code":
         code = _code_only(t)
+        prints = re.findall(r"print\s*\(", code, re.I)
+        if len(prints) > 1:
+            # the prompt asks for exactly one line; picking one of several prints would be
+            # an arbitrary choice, so the row is excluded from accuracy, not scored.
+            try:
+                return int(round(float(safe_eval(code)))), "ambiguous"
+            except Exception:
+                pass
+            m = re.findall(r"print\s*\(\s*(.+?)\s*\)", code, re.S | re.I)
+            for cand in m:
+                try:
+                    return int(round(float(safe_eval(cand)))), "ambiguous"
+                except Exception:
+                    continue
+            return None, "ambiguous"
         try:
             return int(round(float(safe_eval(code)))), "exec"
         except Exception:
@@ -186,8 +226,10 @@ def extract(text: str, real: str):
                 return v[0], "answer_line"
         v = _ints(t)
         return (v[-1], "fallback") if v else (None, "fail")
-    # direct / latex: the answer is asserted first
-    t = t.replace("$", " ").replace("\\(", " ").replace("\\)", " ").replace("\\text", " ")
+    if real == "latex":
+        return _latex_value(t)
+    # direct: the answer is asserted first
+    t = t.replace("$", " ")
     v = _ints(t)
     return (v[0], "first") if v else (None, "fail")
 
@@ -281,18 +323,20 @@ def main() -> int:
             rows.append({"q": it["q"], "ans": it["ans"], "kind": it["kind"], "out": txt[-600:],
                          "val": val, "how": how, "truncated": trunc, "gen_len": nlen,
                          "ok": (val == it["ans"])})
-        acc = float(np.mean([r["ok"] for r in rows]))
-        answered = [r for r in rows if not r["truncated"]]
+        scored = [r for r in rows if r["how"] != "ambiguous"]
+        acc = float(np.mean([r["ok"] for r in scored])) if scored else 0.0
+        answered = [r for r in scored if not r["truncated"]]
         acc_ans = float(np.mean([r["ok"] for r in answered])) if answered else 0.0
         trunc = float(np.mean([r["truncated"] for r in rows]))
+        amb = float(np.mean([r["how"] == "ambiguous" for r in rows]))
         res["realizations"][real] = {
-            "acc": acc, "acc_answered": acc_ans, "truncation": trunc,
+            "acc": acc, "acc_answered": acc_ans, "truncation": trunc, "ambiguous": amb,
             "extract_fail": float(np.mean([r["how"] == "fail" for r in rows])),
-            "n_correct": int(sum(r["ok"] for r in rows)), "rows": rows}
-        per_item[real] = [r["ok"] for r in rows]
+            "n_correct": int(sum(r["ok"] for r in scored)), "rows": rows}
+        per_item[real] = [(r["ok"] if r["how"] != "ambiguous" else None) for r in rows]
         print(f"   {real:>6}: acc {acc:.2f} (answered {acc_ans:.2f})"
               f"  correct {sum(r['ok'] for r in rows)}/{len(rows)}"
-              f"  trunc {trunc:.2f}  extract-fail "
+              f"  trunc {trunc:.2f}  amb {amb:.2f}  extract-fail "
               f"{res['realizations'][real]['extract_fail']:.2f}", flush=True)
 
     # paired gates vs direct
@@ -300,12 +344,13 @@ def main() -> int:
     comparisons = {}
     for real in ["cot", "json", "latex", "code"]:
         cur = per_item[real]
-        b = sum(1 for x, y in zip(base, cur) if (not x) and y)
-        c = sum(1 for x, y in zip(base, cur) if x and (not y))
+        pairs = [(x, y) for x, y in zip(base, cur) if x is not None and y is not None]
+        b = sum(1 for x, y in pairs if (not x) and y)
+        c = sum(1 for x, y in pairs if x and (not y))
         p = mcnemar_exact(b, c)
         gap = res["realizations"][real]["acc"] - res["realizations"]["direct"]["acc"]
-        comparable = (res["realizations"][real]["truncation"] <= GATES["max_truncation"]
-                      and res["realizations"]["direct"]["truncation"] <= GATES["max_truncation"])
+        comparable = all(res["realizations"][k][f] <= GATES["max_truncation"]
+                         for k in (real, "direct") for f in ("truncation", "ambiguous"))
         eff = bool(comparable and gap >= GATES["min_gap"] and p < GATES["alpha_sig"] and b > c)
         comparisons[real] = {"improved": b, "worsened": c, "p": p, "gap": gap,
                              "comparable": bool(comparable), "realization_effect": eff}
@@ -353,7 +398,8 @@ def main() -> int:
         "tool_gain": acc["code"] - acc["direct"],
         "interface_tax_model_only": (model_only - acc["direct"]) / max(1e-9, model_only),
         "interface_tax_with_tool": (best - acc["direct"]) / max(1e-9, best),
-        "kind_acc": {k: {kind: float(np.mean([r["ok"] for r in v["rows"] if r["kind"] == kind]))
+        "kind_acc": {k: {kind: float(np.mean([r["ok"] for r in v["rows"]
+                                              if r["kind"] == kind and r["how"] != "ambiguous"]))
                          for kind in ("easy", "hard", "word")}
                      for k, v in res["realizations"].items()},
     }
