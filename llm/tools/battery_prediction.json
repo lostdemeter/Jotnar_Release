@@ -1,0 +1,30 @@
+{
+  "registered_at": "2026-12-10",
+  "registered_before": "arms A and B were run",
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "design": {
+    "S": "15 families from pct, unit, ratio, diffprod, triple",
+    "A": "S + 2 sibling wordings of every target (21 families)",
+    "B": "S + 2 control families from mid, pctfee, rev (21 families)",
+    "n_train": 2400,
+    "steps": 400,
+    "n_eval": 60,
+    "train_seed": 11
+  },
+  "base_measured": {
+    "hours_min": 0.97,
+    "tri_perim": 0.92,
+    "money_split": 1.00
+  },
+  "targets": ["hours_min", "tri_perim", "money_split"],
+  "per_target": {
+    "hours_min": {"base_min": 0.80, "expr": "h*60+m"},
+    "tri_perim": {"base_min": 0.80, "expr": "a+b+c"},
+    "money_split": {"base_min": 0.80, "expr": "n/k"}
+  },
+  "A_min_frac": 0.90,
+  "B_max_frac": 0.30,
+  "gap_min": 0.50,
+  "prediction": "all three testable targets pass: A preserves the held-out wording, B destroys it, gap >= 0.50",
+  "falsifier": "any testable target FAILS the mechanical gate; the coverage rule would not hold for that template class"
+}
