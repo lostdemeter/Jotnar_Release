@@ -1,0 +1,20 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9499.74it/s]
+LoRA injected into 112 projections, 4.36M trainable params
+data: train 4800 (12 templates) | held-params 400 (same templates) | held-template 100 (2 unseen templates)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  step 100/900 loss 0.5627
+  step 200/900 loss 1.2515
+  step 300/900 loss 1.8519
+  step 400/900 loss 1.6415
+  step 500/900 loss 2.1205
+  step 600/900 loss 2.0992
+  step 700/900 loss 1.9939
+  step 800/900 loss 2.0124
+  step 900/900 loss 2.1087
+== eval AFTER training ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   held-params      exact 0.00  parsed 0.63

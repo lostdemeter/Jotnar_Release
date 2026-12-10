@@ -1,0 +1,30 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9514.53it/s]
+LoRA injected into 112 projections, 4.36M trainable params
+data: train 4800 (12 templates) | held-params 400 (same templates) | held-template 100 (2 unseen templates)
+== eval BEFORE training (adapter is identity) ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   held-params      exact 0.41  parsed 0.45
+      want 12 got None | '6 * (200 / 100'
+      want 40 got None | '____'
+      want 1200 got None | '300 * (8 / 2'
+      want 28 got None | '8 * (350 / 100'
+      want 19 got None | 'average([12, 36, 12, 16]'
+   held-template    exact 0.29  parsed 0.33
+      want 160 got None | '____'
+      want 225 got None | '200 * (1 + 0.25'
+      want 100 got None | '____'
+      want 400 got None | '400 * (1 + 0.25'
+      want 120 got None | '____'
+   hard battery     exact 0.40  parsed 0.50
+      want 80 got None | '80*(1+0.25'
+      want 28 got None | '8 * (350 / 100'
+      want 8 got None | '______'
+      want 45 got None | '____'
+      want 25 got None | '______'
+wrote /home/mintsession2/frame-harvest/target/formalizer/formalizer_base_qwen25-1.5b-instruct.json
+DONE

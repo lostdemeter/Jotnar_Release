@@ -1,0 +1,16 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "eval_only": true,
+  "held_params": {
+    "exact": 0.415,
+    "parsed": 0.4475
+  },
+  "held_template": {
+    "exact": 0.29,
+    "parsed": 0.33
+  },
+  "hard_battery": {
+    "exact": 0.4,
+    "parsed": 0.5
+  }
+}

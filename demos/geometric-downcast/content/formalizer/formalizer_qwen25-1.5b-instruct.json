@@ -1,0 +1,20 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "rank": 16,
+  "steps": 600,
+  "n_train": 4800,
+  "trainable_params": 4358144,
+  "final_loss": 7.095578168048178e-07,
+  "held_params": {
+    "exact": 0.575,
+    "parsed": 0.575
+  },
+  "held_template": {
+    "exact": 0.0,
+    "parsed": 0.0
+  },
+  "hard_battery": {
+    "exact": 0.35,
+    "parsed": 0.55
+  }
+}
