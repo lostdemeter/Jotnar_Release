@@ -198,8 +198,9 @@ def main() -> int:
             super().__init__()
             self.base = base
             self.scale = alpha / r
-            self.lora_A = nn.Parameter(torch.zeros(base.in_features, r, dtype=torch.float32))
-            self.lora_B = nn.Parameter(torch.zeros(r, base.out_features, dtype=torch.float32))
+            dev = base.weight.device
+            self.lora_A = nn.Parameter(torch.zeros(base.in_features, r, dtype=torch.float32, device=dev))
+            self.lora_B = nn.Parameter(torch.zeros(r, base.out_features, dtype=torch.float32, device=dev))
             nn.init.kaiming_uniform_(self.lora_A, a=math.sqrt(5))
 
         def forward(self, x):
