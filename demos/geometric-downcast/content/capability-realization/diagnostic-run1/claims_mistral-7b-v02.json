@@ -1,0 +1,69 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "rows_with_claim": 12,
+  "claim_matches_exec": 0.16666666666666666,
+  "expression_right": 1.0,
+  "claim_right": 0.16666666666666666,
+  "disagreements": [
+    {
+      "q": "What is 34 * 29?",
+      "exec": 986,
+      "claim": 1016.0,
+      "ans": 986
+    },
+    {
+      "q": "What is 76 * 54?",
+      "exec": 4104,
+      "claim": 4150.4,
+      "ans": 4104
+    },
+    {
+      "q": "What is 23 * 91?",
+      "exec": 2093,
+      "claim": 2117.0,
+      "ans": 2093
+    },
+    {
+      "q": "What is 62 * 38?",
+      "exec": 2356,
+      "claim": 2352.0,
+      "ans": 2356
+    },
+    {
+      "q": "What is 14 * 87?",
+      "exec": 1218,
+      "claim": 1238.0,
+      "ans": 1218
+    },
+    {
+      "q": "What is 95 * 26?",
+      "exec": 2470,
+      "claim": 2475.0,
+      "ans": 2470
+    },
+    {
+      "q": "What is 487 * 613?",
+      "exec": 298531,
+      "claim": 298311.0,
+      "ans": 298531
+    },
+    {
+      "q": "What is 739 * 248?",
+      "exec": 183272,
+      "claim": 183822.0,
+      "ans": 183272
+    },
+    {
+      "q": "What is 826 * 357?",
+      "exec": 294882,
+      "claim": 298311.0,
+      "ans": 294882
+    },
+    {
+      "q": "What is 593 * 716?",
+      "exec": 424588,
+      "claim": 438312.0,
+      "ans": 424588
+    }
+  ]
+}

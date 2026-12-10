@@ -1,0 +1,33 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "rows_with_claim": 15,
+  "claim_matches_exec": 0.7333333333333333,
+  "expression_right": 1.0,
+  "claim_right": 0.7333333333333333,
+  "disagreements": [
+    {
+      "q": "What is 487 * 613?",
+      "exec": 298531,
+      "claim": 297031.0,
+      "ans": 298531
+    },
+    {
+      "q": "What is 739 * 248?",
+      "exec": 183272,
+      "claim": 183672.0,
+      "ans": 183272
+    },
+    {
+      "q": "What is 826 * 357?",
+      "exec": 294882,
+      "claim": 294042.0,
+      "ans": 294882
+    },
+    {
+      "q": "What is 593 * 716?",
+      "exec": 424588,
+      "claim": 425088.0,
+      "ans": 424588
+    }
+  ]
+}

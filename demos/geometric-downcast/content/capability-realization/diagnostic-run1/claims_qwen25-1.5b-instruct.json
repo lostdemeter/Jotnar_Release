@@ -1,0 +1,45 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "rows_with_claim": 15,
+  "claim_matches_exec": 0.5333333333333333,
+  "expression_right": 0.9333333333333333,
+  "claim_right": 0.6,
+  "disagreements": [
+    {
+      "q": "What is 76 * 54?",
+      "exec": 4104,
+      "claim": 4092.0,
+      "ans": 4104
+    },
+    {
+      "q": "What is 23 * 91?",
+      "exec": 2093,
+      "claim": 2063.0,
+      "ans": 2093
+    },
+    {
+      "q": "What is 487 * 613?",
+      "exec": 298531,
+      "claim": 295021.0,
+      "ans": 298531
+    },
+    {
+      "q": "What is 739 * 248?",
+      "exec": 183272,
+      "claim": 182552.0,
+      "ans": 183272
+    },
+    {
+      "q": "What is 826 * 357?",
+      "exec": 294882,
+      "claim": 294042.0,
+      "ans": 294882
+    },
+    {
+      "q": "What is 593 * 716?",
+      "exec": 424588,
+      "claim": 420808.0,
+      "ans": 424588
+    }
+  ]
+}
