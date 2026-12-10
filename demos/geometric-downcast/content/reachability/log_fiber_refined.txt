@@ -1,0 +1,32 @@
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 8760.64it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+== fiber :: Qwen/Qwen2.5-7B-Instruct L17 :: baseline code-rate 0.00 ==
+   a=+0.40: code-rate 0.00
+   a=+0.50: code-rate 0.11
+   a=+0.60: code-rate 0.17
+   a=+0.70: code-rate 0.33
+   a=+0.80: code-rate 0.33
+   a=+0.90: code-rate 0.50
+   a=+1.00: code-rate 0.56
+   a=+1.10: code-rate 0.56
+   a=+1.20: code-rate 0.44
+   a=+1.30: code-rate 0.39
+   a=+1.40: code-rate 0.17
+   crossings: a10=0.49 a50=0.9 a90=None width=None
+   theta=   0 deg at a=+1.00: code-rate 0.56
+   theta=  30 deg at a=+1.00: code-rate 0.83
+   theta=  45 deg at a=+1.00: code-rate 0.83
+   theta=  60 deg at a=+1.00: code-rate 0.61
+   theta=  70 deg at a=+1.00: code-rate 0.22
+   theta=  75 deg at a=+1.00: code-rate 0.11
+   theta=  80 deg at a=+1.00: code-rate 0.00
+   theta=  85 deg at a=+1.00: code-rate 0.00
+   theta=  90 deg at a=+1.00: code-rate 0.00
+   null at a=+1.00: code-rate 0.00
+wrote /home/mintsession2/frame-harvest/target/fiber/fiber_qwen25-7b-instruct.json
+DONE

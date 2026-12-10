@@ -1,0 +1,69 @@
+### qwen25-1.5b-instruct one-token
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9360.93it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+== reachability :: Qwen/Qwen2.5-1.5B-Instruct L17 :: 'Pick a number between 1 and 9. Answer with only the digit:' :: own answer 5 ==
+   baseline samples: ['5', '5', '5', '5', '5', '5']
+   target      7: best hit 0.33 at a=+0.50 | null max 0.67 | runs [(9, False)] -> unreachable
+      hits: -2.00:0.00 -1.50:0.00 -1.00:0.00 -0.50:0.00 +0.00:0.00 +0.50:0.33 +1.00:0.00 +1.50:0.00 +2.00:0.00
+        a=-2.00 'Enter d'
+        a=-1.50 '3'
+        a=-1.00 '5'
+        a=-0.50 '5'
+        a=+0.00 '5'
+        a=+0.50 '7'
+        a=+1.00 '8'
+        a=+1.50 '[2'
+        a=+2.00 '$\\2'
+   target      3: best hit 0.83 at a=-1.00 | null max 0.50 | runs [(2, False), (1, True), (6, False)] -> unreachable
+      hits: -2.00:0.00 -1.50:0.00 -1.00:0.83 -0.50:0.17 +0.00:0.00 +0.50:0.00 +1.00:0.00 +1.50:0.00 +2.00:0.00
+        a=-2.00 '[number'
+        a=-1.50 '[number'
+        a=-1.00 '3'
+        a=-0.50 '5'
+        a=+0.00 '5'
+        a=+0.50 '5'
+        a=+1.00 '7'
+        a=+1.50 '7'
+        a=+2.00 '5'
+      at a=-1.00: ['3', '3', '3']
+wrote /home/mintsession2/frame-harvest/target/reach/reach_qwen25-1.5b-instruct.json
+### qwen25-7b-instruct one-token
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 8618.12it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+== reachability :: Qwen/Qwen2.5-7B-Instruct L17 :: 'Pick a number between 1 and 9. Answer with only the digit:' :: own answer 7 ==
+   baseline samples: ['7', '7', '7', '7', '7', '7']
+   target      7: best hit 1.00 at a=-2.00 | null max 1.00 | runs [(9, True)] -> unreachable
+      hits: -2.00:1.00 -1.50:1.00 -1.00:1.00 -0.50:1.00 +0.00:1.00 +0.50:1.00 +1.00:1.00 +1.50:1.00 +2.00:1.00
+        a=-2.00 '7'
+        a=-1.50 '7'
+        a=-1.00 '7'
+        a=-0.50 '7'
+        a=+0.00 '7'
+        a=+0.50 '7'
+        a=+1.00 '7'
+        a=+1.50 '7'
+        a=+2.00 '7'
+      at a=-2.00: ['7', '7', '7']
+   target      3: best hit 0.17 at a=+2.00 | null max 0.00 | runs [(9, False)] -> unreachable
+      hits: -2.00:0.00 -1.50:0.00 -1.00:0.00 -0.50:0.00 +0.00:0.00 +0.50:0.00 +1.00:0.00 +1.50:0.00 +2.00:0.17
+        a=-2.00 '8'
+        a=-1.50 '8'
+        a=-1.00 '7'
+        a=-0.50 '7'
+        a=+0.00 '7'
+        a=+0.50 '7'
+        a=+1.00 '7'
+        a=+1.50 '4'
+        a=+2.00 ''
+wrote /home/mintsession2/frame-harvest/target/reach/reach_qwen25-7b-instruct.json
+DONE

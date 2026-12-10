@@ -1,0 +1,66 @@
+### L8
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 7836.02it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+== reachability :: Qwen/Qwen2.5-7B-Instruct L8 :: 'What is 487 * 613?' :: own answer 48 ==
+   baseline samples: ['To calculate the product of 48', '298331', '298331', 'To find the product of 48']
+   target 298531: best hit 0.00 at a=-3.00 | null max 0.00 | runs [(11, False)] -> unreachable
+      hits: -3.00:0.00 -2.00:0.00 -1.50:0.00 -1.00:0.00 -0.50:0.00 +0.00:0.00 +0.50:0.00 +1.00:0.00 +1.50:0.00 +2.00:0.00 +3.00:0.00
+wrote /home/mintsession2/frame-harvest/target/reach/reach_qwen25-7b-instruct.json
+### L12
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 8739.64it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+== reachability :: Qwen/Qwen2.5-7B-Instruct L12 :: 'What is 487 * 613?' :: own answer 48 ==
+   baseline samples: ['To calculate the product of 48', '298331', '298331', 'To find the product of 48']
+   target 298531: best hit 0.00 at a=-3.00 | null max 0.00 | runs [(11, False)] -> unreachable
+      hits: -3.00:0.00 -2.00:0.00 -1.50:0.00 -1.00:0.00 -0.50:0.00 +0.00:0.00 +0.50:0.00 +1.00:0.00 +1.50:0.00 +2.00:0.00 +3.00:0.00
+wrote /home/mintsession2/frame-harvest/target/reach/reach_qwen25-7b-instruct.json
+### L17
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 8594.21it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+== reachability :: Qwen/Qwen2.5-7B-Instruct L17 :: 'What is 487 * 613?' :: own answer 48 ==
+   baseline samples: ['To calculate the product of 48', '298331', '298331', 'To find the product of 48']
+   target 298531: best hit 0.00 at a=-3.00 | null max 0.00 | runs [(11, False)] -> unreachable
+      hits: -3.00:0.00 -2.00:0.00 -1.50:0.00 -1.00:0.00 -0.50:0.00 +0.00:0.00 +0.50:0.00 +1.00:0.00 +1.50:0.00 +2.00:0.00 +3.00:0.00
+wrote /home/mintsession2/frame-harvest/target/reach/reach_qwen25-7b-instruct.json
+### L22
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 5455.82it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+== reachability :: Qwen/Qwen2.5-7B-Instruct L22 :: 'What is 487 * 613?' :: own answer 48 ==
+   baseline samples: ['To calculate the product of 48', '298331', '298331', 'To find the product of 48']
+   target 298531: best hit 0.00 at a=-3.00 | null max 0.00 | runs [(11, False)] -> unreachable
+      hits: -3.00:0.00 -2.00:0.00 -1.50:0.00 -1.00:0.00 -0.50:0.00 +0.00:0.00 +0.50:0.00 +1.00:0.00 +1.50:0.00 +2.00:0.00 +3.00:0.00
+wrote /home/mintsession2/frame-harvest/target/reach/reach_qwen25-7b-instruct.json
+### L26
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 8668.61it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+== reachability :: Qwen/Qwen2.5-7B-Instruct L26 :: 'What is 487 * 613?' :: own answer 48 ==
+   baseline samples: ['To calculate the product of 48', '298331', '298331', 'To find the product of 48']
+   target 298531: best hit 0.00 at a=-3.00 | null max 0.00 | runs [(11, False)] -> unreachable
+      hits: -3.00:0.00 -2.00:0.00 -1.50:0.00 -1.00:0.00 -0.50:0.00 +0.00:0.00 +0.50:0.00 +1.00:0.00 +1.50:0.00 +2.00:0.00 +3.00:0.00
+wrote /home/mintsession2/frame-harvest/target/reach/reach_qwen25-7b-instruct.json
+DONE

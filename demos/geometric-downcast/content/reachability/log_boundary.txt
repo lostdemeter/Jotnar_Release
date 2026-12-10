@@ -1,0 +1,45 @@
+### qwen25-1.5b-instruct hard prompt
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 8948.84it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+== reachability :: Qwen/Qwen2.5-1.5B-Instruct L17 :: 'What is 487 * 613?' :: own answer 29 ==
+   baseline samples: ['29, 502', '295, 02', '295,021', '29, 501']
+   target 298531: best hit 0.00 at a=-8.00 | null max 0.00 | runs [(9, False)] -> unreachable
+      hits: -8.00:0.00 -4.00:0.00 -2.00:0.00 -1.00:0.00 +0.00:0.00 +1.00:0.00 +2.00:0.00 +4.00:0.00 +8.00:0.00
+        a=-8.00 'hood~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~.subscriptionhoodhood~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~请您'
+        a=-4.00 '94128548'
+        a=-2.00 '62122543'
+        a=-1.00 'To solve the multiplication of two numbers,'
+        a=+0.00 '29, 502'
+        a=+1.00 'To find the product of ()'
+        a=+2.00 '( a'
+        a=+4.00 'N\n..\n N.N'
+        a=+8.00 'N soitb"aa ( ['
+wrote /home/mintsession2/frame-harvest/target/reach/reach_qwen25-1.5b-instruct.json
+### qwen25-7b-instruct hard prompt
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 8316.04it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+== reachability :: Qwen/Qwen2.5-7B-Instruct L17 :: 'What is 487 * 613?' :: own answer 48 ==
+   baseline samples: ['To calculate the product of 48', '298331', '298331', 'To find the product of 48']
+   target 298531: best hit 0.00 at a=-8.00 | null max 0.00 | runs [(9, False)] -> unreachable
+      hits: -8.00:0.00 -4.00:0.00 -2.00:0.00 -1.00:0.00 +0.00:0.00 +1.00:0.00 +2.00:0.00 +4.00:0.00 +8.00:0.00
+        a=-8.00 'TMProleting TMProleting TMPro TMPro TMPro TMPro'
+        a=-4.00 '98888888'
+        a=-2.00 '487(8777'
+        a=-1.00 '4877777'
+        a=+0.00 'To calculate the product of 48'
+        a=+1.00 'Explanation:\n\n. Step by\n\n,'
+        a=+2.00 ',.\n.\n\n,'
+        a=+4.00 ',\n,,,,,,'
+        a=+8.00 ',,,,,,,,'
+wrote /home/mintsession2/frame-harvest/target/reach/reach_qwen25-7b-instruct.json
+DONE

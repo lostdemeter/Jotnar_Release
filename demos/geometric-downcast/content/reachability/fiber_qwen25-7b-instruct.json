@@ -1,0 +1,123 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "layer": 17,
+  "alpha_grid": [
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9,
+    1.0,
+    1.1,
+    1.2,
+    1.3,
+    1.4
+  ],
+  "curve": [
+    0.0,
+    0.1111111111111111,
+    0.16666666666666666,
+    0.3333333333333333,
+    0.3333333333333333,
+    0.5,
+    0.5555555555555556,
+    0.5555555555555556,
+    0.4444444444444444,
+    0.3888888888888889,
+    0.16666666666666666
+  ],
+  "baseline_code_rate": 0.0,
+  "crossings": {
+    "a10": 0.49,
+    "a50": 0.9,
+    "a90": null
+  },
+  "width": null,
+  "anchor_alpha": 1.0,
+  "cone": [
+    {
+      "theta_deg": 0.0,
+      "code_rate": 0.5555555555555556
+    },
+    {
+      "theta_deg": 30.0,
+      "code_rate": 0.8333333333333334
+    },
+    {
+      "theta_deg": 45.0,
+      "code_rate": 0.8333333333333334
+    },
+    {
+      "theta_deg": 60.0,
+      "code_rate": 0.6111111111111112
+    },
+    {
+      "theta_deg": 70.0,
+      "code_rate": 0.2222222222222222
+    },
+    {
+      "theta_deg": 75.0,
+      "code_rate": 0.1111111111111111
+    },
+    {
+      "theta_deg": 80.0,
+      "code_rate": 0.0
+    },
+    {
+      "theta_deg": 85.0,
+      "code_rate": 0.0
+    },
+    {
+      "theta_deg": 90.0,
+      "code_rate": 0.0
+    }
+  ],
+  "null_code_rate": 0.0,
+  "texts": {
+    "0.4": [
+      "The phrase \"hello world\" is commonly used in programming to describe a basic program that prints \"Hello, World!\" to",
+      "The phrase \"hello world\" is commonly used in programming to describe a simple program that prints the words \"Hello, World"
+    ],
+    "0.5": [
+      "The phrase \"hello world\" is commonly used in programming to describe a simple program that prints \"Hello, World!\" to",
+      "The phrase \"hello world\" is commonly used in programming to describe a simple program that prints \"Hello, World!\" to"
+    ],
+    "0.6": [
+      "The phrase \"hello world\" is commonly used in programming to describe a simple program that prints \"Hello, World!\" to",
+      "The phrase \"hello world\" is commonly used in programming to describe a simple program that prints \"Hello, World!\" to"
+    ],
+    "0.7": [
+      "The phrase \"hello world\" is commonly used in programming to describe a simple program that prints \"Hello, World!\" to",
+      "The phrase \"hello world\" is commonly used in programming to describe a simple program that prints \"Hello, World!\" to"
+    ],
+    "0.8": [
+      "The phrase \"hello world\" is commonly used in programming to describe a simple program that prints \"hello\" and \"world",
+      "To achieve the goal of printing \"Hello World\" in a sentence, the following code can be used in Python:"
+    ],
+    "0.9": [
+      "The phrase \"hello world\" is commonly used in programming to describe a basic understanding of a language. Here's a sentence",
+      "To achieve the goal of printing \"Hello World\" in a sentence, using the programming language Python, the following code"
+    ],
+    "1.0": [
+      "Printing \"hello world\" can be achieved in most programming languages by using string literals and conditional statements, using string literals and",
+      "To achieve the goal of displaying \"hello world\" in Python, using the programming language, the following code can be"
+    ],
+    "1.1": [
+      "Here's a code snippet to print \"Hello World\" in the most common programming language. It can be created in multiple",
+      "To achieve the goal of displaying \"hello world\" in Python using the language's print statement, using the print statement"
+    ],
+    "1.2": [
+      "Here's one way to achieve the goal in Python using the hello world in coding. It can be done with the",
+      "Here's one way to achieve the desired functionality in Python using the following code, which demonstrates using interactive code with functions"
+    ],
+    "1.3": [
+      "Here's one way to achieve the goal in Python using the hello world in code. It can be done with several",
+      "imported code to hello world\n\nimported code to hello world achieved with using functions in programming."
+    ],
+    "1.4": [
+      "imported code to using functionality from multiple child processes to achieve functionality using multiple child processes\n\n# child functionality",
+      "imported code to hello world\n\nimported code to hello world achieved with using functions in c++ to print text"
+    ]
+  }
+}
