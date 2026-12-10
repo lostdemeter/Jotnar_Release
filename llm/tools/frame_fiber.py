@@ -150,12 +150,32 @@ def main() -> int:
         r, _ = rate(vr, anchor)
         cone.append({"theta_deg": th, "code_rate": r})
         print(f"   theta={th:>4.0f} deg at a={anchor:+.2f}: code-rate {r:.2f}", flush=True)
+    # connectivity: is the in-region set an interval? (rate >= 0.30, above the 0.00 baseline)
+    in_fiber = [r >= 0.30 for r in curve]
+    runs = []
+    cur, val = 0, None
+    for x in in_fiber:
+        if x == val:
+            cur += 1
+        else:
+            if val is not None:
+                runs.append((cur, val))
+            cur, val = 1, x
+    if val is not None:
+        runs.append((cur, val))
+    contiguous = len([1 for n, val in runs if val]) == 1
+    # cone half-angle: first theta where the region falls below half the anchor rate
+    anchor_rate = curve[grid.index(anchor)] if anchor in grid else max(curve)
+    half = next((c["theta_deg"] for c in cone if c["code_rate"] < 0.5 * anchor_rate), None)
+    print(f"   in-fiber runs {runs} contiguous={contiguous}  cone half-angle ~{half} deg", flush=True)
+
     null_rate, _ = rate(v_null, anchor)
     print(f"   null at a={anchor:+.2f}: code-rate {null_rate:.2f}", flush=True)
 
     res = {"model": name, "layer": L, "alpha_grid": grid, "curve": curve,
            "baseline_code_rate": base, "crossings": {"a10": a10, "a50": a50, "a90": a90},
            "width": width, "anchor_alpha": anchor, "cone": cone, "null_code_rate": null_rate,
+           "in_fiber_runs": runs, "contiguous": contiguous, "cone_half_angle": half,
            "texts": texts}
     (out / f"fiber_{a.model}.json").write_text(json.dumps(res, indent=2))
     print("wrote", out / f"fiber_{a.model}.json", flush=True)
