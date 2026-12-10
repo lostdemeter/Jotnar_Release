@@ -40,6 +40,9 @@ def main() -> int:
     ap.add_argument("--max-new", type=int, default=16)
     ap.add_argument("--temperature", type=float, default=0.8)
     ap.add_argument("--device", default="cuda")
+    ap.add_argument("--markers", default="both", choices=["none", "formal", "positive", "both"],
+                    help="which marker classes to force (2, 1, or 0 constraints)")
+    ap.add_argument("--tag", default="", help="suffix for the artifact name")
     ap.add_argument("--out", default=str(REPO / "target" / "decode-constrain"))
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
@@ -72,6 +75,8 @@ def main() -> int:
     smask = torch.full((vocab,), -1e9, device=a.device); smask[s_ids] = 0.0
 
     fstep, sstep = max(1, a.max_new // 3), max(1, (2 * a.max_new) // 3)
+    force_f = a.markers in ("formal", "both")
+    force_s = a.markers in ("positive", "both")
 
     class ForceMarkers(LogitsProcessor):
         def __call__(self, input_ids, scores):
@@ -79,9 +84,9 @@ def main() -> int:
                 step = input_ids.shape[1] - prompt_len
                 pre = tok.decode(input_ids[r].tolist(), skip_special_tokens=True).lower()
                 words = set(re.findall(r"[a-z]+", pre))
-                if step == fstep and not (words & FORMAL):
+                if force_f and step == fstep and not (words & FORMAL):
                     scores[r] = scores[r] + fmask
-                if step == sstep and not (words & POS):
+                if force_s and step == sstep and not (words & POS):
                     scores[r] = scores[r] + smask
             return scores
 
@@ -118,7 +123,7 @@ def main() -> int:
                 "s_marker": float(np.mean([m_s(t) for t in texts]))}
 
     base = gen(False, 10)
-    con = gen(True, 20)
+    con = gen(force_f or force_s, 20)
     mb, mc = metrics(base), metrics(con)
     res = {"model": name, "prompt": a.prompt, "samples": a.samples, "max_new": a.max_new,
            "force_steps": [fstep, sstep], "baseline": mb, "constrained": mc,
@@ -143,8 +148,10 @@ def main() -> int:
     print(f"   verdict: {res['verdict']}", flush=True)
     for t in con[:6]:
         print(f"     {t!r}", flush=True)
-    (out / f"constrain_{a.model}.json").write_text(json.dumps(res, indent=2))
-    print("wrote", out / f"constrain_{a.model}.json", flush=True)
+    res["markers"] = a.markers
+    tag = f"_{a.tag}" if a.tag else ""
+    (out / f"constrain_{a.model}{tag}.json").write_text(json.dumps(res, indent=2))
+    print("wrote", out / f"constrain_{a.model}{tag}.json", flush=True)
     return 0
 
 
