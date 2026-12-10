@@ -4,6 +4,32 @@
   "arm": "base",
   "target": 0.9625,
   "sibling": 0.9875,
-  "control": 0.0,
-  "seen": 0.425
+  "control": 1.0,
+  "seen": 0.7625,
+  "nll_target": 0.2897460075095296,
+  "nll_sibling": 0.29926548041403295,
+  "ex_target": [
+    {
+      "q": "10 by 14 wall has a 3 by 3 window. What area is left to paint?",
+      "want": 131,
+      "got": 96
+    },
+    {
+      "q": "33 by 11 wall has a 5 by 8 window. What area is left to paint?",
+      "want": 323,
+      "got": -7
+    },
+    {
+      "q": "33 by 33 wall has a 9 by 3 window. What area is left to paint?",
+      "want": 1062,
+      "got": 0
+    }
+  ],
+  "ex_sibling": [
+    {
+      "q": "A 23 by 28 sheet has a 2 by 2 corner removed. What is the remaining area?",
+      "want": 640,
+      "got": 628
+    }
+  ]
 }

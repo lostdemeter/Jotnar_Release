@@ -7,53 +7,56 @@
   "families": 17,
   "n_train": 2400,
   "steps": 400,
-  "final_loss": 7.1029347509465875e-06,
-  "target": 0.05,
-  "sibling": 0.7875,
+  "seed": 0,
+  "final_loss": 3.7316394525532814e-06,
+  "target": 0.0,
+  "sibling": 0.0,
   "control": 1.0,
-  "seen": 0.4125,
+  "seen": 1.0,
+  "nll_target": 0.9507602080702782,
+  "nll_sibling": 0.42526118010282515,
   "ex_target": [
     {
       "q": "population grew 50% to 150. What was the population before the growth?",
       "want": 100,
-      "got": 1
+      "got": 225
     },
     {
       "q": "population grew 20% to 150. What was the population before the growth?",
       "want": 125,
-      "got": 1
+      "got": 180
     },
     {
       "q": "population grew 25% to 110. What was the population before the growth?",
       "want": 88,
-      "got": 1
+      "got": 138
     },
     {
       "q": "population grew 50% to 150. What was the population before the growth?",
       "want": 100,
-      "got": 1
+      "got": 225
     }
   ],
   "ex_sibling": [
     {
+      "q": "After a 20% rise a price is 240 dollars. What was the price before the rise?",
+      "want": 200,
+      "got": 288
+    },
+    {
+      "q": "After a 20% rise a price is 120 dollars. What was the price before the rise?",
+      "want": 100,
+      "got": 144
+    },
+    {
       "q": "After a 10% rise a price is 110 dollars. What was the price before the rise?",
       "want": 100,
       "got": 110
     },
     {
-      "q": "After a 10% rise a price is 110 dollars. What was the price before the rise?",
-      "want": 100,
-      "got": 110
-    },
-    {
-      "q": "After a 25% rise a price is 400 dollars. What was the price before the rise?",
-      "want": 320,
-      "got": null
-    },
-    {
-      "q": "After a 25% rise a price is 400 dollars. What was the price before the rise?",
-      "want": 320,
-      "got": null
+      "q": "After a 25% rise a price is 120 dollars. What was the price before the rise?",
+      "want": 96,
+      "got": 150
     }
   ]
 }

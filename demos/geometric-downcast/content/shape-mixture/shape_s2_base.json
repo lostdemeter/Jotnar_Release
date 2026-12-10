@@ -2,8 +2,33 @@
   "model": "Qwen/Qwen2.5-1.5B-Instruct",
   "target_id": "s2",
   "arm": "base",
-  "target": 0.6,
-  "sibling": 0.55,
+  "target": 1.0,
+  "sibling": 0.9375,
   "control": 1.0,
-  "seen": 0.3125
+  "seen": 0.7125,
+  "nll_target": 1.133327056467533,
+  "nll_sibling": 0.9374073326587677,
+  "ex_target": [],
+  "ex_sibling": [
+    {
+      "q": "After a 25% rise a price is 125 dollars. What was the price before the rise?",
+      "want": 100,
+      "got": 60
+    },
+    {
+      "q": "After a 25% rise a price is 125 dollars. What was the price before the rise?",
+      "want": 100,
+      "got": 60
+    },
+    {
+      "q": "After a 25% rise a price is 125 dollars. What was the price before the rise?",
+      "want": 100,
+      "got": 60
+    },
+    {
+      "q": "After a 25% rise a price is 125 dollars. What was the price before the rise?",
+      "want": 100,
+      "got": 60
+    }
+  ]
 }

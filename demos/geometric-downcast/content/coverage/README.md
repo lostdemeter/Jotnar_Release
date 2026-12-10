@@ -3,6 +3,13 @@
 `llm/tools/frame_coverage_train.py`. Artifacts: `coverage_*.json`, `log_coverage.txt` (v1),
 `log_optimum.txt` (v2, authoritative: it holds every arm).
 
+> **RETRACTED (2026-12-10).** These numbers were computed with a parser bug: `txt.split(")")[0]`
+> truncates any expression containing parentheses, so `rev_pct`, `compound`, `sumdiff` and
+> `pct_fee` were scored **zero regardless of the model** (4 of the 6 held-out families, ~2/3 of the
+> item weight). The per-family table and the held-out aggregate below are therefore invalid. The
+> corrected re-run is pending; the replacement experiment and its corrected numbers are in
+> `../shape-mixture/`. Keep this file only as a record of the design and of the error.
+
 Design: 24 structurally distinct families, **6 held out** (each with an expression shape absent from
 every training family), breadth varied, evaluated on held-out families / seen families / the 20-item
 hard battery. Only the training mixture changes.

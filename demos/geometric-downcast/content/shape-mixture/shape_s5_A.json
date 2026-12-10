@@ -7,9 +7,35 @@
   "families": 17,
   "n_train": 2400,
   "steps": 400,
-  "final_loss": 1.8139419751150853e-06,
-  "target": 0.875,
+  "seed": 0,
+  "final_loss": 2.1064645892465707e-06,
+  "target": 0.825,
   "sibling": 1.0,
-  "control": 0.0,
-  "seen": 0.4
+  "control": 0.0125,
+  "seen": 1.0,
+  "nll_target": 0.12060426372442805,
+  "nll_sibling": 3.6388598019243544e-07,
+  "ex_target": [
+    {
+      "q": "40 by 20 wall has a 9 by 3 window. What area is left to paint?",
+      "want": 773,
+      "got": 853
+    },
+    {
+      "q": "10 by 14 wall has a 3 by 3 window. What area is left to paint?",
+      "want": 131,
+      "got": 145
+    },
+    {
+      "q": "20 by 39 wall has a 4 by 8 window. What area is left to paint?",
+      "want": 748,
+      "got": 826
+    },
+    {
+      "q": "11 by 36 wall has a 6 by 2 window. What area is left to paint?",
+      "want": 384,
+      "got": 24
+    }
+  ],
+  "ex_sibling": []
 }
