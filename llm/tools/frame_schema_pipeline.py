@@ -68,20 +68,39 @@ SCHEMA = ("Example:\ncapacity_l = 50\nfraction_full = 0.4\nanswer = capacity_l *
 LINE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+?)\s*$")
 
 
+ALLOWED_CALLS = {"int": int, "round": round, "float": float, "abs": abs}
+
+
+def _ev2(node, env):
+    if isinstance(node, ast.Call):
+        if not (isinstance(node.func, ast.Name) and node.func.id in ALLOWED_CALLS):
+            raise ValueError("disallowed call")
+        return ALLOWED_CALLS[node.func.id](*[_ev2(x, env) for x in node.args])
+    return fcr._ev(node, env)
+
+
 def eval_env(expr: str, env: dict):
-    """Evaluate with a name environment; no calls, no attributes."""
+    """Evaluate with a name environment; only numeric casts are callable, no attributes."""
     tree = ast.parse(expr.strip(), mode="eval")
     for node in ast.walk(tree):
-        if isinstance(node, (ast.Call, ast.Attribute, ast.Subscript, ast.Lambda)):
+        if isinstance(node, (ast.Attribute, ast.Subscript, ast.Lambda)):
             raise ValueError("disallowed node")
-    return fcr._ev(tree.body, env)
+        if isinstance(node, ast.Call) if False else isinstance(node, ast.Call):
+            if not (isinstance(node.func, ast.Name) and node.func.id in ALLOWED_CALLS):
+                raise ValueError("disallowed call")
+    return _ev2(tree.body, env)
 
 
-def read_schema(text: str):
-    """Parse `name = expr` lines, evaluate them in order, return (value, how)."""
-    env, answer = {}, None
+def read_schema(text: str, lenient: bool = False):
+    """Parse `name = expr` lines, evaluate in order. Strict requires an `answer` binding;
+    lenient falls back to the last assigned value (reported separately: a format failure is not a
+    reasoning failure)."""
+    env, answer, last = {}, None, None
     for line in text.splitlines():
-        m = LINE.match(line.replace("`", ""))
+        line = line.replace("`", "")
+        if not line.strip() or line.strip().startswith("#"):
+            continue
+        m = LINE.match(line)
         if not m:
             continue
         name, rhs = m.group(1), m.group(2).strip().rstrip(",")
@@ -95,15 +114,19 @@ def read_schema(text: str):
             env[name] = val
         if name == "answer":
             answer = val
-    if answer is None and env:
-        answer = env.get("answer")
-    return (None if answer is None else int(round(float(answer))), "schema")
+        else:
+            last = val
+    if answer is not None:
+        return int(round(float(answer))), "answer"
+    if lenient and last is not None:
+        return int(round(float(last))), "last"
+    return None, "none"
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model", default="qwen25-7b-instruct")
-    ap.add_argument("--max-new", type=int, default=200)
+    ap.add_argument("--max-new", type=int, default=320)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "schema-pipeline"))
     a = ap.parse_args()
@@ -138,19 +161,25 @@ def main() -> int:
         d_val, d_how = fcr.extract(d_txt, "code")
         s_txt = gen(SCHEMA.format(q=q), "none")
         s_val, s_how = read_schema(s_txt)
+        s_len, _ = read_schema(s_txt, lenient=True)
         rows.append({"q": q, "ans": ans,
                      "direct_text": d_txt, "direct_val": d_val, "direct_how": d_how,
                      "direct_ok": d_val == ans,
-                     "schema_text": s_txt, "schema_val": s_val, "schema_ok": s_val == ans})
+                     "schema_text": s_txt, "schema_val": s_val, "schema_how": s_how,
+                     "schema_ok": s_val == ans,
+                     "schema_lenient_val": s_len, "schema_lenient_ok": s_len == ans})
 
     dd = float(np.mean([r["direct_ok"] for r in rows]))
     ss = float(np.mean([r["schema_ok"] for r in rows]))
+    sl = float(np.mean([r["schema_lenient_ok"] for r in rows]))
+    fmt = float(np.mean([r["schema_how"] == "answer" for r in rows]))
     both = sum(1 for r in rows if r["direct_ok"] and r["schema_ok"])
     only_s = sum(1 for r in rows if r["schema_ok"] and not r["direct_ok"])
     only_d = sum(1 for r in rows if r["direct_ok"] and not r["schema_ok"])
     neither = sum(1 for r in rows if not r["direct_ok"] and not r["schema_ok"])
     print(f"== schema vs direct :: {name} :: {len(rows)} hard formalization items ==", flush=True)
-    print(f"   direct {dd:.2f}   schema {ss:.2f}   delta {ss - dd:+.2f}", flush=True)
+    print(f"   direct {dd:.2f}   schema {ss:.2f} (strict, format compliance {fmt:.2f})   "
+          f"lenient {sl:.2f}   delta {ss - dd:+.2f}", flush=True)
     print(f"   paired: both {both} only-schema {only_s} only-direct {only_d} neither {neither}",
           flush=True)
     for r in rows:
@@ -159,7 +188,8 @@ def main() -> int:
                   f"ans {r['ans']:>6} D={r['direct_val']} S={r['schema_val']} | {r['q'][:56]}",
                   flush=True)
 
-    res = {"model": name, "n": len(rows), "direct": dd, "schema": ss,
+    res = {"model": name, "n": len(rows), "direct": dd, "schema": ss, "schema_lenient": sl,
+           "format_compliance": fmt,
            "paired": {"both": both, "only_schema": only_s, "only_direct": only_d,
                       "neither": neither}, "rows": rows}
     (out / f"schema_{a.model}.json").write_text(json.dumps(res, indent=2))
