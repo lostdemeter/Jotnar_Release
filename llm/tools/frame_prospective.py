@@ -45,6 +45,12 @@ REPO = HERE.parents[1]
 
 PRED = {"base_min": 0.80, "A_min_frac": 0.90, "B_max_frac": 0.30, "gap_min": 0.50}
 
+TRI_W = [
+    "A triangle has base {a} and height {b}. What is its area?",
+    "A triangular flag is {a} wide at the base and {b} tall. What is its area?",
+    "A sail is cut as a triangle with base {a} and height {b}. How many square units of cloth?",
+]
+
 TIP_W = [
     "A bill of {n} dollars has a {t}% tip and is split between {k} people. How much does each pay?",
     "A {n} dollar meal with a {t}% service charge is shared by {k} people. What does each pay?",
@@ -59,6 +65,26 @@ def tip(r, w):
     if (n * (100 + t)) % (100 * k):
         return tip(r, w)
     return w.format(n=n, t=t, k=k), f"{n}*(100+{t})/100/{k}"
+
+
+def tri(r, w):
+    a, b = r.randint(4, 40), r.randint(4, 40)
+    if a * b % 2:
+        return tri(r, w)
+    return w.format(a=a, b=b), f"{a}*{b}/2"
+
+
+def tri_family(idx):
+    w = TRI_W[idx]
+
+    def fam(r):
+        for _ in range(100):
+            q, e = tri(r, w)
+            if fcr.safe_eval(e) == int(fcr.safe_eval(e)):
+                return q, e
+        raise RuntimeError("tri")
+
+    return fam
 
 
 def tip_family(idx):
@@ -89,6 +115,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model", default="qwen25-1.5b-instruct")
     ap.add_argument("--arm", default="base", choices=["base", "A", "B"])
+    ap.add_argument("--shape", default="tip", choices=["tip", "tri_area"])
     ap.add_argument("--n-train", type=int, default=2400)
     ap.add_argument("--n-eval", type=int, default=80)
     ap.add_argument("--rank", type=int, default=16)
@@ -104,11 +131,12 @@ def main() -> int:
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     name = fsd.REGISTRY.get(a.model, a.model)
 
+    fam_target = tip_family if a.shape == "tip" else tri_family
     S = [sm.make_family(s, i) for s in S_SHAPES for i in range(3)]
-    TS = [tip_family(1), tip_family(2)]
+    TS = [fam_target(1), fam_target(2)]
     CS = [sm.make_family(CSHAPE, 0), sm.make_family(CSHAPE, 1)]
     fams = S + (TS if a.arm == "A" else CS) if a.arm != "base" else S
-    print(f"prospective target tip_split | arm {a.arm} | {len(fams)} families "
+    print(f"prospective target {a.shape} | arm {a.arm} | {len(fams)} families "
           f"(S={len(S)})", flush=True)
 
     import torch
@@ -143,8 +171,8 @@ def main() -> int:
         p.requires_grad = True
 
     train = build(fams, a.n_train, 11)
-    target = build([tip_family(0)], a.n_eval, 21)
-    sibling = build([tip_family(1)], a.n_eval, 31)
+    target = build([fam_target(0)], a.n_eval, 21)
+    sibling = build([fam_target(1)], a.n_eval, 31)
     control = build([sm.make_family(CSHAPE, 0)], a.n_eval, 41)
     seen = build(S, a.n_eval, 51)
 
@@ -171,9 +199,9 @@ def main() -> int:
 
     if a.arm == "base":
         r = report("base")
-        res = {"model": name, "arm": "base", "prediction": PRED, **r}
-        (out / "prospective_base.json").write_text(json.dumps(res, indent=2))
-        print("wrote", out / "prospective_base.json", flush=True)
+        res = {"model": name, "shape": a.shape, "arm": "base", "prediction": PRED, **r}
+        (out / f"prospective_{a.shape}_base.json").write_text(json.dumps(res, indent=2))
+        print("wrote", out / f"prospective_{a.shape}_base.json", flush=True)
         return 0
 
     def encode(q, e):
@@ -204,11 +232,11 @@ def main() -> int:
 
     model.eval()
     r = report(a.arm)
-    res = {"model": name, "arm": a.arm, "prediction": PRED, "families": len(fams),
+    res = {"model": name, "shape": a.shape, "arm": a.arm, "prediction": PRED, "families": len(fams),
            "n_train": len(train), "steps": a.steps,
            "final_loss": float(np.mean(losses[-20:])), **r}
-    (out / f"prospective_{a.arm}.json").write_text(json.dumps(res, indent=2))
-    print("wrote", out / f"prospective_{a.arm}.json", flush=True)
+    (out / f"prospective_{a.shape}_{a.arm}.json").write_text(json.dumps(res, indent=2))
+    print("wrote", out / f"prospective_{a.shape}_{a.arm}.json", flush=True)
     return 0
 
 
