@@ -1,0 +1,61 @@
+##### 1.5B fp32 #####
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<01:13,  4.57it/s]Loading weights:  29%|██▉       | 99/338 [00:00<00:00, 355.06it/s]Loading weights:  43%|████▎     | 146/338 [00:00<00:00, 334.76it/s]Loading weights:  55%|█████▌    | 186/338 [00:00<00:00, 275.47it/s]Loading weights:  64%|██████▍   | 218/338 [00:00<00:00, 286.35it/s]Loading weights:  74%|███████▍  | 250/338 [00:00<00:00, 271.08it/s]Loading weights:  83%|████████▎ | 280/338 [00:01<00:00, 262.22it/s]Loading weights:  91%|█████████ | 308/338 [00:01<00:00, 263.67it/s]Loading weights:  99%|█████████▉| 336/338 [00:01<00:00, 265.10it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 268.07it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  50/300
+  100/300
+  150/300
+  200/300
+  250/300
+  300/300
+== arithmetic error structure :: Qwen/Qwen2.5-1.5B-Instruct :: n=300 ==
+   exact 0.367
+   by width: 2x2 0.70 (n=80)  2x3 0.33 (n=69)  3x2 0.33 (n=83)  3x3 0.06 (n=68)
+   by carries (stratified by width):
+     2x2: c0:0.89(n=9)  c1:1.00(n=1)  c2:0.88(n=8)  c3:0.60(n=10)  c4:0.88(n=17)  c5:0.25(n=4)  c6:0.58(n=31)
+     2x3: c1:0.50(n=2)  c2:0.33(n=3)  c3:0.56(n=9)  c4:0.75(n=4)  c5:0.40(n=5)  c6:0.42(n=19)  c7:0.00(n=4)  c8:0.13(n=23)
+     3x2: c0:0.67(n=3)  c1:0.33(n=3)  c2:0.80(n=5)  c3:0.43(n=7)  c4:0.31(n=13)  c5:0.50(n=4)  c6:0.39(n=23)  c7:0.10(n=10)  c8:0.07(n=15)
+     3x3: c0:1.00(n=1)  c2:0.67(n=3)  c3:0.00(n=2)  c4:0.00(n=2)  c5:0.00(n=3)  c6:0.00(n=15)  c7:0.00(n=2)  c8:0.03(n=40)
+   wrong 190: |delta| median 260  |delta|==1 0.00  |delta| is 10^k 0.06
+   decimal Hamming distance of the wrong answers: 1:46  2:77  3:53  4:13  5:1
+   first differing digit from the right (0=units): 0:14  1:129  2:44  3:3
+   most common deltas: -40:8  20:7  60:5  120:4  1500:4
+     504*93=46872 pred 47864 d=992 ham=3
+     78*22=1716 pred 1676 d=-40 ham=2
+     619*37=22903 pred 23403 d=500 ham=2
+wrote /home/mintsession2/frame-harvest/target/arith/arith_qwen25-1.5b-instruct_float32.json
+##### 1.5B fp16 #####
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:  29%|██▉       | 98/338 [00:00<00:00, 920.18it/s]Loading weights:  58%|█████▊    | 195/338 [00:00<00:00, 938.55it/s]Loading weights:  87%|████████▋ | 293/338 [00:00<00:00, 930.56it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 980.99it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  50/300
+  100/300
+  150/300
+  200/300
+  250/300
+  300/300
+== arithmetic error structure :: Qwen/Qwen2.5-1.5B-Instruct :: n=300 ==
+   exact 0.363
+   by width: 2x2 0.70 (n=80)  2x3 0.32 (n=69)  3x2 0.33 (n=83)  3x3 0.06 (n=68)
+   by carries (stratified by width):
+     2x2: c0:0.89(n=9)  c1:1.00(n=1)  c2:0.88(n=8)  c3:0.60(n=10)  c4:0.88(n=17)  c5:0.25(n=4)  c6:0.58(n=31)
+     2x3: c1:0.50(n=2)  c2:0.33(n=3)  c3:0.56(n=9)  c4:0.75(n=4)  c5:0.40(n=5)  c6:0.42(n=19)  c7:0.00(n=4)  c8:0.09(n=23)
+     3x2: c0:0.67(n=3)  c1:0.33(n=3)  c2:0.80(n=5)  c3:0.43(n=7)  c4:0.31(n=13)  c5:0.50(n=4)  c6:0.39(n=23)  c7:0.10(n=10)  c8:0.07(n=15)
+     3x3: c0:1.00(n=1)  c2:0.67(n=3)  c3:0.00(n=2)  c4:0.00(n=2)  c5:0.00(n=3)  c6:0.00(n=15)  c7:0.00(n=2)  c8:0.03(n=40)
+   wrong 191: |delta| median 260  |delta|==1 0.00  |delta| is 10^k 0.06
+   decimal Hamming distance of the wrong answers: 1:46  2:78  3:52  4:14  5:1
+   first differing digit from the right (0=units): 0:14  1:130  2:44  3:3
+   most common deltas: -40:8  20:7  60:5  120:4  1500:4
+     504*93=46872 pred 47864 d=992 ham=3
+     78*22=1716 pred 1676 d=-40 ham=2
+     619*37=22903 pred 23403 d=500 ham=2
+wrote /home/mintsession2/frame-harvest/target/arith/arith_qwen25-1.5b-instruct_float16.json
+DONE

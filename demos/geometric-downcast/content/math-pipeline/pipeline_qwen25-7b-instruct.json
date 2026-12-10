@@ -1,0 +1,236 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "n": 20,
+  "parse_rate": 1.0,
+  "pipeline": 0.95,
+  "pipeline_given_parsed": 0.95,
+  "direct": 0.85,
+  "paired": {
+    "both": 17,
+    "only_pipeline": 2,
+    "only_direct": 0,
+    "neither": 1
+  },
+  "rows": [
+    {
+      "q": "A train travels 60 km/h for 3 hours. How far does it go, in km?",
+      "ans": 180,
+      "code_text": "print(60 * 3)",
+      "code_val": 180,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "180",
+      "direct_val": 180,
+      "direct_ok": true
+    },
+    {
+      "q": "A shirt costs 24 dollars and is discounted 25%. What is the price in dollars?",
+      "ans": 18,
+      "code_text": "print(24 * (1 - 0.25))",
+      "code_val": 18,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "18",
+      "direct_val": 18,
+      "direct_ok": true
+    },
+    {
+      "q": "A rectangle is 13 by 7. What is its area?",
+      "ans": 91,
+      "code_text": "print(13*7)",
+      "code_val": 91,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "91",
+      "direct_val": 91,
+      "direct_ok": true
+    },
+    {
+      "q": "A tank holds 120 litres and is 15% full. How many litres are in it?",
+      "ans": 18,
+      "code_text": "print(120 * 0.15)",
+      "code_val": 18,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "18",
+      "direct_val": 18,
+      "direct_ok": true
+    },
+    {
+      "q": "If 5 workers build 5 walls in 5 days, how many walls do 50 workers build in 50 days?",
+      "ans": 500,
+      "code_text": "print(50*50/5)",
+      "code_val": 500,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "500",
+      "direct_val": 500,
+      "direct_ok": true
+    },
+    {
+      "q": "A book has 288 pages; you read 12 pages a day. How many days to finish?",
+      "ans": 24,
+      "code_text": "```python\nprint(288 / 12)",
+      "code_val": 24,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "24",
+      "direct_val": 24,
+      "direct_ok": true
+    },
+    {
+      "q": "A car uses 8 litres per 100 km. How many litres for 350 km?",
+      "ans": 28,
+      "code_text": "print(8/100*350)",
+      "code_val": 28,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "28",
+      "direct_val": 28,
+      "direct_ok": true
+    },
+    {
+      "q": "What is three quarters of 240?",
+      "ans": 180,
+      "code_text": "No comments.\nprint(3/4*240)",
+      "code_val": 180,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "180",
+      "direct_val": 180,
+      "direct_ok": true
+    },
+    {
+      "q": "A price of 100 dollars rises 20% and then falls 10%. What is the new price?",
+      "ans": 108,
+      "code_text": "```python\nprint(100 * 1.2 * 0.9)",
+      "code_val": 108,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "96",
+      "direct_val": 96,
+      "direct_ok": false
+    },
+    {
+      "q": "What is a 15% tip on an 80 dollar bill, in dollars?",
+      "ans": 12,
+      "code_text": "```python\nprint(80 * 0.15)",
+      "code_val": 12,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "12",
+      "direct_val": 12,
+      "direct_ok": true
+    },
+    {
+      "q": "What is the perimeter of a 12 by 9 rectangle?",
+      "ans": 42,
+      "code_text": "print((12+9)*2)",
+      "code_val": 42,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "42",
+      "direct_val": 42,
+      "direct_ok": true
+    },
+    {
+      "q": "How many items are in 7 boxes of 24?",
+      "ans": 168,
+      "code_text": "print(7*24)",
+      "code_val": 168,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "168",
+      "direct_val": 168,
+      "direct_ok": true
+    },
+    {
+      "q": "What is half of three eighths of 960?",
+      "ans": 180,
+      "code_text": "No comments.\nprint(3/8*960/2)",
+      "code_val": 180,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "45",
+      "direct_val": 45,
+      "direct_ok": false
+    },
+    {
+      "q": "A 200 litre tank leaks 5 litres per hour for 8 hours. How many litres remain?",
+      "ans": 160,
+      "code_text": "print(200-5*8)",
+      "code_val": 160,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "160",
+      "direct_val": 160,
+      "direct_ok": true
+    },
+    {
+      "q": "What is (12 + 8) times 7?",
+      "ans": 140,
+      "code_text": "print((12 + 8) * 7)",
+      "code_val": 140,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "140",
+      "direct_val": 140,
+      "direct_ok": true
+    },
+    {
+      "q": "What is the average of 12, 18 and 24?",
+      "ans": 18,
+      "code_text": "```python\nprint((12 + 18 + 24) / 3)",
+      "code_val": 18,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "18",
+      "direct_val": 18,
+      "direct_ok": true
+    },
+    {
+      "q": "What is 250 increased by 12 percent?",
+      "ans": 280,
+      "code_text": "```python\nprint(250 * 1.12)",
+      "code_val": 280,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "280.0",
+      "direct_val": 280,
+      "direct_ok": true
+    },
+    {
+      "q": "Three consecutive integers sum to 72. What is the largest?",
+      "ans": 25,
+      "code_text": "No comments.\nprint(24)",
+      "code_val": 24,
+      "code_how": "exec",
+      "code_ok": false,
+      "direct_text": "24",
+      "direct_val": 24,
+      "direct_ok": false
+    },
+    {
+      "q": "A recipe for 4 people uses 300 g. How many grams for 10 people?",
+      "ans": 750,
+      "code_text": "print(300 * 10 / 4)",
+      "code_val": 750,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "750",
+      "direct_val": 750,
+      "direct_ok": true
+    },
+    {
+      "q": "What is two fifths of 350?",
+      "ans": 140,
+      "code_text": "No comments.\nprint(2/5*350)",
+      "code_val": 140,
+      "code_how": "exec",
+      "code_ok": true,
+      "direct_text": "140",
+      "direct_val": 140,
+      "direct_ok": true
+    }
+  ]
+}
