@@ -226,6 +226,10 @@ def main() -> int:
     ap.add_argument("--model", default="qwen25-1.5b-instruct")
     ap.add_argument("--families", type=int, default=18, help="how many of the 18 trainable families")
     ap.add_argument("--n-train", type=int, default=2400)
+    ap.add_argument("--per-family", type=int, default=0,
+                    help="if >0, n_train = families * this (constant depth per family)")
+    ap.add_argument("--epochs", type=float, default=2.0,
+                    help="used with --per-family to set steps = epochs * n_train/batch")
     ap.add_argument("--n-eval", type=int, default=120)
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--alpha", type=int, default=32)
@@ -271,8 +275,13 @@ def main() -> int:
         p.requires_grad = True
 
     fams = TRAINABLE[: a.families]
+    if a.per_family:
+        a.n_train = a.families * a.per_family
+        a.steps = int(math.ceil(a.n_train / a.batch) * a.epochs)
     train = build(fams, a.n_train, 11)
     held_o = build(HELD, a.n_eval, 21)               # unseen structure
+    held_by = {f.__name__: build([f], max(10, a.n_eval // len(HELD)), 100 + i)
+               for i, f in enumerate(HELD)}
     seen = build(fams, a.n_eval, 31)                 # seen structure, unseen numbers
     battery = [(q, None, ans) for q, ans in fsp.BATTERY]
 
@@ -291,14 +300,17 @@ def main() -> int:
 
     def report(tag):
         h, s, b = evaluate(held_o), evaluate(seen), evaluate(battery)
+        per = {k: evaluate(v) for k, v in held_by.items()}
         print(f"   {tag:<12} families {a.families:>2} | held-out families {h:.2f} | "
               f"seen families {s:.2f} | battery {b:.2f}", flush=True)
-        return h, s, b
+        print("      per held-out family: " + "  ".join(
+            f"{k.replace('f_','')}:{v:.2f}" for k, v in per.items()), flush=True)
+        return h, s, b, per
 
     if a.eval_only:
-        h, s, b = report("base")
+        h, s, b, per = report("base")
         res = {"model": name, "eval_only": True, "held_out_families": h,
-               "seen_families": s, "battery": b}
+               "seen_families": s, "battery": b, "per_family": per}
         (out / f"coverage_base_{a.model}.json").write_text(json.dumps(res, indent=2))
         print("wrote", out / f"coverage_base_{a.model}.json", flush=True)
         return 0
@@ -329,10 +341,11 @@ def main() -> int:
             print(f"  step {step}/{a.steps} loss {np.mean(losses[-100:]):.4f}", flush=True)
 
     model.eval()
-    h, s, b = report("trained")
+    h, s, b, per = report("trained")
     res = {"model": name, "families": a.families, "n_train": len(train), "steps": a.steps,
-           "lr": a.lr, "final_loss": float(np.mean(losses[-20:])),
-           "held_out_families": h, "seen_families": s, "battery": b}
+           "lr": a.lr, "per_family_n": a.per_family, "epochs": a.epochs,
+           "final_loss": float(np.mean(losses[-20:])),
+           "held_out_families": h, "seen_families": s, "battery": b, "per_family": per}
     (out / f"coverage_{a.model}_f{a.families}.json").write_text(json.dumps(res, indent=2))
     print("wrote", out / f"coverage_{a.model}_f{a.families}.json", flush=True)
     return 0
