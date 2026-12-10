@@ -1,0 +1,18 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "arm": "A",
+  "prediction": {
+    "base_min": 0.8,
+    "A_min_frac": 0.9,
+    "B_max_frac": 0.3,
+    "gap_min": 0.5
+  },
+  "families": 17,
+  "n_train": 2400,
+  "steps": 400,
+  "final_loss": 1.4424225560105696e-05,
+  "target": 0.9625,
+  "sibling": 1.0,
+  "control": 0.0,
+  "seen": 1.0
+}
