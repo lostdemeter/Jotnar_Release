@@ -179,10 +179,19 @@ def summary(d):
         f = b - t
         ft = data[0]["panel"][s]["features"]
         rows.append((s, b, t, f, ft))
-        print(f"{s:<10} {b:>6.2f} {t:>8.2f} {f:>10.2f}   "
+        rel = f / max(1e-9, b)
+        print(f"{s:<10} {b:>6.2f} {t:>8.2f} {f:>10.2f}  rel {rel:>5.2f}  "
               + " ".join(f"{k}={v}" for k, v in ft.items() if k != "has_paren"))
     # Spearman correlations vs fragility
     frag = np.array([r[3] for r in rows])
+    print("\ninverse vs rest (fragility relative to base):")
+    inv = [r for r in rows if r[4]["inverse"] > 0]
+    oth = [r for r in rows if r[4]["inverse"] == 0]
+    for lbl, grp in (("inverse", inv), ("other", oth)):
+        if grp:
+            rel = np.mean([r[3] / max(1e-9, r[1]) for r in grp])
+            print(f"   {lbl:<8} n={len(grp):<2} mean rel-fragility {rel:+.2f}")
+
     print("\nSpearman(feature, fragility):")
     for k in rows[0][4]:
         x = np.array([r[4][k] for r in rows], dtype=float)
