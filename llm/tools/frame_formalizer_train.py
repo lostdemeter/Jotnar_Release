@@ -240,7 +240,7 @@ def main() -> int:
             o = model.generate(ids, max_new_tokens=max_new, do_sample=False,
                                pad_token_id=tok.eos_token_id)
         txt = tok.decode(o[0, ids.shape[1]:], skip_special_tokens=True)
-        expr = txt.split(")")[0].split("\n")[0].strip()
+        expr = fcr.parse_expr(txt)
         return expr, val_of(expr)
 
     def evaluate(items, label):

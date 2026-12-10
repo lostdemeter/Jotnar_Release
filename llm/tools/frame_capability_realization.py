@@ -285,6 +285,20 @@ def _selftest() -> int:
     return 0 if bad == 0 else 1
 
 
+def parse_expr(txt: str) -> str:
+    """Parse a `print(<expr>)` completion. Take the first line, drop one closing paren.
+
+    Do NOT split on the first ')': the expression itself contains parentheses, and splitting there
+    truncates it (150*100/(100+50)) -> 150*100/(100+50). That bug scored every parenthesised family
+    at zero while the model was emitting the correct expression.
+    """
+    line = txt.strip().split("\n")[0].strip().rstrip(";").strip()
+    line = re.sub(r"^print\s*\(\s*", "", line)
+    while line.endswith(")") and line.count(")") > line.count("("):
+        line = line[:-1].strip()
+    return line
+
+
 def mcnemar_exact(b: int, c: int) -> float:
     n = b + c
     if n == 0:
