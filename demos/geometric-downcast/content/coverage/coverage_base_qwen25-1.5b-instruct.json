@@ -1,0 +1,7 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "eval_only": true,
+  "held_out_families": 0.4583333333333333,
+  "seen_families": 0.6166666666666667,
+  "battery": 0.4
+}

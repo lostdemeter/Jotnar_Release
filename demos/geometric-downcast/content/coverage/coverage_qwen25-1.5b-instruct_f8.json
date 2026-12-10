@@ -1,0 +1,11 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "families": 8,
+  "n_train": 2400,
+  "steps": 400,
+  "lr": 0.0002,
+  "final_loss": 2.104477452746778e-06,
+  "held_out_families": 0.23333333333333334,
+  "seen_families": 0.6,
+  "battery": 0.25
+}
