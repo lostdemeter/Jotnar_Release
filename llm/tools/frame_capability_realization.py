@@ -80,13 +80,18 @@ REALIZATIONS = {
 
 
 def _stop_rule(kind, text):
-    """The realization's natural stop. `direct` means a bare number, so it stops at the first
-    newline; otherwise a model that ignores 'only the number' would silently get a long
-    chain-of-thought budget (Qwen-7B did exactly that: 56% cap-truncation)."""
+    """The realization's natural stop: a COMPLETED line (non-space content followed by a
+    newline), so a leading newline from the chat template does not truncate the answer.
+    `direct` means a bare number, so it stops at its first completed line; otherwise a model that
+    ignores 'only the number' silently gets a chain-of-thought budget (Qwen-7B did: 56% of
+    direct rows ran to the cap)."""
     if kind == "line":
-        return "\n" in text and text.strip() != ""
+        return bool(re.search(r"\S[^\n]*\n", text))
     if kind == "code":
-        return ("print(" in text and "\n" in text.split("print(", 1)[1]) or "```" in text
+        i = text.find("print(")
+        if i < 0:
+            return False
+        return bool(re.search(r"\S[^\n]*\n", text[i:]))
     return False
 
 
@@ -247,6 +252,36 @@ def extract(text: str, real: str):
     return (v[0], "first") if v else (None, "fail")
 
 
+def _selftest() -> int:
+    """Tables for the two things that decide every number in this battery: the answer slot and
+    the natural stop. Run with --selftest; it needs no model."""
+    ext = [("391", "direct", 391), ("The answer is 391.", "direct", 391),
+           ('{"answer": 391}', "json", 391), ("$391$", "latex", 391),
+           ("$$60 \\times 3 = \\boxed{180}$$", "latex", 180), ("$180\\text{ km}$", "latex", 180),
+           ("print(17*23)", "code", 391),
+           ("print(17*23)\n```\nOutput:\n```\n999\n```", "code", 391),
+           ("answer = 76 * 54\nprint(answer)\n```\nOutput:\n```\n4150.4\n```", "code", 4104),
+           ("Step 1: 34*29.\nAnswer: 986", "cot", 986)]
+    stops = [("line", "$180$\n", "$180$\n"), ("line", "\n$180$\n", "\n$180$\n"),
+             ("line", "391\n\nExplanation: ...", "391\n"),
+             ("code", "```python\nprint(60 * 3)\n```", "```python\nprint(60 * 3)\n"),
+             ("code", "print(17*23)", None)]
+    bad = 0
+    for txt, real, exp in ext:
+        v, h = extract(txt, real)
+        if v != exp:
+            bad += 1
+            print(f"  FAIL extract {real}: {txt!r} -> {v} ({h}), expected {exp}")
+    for kind, target, exp in stops:
+        got = next((target[:i] for i in range(1, len(target) + 1)
+                    if _stop_rule(kind, target[:i])), None)
+        if got != exp:
+            bad += 1
+            print(f"  FAIL stop {kind}: {target!r} -> {got!r}, expected {exp!r}")
+    print(f"selftest: {len(ext) + len(stops) - bad}/{len(ext) + len(stops)} pass")
+    return 0 if bad == 0 else 1
+
+
 def mcnemar_exact(b: int, c: int) -> float:
     n = b + c
     if n == 0:
@@ -264,9 +299,13 @@ def main() -> int:
     ap.add_argument("--max-new", type=int, default=768,
                     help="shared ceiling; each realization stops on its own rule")
     ap.add_argument("--limit", type=int, default=0, help="0 = full battery")
+    ap.add_argument("--selftest", action="store_true",
+                    help="run the extraction/stop-rule tables and exit (no model)")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "capability-realization"))
     a = ap.parse_args()
+    if a.selftest:
+        return _selftest()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     name = fsd.REGISTRY.get(a.model, a.model)
 
