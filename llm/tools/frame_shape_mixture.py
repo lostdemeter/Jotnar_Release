@@ -298,8 +298,8 @@ def main() -> int:
     if a.arm == "base":
         r = report("base")
         res = {"model": name, "target_id": a.target, "arm": "base", **r}
-        (out / f"shape_{a.target}_base.json").write_text(json.dumps(res, indent=2))
-        print("wrote", out / f"shape_{a.target}_base.json", flush=True)
+        (out / f"shape_{a.target}_base_s{a.seed}.json").write_text(json.dumps(res, indent=2))
+        print("wrote", out / f"shape_{a.target}_base_s{a.seed}.json", flush=True)
         return 0
 
     def encode(q, e):
@@ -333,8 +333,8 @@ def main() -> int:
     res = {"model": name, "target_id": a.target, "arm": a.arm, "shape": tshape,
            "control_shape": cshape, "families": len(fams), "n_train": len(train),
            "steps": a.steps, "seed": a.seed, "final_loss": float(np.mean(losses[-20:])), **r}
-    (out / f"shape_{a.target}_{a.arm}.json").write_text(json.dumps(res, indent=2))
-    print("wrote", out / f"shape_{a.target}_{a.arm}.json", flush=True)
+    (out / f"shape_{a.target}_{a.arm}_s{a.seed}.json").write_text(json.dumps(res, indent=2))
+    print("wrote", out / f"shape_{a.target}_{a.arm}_s{a.seed}.json", flush=True)
     return 0
 
 
