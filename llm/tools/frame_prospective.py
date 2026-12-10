@@ -125,6 +125,8 @@ def main() -> int:
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--max-len", type=int, default=96)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--train-seed", type=int, default=11,
+                    help="data sampler seed; the real variance source")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "prospective"))
     a = ap.parse_args()
@@ -170,7 +172,7 @@ def main() -> int:
     for p in lora_params:
         p.requires_grad = True
 
-    train = build(fams, a.n_train, 11)
+    train = build(fams, a.n_train, a.train_seed)
     target = build([fam_target(0)], a.n_eval, 21)
     sibling = build([fam_target(1)], a.n_eval, 31)
     control = build([sm.make_family(CSHAPE, 0)], a.n_eval, 41)
@@ -232,11 +234,13 @@ def main() -> int:
 
     model.eval()
     r = report(a.arm)
-    res = {"model": name, "shape": a.shape, "arm": a.arm, "prediction": PRED, "families": len(fams),
+    tsfx = "" if a.train_seed == 11 else f"_t{a.train_seed}"
+    res = {"model": name, "shape": a.shape, "arm": a.arm, "train_seed": a.train_seed,
+           "prediction": PRED, "families": len(fams),
            "n_train": len(train), "steps": a.steps,
            "final_loss": float(np.mean(losses[-20:])), **r}
-    (out / f"prospective_{a.shape}_{a.arm}.json").write_text(json.dumps(res, indent=2))
-    print("wrote", out / f"prospective_{a.shape}_{a.arm}.json", flush=True)
+    (out / f"prospective_{a.shape}_{a.arm}{tsfx}.json").write_text(json.dumps(res, indent=2))
+    print("wrote", out / f"prospective_{a.shape}_{a.arm}{tsfx}.json", flush=True)
     return 0
 
 
