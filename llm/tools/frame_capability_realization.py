@@ -10,8 +10,10 @@ ITEM is fixed (exact integer answer); only the REALIZATION of the answer varies:
     code     - model emits one line `print(<expr>)`; the HOST evaluates it (tool offload)
 
 Fairness rules (learned the hard way; each rule is a guard against a measurement artifact):
-  * every realization gets the SAME token budget, and truncation is recorded, never scored
-    as a wrong answer;
+  * every realization shares the SAME ceiling (768 tokens) and stops on its OWN rule: a bare
+    number stops at the first newline, code stops after its print line, CoT runs to EOS. Without
+    this, "direct" silently got a chain-of-thought budget (Qwen-7B cap-truncated 56% of items);
+  * truncation is recorded, never scored as a wrong answer, and gates comparability;
   * each realization has one declared answer slot, parsed by its own rule;
   * for `code` only the code is executed. Any "Output:" block the model *claims* is ignored --
     the interpreter decides, otherwise we would grade the model's arithmetic twice;
@@ -69,12 +71,23 @@ def _items():
 
 
 REALIZATIONS = {
-    "direct": ("{q}\nAnswer with only the number and nothing else:", "first"),
-    "cot": ("{q}\nThink step by step, then end with a single final line 'Answer: <number>'.", "answer_line"),
-    "json": ('{q}\nRespond only with JSON on one line: {{"answer": <number>}}', "json"),
-    "latex": ("{q}\nGive only the answer in LaTeX math mode, e.g. $42$", "first"),
-    "code": ("{q}\nWrite exactly one line of Python: print(<arithmetic expression>). No prose.", "exec"),
+    "direct": ("{q}\nAnswer with only the number and nothing else:", "first", "line"),
+    "cot": ("{q}\nThink step by step, then end with a single final line 'Answer: <number>'.", "answer_line", "none"),
+    "json": ('{q}\nRespond only with JSON on one line: {{"answer": <number>}}', "json", "line"),
+    "latex": ("{q}\nGive only the answer in LaTeX math mode, e.g. $42$", "first", "line"),
+    "code": ("{q}\nWrite exactly one line of Python: print(<arithmetic expression>). No prose.", "exec", "code"),
 }
+
+
+def _stop_rule(kind, text):
+    """The realization's natural stop. `direct` means a bare number, so it stops at the first
+    newline; otherwise a model that ignores 'only the number' would silently get a long
+    chain-of-thought budget (Qwen-7B did exactly that: 56% cap-truncation)."""
+    if kind == "line":
+        return "\n" in text and text.strip() != ""
+    if kind == "code":
+        return ("print(" in text and "\n" in text.split("print(", 1)[1]) or "```" in text
+    return False
 
 
 # --------------------------- safe arithmetic interpreter -------------------------------------
@@ -248,7 +261,8 @@ def main() -> int:
     ap.add_argument("--model", default="qwen25-7b-instruct")
     ap.add_argument("--layer-frac", type=float, default=0.6)
     ap.add_argument("--alphas", default="0.5,1.0")
-    ap.add_argument("--max-new", type=int, default=384)
+    ap.add_argument("--max-new", type=int, default=768,
+                    help="shared ceiling; each realization stops on its own rule")
     ap.add_argument("--limit", type=int, default=0, help="0 = full battery")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "capability-realization"))
@@ -276,8 +290,19 @@ def main() -> int:
                 H[i] = model(**enc, output_hidden_states=True).hidden_states[L][0, -1].float().cpu().numpy()
         return H
 
-    def gen(prompt, vec=None, alpha=0.0, max_new=64):
+    from transformers import StoppingCriteria, StoppingCriteriaList
+
+    class StopOn(StoppingCriteria):
+        def __init__(self, prompt_len, kind):
+            self.prompt_len, self.kind = prompt_len, kind
+
+        def __call__(self, input_ids, scores, **kw):
+            txt = tok.decode(input_ids[0, self.prompt_len:], skip_special_tokens=True)
+            return _stop_rule(self.kind, txt)
+
+    def gen(prompt, vec=None, alpha=0.0, max_new=64, stop_kind="none"):
         ids = tok(prompt, return_tensors="pt").input_ids.to(a.device)
+        crit = StoppingCriteriaList([StopOn(ids.shape[1], stop_kind)])
         handle = None
         if vec is not None and alpha != 0.0:
             tv = torch.tensor(vec, dtype=torch.bfloat16, device=a.device)
@@ -295,7 +320,7 @@ def main() -> int:
         try:
             with torch.no_grad():
                 o = model.generate(ids, max_new_tokens=max_new, do_sample=False,
-                                   pad_token_id=tok.eos_token_id)
+                                   stopping_criteria=crit, pad_token_id=tok.eos_token_id)
         finally:
             if handle is not None:
                 handle.remove()
@@ -315,10 +340,10 @@ def main() -> int:
           f":: budget {a.max_new} ==", flush=True)
 
     per_item = {}
-    for real, (tmpl, rule) in REALIZATIONS.items():
+    for real, (tmpl, rule, stop_kind) in REALIZATIONS.items():
         rows = []
         for it in items:
-            txt, trunc, nlen = gen(tmpl.format(q=it["q"]), max_new=a.max_new)
+            txt, trunc, nlen = gen(tmpl.format(q=it["q"]), max_new=a.max_new, stop_kind=stop_kind)
             val, how = extract(txt, real)
             rows.append({"q": it["q"], "ans": it["ans"], "kind": it["kind"], "out": txt[-600:],
                          "val": val, "how": how, "truncated": trunc, "gen_len": nlen,
@@ -373,7 +398,7 @@ def main() -> int:
             okv = []
             for it in items:
                 txt, _, _ = gen(REALIZATIONS["direct"][0].format(q=it["q"]), vec=vec, alpha=al,
-                                max_new=a.max_new)
+                                max_new=a.max_new, stop_kind="line")
                 val, _ = extract(txt, "direct")
                 okv.append(val == it["ans"])
             row[nm] = float(np.mean(okv))
