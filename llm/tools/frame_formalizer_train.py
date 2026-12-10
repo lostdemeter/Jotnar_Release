@@ -176,7 +176,8 @@ def main() -> int:
     ap.add_argument("--alpha", type=int, default=32)
     ap.add_argument("--steps", type=int, default=900)
     ap.add_argument("--batch", type=int, default=8)
-    ap.add_argument("--lr", type=float, default=1e-3)
+    ap.add_argument("--lr", type=float, default=2e-4)
+    ap.add_argument("--eval-only", action="store_true")
     ap.add_argument("--max-len", type=int, default=96)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "formalizer"))
@@ -233,7 +234,45 @@ def main() -> int:
         lab = ([-100] * len(p) + c)[: a.max_len]
         return ids, lab
 
+    def predict(q, max_new=32):
+        ids = tok(make_prompt(q), return_tensors="pt").input_ids.to(a.device)
+        with torch.no_grad():
+            o = model.generate(ids, max_new_tokens=max_new, do_sample=False,
+                               pad_token_id=tok.eos_token_id)
+        txt = tok.decode(o[0, ids.shape[1]:], skip_special_tokens=True)
+        expr = txt.split(")")[0].split("\n")[0].strip()
+        return expr, val_of(expr)
+
+    def evaluate(items, label):
+        ok = parsed = 0
+        errs = []
+        for q, e, v in items:
+            expr, val = predict(q)
+            parsed += int(val is not None)
+            ok += int(val == v)
+            if val != v and len(errs) < 5:
+                errs.append({"q": q[:70], "want": v, "got": val, "expr": expr[:60]})
+        print(f"   {label:<16} exact {ok/len(items):.2f}  parsed {parsed/len(items):.2f}", flush=True)
+        for e in errs:
+            print(f"      want {e['want']} got {e['got']} | {e['expr']!r}", flush=True)
+        return ok / len(items), parsed / len(items), errs
+
+    battery = [(q, None, ans) for q, ans in fsp.BATTERY]
+    print("== eval BEFORE training (adapter is identity) ==", flush=True)
+    pre_held = evaluate(held, "held-params")
+    pre_gen = evaluate(gen, "held-template")
+    pre_bat = evaluate(battery, "hard battery")
+    if a.eval_only:
+        res0 = {"model": name, "eval_only": True,
+                "held_params": {"exact": pre_held[0], "parsed": pre_held[1]},
+                "held_template": {"exact": pre_gen[0], "parsed": pre_gen[1]},
+                "hard_battery": {"exact": pre_bat[0], "parsed": pre_bat[1]}}
+        (out / f"formalizer_base_{a.model}.json").write_text(json.dumps(res0, indent=2))
+        print("wrote", out / f"formalizer_base_{a.model}.json", flush=True)
+        return 0
+
     opt = torch.optim.AdamW(lora_params, lr=a.lr)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, a.steps))
     model.train()
     rng = random.Random(7)
     step = 0
@@ -251,41 +290,26 @@ def main() -> int:
         loss.backward()
         torch.nn.utils.clip_grad_norm_(lora_params, 1.0)
         opt.step()
+        sched.step()
         losses.append(float(loss))
         step += 1
         if step % 100 == 0:
             print(f"  step {step}/{a.steps} loss {np.mean(losses[-100:]):.4f}", flush=True)
 
     model.eval()
-
-    def predict(q, max_new=32):
-        ids = tok(make_prompt(q), return_tensors="pt").input_ids.to(a.device)
-        with torch.no_grad():
-            o = model.generate(ids, max_new_tokens=max_new, do_sample=False,
-                               pad_token_id=tok.eos_token_id)
-        txt = tok.decode(o[0, ids.shape[1]:], skip_special_tokens=True)
-        expr = txt.split(")")[0].split("\n")[0].strip()
-        return expr, val_of(expr)
-
-    def evaluate(items, label):
-        ok = parsed = 0
-        for q, e, v in items:
-            expr, val = predict(q)
-            parsed += int(val is not None)
-            ok += int(val == v)
-        print(f"   {label:<16} exact {ok/len(items):.2f}  parsed {parsed/len(items):.2f}", flush=True)
-        return ok / len(items), parsed / len(items)
-
     print("== eval AFTER training ==", flush=True)
-    r_held, p_held = evaluate(held, "held-params")
-    r_gen, p_gen = evaluate(gen, "held-template")
-    battery = [(q, None, ans) for q, ans in fsp.BATTERY]
-    r_bat, p_bat = evaluate(battery, "hard battery")
+    r_held, p_held, errs_held = evaluate(held, "held-params")
+    r_gen, p_gen, errs_gen = evaluate(gen, "held-template")
+    r_bat, p_bat, errs_bat = evaluate(battery, "hard battery")
 
     torch.save({k: v for k, v in model.state_dict().items() if "lora_" in k},
                out / "lora_weights.pt")
     res = {"model": name, "rank": a.rank, "steps": a.steps, "n_train": len(train),
-           "trainable_params": n_lora, "final_loss": float(np.mean(losses[-100:])),
+           "lr": a.lr, "trainable_params": n_lora, "final_loss": float(np.mean(losses[-100:])),
+           "before": {"held_params": {"exact": pre_held[0], "parsed": pre_held[1]},
+                      "held_template": {"exact": pre_gen[0], "parsed": pre_gen[1]},
+                      "hard_battery": {"exact": pre_bat[0], "parsed": pre_bat[1]}},
+           "errors_after": {"held": errs_held, "gen": errs_gen, "battery": errs_bat},
            "held_params": {"exact": r_held, "parsed": p_held},
            "held_template": {"exact": r_gen, "parsed": p_gen},
            "hard_battery": {"exact": r_bat, "parsed": p_bat}}

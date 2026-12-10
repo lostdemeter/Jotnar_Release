@@ -1,0 +1,49 @@
+{
+  "seed": 20261210,
+  "n": 200000,
+  "max_digits": 8,
+  "differential": {
+    "n": 200000,
+    "failures": 0,
+    "examples": []
+  },
+  "algebraic": {
+    "commutativity_failures": 0,
+    "distributivity_failures": 0,
+    "shift_failures": 0
+  },
+  "length_exact_rate": {
+    "1": 1.0,
+    "2": 1.0,
+    "3": 1.0,
+    "4": 1.0,
+    "5": 1.0,
+    "6": 1.0,
+    "7": 1.0,
+    "8": 1.0,
+    "9": 1.0,
+    "10": 1.0
+  },
+  "edge": {
+    "0*0": true,
+    "0*7": true,
+    "1*1": true,
+    "9*9": true,
+    "10*10": true,
+    "100*100": true,
+    "101*101": true,
+    "1000*1000": true,
+    "123456*789012": true,
+    "999999*999999": true,
+    "1000000000*1000000000": true,
+    "10203*40506": true,
+    "0*1000000000": true
+  },
+  "parallel_scan": {
+    "n": 5000,
+    "failures": 0,
+    "depth": "ceil(log2(d)) compositions over the carry domain"
+  },
+  "corpus_sha256": "5142c69c93f9c781e7e1973446ae809380c365a30abff913653a64b26e0b7dc3",
+  "ok": true
+}

@@ -1,0 +1,50 @@
+##### qwen25-7b-instruct #####
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 8889.07it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+== schema vs direct :: Qwen/Qwen2.5-7B-Instruct :: 20 hard formalization items ==
+   direct 0.90   schema 0.85   delta -0.05
+   paired: both 15 only-schema 2 only-direct 3 neither 0
+     -D ans     28 D=28 S=None | A car uses 8 litres per 100 km. How many litres for 350 
+     -D ans      8 D=8 S=None | A car travels 350 km on 28 litres. How many litres per 1
+     -D ans     45 D=45 S=None | A machine makes 5400 parts in 2 hours. How many parts pe
+     S- ans     25 D=24 S=25 | Three consecutive integers sum to 72. What is the larges
+     S- ans     26 D=24 S=26 | Three consecutive even integers sum to 72. What is the l
+wrote /home/mintsession2/frame-harvest/target/schema-pipeline/schema_qwen25-7b-instruct.json
+##### qwen25-1.5b-instruct #####
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9355.61it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+== schema vs direct :: Qwen/Qwen2.5-1.5B-Instruct :: 20 hard formalization items ==
+   direct 0.65   schema 0.15   delta -0.50
+   paired: both 0 only-schema 3 only-direct 13 neither 4
+     S- ans     18 D=102 S=18 | A tank holds 120 litres and is 15% full. How many litres
+     -D ans    102 D=102 S=None | A tank holds 120 litres and is 15% empty. How many litre
+     -D ans     80 D=80 S=None | A jacket costs 80 dollars. Its price is raised 25% and t
+     -D ans    100 D=100 S=None | After a 20% rise a price is 120 dollars. What was the pr
+     -- ans     28 D=125 S=None | A car uses 8 litres per 100 km. How many litres for 350 
+     -D ans      8 D=8 S=None | A car travels 350 km on 28 litres. How many litres per 1
+     -D ans   5400 D=5400 S=None | A machine makes 45 parts per minute. How many parts in 2
+     -D ans     45 D=45 S=None | A machine makes 5400 parts in 2 hours. How many parts pe
+     -- ans     25 D=24 S=None | Three consecutive integers sum to 72. What is the larges
+     -- ans     26 D=20 S=None | Three consecutive even integers sum to 72. What is the l
+     -D ans    160 D=160 S=None | A 200 litre tank leaks 5 litres per hour. How many litre
+     -D ans    120 D=120 S=None | A 200 litre tank is 80% full and then loses 5 litres per
+     -- ans    500 D=100 S=5 | If 5 workers build 5 walls in 5 days, how many walls do 
+     -D ans    100 D=100 S=None | If 3 machines make 90 parts in 6 hours, how many parts d
+     S- ans    750 D=None S=750 | A recipe for 4 people uses 300 g. How many grams for 10 
+     -D ans    300 D=300 S=450 | A recipe for 6 people uses 450 g. How many grams for 4 p
+     S- ans     75 D=None S=75 | What is 30% of 250?
+     -D ans    200 D=200 S=None | 60 is 30% of what number?
+     -D ans     21 D=21 S=None | What is the average of 12, 18, 24 and 30?
+     -D ans     24 D=24 S=None | You read 288 pages in 12 days. How many pages per day?
+wrote /home/mintsession2/frame-harvest/target/schema-pipeline/schema_qwen25-1.5b-instruct.json
+DONE
