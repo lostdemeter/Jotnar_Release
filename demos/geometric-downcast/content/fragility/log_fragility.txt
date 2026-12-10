@@ -1,0 +1,16 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 8953.47it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+base: pct:1.00  rev:0.93  rev_disc:0.90  unit:0.90  ratio:0.05  diffprod:1.00  triple:1.00  mid:1.00  pctfee:0.97  avg:0.00  perim:0.97
+  step 100/400 loss 0.0461
+  step 200/400 loss 0.0141
+  step 300/400 loss 0.0020
+  step 400/400 loss 0.0011
+trained: pct:0.03  rev:0.07  rev_disc:0.38  unit:0.17  ratio:0.05  diffprod:0.60  triple:1.00  mid:0.00  pctfee:0.00  avg:0.00  perim:0.03
+fragility: pct:+0.97  rev:+0.85  rev_disc:+0.53  unit:+0.73  ratio:+0.00  diffprod:+0.40  triple:+0.00  mid:+1.00  pctfee:+0.97  avg:+0.00  perim:+0.95
+wrote /home/mintsession2/frame-harvest/target/fragility/fragility_s0.json
+DONE

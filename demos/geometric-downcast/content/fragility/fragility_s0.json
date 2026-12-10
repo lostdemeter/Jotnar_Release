@@ -1,0 +1,174 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "seed": 0,
+  "steps": 400,
+  "n_train": 2400,
+  "final_loss": 0.0006516753653158958,
+  "panel": {
+    "pct": {
+      "base": 1.0,
+      "trained": 0.025,
+      "fragility": 0.975,
+      "features": {
+        "n_ops": 3,
+        "n_div": 1,
+        "n_mul": 1,
+        "n_add": 1,
+        "inverse": 0,
+        "n_literals": 4,
+        "depth": 3,
+        "has_paren": true
+      }
+    },
+    "rev": {
+      "base": 0.925,
+      "trained": 0.075,
+      "fragility": 0.8500000000000001,
+      "features": {
+        "n_ops": 3,
+        "n_div": 1,
+        "n_mul": 1,
+        "n_add": 1,
+        "inverse": 1,
+        "n_literals": 4,
+        "depth": 2,
+        "has_paren": true
+      }
+    },
+    "rev_disc": {
+      "base": 0.9,
+      "trained": 0.375,
+      "fragility": 0.525,
+      "features": {
+        "n_ops": 3,
+        "n_div": 1,
+        "n_mul": 1,
+        "n_add": 1,
+        "inverse": 1,
+        "n_literals": 4,
+        "depth": 2,
+        "has_paren": true
+      }
+    },
+    "unit": {
+      "base": 0.9,
+      "trained": 0.175,
+      "fragility": 0.7250000000000001,
+      "features": {
+        "n_ops": 2,
+        "n_div": 1,
+        "n_mul": 1,
+        "n_add": 0,
+        "inverse": 0,
+        "n_literals": 3,
+        "depth": 2,
+        "has_paren": true
+      }
+    },
+    "ratio": {
+      "base": 0.05,
+      "trained": 0.05,
+      "fragility": 0.0,
+      "features": {
+        "n_ops": 4,
+        "n_div": 1,
+        "n_mul": 3,
+        "n_add": 0,
+        "inverse": 0,
+        "n_literals": 5,
+        "depth": 3,
+        "has_paren": true
+      }
+    },
+    "diffprod": {
+      "base": 1.0,
+      "trained": 0.6,
+      "fragility": 0.4,
+      "features": {
+        "n_ops": 3,
+        "n_div": 0,
+        "n_mul": 2,
+        "n_add": 1,
+        "inverse": 0,
+        "n_literals": 4,
+        "depth": 2,
+        "has_paren": true
+      }
+    },
+    "triple": {
+      "base": 1.0,
+      "trained": 1.0,
+      "fragility": 0.0,
+      "features": {
+        "n_ops": 2,
+        "n_div": 0,
+        "n_mul": 2,
+        "n_add": 0,
+        "inverse": 0,
+        "n_literals": 3,
+        "depth": 2,
+        "has_paren": true
+      }
+    },
+    "mid": {
+      "base": 1.0,
+      "trained": 0.0,
+      "fragility": 1.0,
+      "features": {
+        "n_ops": 2,
+        "n_div": 1,
+        "n_mul": 0,
+        "n_add": 1,
+        "inverse": 0,
+        "n_literals": 3,
+        "depth": 2,
+        "has_paren": true
+      }
+    },
+    "pctfee": {
+      "base": 0.975,
+      "trained": 0.0,
+      "fragility": 0.975,
+      "features": {
+        "n_ops": 4,
+        "n_div": 1,
+        "n_mul": 1,
+        "n_add": 2,
+        "inverse": 0,
+        "n_literals": 5,
+        "depth": 4,
+        "has_paren": true
+      }
+    },
+    "avg": {
+      "base": 0.0,
+      "trained": 0.0,
+      "fragility": 0.0,
+      "features": {
+        "n_ops": 4,
+        "n_div": 1,
+        "n_mul": 0,
+        "n_add": 3,
+        "inverse": 0,
+        "n_literals": 5,
+        "depth": 4,
+        "has_paren": true
+      }
+    },
+    "perim": {
+      "base": 0.975,
+      "trained": 0.025,
+      "fragility": 0.95,
+      "features": {
+        "n_ops": 2,
+        "n_div": 0,
+        "n_mul": 1,
+        "n_add": 1,
+        "inverse": 0,
+        "n_literals": 3,
+        "depth": 2,
+        "has_paren": true
+      }
+    }
+  }
+}
