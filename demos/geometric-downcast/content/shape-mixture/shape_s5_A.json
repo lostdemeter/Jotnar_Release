@@ -1,0 +1,15 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "target_id": "s5",
+  "arm": "A",
+  "shape": "diffprod",
+  "control_shape": "mid",
+  "families": 17,
+  "n_train": 2400,
+  "steps": 400,
+  "final_loss": 1.8139419751150853e-06,
+  "target": 0.875,
+  "sibling": 1.0,
+  "control": 0.0,
+  "seen": 0.4
+}

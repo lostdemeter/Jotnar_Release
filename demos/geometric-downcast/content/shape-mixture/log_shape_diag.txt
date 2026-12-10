@@ -1,0 +1,37 @@
+##### s2 A diag #####
+target s2 (shape rev, wording 2) | arm A | base 15 + 2 = 17 families
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 8978.19it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  step 100/400 loss 0.0339
+  step 200/400 loss 0.0081
+  step 300/400 loss 0.0030
+  step 400/400 loss 0.0013
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   A      target 0.00 | sibling 0.00 | control 0.88 | seen 0.40
+      target miss: want 100 got None | 'population grew 50% to 150. What was the population before the growth?'
+      target miss: want 125 got None | 'population grew 20% to 150. What was the population before the growth?'
+      target miss: want 88 got None | 'population grew 25% to 110. What was the population before the growth?'
+wrote /home/mintsession2/frame-harvest/target/shape-mixture/shape_s2_A.json
+##### s2 B diag #####
+target s2 (shape rev, wording 2) | arm B | base 15 + 2 = 17 families
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 8739.10it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  step 100/400 loss 0.0422
+  step 200/400 loss 0.0036
+  step 300/400 loss 0.0000
+  step 400/400 loss 0.0000
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   B      target 0.05 | sibling 0.79 | control 1.00 | seen 0.41
+      target miss: want 100 got 1 | 'population grew 50% to 150. What was the population before the growth?'
+      target miss: want 125 got 1 | 'population grew 20% to 150. What was the population before the growth?'
+      target miss: want 88 got 1 | 'population grew 25% to 110. What was the population before the growth?'
+wrote /home/mintsession2/frame-harvest/target/shape-mixture/shape_s2_B.json
+DONE

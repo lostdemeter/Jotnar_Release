@@ -1,0 +1,9 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "target_id": "s5",
+  "arm": "base",
+  "target": 0.9625,
+  "sibling": 0.9875,
+  "control": 0.0,
+  "seen": 0.425
+}

@@ -1,0 +1,59 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "target_id": "s2",
+  "arm": "A",
+  "shape": "rev",
+  "control_shape": "triple",
+  "families": 17,
+  "n_train": 2400,
+  "steps": 400,
+  "final_loss": 0.0003616430811860027,
+  "target": 0.0,
+  "sibling": 0.0,
+  "control": 0.875,
+  "seen": 0.4,
+  "ex_target": [
+    {
+      "q": "population grew 50% to 150. What was the population before the growth?",
+      "want": 100,
+      "got": null
+    },
+    {
+      "q": "population grew 20% to 150. What was the population before the growth?",
+      "want": 125,
+      "got": null
+    },
+    {
+      "q": "population grew 25% to 110. What was the population before the growth?",
+      "want": 88,
+      "got": null
+    },
+    {
+      "q": "population grew 50% to 150. What was the population before the growth?",
+      "want": 100,
+      "got": null
+    }
+  ],
+  "ex_sibling": [
+    {
+      "q": "After a 20% rise a price is 240 dollars. What was the price before the rise?",
+      "want": 200,
+      "got": null
+    },
+    {
+      "q": "After a 20% rise a price is 120 dollars. What was the price before the rise?",
+      "want": 100,
+      "got": null
+    },
+    {
+      "q": "After a 10% rise a price is 110 dollars. What was the price before the rise?",
+      "want": 100,
+      "got": null
+    },
+    {
+      "q": "After a 25% rise a price is 120 dollars. What was the price before the rise?",
+      "want": 96,
+      "got": null
+    }
+  ]
+}

@@ -193,6 +193,7 @@ def main() -> int:
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--max-len", type=int, default=96)
+    ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "shape-mixture"))
     a = ap.parse_args()
@@ -218,6 +219,7 @@ def main() -> int:
     tok = AutoTokenizer.from_pretrained(name)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
+    torch.manual_seed(a.seed)
     model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16).to(a.device)
 
     class LoRA(nn.Module):
@@ -257,6 +259,20 @@ def main() -> int:
         expr = txt.split(")")[0].split("\n")[0].strip()
         return _int_ok(expr)
 
+    def nll(items):
+        """Teacher-forced mean NLL per token of the CORRECT completion. Deterministic."""
+        vals = []
+        for q, e, v in items:
+            p = tok(make_prompt(q), add_special_tokens=False)["input_ids"]
+            c = tok(f"{e})\n", add_special_tokens=False)["input_ids"]
+            ids = torch.tensor([p + c], device=a.device)
+            with torch.no_grad():
+                lg = model(ids).logits[:, :-1].float()
+            tgt = ids[:, 1:]
+            lp = torch.log_softmax(lg, -1).gather(-1, tgt[..., None]).squeeze(-1)
+            vals.append(-float(lp[0, len(p) - 1:len(p) - 1 + len(c)].mean()))
+        return float(np.mean(vals))
+
     def acc(items, keep=4):
         ok, ex = 0, []
         for q, e, v in items:
@@ -269,10 +285,12 @@ def main() -> int:
     def report(tag):
         (t, te), (sb, sbe), (c, ce), (sn, sne) = (acc(target_set), acc(sibling_set),
                                                   acc(control_set), acc(seen_set))
+        nl_t, nl_s = nll(target_set), nll(sibling_set)
         r = {"target": t, "sibling": sb, "control": c, "seen": sn,
+             "nll_target": nl_t, "nll_sibling": nl_s,
              "ex_target": te, "ex_sibling": sbe}
-        print(f"   {tag:<6} target {t:.2f} | sibling {sb:.2f} | control {c:.2f} | seen {sn:.2f}",
-              flush=True)
+        print(f"   {tag:<6} target {t:.2f} | sibling {sb:.2f} | control {c:.2f} | seen {sn:.2f}"
+              f" | nll_target {nl_t:.2f} nll_sibling {nl_s:.2f}", flush=True)
         for x in te[:3]:
             print(f"      target miss: want {x['want']} got {x['got']} | {x['q']!r}", flush=True)
         return r
@@ -293,6 +311,7 @@ def main() -> int:
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, a.steps))
     model.train()
     rng = random.Random(7)
+    torch.manual_seed(a.seed)
     losses = []
     for step in range(1, a.steps + 1):
         batch = [train[rng.randrange(len(train))] for _ in range(a.batch)]
@@ -313,7 +332,7 @@ def main() -> int:
     r = report(a.arm)
     res = {"model": name, "target_id": a.target, "arm": a.arm, "shape": tshape,
            "control_shape": cshape, "families": len(fams), "n_train": len(train),
-           "steps": a.steps, "final_loss": float(np.mean(losses[-20:])), **r}
+           "steps": a.steps, "seed": a.seed, "final_loss": float(np.mean(losses[-20:])), **r}
     (out / f"shape_{a.target}_{a.arm}.json").write_text(json.dumps(res, indent=2))
     print("wrote", out / f"shape_{a.target}_{a.arm}.json", flush=True)
     return 0
