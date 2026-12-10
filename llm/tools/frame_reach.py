@@ -176,8 +176,9 @@ def main() -> int:
         if best >= GATES["hit"]:
             print(f"      at a={alphas[bi]:+.2f}: {texts_at[alphas[bi]]}", flush=True)
 
-    (out / f"reach_{a.model}.json").write_text(json.dumps(res, indent=2))
-    print("wrote", out / f"reach_{a.model}.json", flush=True)
+    tag = f"_L{a.layer}" if a.layer else ""
+    (out / f"reach_{a.model}{tag}.json").write_text(json.dumps(res, indent=2))
+    print("wrote", out / f"reach_{a.model}{tag}.json", flush=True)
     return 0
 
 
