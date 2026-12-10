@@ -1,0 +1,102 @@
+##### BASE #####
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9527.51it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   base         families 18 | held-out families 0.85 | seen families 0.78 | battery 0.55
+      per held-out family: rev_pct:0.65  compound:1.00  sumdiff:1.00  area_rem:1.00  volume:1.00  pct_fee:0.60
+wrote /home/mintsession2/frame-harvest/target/coverage/coverage_base_qwen25-1.5b-instruct.json
+##### F8 seed0 #####
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9046.14it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  step 100/400 loss 0.0288
+  step 200/400 loss 0.0027
+  step 300/400 loss 0.0000
+  step 400/400 loss 0.0000
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   trained      families  8 | held-out families 0.28 | seen families 1.00 | battery 0.45
+      per held-out family: rev_pct:0.10  compound:0.00  sumdiff:0.00  area_rem:1.00  volume:1.00  pct_fee:0.00
+wrote /home/mintsession2/frame-harvest/target/coverage/coverage_qwen25-1.5b-instruct_f8_s0.json
+##### F12 seed0 #####
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9291.90it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  step 100/400 loss 0.0385
+  step 200/400 loss 0.0020
+  step 300/400 loss 0.0005
+  step 400/400 loss 0.0000
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   trained      families 12 | held-out families 0.49 | seen families 1.00 | battery 0.70
+      per held-out family: rev_pct:0.60  compound:0.00  sumdiff:0.80  area_rem:1.00  volume:1.00  pct_fee:0.00
+wrote /home/mintsession2/frame-harvest/target/coverage/coverage_qwen25-1.5b-instruct_f12_s0.json
+##### F18 seed0 #####
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9473.21it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  step 100/400 loss 0.0492
+  step 200/400 loss 0.0074
+  step 300/400 loss 0.0037
+  step 400/400 loss 0.0034
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   trained      families 18 | held-out families 0.38 | seen families 1.00 | battery 0.65
+      per held-out family: rev_pct:0.50  compound:0.00  sumdiff:0.05  area_rem:1.00  volume:1.00  pct_fee:0.00
+wrote /home/mintsession2/frame-harvest/target/coverage/coverage_qwen25-1.5b-instruct_f18_s0.json
+##### F8 seed1 #####
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9271.91it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  step 100/400 loss 0.0302
+  step 200/400 loss 0.0042
+  step 300/400 loss 0.0000
+  step 400/400 loss 0.0000
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   trained      families  8 | held-out families 0.28 | seen families 1.00 | battery 0.45
+      per held-out family: rev_pct:0.00  compound:0.00  sumdiff:0.00  area_rem:0.95  volume:1.00  pct_fee:0.00
+wrote /home/mintsession2/frame-harvest/target/coverage/coverage_qwen25-1.5b-instruct_f8_s1.json
+##### F12 seed1 #####
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9031.27it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  step 100/400 loss 0.0403
+  step 200/400 loss 0.0000
+  step 300/400 loss 0.0000
+  step 400/400 loss 0.0000
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   trained      families 12 | held-out families 0.43 | seen families 1.00 | battery 0.65
+      per held-out family: rev_pct:1.00  compound:0.00  sumdiff:0.00  area_rem:1.00  volume:1.00  pct_fee:0.00
+wrote /home/mintsession2/frame-harvest/target/coverage/coverage_qwen25-1.5b-instruct_f12_s1.json
+##### F18 seed1 #####
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9079.10it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  step 100/400 loss 0.0650
+  step 200/400 loss 0.0103
+  step 300/400 loss 0.0006
+  step 400/400 loss 0.0028
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   trained      families 18 | held-out families 0.55 | seen families 1.00 | battery 0.60
+      per held-out family: rev_pct:0.50  compound:0.00  sumdiff:1.00  area_rem:1.00  volume:1.00  pct_fee:0.00
+wrote /home/mintsession2/frame-harvest/target/coverage/coverage_qwen25-1.5b-instruct_f18_s1.json
+DONE

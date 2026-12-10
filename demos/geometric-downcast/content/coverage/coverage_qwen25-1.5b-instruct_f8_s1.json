@@ -1,0 +1,21 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "families": 8,
+  "n_train": 2400,
+  "steps": 400,
+  "lr": 0.0002,
+  "per_family_n": 0,
+  "epochs": 2.0,
+  "final_loss": 3.3843900837382535e-06,
+  "held_out_families": 0.275,
+  "seen_families": 1.0,
+  "battery": 0.45,
+  "per_family": {
+    "f_rev_pct": 0.0,
+    "f_compound": 0.0,
+    "f_sumdiff": 0.0,
+    "f_area_rem": 0.95,
+    "f_volume": 1.0,
+    "f_pct_fee": 0.0
+  }
+}
