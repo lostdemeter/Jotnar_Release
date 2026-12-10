@@ -234,8 +234,6 @@ def main() -> int:
                 H[i] = model(**enc, output_hidden_states=True).hidden_states[L][0, -1].float().cpu().numpy()
         return H
 
-    eos = tok.eos_token_id
-
     def gen(prompt, vec=None, alpha=0.0, max_new=64):
         ids = tok(prompt, return_tensors="pt").input_ids.to(a.device)
         handle = None
@@ -259,8 +257,11 @@ def main() -> int:
         finally:
             if handle is not None:
                 handle.remove()
-        truncated = int(o[0, -1].item()) != eos
-        return tok.decode(o[0, ids.shape[1]:], skip_special_tokens=True).strip(), truncated
+        n_new = int(o.shape[1] - ids.shape[1])
+        # Length-based, token-id-agnostic: a model may stop on <|im_end|> while eos_token_id
+        # points at <|endoftext|> (Qwen2.5 ships both), so comparing ids gives false truncations.
+        truncated = n_new >= max_new
+        return tok.decode(o[0, ids.shape[1]:], skip_special_tokens=True).strip(), truncated, n_new
 
     items = _items()
     if a.limit:
@@ -275,10 +276,10 @@ def main() -> int:
     for real, (tmpl, rule) in REALIZATIONS.items():
         rows = []
         for it in items:
-            txt, trunc = gen(tmpl.format(q=it["q"]), max_new=a.max_new)
+            txt, trunc, nlen = gen(tmpl.format(q=it["q"]), max_new=a.max_new)
             val, how = extract(txt, real)
             rows.append({"q": it["q"], "ans": it["ans"], "kind": it["kind"], "out": txt[-600:],
-                         "val": val, "how": how, "truncated": trunc,
+                         "val": val, "how": how, "truncated": trunc, "gen_len": nlen,
                          "ok": (val == it["ans"])})
         acc = float(np.mean([r["ok"] for r in rows]))
         answered = [r for r in rows if not r["truncated"]]
@@ -326,8 +327,8 @@ def main() -> int:
         for nm, vec, al in (("plus", v_code, +alpha), ("minus", v_code, -alpha), ("null", v_null, +alpha)):
             okv = []
             for it in items:
-                txt, _ = gen(REALIZATIONS["direct"][0].format(q=it["q"]), vec=vec, alpha=al,
-                             max_new=a.max_new)
+                txt, _, _ = gen(REALIZATIONS["direct"][0].format(q=it["q"]), vec=vec, alpha=al,
+                                max_new=a.max_new)
                 val, _ = extract(txt, "direct")
                 okv.append(val == it["ans"])
             row[nm] = float(np.mean(okv))
