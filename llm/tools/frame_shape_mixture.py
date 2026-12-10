@@ -194,6 +194,8 @@ def main() -> int:
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--max-len", type=int, default=96)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--train-seed", type=int, default=11,
+                    help="data sampler seed; this is the real variance source")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "shape-mixture"))
     a = ap.parse_args()
@@ -244,7 +246,7 @@ def main() -> int:
     for p in lora_params:
         p.requires_grad = True
 
-    train = build(fams, a.n_train, 11)
+    train = build(fams, a.n_train, a.train_seed)
     target_set = build([TARGET], a.n_eval, 21)
     sibling_set = build([TS[0]], a.n_eval, 31)
     control_set = build([CS[0]], a.n_eval, 41)
@@ -332,9 +334,11 @@ def main() -> int:
     r = report(a.arm)
     res = {"model": name, "target_id": a.target, "arm": a.arm, "shape": tshape,
            "control_shape": cshape, "families": len(fams), "n_train": len(train),
-           "steps": a.steps, "seed": a.seed, "final_loss": float(np.mean(losses[-20:])), **r}
-    (out / f"shape_{a.target}_{a.arm}_s{a.seed}.json").write_text(json.dumps(res, indent=2))
-    print("wrote", out / f"shape_{a.target}_{a.arm}_s{a.seed}.json", flush=True)
+           "steps": a.steps, "seed": a.seed, "train_seed": a.train_seed,
+           "final_loss": float(np.mean(losses[-20:])), **r}
+    tag = f"shape_{a.target}_{a.arm}_s{a.seed}_t{a.train_seed}.json"
+    (out / tag).write_text(json.dumps(res, indent=2))
+    print("wrote", out / tag, flush=True)
     return 0
 
 
