@@ -239,6 +239,7 @@ def main() -> int:
     ap.add_argument("--max-len", type=int, default=96)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--eval-only", action="store_true")
+    ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default=str(REPO / "target" / "coverage"))
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
@@ -250,6 +251,7 @@ def main() -> int:
     tok = AutoTokenizer.from_pretrained(name)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
+    torch.manual_seed(a.seed)
     model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16).to(a.device)
 
     class LoRA(nn.Module):
@@ -309,7 +311,7 @@ def main() -> int:
 
     if a.eval_only:
         h, s, b, per = report("base")
-        res = {"model": name, "eval_only": True, "held_out_families": h,
+        res = {"model": name, "eval_only": True, "seed": a.seed, "held_out_families": h,
                "seen_families": s, "battery": b, "per_family": per}
         (out / f"coverage_base_{a.model}.json").write_text(json.dumps(res, indent=2))
         print("wrote", out / f"coverage_base_{a.model}.json", flush=True)
@@ -324,6 +326,7 @@ def main() -> int:
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, a.steps))
     model.train()
     rng = random.Random(7)
+    torch.manual_seed(a.seed)
     losses = []
     for step in range(1, a.steps + 1):
         batch = [train[rng.randrange(len(train))] for _ in range(a.batch)]
@@ -346,7 +349,7 @@ def main() -> int:
            "lr": a.lr, "per_family_n": a.per_family, "epochs": a.epochs,
            "final_loss": float(np.mean(losses[-20:])),
            "held_out_families": h, "seen_families": s, "battery": b, "per_family": per}
-    tag = f"_f{a.families}" + (f"_d{a.per_family}" if a.per_family else "")
+    tag = f"_f{a.families}" + (f"_d{a.per_family}" if a.per_family else "") + f"_s{a.seed}"
     (out / f"coverage_{a.model}{tag}.json").write_text(json.dumps(res, indent=2))
     print("wrote", out / f"coverage_{a.model}{tag}.json", flush=True)
     return 0
