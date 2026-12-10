@@ -292,11 +292,22 @@ def parse_expr(txt: str) -> str:
     truncates it (150*100/(100+50)) -> 150*100/(100+50). That bug scored every parenthesised family
     at zero while the model was emitting the correct expression.
     """
-    line = txt.strip().split("\n")[0].strip().rstrip(";").strip()
+    line = txt.strip().split("\n")[0].strip()
     line = re.sub(r"^print\s*\(\s*", "", line)
-    while line.endswith(")") and line.count(")") > line.count("("):
-        line = line[:-1].strip()
-    return line
+    # The model often writes `EXPR) prose...` on one line. Take the shortest prefix that ends at a
+    # ')' AND parses; that handles both `120 / 1.5) ...` and `150*100/(100+50))`.
+    for i, ch in enumerate(line):
+        if ch == ")":
+            cand = line[:i].strip()
+            try:
+                safe_eval(cand)
+                return cand
+            except Exception:
+                pass
+    cand = line.rstrip(";").strip()
+    if cand.endswith(")"):
+        cand = cand[:-1].strip()
+    return cand
 
 
 def mcnemar_exact(b: int, c: int) -> float:
