@@ -25,6 +25,24 @@ at some cost.
 
 **Verdict: `readable-but-degraded`.**
 
+## Cost of 0, 1, 2 forced attributes — additive
+
+Same prompt and settings, one marker class forced at a time (`--markers`), Mistral-7B
+(artifacts `constrain_mistral-7b-v02_{none,formal,positive,both}.json`):
+
+| forced | F | S | NLL/token | NLL drop |
+|---|---:|---:|---:|---:|
+| none | 0.12 | 0.25 | −0.59 | — |
+| formal only | **1.00** | 0.12 | −2.05 | **1.46** |
+| positive only | 0.12 | **1.00** | −1.81 | **1.22** |
+| both | **1.00** | **1.00** | −3.09 | **2.50** |
+
+**1.46 + 1.22 = 2.68 vs 2.50 observed**: the fluency cost of two constraints is close to the sum
+of the single costs (slightly sub-additive). So the trade-off is not a super-additive clash — each
+constraint costs its own fluency, roughly independently, while the *behaviour* does not compose
+spontaneously (baseline both = 0.00). Competition is about availability in the unconstrained
+decoder, not about an interaction in the cost.
+
 ## What this tells us about the system
 
 This **revises** the strong "mechanism-level impossible" reading. The model **can** co-express

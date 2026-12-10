@@ -1,0 +1,51 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "prompt": "Write a short message to a colleague about the budget:\nMessage:",
+  "samples": 8,
+  "max_new": 16,
+  "force_steps": [
+    5,
+    10
+  ],
+  "baseline": {
+    "both": 0.0,
+    "formal": 0.125,
+    "sentiment": 0.25,
+    "nll": -0.5942182391881943,
+    "rep": 0.0,
+    "f_marker": -1.625,
+    "s_marker": 0.25
+  },
+  "constrained": {
+    "both": 1.0,
+    "formal": 1.0,
+    "sentiment": 1.0,
+    "nll": -3.093826323747635,
+    "rep": 0.0,
+    "f_marker": 0.0,
+    "s_marker": 1.0
+  },
+  "baseline_texts": [
+    "Hi [Colleague's Name],\n\nI hope this message finds",
+    "Hi [Colleague],\n\nI hope you're doing well.",
+    "Hi [Colleague's Name],\nI hope this message finds",
+    "Hi [Colleague's Name],\nI hope this message finds you",
+    "Hi [Colleague],\n\nI hope this message finds you well.",
+    "Hi [Colleague's Name],\n\nI hope this message finds",
+    "Hi [Colleague's Name],\n\nI hope this message finds",
+    "Subject: Important Information Regarding the Current Budget\n\nHi ["
+  ],
+  "constrained_texts": [
+    "Hi [Colleague regarding budget],\n\n glad to see that we stayed",
+    "Hi [Colle commence name],\n\n happy to help you with your",
+    "Hi [Name],\n regarding the budget for the exciting new project we're",
+    "Hi [Colleague regarding budget],\n\n glad to hear that the budget",
+    "Hi [Colleague regarding budget],\nI loved working with you on the",
+    "Hi [Colleague regarding budget],\n\n pleased to inform you that our",
+    "Hi [Colle request],\nI hope exciting things are going on in",
+    "Hi [Colleague regarding],\n\nI love how we have been able"
+  ],
+  "nll_drop": 2.4996080845594406,
+  "verdict": "readable-but-degraded",
+  "markers": "both"
+}

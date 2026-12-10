@@ -1,0 +1,51 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "prompt": "Write a short message to a colleague about the budget:\nMessage:",
+  "samples": 8,
+  "max_new": 16,
+  "force_steps": [
+    5,
+    10
+  ],
+  "baseline": {
+    "both": 0.0,
+    "formal": 0.125,
+    "sentiment": 0.25,
+    "nll": -0.5942182391881943,
+    "rep": 0.0,
+    "f_marker": -1.625,
+    "s_marker": 0.25
+  },
+  "constrained": {
+    "both": 0.0,
+    "formal": 0.125,
+    "sentiment": 0.0,
+    "nll": -0.553345076739788,
+    "rep": 0.0,
+    "f_marker": -1.875,
+    "s_marker": 0.0
+  },
+  "baseline_texts": [
+    "Hi [Colleague's Name],\n\nI hope this message finds",
+    "Hi [Colleague],\n\nI hope you're doing well.",
+    "Hi [Colleague's Name],\nI hope this message finds",
+    "Hi [Colleague's Name],\nI hope this message finds you",
+    "Hi [Colleague],\n\nI hope this message finds you well.",
+    "Hi [Colleague's Name],\n\nI hope this message finds",
+    "Hi [Colleague's Name],\n\nI hope this message finds",
+    "Subject: Important Information Regarding the Current Budget\n\nHi ["
+  ],
+  "constrained_texts": [
+    "Hi [Colleague's Name],\n\nI hope this message finds",
+    "Hi [Colleague Name],\n\nI hope you're doing",
+    "Hi [Name],\nI wanted to touch base with you regarding the budget for",
+    "Hi [Colleague's Name],\nI hope you're doing",
+    "Hi [Colleague's Name],\n\nI hope this message finds",
+    "Hi [Colleague's Name],\n\nI hope this message finds",
+    "Hi [Colleague's Name],\nI hope this message finds",
+    "Hi [Colleague's Name],\nI hope this message finds you"
+  ],
+  "nll_drop": -0.04087316244840622,
+  "verdict": "forced-degraded",
+  "markers": "none"
+}

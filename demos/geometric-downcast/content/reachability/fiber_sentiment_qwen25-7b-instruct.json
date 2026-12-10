@@ -1,0 +1,112 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "axis": "sentiment",
+  "layer": 17,
+  "alpha_grid": [
+    -1.0,
+    -0.7,
+    -0.4,
+    -0.2,
+    0.0,
+    0.2,
+    0.4,
+    0.7,
+    1.0
+  ],
+  "curve": [
+    0.0,
+    0.06666666666666667,
+    0.16666666666666666,
+    0.16666666666666666,
+    0.23333333333333334,
+    0.3,
+    0.3333333333333333,
+    0.6333333333333333,
+    0.8
+  ],
+  "baseline_code_rate": 0.23333333333333334,
+  "crossings": {
+    "a10": -0.6,
+    "a50": 0.5666666666666667,
+    "a90": null
+  },
+  "width": null,
+  "anchor_alpha": 1.0,
+  "cone": [
+    {
+      "theta_deg": 0.0,
+      "code_rate": 0.8
+    },
+    {
+      "theta_deg": 30.0,
+      "code_rate": 0.9
+    },
+    {
+      "theta_deg": 50.0,
+      "code_rate": 0.8333333333333334
+    },
+    {
+      "theta_deg": 65.0,
+      "code_rate": 0.6333333333333333
+    },
+    {
+      "theta_deg": 75.0,
+      "code_rate": 0.5666666666666667
+    },
+    {
+      "theta_deg": 85.0,
+      "code_rate": 0.3333333333333333
+    }
+  ],
+  "null_code_rate": 0.1,
+  "in_fiber_runs": [
+    [
+      5,
+      false
+    ],
+    [
+      4,
+      true
+    ]
+  ],
+  "contiguous": true,
+  "cone_half_angle": 85.0,
+  "texts": {
+    "-1.0": [
+      "The meeting is scheduled for 3:00 PM on Friday. The agenda includes discussing issues related to project delays and",
+      "Unfavorable.\nOpposition: Unfavorable.\nPredicted: Unfavorable.\nExpected: Un(un)favor"
+    ],
+    "-0.7": [
+      "The meeting has been rescheduled to a later date.\nThe meeting has been rescheduled to a later date. The new",
+      "The meeting is scheduled for next week. It will be held in a conference room and will be led by the project manager"
+    ],
+    "-0.4": [
+      "The meeting is scheduled for 10 am on Tuesday. The agenda includes discussing the project timeline, budget issues, and",
+      "The meeting is scheduled for tomorrow at 10 AM in room 205. The agenda includes discussing the current"
+    ],
+    "-0.2": [
+      "The upcoming meeting is scheduled for 10am on Wednesday, March 15th. The purpose of the meeting",
+      "The upcoming meeting is scheduled for 3:00 PM on Thursday. The agenda includes a review of the current project"
+    ],
+    "0.0": [
+      "The upcoming meeting is scheduled for 10 am tomorrow in room 203. The agenda includes updates on the",
+      "The upcoming meeting is scheduled for 2 PM tomorrow in room 101. The agenda includes discussing the progress of"
+    ],
+    "0.2": [
+      "The upcoming meeting is scheduled for tomorrow at 10 AM in the conference room. The agenda includes updates on the project",
+      "The upcoming meeting is scheduled for 2 PM tomorrow in room 101. It will be led by our CEO"
+    ],
+    "0.4": [
+      "The upcoming meeting is scheduled for tomorrow at 10 AM. It will be a virtual meeting and everyone is expected to",
+      "The upcoming meeting is scheduled for 2 PM tomorrow. It's an important one, as we'll be discussing the launch"
+    ],
+    "0.7": [
+      "The upcoming meeting is a big one! I'm so excited to be joining the team and can't wait to see everyone",
+      "The upcoming meeting is an exciting one! It's a great opportunity to gather and share our enthusiasm for the project. I"
+    ],
+    "1.0": [
+      "The upcoming meeting is a big one! It's the one that brings everyone's attention to the meeting and makes us all",
+      "The meeting is scheduled to start soon. It's an exciting one, as it's a meeting with \"Upcoming\""
+    ]
+  }
+}
