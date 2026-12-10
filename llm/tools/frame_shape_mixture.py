@@ -257,14 +257,24 @@ def main() -> int:
         expr = txt.split(")")[0].split("\n")[0].strip()
         return _int_ok(expr)
 
-    def acc(items):
-        return sum(1 for q, e, v in items if predict(q) == v) / len(items)
+    def acc(items, keep=4):
+        ok, ex = 0, []
+        for q, e, v in items:
+            got = predict(q)
+            ok += int(got == v)
+            if got != v and len(ex) < keep:
+                ex.append({"q": q[:80], "want": v, "got": got})
+        return ok / len(items), ex
 
     def report(tag):
-        r = {"target": acc(target_set), "sibling": acc(sibling_set),
-             "control": acc(control_set), "seen": acc(seen_set)}
-        print(f"   {tag:<6} target {r['target']:.2f} | sibling {r['sibling']:.2f} | "
-              f"control {r['control']:.2f} | seen {r['seen']:.2f}", flush=True)
+        (t, te), (sb, sbe), (c, ce), (sn, sne) = (acc(target_set), acc(sibling_set),
+                                                  acc(control_set), acc(seen_set))
+        r = {"target": t, "sibling": sb, "control": c, "seen": sn,
+             "ex_target": te, "ex_sibling": sbe}
+        print(f"   {tag:<6} target {t:.2f} | sibling {sb:.2f} | control {c:.2f} | seen {sn:.2f}",
+              flush=True)
+        for x in te[:3]:
+            print(f"      target miss: want {x['want']} got {x['got']} | {x['q']!r}", flush=True)
         return r
 
     if a.arm == "base":
