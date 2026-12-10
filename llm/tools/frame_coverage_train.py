@@ -346,8 +346,9 @@ def main() -> int:
            "lr": a.lr, "per_family_n": a.per_family, "epochs": a.epochs,
            "final_loss": float(np.mean(losses[-20:])),
            "held_out_families": h, "seen_families": s, "battery": b, "per_family": per}
-    (out / f"coverage_{a.model}_f{a.families}.json").write_text(json.dumps(res, indent=2))
-    print("wrote", out / f"coverage_{a.model}_f{a.families}.json", flush=True)
+    tag = f"_f{a.families}" + (f"_d{a.per_family}" if a.per_family else "")
+    (out / f"coverage_{a.model}{tag}.json").write_text(json.dumps(res, indent=2))
+    print("wrote", out / f"coverage_{a.model}{tag}.json", flush=True)
     return 0
 
 
