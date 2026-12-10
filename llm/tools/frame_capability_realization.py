@@ -74,7 +74,9 @@ REALIZATIONS = {
     "direct": ("{q}\nAnswer with only the number and nothing else:", "first", "line"),
     "cot": ("{q}\nThink step by step, then end with a single final line 'Answer: <number>'.", "answer_line", "none"),
     "json": ('{q}\nRespond only with JSON on one line: {{"answer": <number>}}', "json", "line"),
-    "latex": ("{q}\nGive only the answer in LaTeX math mode, e.g. $42$", "first", "line"),
+    # LaTeX is multi-line by construction ($$, \begin{align*}), so it gets no line stop: a
+    # first-completed-line rule truncated it to "." and produced a 100% extraction failure.
+    "latex": ("{q}\nGive only the answer in LaTeX math mode, e.g. $42$", "first", "none"),
     "code": ("{q}\nWrite exactly one line of Python: print(<arithmetic expression>). No prose.", "exec", "code"),
 }
 
@@ -265,7 +267,8 @@ def _selftest() -> int:
     stops = [("line", "$180$\n", "$180$\n"), ("line", "\n$180$\n", "\n$180$\n"),
              ("line", "391\n\nExplanation: ...", "391\n"),
              ("code", "```python\nprint(60 * 3)\n```", "```python\nprint(60 * 3)\n"),
-             ("code", "print(17*23)", None)]
+             ("code", "print(17*23)", None),
+             ("none", "$$\\n\\boxed{180}\\n$$", None)]
     bad = 0
     for txt, real, exp in ext:
         v, h = extract(txt, real)
