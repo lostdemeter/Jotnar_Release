@@ -71,6 +71,8 @@ def main() -> int:
     ap.add_argument("--prompt", default=Q)
     ap.add_argument("--targets", default="1234,401,391")
     ap.add_argument("--layer-frac", type=float, default=0.6)
+    ap.add_argument("--layer", type=int, default=0, help="override the decision site")
+    ap.add_argument("--show", action="store_true", help="print the first sample at every alpha")
     ap.add_argument("--alphas", default="-2,-1.5,-1,-0.75,-0.5,-0.25,0,0.25,0.5,0.75,1,1.5,2")
     ap.add_argument("--samples", type=int, default=6)
     ap.add_argument("--max-new", type=int, default=8)
@@ -87,7 +89,7 @@ def main() -> int:
         tok.pad_token = tok.eos_token
     model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16).to(a.device).eval()
     Ls = fsd.get_layers(model); nl = len(Ls)
-    L = max(1, min(nl - 1, int(round(a.layer_frac * nl))))
+    L = a.layer if a.layer else max(1, min(nl - 1, int(round(a.layer_frac * nl))))
     with torch.no_grad():
         probe = torch.tensor([tok("Answer:")["input_ids"]], device=a.device)
         mean_norm = float(model(probe, output_hidden_states=True).hidden_states[L].float()[0, -1].norm())
@@ -168,6 +170,9 @@ def main() -> int:
               f" | null max {max(nullhits):.2f} | runs {runs}"
               f" -> {'PATH' if path else ('reachable' if reachable else 'unreachable')}", flush=True)
         print(f"      hits: " + " ".join(f"{al:+.2f}:{h:.2f}" for al, h in zip(alphas, hits)), flush=True)
+        if a.show:
+            for al in alphas:
+                print(f"        a={al:+.2f} {texts_at[al][0]!r}", flush=True)
         if best >= GATES["hit"]:
             print(f"      at a={alphas[bi]:+.2f}: {texts_at[alphas[bi]]}", flush=True)
 
