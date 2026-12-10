@@ -74,6 +74,13 @@ def _frac(r, w):
     return w.format(a=a, b=b, n=n), f"{n}*{a}/{b}"
 
 
+def _rev_disc(r, w):
+    n, p = r.choice([80, 90, 120, 150, 180, 240, 300]), r.choice([10, 20, 25, 50])
+    if n * 100 % (100 - p):
+        return _rev_disc(r, w)
+    return w.format(n=n, p=p), f"{n}*100/(100-{p})"
+
+
 EXTRA = {
     "avg": (_avg, ["What is the average of {a}, {b}, {c} and {d}?"]),
     "perim": (_perim, ["What is the perimeter of a {a} by {b} rectangle?"]),
@@ -87,13 +94,16 @@ EXTRA = {
                      "A job pays {rate} dollars an hour for {h} hours. What is the total pay?",
                      "{h} hours of work at {rate} dollars per hour. What is the pay in dollars?"]),
     "frac": (_frac, ["What is {a}/{b} of {n}?", "How many is {a}/{b} of {n}?", "Find {a}/{b} of {n}."]),
+    "rev_disc": (_rev_disc, ["A price fell {p}% to {n} dollars. What was the price before the fall?",
+                             "After a {p}% discount a price is {n} dollars. What was it before?",
+                             "A population fell {p}% to {n}. What was it before the fall?"]),
 }
 
 ALL = dict(sm.SHAPES)
 ALL.update(EXTRA)
 
 # 10 panel shapes (one wording each) and 4 base shapes (3 wordings each = 12 families)
-PANEL = [("pct", 0), ("rev", 0), ("unit", 0), ("ratio", 0), ("diffprod", 0),
+PANEL = [("pct", 0), ("rev", 0), ("rev_disc", 0), ("unit", 0), ("ratio", 0), ("diffprod", 0),
          ("triple", 0), ("mid", 0), ("pctfee", 0), ("avg", 0), ("perim", 0)]
 BASE_SHAPES = ["pack", "change", "wage", "frac"]
 
