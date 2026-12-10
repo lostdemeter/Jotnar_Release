@@ -75,18 +75,20 @@ def main() -> int:
     for i, (x, y) in enumerate(items):
         s = str(y)
         places = [int(s[0]) * 100, int(s[1]) * 10, int(s[2])]
-        prompt = (f"Compute {x} * {y} using partial products.\n"
-                  f"Write exactly four lines:\n"
-                  f"{x}*{places[0]} = <value>\n"
-                  f"{x}*{places[1]} = <value>\n"
-                  f"{x}*{places[2]} = <value>\n"
-                  f"Total: <value>")
+        # one worked example in the exact output format, then open the first line so the model
+        # continues the pattern instead of writing a plan (the first attempt produced prose)
+        prompt = ("Example:\n12*30 = 360\n12*4 = 48\nTotal: 408\n\n"
+                  f"Compute {x} * {y} using partial products.\n"
+                  f"{x}*{places[0]} =")
         txt = ask(prompt)
         pairs = [(int(p), int(v)) for p, v in
                  re.findall(rf"{x}\s*\*\s*(\d+)\s*=\s*(-?\d+)", txt)]
         got = {}
         for p, v in pairs:
             got[p] = v
+        m0 = re.match(r"\s*(-?\d+)", txt)      # the prompt ended at '=', so line 1 is a bare value
+        if m0:
+            got.setdefault(places[0], int(m0.group(1)))
         partial_ok = [got.get(p) == x * p for p in places]
         total = re.findall(r"Total\s*:?\s*(-?\d+)", txt)
         total_pred = int(total[-1]) if total else None
