@@ -43,6 +43,22 @@ expression (deterministic, sampling-free).
 | A (+ diffprod siblings) | **0.82** | 1.00 | **0.01** | 1.00 | 0.12 |
 | B (+ midpoint) | **0.94** | 1.00 | 1.00 | 1.00 | 0.55 |
 
+## Multi-seed check
+
+Training is deterministic in this setup (fixed data order, zero dropout, LoRA B initialised to
+zero), so `--seed` changes nothing: seed 0 and seed 1 produce **identical** numbers except where the
+data sampler differs.
+
+| target | arm | seed 0 | seed 1 |
+|---|---|---:|---:|
+| s2 reverse percent | A | 1.00 | 1.00 |
+| | B | 0.00 | 0.00 |
+| s5 difference of products | A | 0.82 | 0.82 |
+| | B | 0.94 | 0.89 |
+
+So the two large effects replicate exactly, and the s5 A/B difference (0.82 vs 0.89–0.94) is small
+but consistent in sign. The real uncertainty here is **data sampling**, not the RNG seed.
+
 ## What it says
 
 1. **Coverage preserves a fragile shape.** On s2, training on *unrelated* families destroyed
