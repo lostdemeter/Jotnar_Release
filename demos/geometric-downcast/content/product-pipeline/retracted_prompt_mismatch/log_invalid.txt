@@ -1,0 +1,38 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9280.59it/s]
+== product pipeline :: Qwen/Qwen2.5-1.5B-Instruct :: 2400 train :: held-out wording per shape ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   base:tip_split pipeline 0.23  direct 0.00  [ok 9 no_expr 0 wrong_expr 31]
+   base:hours_min pipeline 0.97  direct 0.82  [ok 39 no_expr 0 wrong_expr 1]
+   base:tri_perim pipeline 1.00  direct 0.75  [ok 40 no_expr 0 wrong_expr 0]
+   base:money_split pipeline 1.00  direct 1.00  [ok 40 no_expr 0 wrong_expr 0]
+   base:pct_of_pct pipeline 0.30  direct 0.45  [ok 12 no_expr 0 wrong_expr 28]
+   base:disc_fee pipeline 0.10  direct 0.05  [ok 4 no_expr 0 wrong_expr 36]
+   base:avg3  pipeline 1.00  direct 0.10  [ok 40 no_expr 0 wrong_expr 0]
+   base:PRODUCT pipeline 0.60 direct 0.51
+   base:UNSEEN  pipeline 1.00 direct 0.10
+  step 200/400 loss 0.0000
+  step 400/400 loss 0.0000
+   trained:tip_split pipeline 0.00  direct 0.00  [ok 0 no_expr 40 wrong_expr 0]
+   trained:hours_min pipeline 0.35  direct 0.57  [ok 14 no_expr 26 wrong_expr 0]
+   trained:tri_perim pipeline 0.78  direct 0.60  [ok 31 no_expr 9 wrong_expr 0]
+   trained:money_split pipeline 0.45  direct 0.93  [ok 18 no_expr 22 wrong_expr 0]
+   trained:pct_of_pct pipeline 0.23  direct 0.35  [ok 9 no_expr 31 wrong_expr 0]
+   trained:disc_fee pipeline 0.00  direct 0.03  [ok 0 no_expr 40 wrong_expr 0]
+   trained:avg3 pipeline 0.00  direct 0.07  [ok 0 no_expr 40 wrong_expr 0]
+   trained:PRODUCT pipeline 0.30 direct 0.41
+   trained:UNSEEN  pipeline 0.00 direct 0.07
+
+== gate ==
+   FAIL  pipeline_product >= bound
+   FAIL  coverage does not hurt product
+   PASS  unseen stays a failure (control)
+   PASS  labels reproduce by exact execution
+   product pipeline 0.60 -> 0.30 | unseen 1.00 -> 0.00
+wrote /home/mintsession2/frame-harvest/target/product-pipeline/product_qwen25-1.5b-instruct.json
+EXIT=1
+DONE

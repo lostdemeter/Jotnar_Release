@@ -146,18 +146,32 @@ def main() -> int:
                                pad_token_id=tok.eos_token_id)
         return tok.decode(o[0, ids.shape[1]:], skip_special_tokens=True).strip()
 
-    CODE_T = "{q}\nWrite exactly one line of Python: print(<arithmetic expression>). No prose."
     DIR_T = "{q}\nAnswer with only the number and nothing else:"
 
+    def gen_code(q, max_new=32):
+        # Must match the training prompt exactly: `...\nWrite one line of Python: print(`.
+        ids = tok(sm.make_prompt(q), return_tensors="pt").input_ids.to(a.device)
+        with torch.no_grad():
+            o = model.generate(ids, max_new_tokens=max_new, do_sample=False,
+                               pad_token_id=tok.eos_token_id)
+        return tok.decode(o[0, ids.shape[1]:], skip_special_tokens=True).strip()
+
+    def eval_expr(txt):
+        # The completion is `<expr>)`; parse_expr takes the shortest prefix ending at `)`.
+        try:
+            return int(round(float(fcr.safe_eval(fcr.parse_expr(txt)))))
+        except Exception:
+            return None
+
     def score(items):
-        """Return per-item records. A miss is classified: no_expr / wrong_expr / exec_error."""
+        """Return per-item records. A miss is classified: no_expr / wrong_expr."""
         rows = []
         for q, e, v in items:
-            code = gen(CODE_T.format(q=q), "code", 48)
-            cval, how = fcr.extract(code, "code")
+            code = gen_code(q)
+            cval = eval_expr(code)
             direct = gen(DIR_T.format(q=q), "line", 16)
             dval, _ = fcr.extract(direct, "direct")
-            if how not in ("exec", "ambiguous", "json", "first"):
+            if cval is None:
                 cls = "no_expr"
             elif cval != v:
                 cls = "wrong_expr"
