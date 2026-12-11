@@ -94,12 +94,19 @@ def main() -> int:
         q = q_of(S, w)
         return fc.render(tok, fc.direct_user(q), True) if a.chat else sm.make_prompt(q)
 
+    # Answer cue. Without it the first generated token is sentence-initial prose ("The", "Looking"),
+    # so a first-token closed-set decode reads the wrong distribution: free pick finds the class
+    # later in the prose, forced pick never does. Left-anchoring the continuation to the class word
+    # ("... the smallest") makes the first token the label. Verified on all three models in both
+    # raw and chat: the class token then dominates.
+    ANS_CUE = "The question asks for the "
+
     def pick_prompt(S, w):
         q = q_of(S, w)
         if a.chat:
-            return fc.render(tok, fc.pick_user(q), True)
+            return fc.render(tok, fc.pick_user(q), True) + ANS_CUE
         return (q + "\nWhich of the three consecutive integers does the question ask for? "
-                "Answer with exactly one of: smallest, middle, largest.\nAnswer:")
+                "Answer with exactly one of: smallest, middle, largest.\n" + ANS_CUE)
 
     def label_ids(label):
         """Candidate first tokens for the label. The class word may start with a space (after
