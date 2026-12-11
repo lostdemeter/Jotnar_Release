@@ -44,6 +44,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model", default="mistral-7b-v02")
     ap.add_argument("--n-sums", type=int, default=4)
+    ap.add_argument("--sums", default="",
+                    help="comma-separated sums to probe (overrides --n-sums); use the sums where "
+                         "the pipeline failed to test the failure region, not just the easy one")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--chat", action="store_true")
     ap.add_argument("--out", default=str(REPO / "target" / "pick-pipeline"))
@@ -84,7 +87,8 @@ def main() -> int:
         ranked = sorted(scores.values(), reverse=True)
         return max(scores, key=scores.get), scores, ranked[0] - ranked[1]
 
-    sums = [30 + 3 * i for i in range(a.n_sums)]
+    sums = ([int(s) for s in a.sums.split(",") if s.strip()] if a.sums
+            else [30 + 3 * i for i in range(a.n_sums)])
     print(f"== cue control :: {name} :: {'chat' if a.chat else 'raw'} :: "
           f"{len(sums)} sums x {len(REFERENTS)} referents ==", flush=True)
     table = {}
