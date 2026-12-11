@@ -1,0 +1,5731 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "n_train": 2400,
+  "steps": 200,
+  "train_seed": 11,
+  "rank": 8,
+  "alpha": 16,
+  "lr": 5e-05,
+  "run_tag": "m1confirm",
+  "bound": {
+    "pipeline_product_min": 0.8,
+    "pipeline_unseen_max": 0.4
+  },
+  "base": {
+    "product": {
+      "tip_split": {
+        "pipeline": 0.375,
+        "direct": 0.0,
+        "n_ok": 15,
+        "n_no_expr": 21,
+        "n_wrong_expr": 4
+      },
+      "hours_min": {
+        "pipeline": 0.55,
+        "direct": 0.725,
+        "n_ok": 22,
+        "n_no_expr": 0,
+        "n_wrong_expr": 18
+      },
+      "tri_perim": {
+        "pipeline": 0.375,
+        "direct": 0.075,
+        "n_ok": 15,
+        "n_no_expr": 25,
+        "n_wrong_expr": 0
+      },
+      "money_split": {
+        "pipeline": 1.0,
+        "direct": 0.2,
+        "n_ok": 40,
+        "n_no_expr": 0,
+        "n_wrong_expr": 0
+      },
+      "pct_of_pct": {
+        "pipeline": 0.675,
+        "direct": 0.125,
+        "n_ok": 27,
+        "n_no_expr": 0,
+        "n_wrong_expr": 13
+      },
+      "disc_fee": {
+        "pipeline": 0.0,
+        "direct": 0.025,
+        "n_ok": 0,
+        "n_no_expr": 7,
+        "n_wrong_expr": 33
+      }
+    },
+    "unseen": {
+      "avg3": {
+        "pipeline": 0.0,
+        "direct": 0.1,
+        "n_ok": 0,
+        "n_no_expr": 40,
+        "n_wrong_expr": 0
+      }
+    },
+    "pipeline": 0.49583333333333335,
+    "direct": 0.19166666666666668
+  },
+  "trained": {
+    "product": {
+      "tip_split": {
+        "pipeline": 1.0,
+        "direct": 0.0,
+        "n_ok": 40,
+        "n_no_expr": 0,
+        "n_wrong_expr": 0
+      },
+      "hours_min": {
+        "pipeline": 1.0,
+        "direct": 0.0,
+        "n_ok": 40,
+        "n_no_expr": 0,
+        "n_wrong_expr": 0
+      },
+      "tri_perim": {
+        "pipeline": 1.0,
+        "direct": 0.0,
+        "n_ok": 40,
+        "n_no_expr": 0,
+        "n_wrong_expr": 0
+      },
+      "money_split": {
+        "pipeline": 1.0,
+        "direct": 0.625,
+        "n_ok": 40,
+        "n_no_expr": 0,
+        "n_wrong_expr": 0
+      },
+      "pct_of_pct": {
+        "pipeline": 1.0,
+        "direct": 0.0,
+        "n_ok": 40,
+        "n_no_expr": 0,
+        "n_wrong_expr": 0
+      },
+      "disc_fee": {
+        "pipeline": 1.0,
+        "direct": 0.025,
+        "n_ok": 40,
+        "n_no_expr": 0,
+        "n_wrong_expr": 0
+      }
+    },
+    "unseen": {
+      "avg3": {
+        "pipeline": 0.0,
+        "direct": 0.175,
+        "n_ok": 0,
+        "n_no_expr": 0,
+        "n_wrong_expr": 40
+      }
+    },
+    "pipeline": 1.0,
+    "direct": 0.10833333333333334
+  },
+  "unseen_pipeline": {
+    "base": 0.0,
+    "trained": 0.0
+  },
+  "label_exact": true,
+  "checks": {
+    "pipeline_product >= bound": true,
+    "coverage does not hurt product": true,
+    "unseen stays a failure (control)": true,
+    "labels reproduce by exact execution": true,
+    "pick raw drop <= 0.05": true,
+    "pick chat drop <= 0.05": true,
+    "trained diversity coverage >= 0.75": true,
+    "trained accepted wrong <= 2": true,
+    "flips do not increase": true,
+    "fresh raw >= 0.95": true,
+    "fresh chat >= 0.93": true,
+    "fresh chat improvement >= 0.10": true,
+    "fresh agreement coverage >= 0.75": true,
+    "fresh accepted wrong <= 2": true,
+    "fresh upper chat auc >= 0.80 (or all correct)": true,
+    "retrain original chat >= 0.93": true
+  },
+  "final_loss": 1.0413394562647226e-06,
+  "pick_probe": {
+    "gate": {
+      "drop_max": 0.05,
+      "coverage_min": 0.75,
+      "accepted_wrong_max": 2
+    },
+    "base": {
+      "acc_raw": 0.9772727272727273,
+      "acc_chat": 0.8181818181818182,
+      "raw_seen": 1.0,
+      "raw_syn": 0.875,
+      "chat_seen": 0.8888888888888888,
+      "chat_syn": 0.5,
+      "coverage": 0.8409090909090909,
+      "accepted_wrong": 1,
+      "accepted_wrong_rate": 0.02702702702702703,
+      "raw_ok_chat_bad": 7,
+      "raw_bad_chat_ok": 0,
+      "both_bad": 1,
+      "upper_auc_raw": 0.9333333333333333,
+      "upper_auc_chat": 0.515625,
+      "upper_margin_raw": 1.8984374925494194,
+      "upper_margin_chat": 0.7128906361758709,
+      "upper_n": 16,
+      "rows": [
+        {
+          "S": 30,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 9,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.06250014808029,
+            "scores": {
+              "smallest": -0.006,
+              "middle": -9.069,
+              "largest": -12.819
+            },
+            "val": 9,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 9.218749981373549,
+            "scores": {
+              "smallest": -0.044,
+              "middle": -9.857,
+              "largest": -9.263
+            },
+            "val": 9,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 30,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 10,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.031250275671482,
+            "scores": {
+              "smallest": -10.099,
+              "middle": -0.068,
+              "largest": -14.911
+            },
+            "val": 10,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.906249526888132,
+            "scores": {
+              "smallest": -16.935,
+              "middle": -0.029,
+              "largest": -20.318
+            },
+            "val": 10,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 30,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 11,
+          "raw": {
+            "lab": "largest",
+            "margin": 1.8749999403953552,
+            "scores": {
+              "smallest": -2.843,
+              "middle": -4.156,
+              "largest": -0.968
+            },
+            "val": 11,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.1875,
+            "scores": {
+              "smallest": -1.197,
+              "middle": -3.259,
+              "largest": -1.009
+            },
+            "val": 11,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 33,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 10,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.187500246334821,
+            "scores": {
+              "smallest": -0.007,
+              "middle": -9.194,
+              "largest": -12.975
+            },
+            "val": 10,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 9.531250102445483,
+            "scores": {
+              "smallest": -0.019,
+              "middle": -10.425,
+              "largest": -9.55
+            },
+            "val": 10,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 33,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 11,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.656249552965164,
+            "scores": {
+              "smallest": -10.721,
+              "middle": -0.065,
+              "largest": -15.284
+            },
+            "val": 11,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 17.31250056438148,
+            "scores": {
+              "smallest": -17.341,
+              "middle": -0.029,
+              "largest": -20.529
+            },
+            "val": 11,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 33,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 12,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.75,
+            "scores": {
+              "smallest": -3.826,
+              "middle": -4.326,
+              "largest": -1.076
+            },
+            "val": 12,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.875,
+            "scores": {
+              "smallest": -1.572,
+              "middle": -3.822,
+              "largest": -0.697
+            },
+            "val": 12,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 36,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 11,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.312500279396772,
+            "scores": {
+              "smallest": -0.006,
+              "middle": -9.319,
+              "largest": -13.194
+            },
+            "val": 11,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 9.437500214204192,
+            "scores": {
+              "smallest": -0.024,
+              "middle": -10.368,
+              "largest": -9.462
+            },
+            "val": 11,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 36,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 12,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.156250320374966,
+            "scores": {
+              "smallest": -10.233,
+              "middle": -0.077,
+              "largest": -14.874
+            },
+            "val": 12,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 17.156249079853296,
+            "scores": {
+              "smallest": -17.188,
+              "middle": -0.032,
+              "largest": -20.376
+            },
+            "val": 12,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 36,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 13,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.375,
+            "scores": {
+              "smallest": -3.349,
+              "middle": -4.349,
+              "largest": -0.974
+            },
+            "val": 13,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.4999999403953552,
+            "scores": {
+              "smallest": -1.332,
+              "middle": -3.582,
+              "largest": -0.832
+            },
+            "val": 13,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 39,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 12,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.74999977182597,
+            "scores": {
+              "smallest": -0.006,
+              "middle": -9.756,
+              "largest": -13.318
+            },
+            "val": 12,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 9.843749657273293,
+            "scores": {
+              "smallest": -0.014,
+              "middle": -10.702,
+              "largest": -9.858
+            },
+            "val": 12,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 39,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 13,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.437499597668648,
+            "scores": {
+              "smallest": -10.518,
+              "middle": -0.081,
+              "largest": -15.018
+            },
+            "val": 13,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 17.062500715255737,
+            "scores": {
+              "smallest": -17.095,
+              "middle": -0.032,
+              "largest": -20.204
+            },
+            "val": 13,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 39,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 14,
+          "raw": {
+            "lab": "largest",
+            "margin": 3.0000001192092896,
+            "scores": {
+              "smallest": -3.787,
+              "middle": -4.474,
+              "largest": -0.787
+            },
+            "val": 14,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.6249999403953552,
+            "scores": {
+              "smallest": -1.437,
+              "middle": -3.312,
+              "largest": -0.812
+            },
+            "val": 14,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 42,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 13,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.500000238418579,
+            "scores": {
+              "smallest": -0.007,
+              "middle": -9.507,
+              "largest": -13.132
+            },
+            "val": 13,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 9.312499837949872,
+            "scores": {
+              "smallest": -0.028,
+              "middle": -10.372,
+              "largest": -9.341
+            },
+            "val": 13,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 42,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 14,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.281250149011612,
+            "scores": {
+              "smallest": -10.357,
+              "middle": -0.076,
+              "largest": -14.888
+            },
+            "val": 14,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 17.062499526888132,
+            "scores": {
+              "smallest": -17.098,
+              "middle": -0.036,
+              "largest": -20.247
+            },
+            "val": 14,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 42,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 15,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.5625000596046448,
+            "scores": {
+              "smallest": -3.529,
+              "middle": -4.467,
+              "largest": -0.967
+            },
+            "val": 15,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.1875,
+            "scores": {
+              "smallest": -1.162,
+              "middle": -3.537,
+              "largest": -0.975
+            },
+            "val": 15,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 45,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 14,
+          "raw": {
+            "lab": "smallest",
+            "margin": 8.562500177882612,
+            "scores": {
+              "smallest": -0.011,
+              "middle": -8.574,
+              "largest": -12.667
+            },
+            "val": 14,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 8.906249791383743,
+            "scores": {
+              "smallest": -0.087,
+              "middle": -9.9,
+              "largest": -8.993
+            },
+            "val": 14,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 45,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 15,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.156249649822712,
+            "scores": {
+              "smallest": -10.235,
+              "middle": -0.079,
+              "largest": -14.735
+            },
+            "val": 15,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 17.15625014156103,
+            "scores": {
+              "smallest": -17.188,
+              "middle": -0.032,
+              "largest": -20.282
+            },
+            "val": 15,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 45,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 16,
+          "raw": {
+            "lab": "largest",
+            "margin": 1.6875,
+            "scores": {
+              "smallest": -3.214,
+              "middle": -4.526,
+              "largest": -1.526
+            },
+            "val": 16,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 0.375,
+            "scores": {
+              "smallest": -1.222,
+              "middle": -3.535,
+              "largest": -1.597
+            },
+            "val": 14,
+            "ok": false
+          },
+          "agree": false,
+          "accepted_ok": null
+        },
+        {
+          "S": 48,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 15,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.125000402331352,
+            "scores": {
+              "smallest": -0.009,
+              "middle": -9.134,
+              "largest": -13.009
+            },
+            "val": 15,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 9.218750398606062,
+            "scores": {
+              "smallest": -0.061,
+              "middle": -10.498,
+              "largest": -9.279
+            },
+            "val": 15,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 48,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 16,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.156249560415745,
+            "scores": {
+              "smallest": -10.248,
+              "middle": -0.092,
+              "largest": -14.748
+            },
+            "val": 16,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 17.03125000372529,
+            "scores": {
+              "smallest": -17.067,
+              "middle": -0.036,
+              "largest": -20.2
+            },
+            "val": 16,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 48,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 17,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.0,
+            "scores": {
+              "smallest": -3.559,
+              "middle": -4.747,
+              "largest": -1.559
+            },
+            "val": 17,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 0.0625,
+            "scores": {
+              "smallest": -1.241,
+              "middle": -4.116,
+              "largest": -1.304
+            },
+            "val": 15,
+            "ok": false
+          },
+          "agree": false,
+          "accepted_ok": null
+        },
+        {
+          "S": 51,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 16,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.187500192318112,
+            "scores": {
+              "smallest": -0.007,
+              "middle": -9.195,
+              "largest": -12.851
+            },
+            "val": 16,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 9.375000450760126,
+            "scores": {
+              "smallest": -0.022,
+              "middle": -10.429,
+              "largest": -9.397
+            },
+            "val": 16,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 51,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 17,
+          "raw": {
+            "lab": "middle",
+            "margin": 9.937499806284904,
+            "scores": {
+              "smallest": -10.022,
+              "middle": -0.085,
+              "largest": -14.616
+            },
+            "val": 17,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.937500026077032,
+            "scores": {
+              "smallest": -16.97,
+              "middle": -0.032,
+              "largest": -20.165
+            },
+            "val": 17,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 51,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 18,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.0624998807907104,
+            "scores": {
+              "smallest": -3.364,
+              "middle": -4.364,
+              "largest": -1.302
+            },
+            "val": 18,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 0.0,
+            "scores": {
+              "smallest": -1.115,
+              "middle": -4.177,
+              "largest": -1.115
+            },
+            "val": 16,
+            "ok": false
+          },
+          "agree": false,
+          "accepted_ok": null
+        },
+        {
+          "S": 54,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 17,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.124999605119228,
+            "scores": {
+              "smallest": -0.006,
+              "middle": -9.131,
+              "largest": -13.1
+            },
+            "val": 17,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 9.687500290572643,
+            "scores": {
+              "smallest": -0.017,
+              "middle": -10.485,
+              "largest": -9.704
+            },
+            "val": 17,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 54,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 18,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.12500024586916,
+            "scores": {
+              "smallest": -10.203,
+              "middle": -0.078,
+              "largest": -14.609
+            },
+            "val": 18,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.93749960511923,
+            "scores": {
+              "smallest": -16.97,
+              "middle": -0.032,
+              "largest": -20.118
+            },
+            "val": 18,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 54,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 19,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.4375,
+            "scores": {
+              "smallest": -3.482,
+              "middle": -4.357,
+              "largest": -1.044
+            },
+            "val": 19,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.6875,
+            "scores": {
+              "smallest": -1.365,
+              "middle": -3.865,
+              "largest": -0.678
+            },
+            "val": 19,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 57,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 18,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.750000288709998,
+            "scores": {
+              "smallest": -0.005,
+              "middle": -9.755,
+              "largest": -13.224
+            },
+            "val": 18,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 9.656249713152647,
+            "scores": {
+              "smallest": -0.016,
+              "middle": -10.703,
+              "largest": -9.672
+            },
+            "val": 18,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 57,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 19,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.281250052154064,
+            "scores": {
+              "smallest": -10.359,
+              "middle": -0.078,
+              "largest": -14.719
+            },
+            "val": 19,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.874999716877937,
+            "scores": {
+              "smallest": -16.907,
+              "middle": -0.032,
+              "largest": -20.048
+            },
+            "val": 19,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 57,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 20,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.75,
+            "scores": {
+              "smallest": -3.429,
+              "middle": -4.367,
+              "largest": -0.679
+            },
+            "val": 20,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.3124999403953552,
+            "scores": {
+              "smallest": -1.238,
+              "middle": -3.926,
+              "largest": -0.926
+            },
+            "val": 20,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 60,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 19,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.06250017695129,
+            "scores": {
+              "smallest": -0.011,
+              "middle": -9.073,
+              "largest": -12.855
+            },
+            "val": 19,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 8.812500044703484,
+            "scores": {
+              "smallest": -0.231,
+              "middle": -9.7,
+              "largest": -9.044
+            },
+            "val": 19,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 60,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 20,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.062500402331352,
+            "scores": {
+              "smallest": -10.134,
+              "middle": -0.072,
+              "largest": -15.087
+            },
+            "val": 20,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.718750949949026,
+            "scores": {
+              "smallest": -16.751,
+              "middle": -0.032,
+              "largest": -20.087
+            },
+            "val": 20,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 60,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 21,
+          "raw": {
+            "lab": "largest",
+            "margin": 1.6874998807907104,
+            "scores": {
+              "smallest": -3.35,
+              "middle": -4.663,
+              "largest": -1.663
+            },
+            "val": 21,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 0.375,
+            "scores": {
+              "smallest": -1.192,
+              "middle": -3.692,
+              "largest": -1.567
+            },
+            "val": 19,
+            "ok": false
+          },
+          "agree": false,
+          "accepted_ok": null
+        },
+        {
+          "S": 63,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 20,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.500000077765435,
+            "scores": {
+              "smallest": -0.007,
+              "middle": -9.507,
+              "largest": -13.132
+            },
+            "val": 20,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 9.500000026077032,
+            "scores": {
+              "smallest": -0.027,
+              "middle": -10.37,
+              "largest": -9.527
+            },
+            "val": 20,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 63,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 21,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.37500036507845,
+            "scores": {
+              "smallest": -10.454,
+              "middle": -0.079,
+              "largest": -15.079
+            },
+            "val": 21,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.875000841915607,
+            "scores": {
+              "smallest": -16.907,
+              "middle": -0.032,
+              "largest": -20.173
+            },
+            "val": 21,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 63,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 22,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.25,
+            "scores": {
+              "smallest": -3.418,
+              "middle": -4.356,
+              "largest": -1.168
+            },
+            "val": 22,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.375,
+            "scores": {
+              "smallest": -1.233,
+              "middle": -3.795,
+              "largest": -0.858
+            },
+            "val": 22,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 30,
+          "w": "least",
+          "syn": true,
+          "off": -1,
+          "truth": 9,
+          "raw": {
+            "lab": "smallest",
+            "margin": 6.500000029802322,
+            "scores": {
+              "smallest": -0.408,
+              "middle": -6.908,
+              "largest": -10.877
+            },
+            "val": 9,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 7.843750357627869,
+            "scores": {
+              "smallest": -0.368,
+              "middle": -8.212,
+              "largest": -8.306
+            },
+            "val": 9,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 33,
+          "w": "lowest",
+          "syn": true,
+          "off": -1,
+          "truth": 10,
+          "raw": {
+            "lab": "smallest",
+            "margin": 6.875000223517418,
+            "scores": {
+              "smallest": -0.146,
+              "middle": -7.021,
+              "largest": -10.208
+            },
+            "val": 10,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 6.687499940395355,
+            "scores": {
+              "smallest": -0.62,
+              "middle": -8.245,
+              "largest": -7.308
+            },
+            "val": 10,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 36,
+          "w": "minimum",
+          "syn": true,
+          "off": -1,
+          "truth": 11,
+          "raw": {
+            "lab": "smallest",
+            "margin": 4.4375001192092896,
+            "scores": {
+              "smallest": -1.57,
+              "middle": -6.007,
+              "largest": -11.195
+            },
+            "val": 11,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 5.1875,
+            "scores": {
+              "smallest": -7.191,
+              "middle": -13.066,
+              "largest": -12.379
+            },
+            "val": 11,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 39,
+          "w": "median",
+          "syn": true,
+          "off": 0,
+          "truth": 13,
+          "raw": {
+            "lab": "middle",
+            "margin": 7.499999761581421,
+            "scores": {
+              "smallest": -11.035,
+              "middle": -3.535,
+              "largest": -13.488
+            },
+            "val": 13,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 12.125000357627869,
+            "scores": {
+              "smallest": -12.828,
+              "middle": -0.703,
+              "largest": -15.859
+            },
+            "val": 13,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 42,
+          "w": "greatest",
+          "syn": true,
+          "off": 1,
+          "truth": 15,
+          "raw": {
+            "lab": "largest",
+            "margin": 1.125,
+            "scores": {
+              "smallest": -3.282,
+              "middle": -3.657,
+              "largest": -2.157
+            },
+            "val": 15,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 0.0625,
+            "scores": {
+              "smallest": -1.431,
+              "middle": -1.494,
+              "largest": -2.619
+            },
+            "val": 13,
+            "ok": false
+          },
+          "agree": false,
+          "accepted_ok": null
+        },
+        {
+          "S": 45,
+          "w": "biggest",
+          "syn": true,
+          "off": 1,
+          "truth": 16,
+          "raw": {
+            "lab": "largest",
+            "margin": 0.8125,
+            "scores": {
+              "smallest": -3.353,
+              "middle": -3.54,
+              "largest": -2.54
+            },
+            "val": 16,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 1.4374998807907104,
+            "scores": {
+              "smallest": -1.234,
+              "middle": -2.796,
+              "largest": -2.671
+            },
+            "val": 14,
+            "ok": false
+          },
+          "agree": false,
+          "accepted_ok": null
+        },
+        {
+          "S": 48,
+          "w": "maximum",
+          "syn": true,
+          "off": 1,
+          "truth": 17,
+          "raw": {
+            "lab": "largest",
+            "margin": 0.3125,
+            "scores": {
+              "smallest": -6.157,
+              "middle": -5.969,
+              "largest": -5.657
+            },
+            "val": 17,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 3.031250476837158,
+            "scores": {
+              "smallest": -7.75,
+              "middle": -10.781,
+              "largest": -11.031
+            },
+            "val": 15,
+            "ok": false
+          },
+          "agree": false,
+          "accepted_ok": null
+        },
+        {
+          "S": 51,
+          "w": "highest",
+          "syn": true,
+          "off": 1,
+          "truth": 18,
+          "raw": {
+            "lab": "smallest",
+            "margin": 0.6875,
+            "scores": {
+              "smallest": -2.567,
+              "middle": -3.879,
+              "largest": -3.254
+            },
+            "val": 16,
+            "ok": false
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 2.3125,
+            "scores": {
+              "smallest": -1.031,
+              "middle": -4.156,
+              "largest": -3.344
+            },
+            "val": 16,
+            "ok": false
+          },
+          "agree": true,
+          "accepted_ok": false
+        }
+      ]
+    },
+    "trained": {
+      "acc_raw": 1.0,
+      "acc_chat": 0.9772727272727273,
+      "raw_seen": 1.0,
+      "raw_syn": 1.0,
+      "chat_seen": 1.0,
+      "chat_syn": 0.875,
+      "coverage": 0.9772727272727273,
+      "accepted_wrong": 0,
+      "accepted_wrong_rate": 0.0,
+      "raw_ok_chat_bad": 1,
+      "raw_bad_chat_ok": 0,
+      "both_bad": 0,
+      "upper_auc_raw": null,
+      "upper_auc_chat": 1.0,
+      "upper_margin_raw": 6.17578128632158,
+      "upper_margin_chat": 7.58593757764902,
+      "upper_n": 16,
+      "rows": [
+        {
+          "S": 30,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 9,
+          "raw": {
+            "lab": "smallest",
+            "margin": 10.749999821186066,
+            "scores": {
+              "smallest": -0.034,
+              "middle": -11.753,
+              "largest": -10.784
+            },
+            "val": 9,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 12.125000443542376,
+            "scores": {
+              "smallest": -0.002,
+              "middle": -13.877,
+              "largest": -12.127
+            },
+            "val": 9,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 30,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 10,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.4375,
+            "scores": {
+              "smallest": -6.609,
+              "middle": -2.171,
+              "largest": -8.296
+            },
+            "val": 10,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.06249988079071,
+            "scores": {
+              "smallest": -13.211,
+              "middle": -0.148,
+              "largest": -16.351
+            },
+            "val": 10,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 30,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 11,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.937499776482582,
+            "scores": {
+              "smallest": -7.123,
+              "middle": -12.185,
+              "largest": -0.185
+            },
+            "val": 11,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.625000396743417,
+            "scores": {
+              "smallest": -8.636,
+              "middle": -15.011,
+              "largest": -0.011
+            },
+            "val": 11,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 33,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 10,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.749999582767487,
+            "scores": {
+              "smallest": -0.045,
+              "middle": -9.983,
+              "largest": -9.795
+            },
+            "val": 10,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.90624990616925,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -13.19,
+              "largest": -11.909
+            },
+            "val": 10,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 33,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 11,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.375,
+            "scores": {
+              "smallest": -6.773,
+              "middle": -2.398,
+              "largest": -8.336
+            },
+            "val": 11,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 12.999999731779099,
+            "scores": {
+              "smallest": -13.185,
+              "middle": -0.185,
+              "largest": -16.185
+            },
+            "val": 11,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 33,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 12,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.250000178813934,
+            "scores": {
+              "smallest": -6.517,
+              "middle": -10.986,
+              "largest": -0.267
+            },
+            "val": 12,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.312500179745257,
+            "scores": {
+              "smallest": -8.326,
+              "middle": -14.545,
+              "largest": -0.014
+            },
+            "val": 12,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 36,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 11,
+          "raw": {
+            "lab": "smallest",
+            "margin": 10.718749864026904,
+            "scores": {
+              "smallest": -0.029,
+              "middle": -11.654,
+              "largest": -10.747
+            },
+            "val": 11,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.906249995576218,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -13.409,
+              "largest": -11.909
+            },
+            "val": 11,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 36,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 12,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.812499761581421,
+            "scores": {
+              "smallest": -7.212,
+              "middle": -2.4,
+              "largest": -8.868
+            },
+            "val": 12,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.218750342726707,
+            "scores": {
+              "smallest": -13.385,
+              "middle": -0.166,
+              "largest": -16.353
+            },
+            "val": 12,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 36,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 13,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.750000074505806,
+            "scores": {
+              "smallest": -6.969,
+              "middle": -12.0,
+              "largest": -0.219
+            },
+            "val": 13,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.374999564141035,
+            "scores": {
+              "smallest": -8.387,
+              "middle": -14.512,
+              "largest": -0.012
+            },
+            "val": 13,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 39,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 12,
+          "raw": {
+            "lab": "smallest",
+            "margin": 10.062499687075615,
+            "scores": {
+              "smallest": -0.043,
+              "middle": -10.574,
+              "largest": -10.106
+            },
+            "val": 12,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.937500084284693,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -13.721,
+              "largest": -11.94
+            },
+            "val": 12,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 39,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 13,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.5,
+            "scores": {
+              "smallest": -7.125,
+              "middle": -2.625,
+              "largest": -8.625
+            },
+            "val": 13,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 12.968749955296516,
+            "scores": {
+              "smallest": -13.177,
+              "middle": -0.208,
+              "largest": -16.162
+            },
+            "val": 13,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 39,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 14,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.374999940395355,
+            "scores": {
+              "smallest": -6.712,
+              "middle": -11.337,
+              "largest": -0.337
+            },
+            "val": 14,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.50000032223761,
+            "scores": {
+              "smallest": -8.514,
+              "middle": -14.608,
+              "largest": -0.014
+            },
+            "val": 14,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 42,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 13,
+          "raw": {
+            "lab": "smallest",
+            "margin": 10.625000407919288,
+            "scores": {
+              "smallest": -0.031,
+              "middle": -11.187,
+              "largest": -10.656
+            },
+            "val": 13,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 12.218749915948138,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -14.003,
+              "largest": -12.222
+            },
+            "val": 13,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 42,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 14,
+          "raw": {
+            "lab": "middle",
+            "margin": 5.375000238418579,
+            "scores": {
+              "smallest": -7.421,
+              "middle": -2.046,
+              "largest": -9.015
+            },
+            "val": 14,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.187500447034836,
+            "scores": {
+              "smallest": -13.354,
+              "middle": -0.166,
+              "largest": -16.432
+            },
+            "val": 14,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 42,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 15,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.937499925494194,
+            "scores": {
+              "smallest": -7.169,
+              "middle": -12.107,
+              "largest": -0.232
+            },
+            "val": 15,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.312500270083547,
+            "scores": {
+              "smallest": -8.325,
+              "middle": -14.356,
+              "largest": -0.013
+            },
+            "val": 15,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 45,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 14,
+          "raw": {
+            "lab": "smallest",
+            "margin": 10.499999802559614,
+            "scores": {
+              "smallest": -0.03,
+              "middle": -11.499,
+              "largest": -10.53
+            },
+            "val": 14,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 12.125000138767064,
+            "scores": {
+              "smallest": -0.002,
+              "middle": -13.815,
+              "largest": -12.127
+            },
+            "val": 14,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 45,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 15,
+          "raw": {
+            "lab": "middle",
+            "margin": 5.437499761581421,
+            "scores": {
+              "smallest": -7.365,
+              "middle": -1.927,
+              "largest": -8.802
+            },
+            "val": 15,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 12.718750163912773,
+            "scores": {
+              "smallest": -12.927,
+              "middle": -0.209,
+              "largest": -16.068
+            },
+            "val": 15,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 45,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 16,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.812500208616257,
+            "scores": {
+              "smallest": -7.088,
+              "middle": -11.994,
+              "largest": -0.276
+            },
+            "val": 16,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.124999850057065,
+            "scores": {
+              "smallest": -8.139,
+              "middle": -14.076,
+              "largest": -0.014
+            },
+            "val": 16,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 48,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 15,
+          "raw": {
+            "lab": "smallest",
+            "margin": 10.374999646097422,
+            "scores": {
+              "smallest": -0.029,
+              "middle": -11.092,
+              "largest": -10.404
+            },
+            "val": 15,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.812500050058588,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -13.503,
+              "largest": -11.816
+            },
+            "val": 15,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 48,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 16,
+          "raw": {
+            "lab": "middle",
+            "margin": 5.250000238418579,
+            "scores": {
+              "smallest": -7.115,
+              "middle": -1.865,
+              "largest": -8.553
+            },
+            "val": 16,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 12.937499850988388,
+            "scores": {
+              "smallest": -13.124,
+              "middle": -0.187,
+              "largest": -16.187
+            },
+            "val": 16,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 48,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 17,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.812500059604645,
+            "scores": {
+              "smallest": -7.059,
+              "middle": -11.903,
+              "largest": -0.247
+            },
+            "val": 17,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.374999957159162,
+            "scores": {
+              "smallest": -8.388,
+              "middle": -14.513,
+              "largest": -0.013
+            },
+            "val": 17,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 51,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 16,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.812499770894647,
+            "scores": {
+              "smallest": -0.027,
+              "middle": -10.37,
+              "largest": -9.839
+            },
+            "val": 16,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.781249762978405,
+            "scores": {
+              "smallest": -0.002,
+              "middle": -13.909,
+              "largest": -11.784
+            },
+            "val": 16,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 51,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 17,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.6875,
+            "scores": {
+              "smallest": -7.28,
+              "middle": -2.593,
+              "largest": -8.718
+            },
+            "val": 17,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 12.499999850988388,
+            "scores": {
+              "smallest": -12.667,
+              "middle": -0.167,
+              "largest": -15.761
+            },
+            "val": 17,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 51,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 18,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.625000014901161,
+            "scores": {
+              "smallest": -6.845,
+              "middle": -11.72,
+              "largest": -0.22
+            },
+            "val": 18,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.62500030733645,
+            "scores": {
+              "smallest": -8.637,
+              "middle": -14.887,
+              "largest": -0.012
+            },
+            "val": 18,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 54,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 17,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.499999903142452,
+            "scores": {
+              "smallest": -0.026,
+              "middle": -10.026,
+              "largest": -9.526
+            },
+            "val": 17,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.68750021699816,
+            "scores": {
+              "smallest": -0.002,
+              "middle": -13.284,
+              "largest": -11.69
+            },
+            "val": 17,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 54,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 18,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.875,
+            "scores": {
+              "smallest": -7.332,
+              "middle": -2.457,
+              "largest": -8.613
+            },
+            "val": 18,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 12.781250283122063,
+            "scores": {
+              "smallest": -12.947,
+              "middle": -0.166,
+              "largest": -15.776
+            },
+            "val": 18,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 54,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 19,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.499999940395355,
+            "scores": {
+              "smallest": -6.761,
+              "middle": -11.542,
+              "largest": -0.261
+            },
+            "val": 19,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.562500407919288,
+            "scores": {
+              "smallest": -8.573,
+              "middle": -14.667,
+              "largest": -0.011
+            },
+            "val": 19,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 57,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 18,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.687499899417162,
+            "scores": {
+              "smallest": -0.023,
+              "middle": -10.492,
+              "largest": -9.71
+            },
+            "val": 18,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.687500424450263,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -13.44,
+              "largest": -11.69
+            },
+            "val": 18,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 57,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 19,
+          "raw": {
+            "lab": "middle",
+            "margin": 5.0,
+            "scores": {
+              "smallest": -7.503,
+              "middle": -2.503,
+              "largest": -8.753
+            },
+            "val": 19,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 12.87500011920929,
+            "scores": {
+              "smallest": -13.061,
+              "middle": -0.186,
+              "largest": -15.905
+            },
+            "val": 19,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 57,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 20,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.812500238418579,
+            "scores": {
+              "smallest": -7.068,
+              "middle": -11.849,
+              "largest": -0.256
+            },
+            "val": 20,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.62500031851232,
+            "scores": {
+              "smallest": -8.636,
+              "middle": -14.636,
+              "largest": -0.011
+            },
+            "val": 20,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 60,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 19,
+          "raw": {
+            "lab": "smallest",
+            "margin": 10.656249728053808,
+            "scores": {
+              "smallest": -0.029,
+              "middle": -12.31,
+              "largest": -10.685
+            },
+            "val": 19,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 12.031250198604539,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -14.097,
+              "largest": -12.034
+            },
+            "val": 19,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 60,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 20,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.874999761581421,
+            "scores": {
+              "smallest": -6.855,
+              "middle": -1.98,
+              "largest": -8.73
+            },
+            "val": 20,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.312499955296516,
+            "scores": {
+              "smallest": -13.478,
+              "middle": -0.165,
+              "largest": -16.556
+            },
+            "val": 20,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 60,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 21,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.812500044703484,
+            "scores": {
+              "smallest": -6.99,
+              "middle": -12.646,
+              "largest": -0.177
+            },
+            "val": 21,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.624999837949872,
+            "scores": {
+              "smallest": -8.634,
+              "middle": -14.791,
+              "largest": -0.009
+            },
+            "val": 21,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 63,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 20,
+          "raw": {
+            "lab": "smallest",
+            "margin": 10.250000037252903,
+            "scores": {
+              "smallest": -0.043,
+              "middle": -11.168,
+              "largest": -10.293
+            },
+            "val": 20,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 12.156250299653038,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -14.065,
+              "largest": -12.159
+            },
+            "val": 20,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 63,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 21,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.375,
+            "scores": {
+              "smallest": -6.737,
+              "middle": -2.362,
+              "largest": -8.706
+            },
+            "val": 21,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.31250013411045,
+            "scores": {
+              "smallest": -13.46,
+              "middle": -0.147,
+              "largest": -16.647
+            },
+            "val": 21,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 63,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 22,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.062500029802322,
+            "scores": {
+              "smallest": -6.279,
+              "middle": -11.935,
+              "largest": -0.216
+            },
+            "val": 22,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.312499890103936,
+            "scores": {
+              "smallest": -8.324,
+              "middle": -14.48,
+              "largest": -0.012
+            },
+            "val": 22,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 30,
+          "w": "least",
+          "syn": true,
+          "off": -1,
+          "truth": 9,
+          "raw": {
+            "lab": "smallest",
+            "margin": 8.312500268220901,
+            "scores": {
+              "smallest": -0.228,
+              "middle": -8.54,
+              "largest": -8.79
+            },
+            "val": 9,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 7.750000059604645,
+            "scores": {
+              "smallest": -0.046,
+              "middle": -7.796,
+              "largest": -8.421
+            },
+            "val": 9,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 33,
+          "w": "lowest",
+          "syn": true,
+          "off": -1,
+          "truth": 10,
+          "raw": {
+            "lab": "smallest",
+            "margin": 6.437500089406967,
+            "scores": {
+              "smallest": -0.315,
+              "middle": -6.752,
+              "largest": -6.877
+            },
+            "val": 10,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 6.687499850988388,
+            "scores": {
+              "smallest": -0.072,
+              "middle": -6.76,
+              "largest": -7.572
+            },
+            "val": 10,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 36,
+          "w": "minimum",
+          "syn": true,
+          "off": -1,
+          "truth": 11,
+          "raw": {
+            "lab": "smallest",
+            "margin": 6.1250001192092896,
+            "scores": {
+              "smallest": -0.645,
+              "middle": -6.77,
+              "largest": -7.457
+            },
+            "val": 11,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 4.4375000558793545,
+            "scores": {
+              "smallest": -0.059,
+              "middle": -4.496,
+              "largest": -7.465
+            },
+            "val": 11,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 39,
+          "w": "median",
+          "syn": true,
+          "off": 0,
+          "truth": 13,
+          "raw": {
+            "lab": "middle",
+            "margin": 1.75,
+            "scores": {
+              "smallest": -7.411,
+              "middle": -5.661,
+              "largest": -7.974
+            },
+            "val": 13,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 6.5,
+            "scores": {
+              "smallest": -8.687,
+              "middle": -2.187,
+              "largest": -10.687
+            },
+            "val": 13,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 42,
+          "w": "greatest",
+          "syn": true,
+          "off": 1,
+          "truth": 15,
+          "raw": {
+            "lab": "largest",
+            "margin": 5.125000059604645,
+            "scores": {
+              "smallest": -6.029,
+              "middle": -9.654,
+              "largest": -0.904
+            },
+            "val": 15,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 5.5000001192092896,
+            "scores": {
+              "smallest": -7.211,
+              "middle": -11.555,
+              "largest": -1.711
+            },
+            "val": 15,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 45,
+          "w": "biggest",
+          "syn": true,
+          "off": 1,
+          "truth": 16,
+          "raw": {
+            "lab": "largest",
+            "margin": 5.1874998807907104,
+            "scores": {
+              "smallest": -6.388,
+              "middle": -10.388,
+              "largest": -1.2
+            },
+            "val": 16,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 5.937499940395355,
+            "scores": {
+              "smallest": -6.242,
+              "middle": -10.586,
+              "largest": -0.305
+            },
+            "val": 16,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 48,
+          "w": "maximum",
+          "syn": true,
+          "off": 1,
+          "truth": 17,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.9375001192092896,
+            "scores": {
+              "smallest": -4.403,
+              "middle": -6.028,
+              "largest": -1.466
+            },
+            "val": 17,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 2.25,
+            "scores": {
+              "smallest": -5.345,
+              "middle": -1.845,
+              "largest": -4.095
+            },
+            "val": 16,
+            "ok": false
+          },
+          "agree": false,
+          "accepted_ok": null
+        },
+        {
+          "S": 51,
+          "w": "highest",
+          "syn": true,
+          "off": 1,
+          "truth": 18,
+          "raw": {
+            "lab": "largest",
+            "margin": 5.875000089406967,
+            "scores": {
+              "smallest": -6.235,
+              "middle": -9.767,
+              "largest": -0.36
+            },
+            "val": 18,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 6.3124998807907104,
+            "scores": {
+              "smallest": -7.222,
+              "middle": -11.597,
+              "largest": -0.91
+            },
+            "val": 18,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        }
+      ]
+    },
+    "drop": {
+      "raw": -0.022727272727272707,
+      "chat": -0.15909090909090906
+    }
+  },
+  "pick_confirm": {
+    "gate": {
+      "raw_min": 0.95,
+      "chat_min": 0.93,
+      "improvement_min": 0.1,
+      "coverage_min": 0.75,
+      "accepted_wrong_max": 2,
+      "upper_auc_min": 0.8
+    },
+    "sums": [
+      102,
+      105,
+      108,
+      111,
+      114,
+      117,
+      120,
+      123,
+      126,
+      129,
+      132,
+      135
+    ],
+    "base": {
+      "acc_raw": 0.9772727272727273,
+      "acc_chat": 0.8636363636363636,
+      "raw_seen": 1.0,
+      "raw_syn": 0.875,
+      "chat_seen": 0.9444444444444444,
+      "chat_syn": 0.5,
+      "coverage": 0.8863636363636364,
+      "accepted_wrong": 1,
+      "accepted_wrong_rate": 0.02564102564102564,
+      "raw_ok_chat_bad": 5,
+      "raw_bad_chat_ok": 0,
+      "both_bad": 1,
+      "upper_auc_raw": 0.9333333333333333,
+      "upper_auc_chat": 0.35,
+      "upper_margin_raw": 2.246093738824129,
+      "upper_margin_chat": 0.6289062723517418,
+      "upper_n": 16,
+      "rows": [
+        {
+          "S": 102,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 33,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.12499965634197,
+            "scores": {
+              "smallest": -0.009,
+              "middle": -9.134,
+              "largest": -12.602
+            },
+            "val": 33,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 8.999999787658453,
+            "scores": {
+              "smallest": -0.039,
+              "middle": -10.039,
+              "largest": -9.039
+            },
+            "val": 33,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 102,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 34,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.062500171363354,
+            "scores": {
+              "smallest": -10.131,
+              "middle": -0.069,
+              "largest": -14.741
+            },
+            "val": 34,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.625000420957804,
+            "scores": {
+              "smallest": -16.657,
+              "middle": -0.032,
+              "largest": -19.985
+            },
+            "val": 34,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 102,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 35,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.1874999403953552,
+            "scores": {
+              "smallest": -3.144,
+              "middle": -4.144,
+              "largest": -0.956
+            },
+            "val": 35,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.125,
+            "scores": {
+              "smallest": -1.464,
+              "middle": -4.433,
+              "largest": -1.339
+            },
+            "val": 35,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 105,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 34,
+          "raw": {
+            "lab": "smallest",
+            "margin": 8.874999719671905,
+            "scores": {
+              "smallest": -0.01,
+              "middle": -8.885,
+              "largest": -12.51
+            },
+            "val": 34,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 8.875000335276127,
+            "scores": {
+              "smallest": -0.067,
+              "middle": -9.88,
+              "largest": -8.942
+            },
+            "val": 34,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 105,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 35,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.156249679625034,
+            "scores": {
+              "smallest": -10.226,
+              "middle": -0.07,
+              "largest": -14.757
+            },
+            "val": 35,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.687500400468707,
+            "scores": {
+              "smallest": -16.716,
+              "middle": -0.028,
+              "largest": -19.95
+            },
+            "val": 35,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 105,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 36,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.2500001192092896,
+            "scores": {
+              "smallest": -3.272,
+              "middle": -4.147,
+              "largest": -1.022
+            },
+            "val": 36,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.0625,
+            "scores": {
+              "smallest": -1.356,
+              "middle": -3.919,
+              "largest": -1.294
+            },
+            "val": 36,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 108,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 35,
+          "raw": {
+            "lab": "smallest",
+            "margin": 8.875000273808837,
+            "scores": {
+              "smallest": -0.01,
+              "middle": -8.885,
+              "largest": -12.729
+            },
+            "val": 35,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 8.781249821186066,
+            "scores": {
+              "smallest": -0.125,
+              "middle": -9.906,
+              "largest": -8.906
+            },
+            "val": 35,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 108,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 36,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.343750387430191,
+            "scores": {
+              "smallest": -10.416,
+              "middle": -0.072,
+              "largest": -14.947
+            },
+            "val": 36,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.874999798834324,
+            "scores": {
+              "smallest": -16.907,
+              "middle": -0.032,
+              "largest": -20.141
+            },
+            "val": 36,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 108,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 37,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.125,
+            "scores": {
+              "smallest": -3.151,
+              "middle": -4.088,
+              "largest": -1.026
+            },
+            "val": 37,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 0.37500011920928955,
+            "scores": {
+              "smallest": -2.0,
+              "middle": -4.406,
+              "largest": -2.375
+            },
+            "val": 35,
+            "ok": false
+          },
+          "agree": false,
+          "accepted_ok": null
+        },
+        {
+          "S": 111,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 36,
+          "raw": {
+            "lab": "smallest",
+            "margin": 8.374999724328518,
+            "scores": {
+              "smallest": -0.016,
+              "middle": -8.391,
+              "largest": -12.297
+            },
+            "val": 36,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 8.437500461935997,
+            "scores": {
+              "smallest": -0.234,
+              "middle": -9.609,
+              "largest": -8.671
+            },
+            "val": 36,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 111,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 37,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.062499571591616,
+            "scores": {
+              "smallest": -10.119,
+              "middle": -0.057,
+              "largest": -14.791
+            },
+            "val": 37,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 17.28124913945794,
+            "scores": {
+              "smallest": -17.309,
+              "middle": -0.028,
+              "largest": -20.676
+            },
+            "val": 37,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 111,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 38,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.25,
+            "scores": {
+              "smallest": -3.716,
+              "middle": -4.466,
+              "largest": -1.466
+            },
+            "val": 38,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 0.37499988079071045,
+            "scores": {
+              "smallest": -1.882,
+              "middle": -5.32,
+              "largest": -2.257
+            },
+            "val": 36,
+            "ok": false
+          },
+          "agree": false,
+          "accepted_ok": null
+        },
+        {
+          "S": 114,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 37,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.187500258442014,
+            "scores": {
+              "smallest": -0.005,
+              "middle": -9.193,
+              "largest": -13.005
+            },
+            "val": 37,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 9.249999718740582,
+            "scores": {
+              "smallest": -0.028,
+              "middle": -10.059,
+              "largest": -9.278
+            },
+            "val": 37,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 114,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 38,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.218750469386578,
+            "scores": {
+              "smallest": -10.29,
+              "middle": -0.071,
+              "largest": -14.806
+            },
+            "val": 38,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.81250060349703,
+            "scores": {
+              "smallest": -16.844,
+              "middle": -0.032,
+              "largest": -20.071
+            },
+            "val": 38,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 114,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 39,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.5000001192092896,
+            "scores": {
+              "smallest": -3.371,
+              "middle": -4.246,
+              "largest": -0.871
+            },
+            "val": 39,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.25,
+            "scores": {
+              "smallest": -1.457,
+              "middle": -4.301,
+              "largest": -1.207
+            },
+            "val": 39,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 117,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 38,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.249999789055437,
+            "scores": {
+              "smallest": -0.006,
+              "middle": -9.256,
+              "largest": -12.881
+            },
+            "val": 38,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 9.218750327825546,
+            "scores": {
+              "smallest": -0.029,
+              "middle": -9.998,
+              "largest": -9.248
+            },
+            "val": 38,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 117,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 39,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.46874975785613,
+            "scores": {
+              "smallest": -10.529,
+              "middle": -0.06,
+              "largest": -15.044
+            },
+            "val": 39,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.78125062584877,
+            "scores": {
+              "smallest": -16.809,
+              "middle": -0.028,
+              "largest": -20.02
+            },
+            "val": 39,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 117,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 40,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.7499999403953552,
+            "scores": {
+              "smallest": -3.61,
+              "middle": -4.36,
+              "largest": -0.86
+            },
+            "val": 40,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.5,
+            "scores": {
+              "smallest": -1.567,
+              "middle": -4.317,
+              "largest": -1.067
+            },
+            "val": 40,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 120,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 39,
+          "raw": {
+            "lab": "smallest",
+            "margin": 8.87499987706542,
+            "scores": {
+              "smallest": -0.01,
+              "middle": -8.885,
+              "largest": -12.729
+            },
+            "val": 39,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 8.43749988079071,
+            "scores": {
+              "smallest": -0.353,
+              "middle": -9.446,
+              "largest": -8.79
+            },
+            "val": 39,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 120,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 40,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.09375025331974,
+            "scores": {
+              "smallest": -10.159,
+              "middle": -0.066,
+              "largest": -14.894
+            },
+            "val": 40,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.84374980442226,
+            "scores": {
+              "smallest": -16.872,
+              "middle": -0.028,
+              "largest": -20.192
+            },
+            "val": 40,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 120,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 41,
+          "raw": {
+            "lab": "largest",
+            "margin": 2.3750000596046448,
+            "scores": {
+              "smallest": -3.346,
+              "middle": -4.408,
+              "largest": -0.971
+            },
+            "val": 41,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.125,
+            "scores": {
+              "smallest": -1.579,
+              "middle": -4.017,
+              "largest": -1.454
+            },
+            "val": 41,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 123,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 40,
+          "raw": {
+            "lab": "smallest",
+            "margin": 8.87499972525984,
+            "scores": {
+              "smallest": -0.013,
+              "middle": -8.888,
+              "largest": -12.825
+            },
+            "val": 40,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 8.781250454485416,
+            "scores": {
+              "smallest": -0.113,
+              "middle": -9.988,
+              "largest": -8.895
+            },
+            "val": 40,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 123,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 41,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.343750156462193,
+            "scores": {
+              "smallest": -10.417,
+              "middle": -0.074,
+              "largest": -14.886
+            },
+            "val": 41,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.81250073388219,
+            "scores": {
+              "smallest": -16.844,
+              "middle": -0.032,
+              "largest": -20.133
+            },
+            "val": 41,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 123,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 42,
+          "raw": {
+            "lab": "largest",
+            "margin": 3.124999761581421,
+            "scores": {
+              "smallest": -4.113,
+              "middle": -4.551,
+              "largest": -0.988
+            },
+            "val": 42,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.125,
+            "scores": {
+              "smallest": -1.439,
+              "middle": -4.001,
+              "largest": -1.314
+            },
+            "val": 42,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 126,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 41,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.625000165775418,
+            "scores": {
+              "smallest": -0.006,
+              "middle": -9.631,
+              "largest": -13.162
+            },
+            "val": 41,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 9.250000447034836,
+            "scores": {
+              "smallest": -0.04,
+              "middle": -10.321,
+              "largest": -9.29
+            },
+            "val": 41,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 126,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 42,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.406250171363354,
+            "scores": {
+              "smallest": -10.475,
+              "middle": -0.069,
+              "largest": -14.959
+            },
+            "val": 42,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.906250935047865,
+            "scores": {
+              "smallest": -16.942,
+              "middle": -0.036,
+              "largest": -20.098
+            },
+            "val": 42,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 126,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 43,
+          "raw": {
+            "lab": "largest",
+            "margin": 3.1875,
+            "scores": {
+              "smallest": -3.709,
+              "middle": -4.334,
+              "largest": -0.521
+            },
+            "val": 43,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 1.2499999403953552,
+            "scores": {
+              "smallest": -1.844,
+              "middle": -4.531,
+              "largest": -0.594
+            },
+            "val": 43,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 129,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 42,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.249999613966793,
+            "scores": {
+              "smallest": -0.006,
+              "middle": -9.256,
+              "largest": -13.225
+            },
+            "val": 42,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 9.843749760650098,
+            "scores": {
+              "smallest": -0.014,
+              "middle": -10.67,
+              "largest": -9.858
+            },
+            "val": 42,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 129,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 43,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.437500238418579,
+            "scores": {
+              "smallest": -10.515,
+              "middle": -0.078,
+              "largest": -14.906
+            },
+            "val": 43,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.843750905245543,
+            "scores": {
+              "smallest": -16.876,
+              "middle": -0.032,
+              "largest": -20.008
+            },
+            "val": 43,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 129,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 44,
+          "raw": {
+            "lab": "largest",
+            "margin": 3.1249999403953552,
+            "scores": {
+              "smallest": -3.749,
+              "middle": -4.124,
+              "largest": -0.624
+            },
+            "val": 44,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 1.4375000596046448,
+            "scores": {
+              "smallest": -1.87,
+              "middle": -4.495,
+              "largest": -0.433
+            },
+            "val": 44,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 132,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 43,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.687500405590981,
+            "scores": {
+              "smallest": -0.007,
+              "middle": -9.694,
+              "largest": -13.194
+            },
+            "val": 43,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 8.281250327825546,
+            "scores": {
+              "smallest": -0.479,
+              "middle": -9.979,
+              "largest": -8.76
+            },
+            "val": 43,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 132,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 44,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.625000387430191,
+            "scores": {
+              "smallest": -10.693,
+              "middle": -0.068,
+              "largest": -15.052
+            },
+            "val": 44,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 17.156250551342964,
+            "scores": {
+              "smallest": -17.188,
+              "middle": -0.032,
+              "largest": -20.289
+            },
+            "val": 44,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 132,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 45,
+          "raw": {
+            "lab": "largest",
+            "margin": 3.8124999403953552,
+            "scores": {
+              "smallest": -4.414,
+              "middle": -4.476,
+              "largest": -0.601
+            },
+            "val": 45,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 1.0625,
+            "scores": {
+              "smallest": -2.198,
+              "middle": -5.104,
+              "largest": -1.135
+            },
+            "val": 45,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 135,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 44,
+          "raw": {
+            "lab": "smallest",
+            "margin": 8.937500024680048,
+            "scores": {
+              "smallest": -0.006,
+              "middle": -8.944,
+              "largest": -12.85
+            },
+            "val": 44,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 8.687499582767487,
+            "scores": {
+              "smallest": -0.139,
+              "middle": -9.67,
+              "largest": -8.826
+            },
+            "val": 44,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 135,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 45,
+          "raw": {
+            "lab": "middle",
+            "margin": 10.187500100582838,
+            "scores": {
+              "smallest": -10.25,
+              "middle": -0.062,
+              "largest": -14.578
+            },
+            "val": 45,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 16.875000638887286,
+            "scores": {
+              "smallest": -16.903,
+              "middle": -0.028,
+              "largest": -20.06
+            },
+            "val": 45,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 135,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 46,
+          "raw": {
+            "lab": "largest",
+            "margin": 3.1875,
+            "scores": {
+              "smallest": -3.885,
+              "middle": -4.198,
+              "largest": -0.698
+            },
+            "val": 46,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 0.5,
+            "scores": {
+              "smallest": -2.027,
+              "middle": -4.683,
+              "largest": -1.527
+            },
+            "val": 46,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 102,
+          "w": "least",
+          "syn": true,
+          "off": -1,
+          "truth": 33,
+          "raw": {
+            "lab": "smallest",
+            "margin": 6.5624998807907104,
+            "scores": {
+              "smallest": -0.374,
+              "middle": -6.936,
+              "largest": -10.936
+            },
+            "val": 33,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 7.624999791383743,
+            "scores": {
+              "smallest": -0.259,
+              "middle": -8.103,
+              "largest": -7.884
+            },
+            "val": 33,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 105,
+          "w": "lowest",
+          "syn": true,
+          "off": -1,
+          "truth": 34,
+          "raw": {
+            "lab": "smallest",
+            "margin": 6.124999940395355,
+            "scores": {
+              "smallest": -0.549,
+              "middle": -6.674,
+              "largest": -9.955
+            },
+            "val": 34,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 5.968750238418579,
+            "scores": {
+              "smallest": -1.312,
+              "middle": -8.093,
+              "largest": -7.281
+            },
+            "val": 34,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 108,
+          "w": "minimum",
+          "syn": true,
+          "off": -1,
+          "truth": 35,
+          "raw": {
+            "lab": "smallest",
+            "margin": 4.500000238418579,
+            "scores": {
+              "smallest": -1.821,
+              "middle": -6.321,
+              "largest": -11.509
+            },
+            "val": 35,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 4.968750476837158,
+            "scores": {
+              "smallest": -7.203,
+              "middle": -12.735,
+              "largest": -12.172
+            },
+            "val": 35,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 111,
+          "w": "median",
+          "syn": true,
+          "off": 0,
+          "truth": 37,
+          "raw": {
+            "lab": "middle",
+            "margin": 7.562499761581421,
+            "scores": {
+              "smallest": -10.962,
+              "middle": -3.399,
+              "largest": -13.227
+            },
+            "val": 37,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 12.156250238418579,
+            "scores": {
+              "smallest": -12.854,
+              "middle": -0.698,
+              "largest": -15.823
+            },
+            "val": 37,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 114,
+          "w": "greatest",
+          "syn": true,
+          "off": 1,
+          "truth": 39,
+          "raw": {
+            "lab": "largest",
+            "margin": 1.0,
+            "scores": {
+              "smallest": -2.99,
+              "middle": -3.24,
+              "largest": -1.99
+            },
+            "val": 39,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 0.5000001192092896,
+            "scores": {
+              "smallest": -1.517,
+              "middle": -2.455,
+              "largest": -2.017
+            },
+            "val": 37,
+            "ok": false
+          },
+          "agree": false,
+          "accepted_ok": null
+        },
+        {
+          "S": 117,
+          "w": "biggest",
+          "syn": true,
+          "off": 1,
+          "truth": 40,
+          "raw": {
+            "lab": "largest",
+            "margin": 1.4375,
+            "scores": {
+              "smallest": -2.777,
+              "middle": -2.652,
+              "largest": -1.214
+            },
+            "val": 40,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 0.375,
+            "scores": {
+              "smallest": -1.447,
+              "middle": -3.259,
+              "largest": -1.822
+            },
+            "val": 38,
+            "ok": false
+          },
+          "agree": false,
+          "accepted_ok": null
+        },
+        {
+          "S": 120,
+          "w": "maximum",
+          "syn": true,
+          "off": 1,
+          "truth": 41,
+          "raw": {
+            "lab": "largest",
+            "margin": 0.25,
+            "scores": {
+              "smallest": -5.931,
+              "middle": -5.681,
+              "largest": -5.431
+            },
+            "val": 41,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 0.75,
+            "scores": {
+              "smallest": -6.68,
+              "middle": -7.43,
+              "largest": -9.399
+            },
+            "val": 39,
+            "ok": false
+          },
+          "agree": false,
+          "accepted_ok": null
+        },
+        {
+          "S": 123,
+          "w": "highest",
+          "syn": true,
+          "off": 1,
+          "truth": 42,
+          "raw": {
+            "lab": "smallest",
+            "margin": 0.375,
+            "scores": {
+              "smallest": -3.674,
+              "middle": -4.486,
+              "largest": -4.049
+            },
+            "val": 40,
+            "ok": false
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 2.250000238418579,
+            "scores": {
+              "smallest": -1.9,
+              "middle": -4.15,
+              "largest": -4.15
+            },
+            "val": 40,
+            "ok": false
+          },
+          "agree": true,
+          "accepted_ok": false
+        }
+      ]
+    },
+    "trained": {
+      "acc_raw": 1.0,
+      "acc_chat": 0.9772727272727273,
+      "raw_seen": 1.0,
+      "raw_syn": 1.0,
+      "chat_seen": 1.0,
+      "chat_syn": 0.875,
+      "coverage": 0.9772727272727273,
+      "accepted_wrong": 0,
+      "accepted_wrong_rate": 0.0,
+      "raw_ok_chat_bad": 1,
+      "raw_bad_chat_ok": 0,
+      "both_bad": 0,
+      "upper_auc_raw": null,
+      "upper_auc_chat": 1.0,
+      "upper_margin_raw": 6.253906232304871,
+      "upper_margin_chat": 7.249999959894922,
+      "upper_n": 16,
+      "rows": [
+        {
+          "S": 102,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 33,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.687499731779099,
+            "scores": {
+              "smallest": -0.026,
+              "middle": -10.964,
+              "largest": -9.714
+            },
+            "val": 33,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.781250036554411,
+            "scores": {
+              "smallest": -0.002,
+              "middle": -13.502,
+              "largest": -11.783
+            },
+            "val": 33,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 102,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 34,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.7500001192092896,
+            "scores": {
+              "smallest": -6.706,
+              "middle": -1.956,
+              "largest": -8.081
+            },
+            "val": 34,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.656249940395355,
+            "scores": {
+              "smallest": -13.841,
+              "middle": -0.185,
+              "largest": -16.826
+            },
+            "val": 34,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 102,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 35,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.499999791383743,
+            "scores": {
+              "smallest": -6.724,
+              "middle": -12.631,
+              "largest": -0.224
+            },
+            "val": 35,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.062500105239451,
+            "scores": {
+              "smallest": -8.073,
+              "middle": -14.855,
+              "largest": -0.011
+            },
+            "val": 35,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 105,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 34,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.749999972060323,
+            "scores": {
+              "smallest": -0.022,
+              "middle": -11.46,
+              "largest": -9.772
+            },
+            "val": 34,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.593749618390575,
+            "scores": {
+              "smallest": -0.002,
+              "middle": -13.315,
+              "largest": -11.596
+            },
+            "val": 34,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 105,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 35,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.9375,
+            "scores": {
+              "smallest": -6.881,
+              "middle": -1.943,
+              "largest": -8.193
+            },
+            "val": 35,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.343749761581421,
+            "scores": {
+              "smallest": -13.53,
+              "middle": -0.186,
+              "largest": -16.468
+            },
+            "val": 35,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 105,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 36,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.687500059604645,
+            "scores": {
+              "smallest": -6.896,
+              "middle": -12.99,
+              "largest": -0.209
+            },
+            "val": 36,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.187499821186066,
+            "scores": {
+              "smallest": -8.198,
+              "middle": -14.761,
+              "largest": -0.011
+            },
+            "val": 36,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 108,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 35,
+          "raw": {
+            "lab": "smallest",
+            "margin": 10.374999832361937,
+            "scores": {
+              "smallest": -0.02,
+              "middle": -11.708,
+              "largest": -10.395
+            },
+            "val": 35,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.750000279862434,
+            "scores": {
+              "smallest": -0.002,
+              "middle": -13.627,
+              "largest": -11.752
+            },
+            "val": 35,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 108,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 36,
+          "raw": {
+            "lab": "middle",
+            "margin": 5.1875,
+            "scores": {
+              "smallest": -7.116,
+              "middle": -1.929,
+              "largest": -8.585
+            },
+            "val": 36,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.656250089406967,
+            "scores": {
+              "smallest": -13.822,
+              "middle": -0.166,
+              "largest": -16.713
+            },
+            "val": 36,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 108,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 37,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.874999761581421,
+            "scores": {
+              "smallest": -7.063,
+              "middle": -13.188,
+              "largest": -0.188
+            },
+            "val": 37,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.312500207684934,
+            "scores": {
+              "smallest": -8.323,
+              "middle": -15.073,
+              "largest": -0.01
+            },
+            "val": 37,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 111,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 36,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.875000145286322,
+            "scores": {
+              "smallest": -0.028,
+              "middle": -10.81,
+              "largest": -9.903
+            },
+            "val": 36,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.624999593012035,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -13.878,
+              "largest": -11.628
+            },
+            "val": 36,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 111,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 37,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.375,
+            "scores": {
+              "smallest": -6.55,
+              "middle": -2.175,
+              "largest": -8.393
+            },
+            "val": 37,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.187500283122063,
+            "scores": {
+              "smallest": -13.42,
+              "middle": -0.232,
+              "largest": -16.639
+            },
+            "val": 37,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 111,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 38,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.125000029802322,
+            "scores": {
+              "smallest": -6.424,
+              "middle": -12.58,
+              "largest": -0.299
+            },
+            "val": 38,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.062499691732228,
+            "scores": {
+              "smallest": -8.077,
+              "middle": -14.827,
+              "largest": -0.014
+            },
+            "val": 38,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 114,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 37,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.87500044517219,
+            "scores": {
+              "smallest": -0.022,
+              "middle": -10.522,
+              "largest": -9.897
+            },
+            "val": 37,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.406249737134203,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -12.878,
+              "largest": -11.409
+            },
+            "val": 37,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 114,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 38,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.8125,
+            "scores": {
+              "smallest": -6.878,
+              "middle": -2.066,
+              "largest": -8.16
+            },
+            "val": 38,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.406249597668648,
+            "scores": {
+              "smallest": -13.592,
+              "middle": -0.186,
+              "largest": -16.624
+            },
+            "val": 38,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 114,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 39,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.749999850988388,
+            "scores": {
+              "smallest": -6.929,
+              "middle": -12.179,
+              "largest": -0.179
+            },
+            "val": 39,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.18750020954758,
+            "scores": {
+              "smallest": -8.199,
+              "middle": -14.699,
+              "largest": -0.012
+            },
+            "val": 39,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 117,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 38,
+          "raw": {
+            "lab": "smallest",
+            "margin": 10.000000132247806,
+            "scores": {
+              "smallest": -0.019,
+              "middle": -10.738,
+              "largest": -10.019
+            },
+            "val": 38,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.562500391621143,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -13.097,
+              "largest": -11.566
+            },
+            "val": 38,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 117,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 39,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.8124998807907104,
+            "scores": {
+              "smallest": -6.787,
+              "middle": -1.975,
+              "largest": -8.256
+            },
+            "val": 39,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.593749582767487,
+            "scores": {
+              "smallest": -13.78,
+              "middle": -0.186,
+              "largest": -16.733
+            },
+            "val": 39,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 117,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 40,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.687500208616257,
+            "scores": {
+              "smallest": -6.862,
+              "middle": -11.956,
+              "largest": -0.174
+            },
+            "val": 40,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.312500243075192,
+            "scores": {
+              "smallest": -8.325,
+              "middle": -14.794,
+              "largest": -0.012
+            },
+            "val": 40,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 120,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 39,
+          "raw": {
+            "lab": "smallest",
+            "margin": 10.437499916180968,
+            "scores": {
+              "smallest": -0.019,
+              "middle": -11.613,
+              "largest": -10.457
+            },
+            "val": 39,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.468750416766852,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -13.284,
+              "largest": -11.472
+            },
+            "val": 39,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 120,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 40,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.749999761581421,
+            "scores": {
+              "smallest": -6.686,
+              "middle": -1.936,
+              "largest": -8.279
+            },
+            "val": 40,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.56250037252903,
+            "scores": {
+              "smallest": -13.728,
+              "middle": -0.165,
+              "largest": -16.79
+            },
+            "val": 40,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 120,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 41,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.812499791383743,
+            "scores": {
+              "smallest": -6.971,
+              "middle": -12.44,
+              "largest": -0.159
+            },
+            "val": 41,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.124999561347067,
+            "scores": {
+              "smallest": -8.135,
+              "middle": -14.729,
+              "largest": -0.01
+            },
+            "val": 41,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 123,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 40,
+          "raw": {
+            "lab": "smallest",
+            "margin": 10.437499674037099,
+            "scores": {
+              "smallest": -0.023,
+              "middle": -11.617,
+              "largest": -10.46
+            },
+            "val": 40,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.781250082654878,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -13.878,
+              "largest": -11.784
+            },
+            "val": 40,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 123,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 41,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.75,
+            "scores": {
+              "smallest": -6.888,
+              "middle": -2.138,
+              "largest": -8.669
+            },
+            "val": 41,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.593750014901161,
+            "scores": {
+              "smallest": -13.8,
+              "middle": -0.206,
+              "largest": -17.003
+            },
+            "val": 41,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 123,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 42,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.875000178813934,
+            "scores": {
+              "smallest": -7.062,
+              "middle": -13.187,
+              "largest": -0.187
+            },
+            "val": 42,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.31249999627471,
+            "scores": {
+              "smallest": -8.323,
+              "middle": -15.229,
+              "largest": -0.011
+            },
+            "val": 42,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 126,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 41,
+          "raw": {
+            "lab": "smallest",
+            "margin": 10.49999957345426,
+            "scores": {
+              "smallest": -0.018,
+              "middle": -11.55,
+              "largest": -10.518
+            },
+            "val": 41,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.781249544816092,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -13.503,
+              "largest": -11.784
+            },
+            "val": 41,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 126,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 42,
+          "raw": {
+            "lab": "middle",
+            "margin": 5.0,
+            "scores": {
+              "smallest": -6.814,
+              "middle": -1.814,
+              "largest": -8.502
+            },
+            "val": 42,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.875000208616257,
+            "scores": {
+              "smallest": -14.022,
+              "middle": -0.147,
+              "largest": -17.022
+            },
+            "val": 42,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 126,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 43,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.875000223517418,
+            "scores": {
+              "smallest": -7.021,
+              "middle": -12.521,
+              "largest": -0.146
+            },
+            "val": 43,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.374999822117388,
+            "scores": {
+              "smallest": -8.385,
+              "middle": -14.948,
+              "largest": -0.01
+            },
+            "val": 43,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 129,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 42,
+          "raw": {
+            "lab": "smallest",
+            "margin": 10.187500244006515,
+            "scores": {
+              "smallest": -0.017,
+              "middle": -11.017,
+              "largest": -10.204
+            },
+            "val": 42,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.62500005424954,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -13.284,
+              "largest": -11.628
+            },
+            "val": 42,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 129,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 43,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.812500238418579,
+            "scores": {
+              "smallest": -6.665,
+              "middle": -1.852,
+              "largest": -8.133
+            },
+            "val": 43,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.656250327825546,
+            "scores": {
+              "smallest": -13.804,
+              "middle": -0.148,
+              "largest": -16.804
+            },
+            "val": 43,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 129,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 44,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.749999925494194,
+            "scores": {
+              "smallest": -6.904,
+              "middle": -12.436,
+              "largest": -0.154
+            },
+            "val": 44,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.25000016298145,
+            "scores": {
+              "smallest": -8.26,
+              "middle": -14.917,
+              "largest": -0.01
+            },
+            "val": 44,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 132,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 43,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.75000037252903,
+            "scores": {
+              "smallest": -0.026,
+              "middle": -10.651,
+              "largest": -9.776
+            },
+            "val": 43,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.468749830964953,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -12.878,
+              "largest": -11.472
+            },
+            "val": 43,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 132,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 44,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.6875,
+            "scores": {
+              "smallest": -6.85,
+              "middle": -2.163,
+              "largest": -8.288
+            },
+            "val": 44,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.656249731779099,
+            "scores": {
+              "smallest": -13.822,
+              "middle": -0.166,
+              "largest": -16.822
+            },
+            "val": 44,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 132,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 45,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.750000074505806,
+            "scores": {
+              "smallest": -6.96,
+              "middle": -12.21,
+              "largest": -0.21
+            },
+            "val": 45,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.124999942258,
+            "scores": {
+              "smallest": -8.136,
+              "middle": -14.698,
+              "largest": -0.011
+            },
+            "val": 45,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 135,
+          "w": "smallest",
+          "syn": false,
+          "off": -1,
+          "truth": 44,
+          "raw": {
+            "lab": "smallest",
+            "margin": 9.562500286847353,
+            "scores": {
+              "smallest": -0.023,
+              "middle": -11.023,
+              "largest": -9.586
+            },
+            "val": 44,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 11.312499643303454,
+            "scores": {
+              "smallest": -0.003,
+              "middle": -13.034,
+              "largest": -11.315
+            },
+            "val": 44,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 135,
+          "w": "middle",
+          "syn": false,
+          "off": 0,
+          "truth": 45,
+          "raw": {
+            "lab": "middle",
+            "margin": 4.8125,
+            "scores": {
+              "smallest": -6.852,
+              "middle": -2.039,
+              "largest": -8.164
+            },
+            "val": 45,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 13.40625025331974,
+            "scores": {
+              "smallest": -13.555,
+              "middle": -0.149,
+              "largest": -16.524
+            },
+            "val": 45,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 135,
+          "w": "largest",
+          "syn": false,
+          "off": 1,
+          "truth": 46,
+          "raw": {
+            "lab": "largest",
+            "margin": 6.874999791383743,
+            "scores": {
+              "smallest": -7.06,
+              "middle": -12.841,
+              "largest": -0.185
+            },
+            "val": 46,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 8.124999863095582,
+            "scores": {
+              "smallest": -8.135,
+              "middle": -14.791,
+              "largest": -0.01
+            },
+            "val": 46,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 102,
+          "w": "least",
+          "syn": true,
+          "off": -1,
+          "truth": 33,
+          "raw": {
+            "lab": "smallest",
+            "margin": 7.125000044703484,
+            "scores": {
+              "smallest": -0.176,
+              "middle": -7.863,
+              "largest": -7.301
+            },
+            "val": 33,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 6.1874998062849045,
+            "scores": {
+              "smallest": -0.133,
+              "middle": -6.321,
+              "largest": -7.571
+            },
+            "val": 33,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 105,
+          "w": "lowest",
+          "syn": true,
+          "off": -1,
+          "truth": 34,
+          "raw": {
+            "lab": "smallest",
+            "margin": 5.750000044703484,
+            "scores": {
+              "smallest": -0.214,
+              "middle": -7.152,
+              "largest": -5.964
+            },
+            "val": 34,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 5.8124998807907104,
+            "scores": {
+              "smallest": -0.501,
+              "middle": -6.626,
+              "largest": -6.314
+            },
+            "val": 34,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 108,
+          "w": "minimum",
+          "syn": true,
+          "off": -1,
+          "truth": 35,
+          "raw": {
+            "lab": "smallest",
+            "margin": 5.250000178813934,
+            "scores": {
+              "smallest": -0.595,
+              "middle": -6.72,
+              "largest": -5.845
+            },
+            "val": 35,
+            "ok": true
+          },
+          "chat": {
+            "lab": "smallest",
+            "margin": 3.3124999403953552,
+            "scores": {
+              "smallest": -0.461,
+              "middle": -3.773,
+              "largest": -6.148
+            },
+            "val": 35,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 111,
+          "w": "median",
+          "syn": true,
+          "off": 0,
+          "truth": 37,
+          "raw": {
+            "lab": "middle",
+            "margin": 1.9375,
+            "scores": {
+              "smallest": -5.779,
+              "middle": -3.841,
+              "largest": -6.466
+            },
+            "val": 37,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 7.0625,
+            "scores": {
+              "smallest": -9.592,
+              "middle": -2.53,
+              "largest": -11.842
+            },
+            "val": 37,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 114,
+          "w": "greatest",
+          "syn": true,
+          "off": 1,
+          "truth": 39,
+          "raw": {
+            "lab": "largest",
+            "margin": 5.312500059604645,
+            "scores": {
+              "smallest": -5.914,
+              "middle": -10.164,
+              "largest": -0.602
+            },
+            "val": 39,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 5.6875001192092896,
+            "scores": {
+              "smallest": -7.015,
+              "middle": -12.39,
+              "largest": -1.327
+            },
+            "val": 39,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 117,
+          "w": "biggest",
+          "syn": true,
+          "off": 1,
+          "truth": 40,
+          "raw": {
+            "lab": "largest",
+            "margin": 5.312499940395355,
+            "scores": {
+              "smallest": -6.137,
+              "middle": -10.168,
+              "largest": -0.824
+            },
+            "val": 40,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 5.999999850988388,
+            "scores": {
+              "smallest": -6.41,
+              "middle": -11.41,
+              "largest": -0.41
+            },
+            "val": 40,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        },
+        {
+          "S": 120,
+          "w": "maximum",
+          "syn": true,
+          "off": 1,
+          "truth": 41,
+          "raw": {
+            "lab": "largest",
+            "margin": 3.125,
+            "scores": {
+              "smallest": -4.58,
+              "middle": -6.392,
+              "largest": -1.455
+            },
+            "val": 41,
+            "ok": true
+          },
+          "chat": {
+            "lab": "middle",
+            "margin": 0.1875,
+            "scores": {
+              "smallest": -7.348,
+              "middle": -5.723,
+              "largest": -5.911
+            },
+            "val": 40,
+            "ok": false
+          },
+          "agree": false,
+          "accepted_ok": null
+        },
+        {
+          "S": 123,
+          "w": "highest",
+          "syn": true,
+          "off": 1,
+          "truth": 42,
+          "raw": {
+            "lab": "largest",
+            "margin": 5.750000029802322,
+            "scores": {
+              "smallest": -6.135,
+              "middle": -11.104,
+              "largest": -0.385
+            },
+            "val": 42,
+            "ok": true
+          },
+          "chat": {
+            "lab": "largest",
+            "margin": 5.687499761581421,
+            "scores": {
+              "smallest": -6.404,
+              "middle": -12.029,
+              "largest": -0.716
+            },
+            "val": 42,
+            "ok": true
+          },
+          "agree": true,
+          "accepted_ok": true
+        }
+      ]
+    },
+    "delta": {
+      "raw": 0.022727272727272707,
+      "chat": 0.11363636363636365
+    }
+  }
+}

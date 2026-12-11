@@ -2,7 +2,8 @@
 
 `llm/tools/frame_product_pipeline.py`. Artifact `product_qwen25-1.5b-instruct.json`; log
 `log_corrected.txt`. Composition probe: `--pick-probe`, artifacts `product_{mistral-7b-v02,
-qwen25-1.5b-instruct}.json`, `product_mistral-7b-v02_m1.json`; logs `log_compose_*.txt`.
+qwen25-1.5b-instruct}.json`, `product_mistral-7b-v02_m1.json`,
+`product_mistral-7b-v02_m1confirm.json`; logs `log_compose_*.txt`.
 
 This integrates the measured pieces into the architecture the programme has been pointing at:
 
@@ -110,15 +111,33 @@ decodes (base raw was 16/13/15 balanced), margins 0.86–0.91, and the diversity
 coverage with 31 accepted wrong. Two realizations can collapse to one prior; agreement cannot
 certify a shared degenerate read-out. The I3 pass is vacuous for the same reason.
 
-**What this does not establish.** M1 is a single pre-registered repair chosen after M0 failed, not
-a hyperparameter grid; the S0 threshold did not move. One Mistral run, one draw; the `highest`
-repair and the residual `maximum` flip are n=1. Qwen's pick was at ceiling, so its survival is weak
-evidence. The probe is on the same 44 items, so this is an interference test, not a
-fresh-generalization test; the improved chat selection is not confirmed on fresh sums. The reverse
-direction (pick training → product) is untested.
+**Fresh-sum confirmation (`compose-interference-v3`).** Pre-registered before the run: retrain M1
+from scratch and probe sums 102–135, disjoint from the pick block (30–63) and the diversity block
+(66–99). The retrain reproduces the original block (chat 0.98, 43/44, agreement 43/44), so the
+comparison is clean.
 
-The natural next check is a fresh-sum confirmation of M1's improved chat selection, with the same
-agreement gate, before any of these pick numbers is treated as a rate rather than a run.
+| block | base raw / chat | trained raw / chat | agreement | accepted wrong | upper chat AUC |
+|---|---|---:|---:|---:|---:|
+| 30–63 (original) | 0.98 / 0.82 | 1.00 / 0.98 | 0.98 | 0 | 1.00 |
+| 102–135 (fresh) | 0.98 / 0.86 | 1.00 / 0.98 | 0.98 | 0 | 1.00 |
+
+- **The chat improvement is stable.** Fresh base 38/44 → trained 43/44 (+0.114), against +0.159 on
+  the original; raw is 43/44 → 44/44 on both. The absolute trained chat is the same on both blocks.
+- **The same residual word survives, and the repair generalises.** `maximum` is the one refused
+  chat item on both blocks (S=48 original, S=120 fresh; chat `smallest`/`middle`, margins
+  0.31/0.19). `highest` is repaired on both (S=51, S=123), and upper-synonym chat is 7/8 on fresh.
+- **The margin shift does not track damage.** Fresh shift is 3.38 raw / 4.26 chat, with *better*
+  output. Third block, same conclusion: shift magnitude is not a damage proxy; the ordering is the
+  cell.
+
+D1–D6 all pass; P1–P3 confirmed.
+
+**What this does not establish.** M1 is a single pre-registered repair chosen after M0 failed, not
+a hyperparameter grid; the S0 threshold did not move. Two blocks now agree (30–63, 102–135), but
+each is one run and one draw; the residual `maximum` is a stable word-level near-tie (n=2 sums), and
+the `highest` repair is n=2. Qwen's pick was at ceiling, so its survival is weak evidence. The
+reverse direction (pick training → product) is untested. The fresh block is the next deterministic
+block, not a random draw.
 
 ## What it does not establish
 
@@ -149,4 +168,6 @@ python llm/tools/frame_product_pipeline.py --model qwen25-1.5b-instruct --pick-p
 python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --pick-probe
 python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --pick-probe \
     --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag m1
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --pick-probe --pick-confirm \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag m1confirm
 ```

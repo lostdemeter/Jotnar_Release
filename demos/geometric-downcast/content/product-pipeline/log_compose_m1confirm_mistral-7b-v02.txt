@@ -1,0 +1,46 @@
+== product pipeline :: mistralai/Mistral-7B-Instruct-v0.2 :: 2400 train :: held-out wording per shape ==
+   base:tip_split pipeline 0.38  direct 0.00  [ok 15 no_expr 21 wrong_expr 4]
+   base:hours_min pipeline 0.55  direct 0.72  [ok 22 no_expr 0 wrong_expr 18]
+   base:tri_perim pipeline 0.38  direct 0.07  [ok 15 no_expr 25 wrong_expr 0]
+   base:money_split pipeline 1.00  direct 0.20  [ok 40 no_expr 0 wrong_expr 0]
+   base:pct_of_pct pipeline 0.68  direct 0.12  [ok 27 no_expr 0 wrong_expr 13]
+   base:disc_fee pipeline 0.00  direct 0.03  [ok 0 no_expr 7 wrong_expr 33]
+   base:avg3  pipeline 0.00  direct 0.10  [ok 0 no_expr 40 wrong_expr 0]
+   base:PRODUCT pipeline 0.50 direct 0.19
+   base:UNSEEN  pipeline 0.00 direct 0.10
+   pick base      raw 0.98 chat 0.82 | agree 0.84 wrong 1 | upper auc raw 0.9333333333333333 chat 0.515625
+   pick base fresh raw 0.98 chat 0.86 | agree 0.89 wrong 1
+  step 200/200 loss 0.0000
+   trained:tip_split pipeline 1.00  direct 0.00  [ok 40 no_expr 0 wrong_expr 0]
+   trained:hours_min pipeline 1.00  direct 0.00  [ok 40 no_expr 0 wrong_expr 0]
+   trained:tri_perim pipeline 1.00  direct 0.00  [ok 40 no_expr 0 wrong_expr 0]
+   trained:money_split pipeline 1.00  direct 0.62  [ok 40 no_expr 0 wrong_expr 0]
+   trained:pct_of_pct pipeline 1.00  direct 0.00  [ok 40 no_expr 0 wrong_expr 0]
+   trained:disc_fee pipeline 1.00  direct 0.03  [ok 40 no_expr 0 wrong_expr 0]
+   trained:avg3 pipeline 0.00  direct 0.17  [ok 0 no_expr 0 wrong_expr 40]
+   trained:PRODUCT pipeline 1.00 direct 0.11
+   trained:UNSEEN  pipeline 0.00 direct 0.17
+   pick trained   raw 1.00 chat 0.98 | agree 0.98 wrong 0 | upper auc raw None chat 1.0
+   pick train fresh raw 1.00 chat 0.98 | agree 0.98 wrong 0 | upper auc chat 1.0
+
+== gate ==
+   PASS  pipeline_product >= bound
+   PASS  coverage does not hurt product
+   PASS  unseen stays a failure (control)
+   PASS  labels reproduce by exact execution
+   PASS  pick raw drop <= 0.05
+   PASS  pick chat drop <= 0.05
+   PASS  trained diversity coverage >= 0.75
+   PASS  trained accepted wrong <= 2
+   PASS  flips do not increase
+   PASS  fresh raw >= 0.95
+   PASS  fresh chat >= 0.93
+   PASS  fresh chat improvement >= 0.10
+   PASS  fresh agreement coverage >= 0.75
+   PASS  fresh accepted wrong <= 2
+   PASS  fresh upper chat auc >= 0.80 (or all correct)
+   PASS  retrain original chat >= 0.93
+   product pipeline 0.50 -> 1.00 | unseen 0.00 -> 0.00
+   pick delta raw -0.023 chat -0.159 | trained agreement 0.98 wrong 0
+   fresh delta raw +0.023 chat +0.114 | fresh trained agreement 0.98 wrong 0
+wrote /home/mintsession2/frame-harvest/target/product-pipeline/product_mistral-7b-v02_m1confirm.json
