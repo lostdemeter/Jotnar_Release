@@ -62,11 +62,61 @@ So "attention = navigation + steering" needs its terms split by *evidence type*:
 matters is causal, and it is not the same thing as the softmax weight. Whatever implements the read
 (value path, residual copy, MLP) is downstream of the visible attention distribution.
 
+## Per-head follow-up — one selective head, not a localized address
+
+`llm/tools/frame_navigation_heads.py`. Artifact `navigation_heads_qwen25-1.5b-instruct.json`; log
+`log_navigation_heads.txt`. Ten items, all 28×12 (layer, head) pairs. Two probes:
+
+1. **Per-head gap.** Per-token attention to used vs distractor numbers, per head, averaged over
+   emission steps and items.
+2. **Head ablation.** Zero the top head's output at `o_proj` (all positions), regenerate, ask
+   whether the value changes. A randomly chosen head is the control.
+
+Pre-registered before the run:
+
+    max head gap (used - distractor, per token) >= 0.10
+    top-head ablation flip rate >= 0.15
+    random-head ablation flip rate <= 0.05
+
+### Result — the null is not purely averaging, but it is not localized either
+
+Top heads by used − distractor:
+
+| layer | head | gap | used | dist |
+|---|---:|---:|---:|---:|
+| **L12** | **H1** | **+0.031** | 0.034 | 0.003 |
+| L8 | H3 | +0.028 | 0.033 | 0.005 |
+| L22 | H10 | +0.027 | 0.051 | 0.024 |
+| L22 | H11 | +0.023 | 0.026 | 0.003 |
+| L20 | H5 | +0.022 | 0.039 | 0.017 |
+
+| gate | verdict |
+|---|---|
+| max head gap ≥ 0.10 | **FAIL** (0.031) |
+| top-head ablation flip ≥ 0.15 | **PASS** (0.25) |
+| random-head ablation flip ≤ 0.05 | **FAIL** (0.12) |
+
+### What this establishes
+
+- **The attention null is not only an averaging artifact.** At L12 H1 the used/distractor ratio is
+  ~11× (0.034 vs 0.003). A selective head exists; the aggregate flattened it because the *absolute*
+  mass is small. So "attention mass carries no address" was too strong — one head does carry some.
+- **But navigation is not localized to a head.** The best absolute gap is 0.031, well under the
+  registered 0.10 — the selectivity is a large *ratio* on a small base, not a dominant read. The
+  next-best heads are at L8 and L22, i.e. spread across depth, not one address register.
+- **Head ablation is non-specific.** Cutting the top head flips the value 0.25 of the time, but a
+  random head already flips it 0.12. Single-head removal is destructive in general, so the 0.25 does
+  not isolate a causal address; the random-control gate fails. The token knockout (0.55–0.77 for
+  used, 0.00 for distractor) remains the clean causal signal; head knockout does not reproduce it
+  selectively.
+- **The failures stand.** The threshold was 0.10 and 0.05 before the run; it is not moved. On this
+  evidence, causal navigation is real and token-selective, weakly visible in one head's ratio, and
+  not implemented as a single-head address.
+
 ## Caveats
 
-- Attention is aggregated over heads, steps and layers, then renormalized over input positions. A
-  small subset of heads could still be sharply selective; this run cannot exclude that. Per-head /
-  per-step localization is the obvious follow-up.
+- Attention is aggregated over heads, steps and layers, then renormalized over input positions. The
+  per-head follow-up below resolves part of this (one selective head exists, none dominant).
 - The task is a copying task (the operands appear in the expression), so "used" is close to "must be
   copied." That makes the causal test clean but narrow: it measures operand addressing, not the
   richer navigation that chooses a reading.
@@ -77,17 +127,18 @@ matters is causal, and it is not the same thing as the softmax weight. Whatever 
 
 ## Next
 
-1. **Per-head / per-step localization** — is there a head whose used−distractor attention gap is
-   large, even if the average is flat? That decides whether the null is a real mechanism or an
-   averaging artifact.
-2. **Head ablation vs token ablation** — if a head carries the address, cutting the head should
-   reproduce the token knockout; if not, navigation is not head-local.
-3. **Navigation vs steering on the reading** (`largest of three consecutive`): force the address
+1. **Per-step localization** — attention at the exact step of emitting each operand, rather than
+   averaged over the whole generation. A transient spike could exist even where the time-averaged
+   mass is flat.
+2. **Navigation vs steering on the reading** (`largest of three consecutive`): force the address
    (token/head intervention) and hold gain fixed, or vice versa. The frame predicts the reading
    moves with navigation, not with steering.
+3. **Value-path / MLP ablation vs attention ablation** — if head ablation is non-specific but token
+   knockout is clean, the read may be implemented downstream of attention (residual copy, MLP).
 
 ## Reproduce
 
 ```
 python llm/tools/frame_navigation.py --model qwen25-1.5b-instruct
+python llm/tools/frame_navigation_heads.py --model qwen25-1.5b-instruct
 ```

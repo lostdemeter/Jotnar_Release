@@ -1,0 +1,29 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 8322.62it/s]
+== navigation heads :: Qwen/Qwen2.5-1.5B-Instruct :: 28x12 :: 10 items ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+  5/10
+  10/10
+
+== top heads by used - distractor ==
+   L12  H1  gap +0.031  (used 0.034  dist 0.003)
+   L8   H3  gap +0.028  (used 0.033  dist 0.005)
+   L22  H10 gap +0.027  (used 0.051  dist 0.024)
+   L22  H11 gap +0.023  (used 0.026  dist 0.003)
+   L20  H5  gap +0.022  (used 0.039  dist 0.017)
+   L14  H3  gap +0.022  (used 0.024  dist 0.002)
+   L19  H3  gap +0.021  (used 0.026  dist 0.004)
+   L22  H7  gap +0.021  (used 0.057  dist 0.036)
+   L6   H6  gap +0.021  (used 0.031  dist 0.010)
+   L16  H2  gap +0.018  (used 0.021  dist 0.003)
+
+== head ablation ==
+   top L12H1: 0.25   random L1H2: 0.12
+
+== gate ==
+   FAIL  max head gap >= 0.10
+   PASS  top-head ablation flip >= 0.15
+   FAIL  random-head ablation flip <= 0.05
+wrote /home/mintsession2/frame-harvest/target/navigation/navigation_heads_qwen25-1.5b-instruct.json
+EXIT=1
+DONE
