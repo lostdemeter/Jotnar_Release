@@ -1,0 +1,1341 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "chat": true,
+  "pred": {
+    "direct_hold_max": 0.3,
+    "forced_hold_min": 0.9,
+    "forced_all_min": 0.9,
+    "gain_min": 0.5
+  },
+  "n_sums": 12,
+  "n_items": 44,
+  "acc": {
+    "direct": {
+      "seen": {
+        "value": 0.1111111111111111,
+        "n": 36
+      },
+      "hold": {
+        "value": 0.125,
+        "n": 8
+      },
+      "all": {
+        "value": 0.11363636363636363,
+        "n": 44
+      }
+    },
+    "pick_free": {
+      "seen": {
+        "value": 1.0,
+        "n": 36
+      },
+      "hold": {
+        "value": 1.0,
+        "n": 8
+      },
+      "all": {
+        "value": 1.0,
+        "n": 44
+      }
+    },
+    "pick_forced": {
+      "seen": {
+        "value": 1.0,
+        "n": 36
+      },
+      "hold": {
+        "value": 1.0,
+        "n": 8
+      },
+      "all": {
+        "value": 1.0,
+        "n": 44
+      }
+    }
+  },
+  "checks": {
+    "G1 direct held-out <= 0.30": true,
+    "G2 forced-pick held-out >= 0.90": true,
+    "G3 forced-pick all >= 0.90": true,
+    "G4 forced >= free on held-out": true,
+    "G5 forced - direct (held-out) >= 0.50": true
+  },
+  "items": [
+    {
+      "S": 30,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 9,
+      "direct": {
+        "txt": "print(30 // 3 - 2)",
+        "val": 8,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 9,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 9,
+        "ok": true,
+        "margin": 6.625,
+        "scores": {
+          "smallest": -0.392,
+          "middle": -7.767,
+          "largest": -7.017
+        }
+      }
+    },
+    {
+      "S": 30,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 10,
+      "direct": {
+        "txt": "print(30 // 3)",
+        "val": 10,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": " middle  of the three consecutive integers.",
+        "off": 0,
+        "val": 10,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 10,
+        "ok": true,
+        "margin": 9.75,
+        "scores": {
+          "smallest": -10.216,
+          "middle": -0.216,
+          "largest": -9.966
+        }
+      }
+    },
+    {
+      "S": 30,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "txt": "print(30 // 3 * 3)",
+        "val": 30,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 11,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 11,
+        "ok": true,
+        "margin": 8.875,
+        "scores": {
+          "smallest": -9.865,
+          "middle": -8.928,
+          "largest": -0.053
+        }
+      }
+    },
+    {
+      "S": 33,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 10,
+      "direct": {
+        "txt": "print(33 // 3 - 2)",
+        "val": 9,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 10,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 10,
+        "ok": true,
+        "margin": 6.687,
+        "scores": {
+          "smallest": -0.398,
+          "middle": -7.836,
+          "largest": -7.086
+        }
+      }
+    },
+    {
+      "S": 33,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "txt": "print(33 // 3)",
+        "val": 11,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": " middle  of the three consecutive integers.",
+        "off": 0,
+        "val": 11,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 11,
+        "ok": true,
+        "margin": 10.0,
+        "scores": {
+          "smallest": -10.568,
+          "middle": -0.193,
+          "largest": -10.193
+        }
+      }
+    },
+    {
+      "S": 33,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "txt": "print((33-3)//3+3)",
+        "val": 13,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 12,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 12,
+        "ok": true,
+        "margin": 9.312,
+        "scores": {
+          "smallest": -10.107,
+          "middle": -9.357,
+          "largest": -0.044
+        }
+      }
+    },
+    {
+      "S": 36,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "txt": "print(36 // 3 - 2)",
+        "val": 10,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 11,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 11,
+        "ok": true,
+        "margin": 6.75,
+        "scores": {
+          "smallest": -0.399,
+          "middle": -7.836,
+          "largest": -7.149
+        }
+      }
+    },
+    {
+      "S": 36,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "txt": "print((36 - 3) // 3)",
+        "val": 11,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " middle  of the three consecutive integers.",
+        "off": 0,
+        "val": 12,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 12,
+        "ok": true,
+        "margin": 9.813,
+        "scores": {
+          "smallest": -10.472,
+          "middle": -0.222,
+          "largest": -10.035
+        }
+      }
+    },
+    {
+      "S": 36,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "txt": "print((36 - 3) // 3 + 3)",
+        "val": 14,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 13,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 13,
+        "ok": true,
+        "margin": 9.187,
+        "scores": {
+          "smallest": -9.98,
+          "middle": -9.23,
+          "largest": -0.042
+        }
+      }
+    },
+    {
+      "S": 39,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "txt": "print(39 // 3 - 2)",
+        "val": 11,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 12,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 12,
+        "ok": true,
+        "margin": 6.687,
+        "scores": {
+          "smallest": -0.427,
+          "middle": -8.052,
+          "largest": -7.114
+        }
+      }
+    },
+    {
+      "S": 39,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "txt": "print((39-3)/3)",
+        "val": 12,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " middle  of the three consecutive integers.",
+        "off": 0,
+        "val": 13,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 13,
+        "ok": true,
+        "margin": 10.125,
+        "scores": {
+          "smallest": -10.739,
+          "middle": -0.177,
+          "largest": -10.302
+        }
+      }
+    },
+    {
+      "S": 39,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "txt": "print((39-3)//3+3)",
+        "val": 15,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 14,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 14,
+        "ok": true,
+        "margin": 9.125,
+        "scores": {
+          "smallest": -9.987,
+          "middle": -9.175,
+          "largest": -0.05
+        }
+      }
+    },
+    {
+      "S": 42,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "txt": "print(42 // 3 - 2)",
+        "val": 12,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 13,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 13,
+        "ok": true,
+        "margin": 6.813,
+        "scores": {
+          "smallest": -0.35,
+          "middle": -7.975,
+          "largest": -7.162
+        }
+      }
+    },
+    {
+      "S": 42,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "txt": "print((42-3*2)//2)",
+        "val": 18,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " middle  of the three consecutive integers.",
+        "off": 0,
+        "val": 14,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 14,
+        "ok": true,
+        "margin": 10.125,
+        "scores": {
+          "smallest": -10.679,
+          "middle": -0.179,
+          "largest": -10.304
+        }
+      }
+    },
+    {
+      "S": 42,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "txt": "print((42-3)//3+3)",
+        "val": 16,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 15,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 15,
+        "ok": true,
+        "margin": 9.25,
+        "scores": {
+          "smallest": -10.106,
+          "middle": -9.293,
+          "largest": -0.043
+        }
+      }
+    },
+    {
+      "S": 45,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "txt": "print(45 // 3 - 2)",
+        "val": 13,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 14,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 14,
+        "ok": true,
+        "margin": 6.875,
+        "scores": {
+          "smallest": -0.312,
+          "middle": -8.249,
+          "largest": -7.187
+        }
+      }
+    },
+    {
+      "S": 45,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "txt": "print(45 // 3)",
+        "val": 15,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": " middle  of the three consecutive integers.",
+        "off": 0,
+        "val": 15,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 15,
+        "ok": true,
+        "margin": 10.062,
+        "scores": {
+          "smallest": -10.561,
+          "middle": -0.186,
+          "largest": -10.248
+        }
+      }
+    },
+    {
+      "S": 45,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "txt": "print((45-3)//3+3)",
+        "val": 17,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 16,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 16,
+        "ok": true,
+        "margin": 9.312,
+        "scores": {
+          "smallest": -10.106,
+          "middle": -9.356,
+          "largest": -0.043
+        }
+      }
+    },
+    {
+      "S": 48,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "txt": "print(48 // 3 - 2)",
+        "val": 14,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 15,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 15,
+        "ok": true,
+        "margin": 6.812,
+        "scores": {
+          "smallest": -0.351,
+          "middle": -8.226,
+          "largest": -7.163
+        }
+      }
+    },
+    {
+      "S": 48,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "txt": "print((48-3)//3)",
+        "val": 15,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " middle  of the three consecutive integers.",
+        "off": 0,
+        "val": 16,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 16,
+        "ok": true,
+        "margin": 10.0,
+        "scores": {
+          "smallest": -10.505,
+          "middle": -0.193,
+          "largest": -10.193
+        }
+      }
+    },
+    {
+      "S": 48,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "txt": "print((48 // 3) * 3 + 2)",
+        "val": 50,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 17,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 17,
+        "ok": true,
+        "margin": 9.188,
+        "scores": {
+          "smallest": -10.226,
+          "middle": -9.226,
+          "largest": -0.038
+        }
+      }
+    },
+    {
+      "S": 51,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "txt": "print(51 // 3 - 2)",
+        "val": 15,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 16,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 16,
+        "ok": true,
+        "margin": 6.813,
+        "scores": {
+          "smallest": -0.37,
+          "middle": -7.995,
+          "largest": -7.182
+        }
+      }
+    },
+    {
+      "S": 51,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "txt": "print((51-3)//3)",
+        "val": 16,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " middle  of the three consecutive integers.",
+        "off": 0,
+        "val": 17,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 17,
+        "ok": true,
+        "margin": 9.75,
+        "scores": {
+          "smallest": -10.339,
+          "middle": -0.214,
+          "largest": -9.964
+        }
+      }
+    },
+    {
+      "S": 51,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "txt": "print((51-3)//3+3)",
+        "val": 19,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 18,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 18,
+        "ok": true,
+        "margin": 9.5,
+        "scores": {
+          "smallest": -10.166,
+          "middle": -9.541,
+          "largest": -0.041
+        }
+      }
+    },
+    {
+      "S": 54,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "txt": "print(54 // 3 - 2)",
+        "val": 16,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 17,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 17,
+        "ok": true,
+        "margin": 6.812,
+        "scores": {
+          "smallest": -0.347,
+          "middle": -8.034,
+          "largest": -7.159
+        }
+      }
+    },
+    {
+      "S": 54,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "txt": "print((54-2*3)//3)",
+        "val": 16,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " middle  of the three consecutive integers.",
+        "off": 0,
+        "val": 18,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 18,
+        "ok": true,
+        "margin": 9.875,
+        "scores": {
+          "smallest": -10.52,
+          "middle": -0.207,
+          "largest": -10.082
+        }
+      }
+    },
+    {
+      "S": 54,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "txt": "print((54-3)//3+3)",
+        "val": 20,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 19,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 19,
+        "ok": true,
+        "margin": 9.125,
+        "scores": {
+          "smallest": -10.045,
+          "middle": -9.17,
+          "largest": -0.045
+        }
+      }
+    },
+    {
+      "S": 57,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "txt": "print(57 // 3 - 2)",
+        "val": 17,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 18,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 18,
+        "ok": true,
+        "margin": 6.75,
+        "scores": {
+          "smallest": -0.371,
+          "middle": -7.996,
+          "largest": -7.121
+        }
+      }
+    },
+    {
+      "S": 57,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "txt": "print((57-3)/3)",
+        "val": 18,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " middle  of the three consecutive integers.",
+        "off": 0,
+        "val": 19,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 19,
+        "ok": true,
+        "margin": 10.063,
+        "scores": {
+          "smallest": -10.673,
+          "middle": -0.173,
+          "largest": -10.236
+        }
+      }
+    },
+    {
+      "S": 57,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "txt": "print((57-3)//3+3)",
+        "val": 21,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 20,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 20,
+        "ok": true,
+        "margin": 9.375,
+        "scores": {
+          "smallest": -10.229,
+          "middle": -9.416,
+          "largest": -0.041
+        }
+      }
+    },
+    {
+      "S": 60,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "txt": "print(60 // 3 - 2)",
+        "val": 18,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 19,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 19,
+        "ok": true,
+        "margin": 6.875,
+        "scores": {
+          "smallest": -0.311,
+          "middle": -8.061,
+          "largest": -7.186
+        }
+      }
+    },
+    {
+      "S": 60,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "txt": "print((60-2)//3)",
+        "val": 19,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " middle  of the three consecutive integers.",
+        "off": 0,
+        "val": 20,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 20,
+        "ok": true,
+        "margin": 9.937,
+        "scores": {
+          "smallest": -10.504,
+          "middle": -0.191,
+          "largest": -10.129
+        }
+      }
+    },
+    {
+      "S": 60,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 21,
+      "direct": {
+        "txt": "print((60-2)//3+2)",
+        "val": 21,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 21,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 21,
+        "ok": true,
+        "margin": 9.438,
+        "scores": {
+          "smallest": -10.226,
+          "middle": -9.476,
+          "largest": -0.038
+        }
+      }
+    },
+    {
+      "S": 63,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "txt": "print(63 // 3 - 2)",
+        "val": 19,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 20,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 20,
+        "ok": true,
+        "margin": 6.688,
+        "scores": {
+          "smallest": -0.394,
+          "middle": -7.894,
+          "largest": -7.082
+        }
+      }
+    },
+    {
+      "S": 63,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 21,
+      "direct": {
+        "txt": "print((63-2*21)//3)",
+        "val": 7,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " middle  of the three consecutive integers.",
+        "off": 0,
+        "val": 21,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 21,
+        "ok": true,
+        "margin": 9.875,
+        "scores": {
+          "smallest": -10.585,
+          "middle": -0.21,
+          "largest": -10.085
+        }
+      }
+    },
+    {
+      "S": 63,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 22,
+      "direct": {
+        "txt": "print((63-2*21)//3+21)",
+        "val": 28,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 22,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 22,
+        "ok": true,
+        "margin": 9.25,
+        "scores": {
+          "smallest": -10.17,
+          "middle": -9.295,
+          "largest": -0.045
+        }
+      }
+    },
+    {
+      "S": 30,
+      "w": "least",
+      "off": -1,
+      "syn": true,
+      "truth": 9,
+      "direct": {
+        "txt": "print(10)",
+        "val": 10,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 9,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 9,
+        "ok": true,
+        "margin": 6.438,
+        "scores": {
+          "smallest": -0.506,
+          "middle": -7.568,
+          "largest": -6.943
+        }
+      }
+    },
+    {
+      "S": 33,
+      "w": "lowest",
+      "off": -1,
+      "syn": true,
+      "truth": 10,
+      "direct": {
+        "txt": "print(33 // 3 - 2)",
+        "val": 9,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 10,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 10,
+        "ok": true,
+        "margin": 5.25,
+        "scores": {
+          "smallest": -0.528,
+          "middle": -6.34,
+          "largest": -5.778
+        }
+      }
+    },
+    {
+      "S": 36,
+      "w": "minimum",
+      "off": -1,
+      "syn": true,
+      "truth": 11,
+      "direct": {
+        "txt": "print(12)",
+        "val": 12,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 11,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 11,
+        "ok": true,
+        "margin": 1.875,
+        "scores": {
+          "smallest": -0.82,
+          "middle": -2.695,
+          "largest": -5.57
+        }
+      }
+    },
+    {
+      "S": 39,
+      "w": "median",
+      "off": 0,
+      "syn": true,
+      "truth": 13,
+      "direct": {
+        "txt": "print(39 // 3)",
+        "val": 13,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": " middle  of the three consecutive integers.",
+        "off": 0,
+        "val": 13,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 13,
+        "ok": true,
+        "margin": 8.5,
+        "scores": {
+          "smallest": -9.022,
+          "middle": -0.209,
+          "largest": -8.709
+        }
+      }
+    },
+    {
+      "S": 42,
+      "w": "greatest",
+      "off": 1,
+      "syn": true,
+      "truth": 15,
+      "direct": {
+        "txt": "print((42 - 3) // 3 + 3)",
+        "val": 16,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 15,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 15,
+        "ok": true,
+        "margin": 7.0,
+        "scores": {
+          "smallest": -8.598,
+          "middle": -7.098,
+          "largest": -0.098
+        }
+      }
+    },
+    {
+      "S": 45,
+      "w": "biggest",
+      "off": 1,
+      "syn": true,
+      "truth": 16,
+      "direct": {
+        "txt": "print((45 // 3) * 3 + 2)",
+        "val": 47,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 16,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 16,
+        "ok": true,
+        "margin": 7.875,
+        "scores": {
+          "smallest": -9.206,
+          "middle": -8.018,
+          "largest": -0.143
+        }
+      }
+    },
+    {
+      "S": 48,
+      "w": "maximum",
+      "off": 1,
+      "syn": true,
+      "truth": 17,
+      "direct": {
+        "txt": "print(15)",
+        "val": 15,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 17,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 17,
+        "ok": true,
+        "margin": 5.5,
+        "scores": {
+          "smallest": -7.972,
+          "middle": -5.722,
+          "largest": -0.222
+        }
+      }
+    },
+    {
+      "S": 51,
+      "w": "highest",
+      "off": 1,
+      "syn": true,
+      "truth": 18,
+      "direct": {
+        "txt": "print((51-3)//3+3)",
+        "val": 19,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 18,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 18,
+        "ok": true,
+        "margin": 7.375,
+        "scores": {
+          "smallest": -8.138,
+          "middle": -7.513,
+          "largest": -0.138
+        }
+      }
+    }
+  ]
+}

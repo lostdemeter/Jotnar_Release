@@ -1,0 +1,36 @@
+== abstention sweep :: margin as squelch :: tie-break=smallest ==
+rule: max coverage s.t. <=1 wrong on tuning; gate A combined wrong<=0.10 and coverage>=0.50
+
+[qwen25-1.5b-instruct]  AUC all=n/a  upper-family=n/a
+  by-sum fold 0                tau*=  0.000 active=no  | confirm 26/26 wrong=0 (0.00) | syn 8/8 wrong=0 (0.00, CI [0.0, 0.324]) | gateA=PASS | oracle wrong=0.00
+  by-sum fold 1                tau*=  0.000 active=no  | confirm 26/26 wrong=0 (0.00) | syn 8/8 wrong=0 (0.00, CI [0.0, 0.324]) | gateA=PASS | oracle wrong=0.00
+  by-word (seen -> synonyms)   tau*=  0.000 active=no  | confirm 8/8 wrong=0 (0.00) | syn 8/8 wrong=0 (0.00, CI [0.0, 0.324]) | gateA=PASS | oracle wrong=0.00
+
+[qwen25-1.5b-instruct_chat]  AUC all=n/a  upper-family=n/a
+  by-sum fold 0                tau*=  0.000 active=no  | confirm 26/26 wrong=0 (0.00) | syn 8/8 wrong=0 (0.00, CI [0.0, 0.324]) | gateA=PASS | oracle wrong=0.00
+  by-sum fold 1                tau*=  0.000 active=no  | confirm 26/26 wrong=0 (0.00) | syn 8/8 wrong=0 (0.00, CI [0.0, 0.324]) | gateA=PASS | oracle wrong=0.00
+  by-word (seen -> synonyms)   tau*=  0.000 active=no  | confirm 8/8 wrong=0 (0.00) | syn 8/8 wrong=0 (0.00, CI [0.0, 0.324]) | gateA=PASS | oracle wrong=0.00
+
+[qwen25-7b-instruct]  AUC all=n/a  upper-family=n/a
+  by-sum fold 0                tau*=  0.000 active=no  | confirm 26/26 wrong=0 (0.00) | syn 8/8 wrong=0 (0.00, CI [0.0, 0.324]) | gateA=PASS | oracle wrong=0.00
+  by-sum fold 1                tau*=  0.000 active=no  | confirm 26/26 wrong=0 (0.00) | syn 8/8 wrong=0 (0.00, CI [0.0, 0.324]) | gateA=PASS | oracle wrong=0.00
+  by-word (seen -> synonyms)   tau*=  0.000 active=no  | confirm 8/8 wrong=0 (0.00) | syn 8/8 wrong=0 (0.00, CI [0.0, 0.324]) | gateA=PASS | oracle wrong=0.00
+
+[qwen25-7b-instruct_chat]  AUC all=n/a  upper-family=n/a
+  by-sum fold 0                tau*=  0.000 active=no  | confirm 26/26 wrong=0 (0.00) | syn 8/8 wrong=0 (0.00, CI [0.0, 0.324]) | gateA=PASS | oracle wrong=0.00
+  by-sum fold 1                tau*=  0.000 active=no  | confirm 26/26 wrong=0 (0.00) | syn 8/8 wrong=0 (0.00, CI [0.0, 0.324]) | gateA=PASS | oracle wrong=0.00
+  by-word (seen -> synonyms)   tau*=  0.000 active=no  | confirm 8/8 wrong=0 (0.00) | syn 8/8 wrong=0 (0.00, CI [0.0, 0.324]) | gateA=PASS | oracle wrong=0.00
+
+[mistral-7b-v02]  AUC all=0.98  upper-family=0.93
+  upper margins min/med/max: correct 0.31/2.06/3.00  wrong 0.69/0.69/0.69
+  by-sum fold 0                tau*=  0.000 active=no  | confirm 26/26 wrong=1 (0.04) | syn 8/8 wrong=1 (0.12, CI [0.022, 0.471]) | gateA=PASS | oracle wrong=0.00
+  by-sum fold 1                tau*=  0.000 active=no  | confirm 26/26 wrong=1 (0.04) | syn 8/8 wrong=1 (0.12, CI [0.022, 0.471]) | gateA=PASS | oracle wrong=0.00
+  by-word (seen -> synonyms)   tau*=  0.000 active=no  | confirm 8/8 wrong=1 (0.12) | syn 8/8 wrong=1 (0.12, CI [0.022, 0.471]) | gateA=FAIL | oracle wrong=0.00
+
+[mistral-7b-v02_chat]  AUC all=0.89  upper-family=0.52
+  upper margins min/med/max: correct 0.19/0.44/0.88  wrong 0.00/0.38/3.03
+  by-sum fold 0                tau*=  0.188 active=yes | confirm 24/26 wrong=4 (0.17) | syn 7/8 wrong=3 (0.43, CI [0.158, 0.75]) | gateA=FAIL | oracle wrong=0.00
+  by-sum fold 1                tau*=  0.312 active=yes | confirm 22/26 wrong=4 (0.18) | syn 7/8 wrong=3 (0.43, CI [0.158, 0.75]) | gateA=FAIL | oracle wrong=0.00
+  by-word (seen -> synonyms)   tau*=  0.500 active=yes | confirm 7/8 wrong=3 (0.43) | syn 7/8 wrong=3 (0.43, CI [0.158, 0.75]) | gateA=FAIL | oracle wrong=0.00
+
+wrote /home/balrog/Documents/OpenCode/Jotnar_Release_staging/target/pick-abstain/abstain_summary.json

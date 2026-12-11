@@ -1,0 +1,23 @@
+== cue control :: Qwen/Qwen2.5-7B-Instruct :: chat :: 4 sums x 4 referents ==
+  ref=smallest S=45   -> smallest margin=+9.00 smallest=-0.00 middle=-14.50 largest=-9.00
+  ref=smallest S=48   -> smallest margin=+10.00 smallest=-0.00 middle=-15.50 largest=-10.00
+  ref=smallest S=51   -> smallest margin=+9.75 smallest=-0.00 middle=-15.19 largest=-9.75
+  ref=smallest S=60   -> smallest margin=+9.62 smallest=-0.00 middle=-15.00 largest=-9.63
+  smallest picked {'smallest': 4} mean margin +9.59
+  ref=middle   S=45   -> middle   margin=+5.12 smallest=-10.48 middle=-0.05 largest=-5.17
+  ref=middle   S=48   -> middle   margin=+6.12 smallest=-10.97 middle=-0.03 largest=-6.16
+  ref=middle   S=51   -> middle   margin=+5.63 smallest=-10.61 middle=-0.04 largest=-5.67
+  ref=middle   S=60   -> middle   margin=+5.75 smallest=-10.79 middle=-0.04 largest=-5.79
+  middle   picked {'middle': 4} mean margin +5.66
+  ref=largest  S=45   -> largest  margin=+15.00 smallest=-15.00 middle=-17.32 largest=-0.00
+  ref=largest  S=48   -> largest  margin=+14.88 smallest=-14.88 middle=-17.07 largest=-0.00
+  ref=largest  S=51   -> largest  margin=+14.81 smallest=-14.82 middle=-17.19 largest=-0.00
+  ref=largest  S=60   -> largest  margin=+15.06 smallest=-15.07 middle=-17.44 largest=-0.00
+  largest  picked {'largest': 4} mean margin +14.94
+  ref=zzqx     S=45   -> largest  margin=+5.75 smallest=-7.75 middle=-9.75 largest=-2.00
+  ref=zzqx     S=48   -> largest  margin=+5.06 smallest=-7.93 middle=-9.81 largest=-2.87
+  ref=zzqx     S=51   -> largest  margin=+4.81 smallest=-7.99 middle=-9.99 largest=-3.18
+  ref=zzqx     S=60   -> largest  margin=+5.75 smallest=-7.59 middle=-9.59 largest=-1.84
+  zzqx     picked {'largest': 4} mean margin +5.34
+
+reading: a cue that tracks the referent is a read-out; a constant argmax across referents means the cue, not the model, sets the class.

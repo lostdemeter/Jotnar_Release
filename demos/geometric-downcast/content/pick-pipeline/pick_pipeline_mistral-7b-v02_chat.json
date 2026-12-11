@@ -1,0 +1,1341 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "chat": true,
+  "pred": {
+    "direct_hold_max": 0.3,
+    "forced_hold_min": 0.9,
+    "forced_all_min": 0.9,
+    "gain_min": 0.5
+  },
+  "n_sums": 12,
+  "n_items": 44,
+  "acc": {
+    "direct": {
+      "seen": {
+        "value": 0.05555555555555555,
+        "n": 36
+      },
+      "hold": {
+        "value": 0.0,
+        "n": 8
+      },
+      "all": {
+        "value": 0.045454545454545456,
+        "n": 44
+      }
+    },
+    "pick_free": {
+      "seen": {
+        "value": 0.9166666666666666,
+        "n": 36
+      },
+      "hold": {
+        "value": 0.375,
+        "n": 8
+      },
+      "all": {
+        "value": 0.8181818181818182,
+        "n": 44
+      }
+    },
+    "pick_forced": {
+      "seen": {
+        "value": 0.8888888888888888,
+        "n": 36
+      },
+      "hold": {
+        "value": 0.5,
+        "n": 8
+      },
+      "all": {
+        "value": 0.8181818181818182,
+        "n": 44
+      }
+    }
+  },
+  "checks": {
+    "G1 direct held-out <= 0.30": true,
+    "G2 forced-pick held-out >= 0.90": false,
+    "G3 forced-pick all >= 0.90": false,
+    "G4 forced >= free on held-out": true,
+    "G5 forced - direct (held-out) >= 0.50": true
+  },
+  "items": [
+    {
+      "S": 30,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 9,
+      "direct": {
+        "txt": "print((1 + 2 + 3) if 3 * 10 > 2 + 5 else",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 9,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 9,
+        "ok": true,
+        "margin": 9.219,
+        "scores": {
+          "smallest": -0.044,
+          "middle": -9.857,
+          "largest": -9.263
+        }
+      }
+    },
+    {
+      "S": 30,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 10,
+      "direct": {
+        "txt": "print((10 + 6 + x) / 3 % 3 + 1)\nwhere x =",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "middle consecutive integer. So, the answer",
+        "off": 0,
+        "val": 10,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 10,
+        "ok": true,
+        "margin": 16.906,
+        "scores": {
+          "smallest": -16.935,
+          "middle": -0.029,
+          "largest": -20.318
+        }
+      }
+    },
+    {
+      "S": 30,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "txt": "print((30 - 2 * (2 + 1)) / 2)\n\nThis expression finds the",
+        "val": 12,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "largest of the three consecutive integers.",
+        "off": 1,
+        "val": 11,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 11,
+        "ok": true,
+        "margin": 0.188,
+        "scores": {
+          "smallest": -1.197,
+          "middle": -3.259,
+          "largest": -1.009
+        }
+      }
+    },
+    {
+      "S": 33,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 10,
+      "direct": {
+        "txt": "print((1 + 2 + 3) % 3) \nThis expression finds the sum of the first",
+        "val": 0,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 10,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 10,
+        "ok": true,
+        "margin": 9.531,
+        "scores": {
+          "smallest": -0.019,
+          "middle": -10.425,
+          "largest": -9.55
+        }
+      }
+    },
+    {
+      "S": 33,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "txt": "print((33 - 2 * abs(1)) // 2)\n\nThis expression finds the middle integer",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "middle consecutive integer. So, the answer",
+        "off": 0,
+        "val": 11,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 11,
+        "ok": true,
+        "margin": 17.313,
+        "scores": {
+          "smallest": -17.341,
+          "middle": -0.029,
+          "largest": -20.529
+        }
+      }
+    },
+    {
+      "S": 33,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "txt": "print((33 - 2 * 2) / 2)\n\nExplanation: Let x be",
+        "val": 14,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "largest of the three consecutive integers.",
+        "off": 1,
+        "val": 12,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 12,
+        "ok": true,
+        "margin": 0.875,
+        "scores": {
+          "smallest": -1.572,
+          "middle": -3.822,
+          "largest": -0.697
+        }
+      }
+    },
+    {
+      "S": 36,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "txt": "print((6 + 5 + 4) // 3) \n\nThis expression finds the three consecutive inte",
+        "val": 5,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 11,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 11,
+        "ok": true,
+        "margin": 9.438,
+        "scores": {
+          "smallest": -0.024,
+          "middle": -10.368,
+          "largest": -9.462
+        }
+      }
+    },
+    {
+      "S": 36,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "txt": "print((36 + 1) // 2)\nThis expression finds the average of three consecutive integers by",
+        "val": 18,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "middle consecutive integer. So, the answer",
+        "off": 0,
+        "val": 12,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 12,
+        "ok": true,
+        "margin": 17.156,
+        "scores": {
+          "smallest": -17.188,
+          "middle": -0.032,
+          "largest": -20.376
+        }
+      }
+    },
+    {
+      "S": 36,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "txt": "print((36 + 2) // 2)\nThis expression finds the middle number by adding 2 to",
+        "val": 19,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "largest of the three consecutive integers.",
+        "off": 1,
+        "val": 13,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 13,
+        "ok": true,
+        "margin": 0.5,
+        "scores": {
+          "smallest": -1.332,
+          "middle": -3.582,
+          "largest": -0.832
+        }
+      }
+    },
+    {
+      "S": 39,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "txt": "print((1 + 2 + 3) % 3) \nThis expression finds the sum of the first",
+        "val": 0,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 12,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 12,
+        "ok": true,
+        "margin": 9.844,
+        "scores": {
+          "smallest": -0.014,
+          "middle": -10.702,
+          "largest": -9.858
+        }
+      }
+    },
+    {
+      "S": 39,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "txt": "print((39 - 2 * abs(1 - 2 * x)) // 2 with x=(1",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "middle consecutive integer. So, the answer",
+        "off": 0,
+        "val": 13,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 13,
+        "ok": true,
+        "margin": 17.063,
+        "scores": {
+          "smallest": -17.095,
+          "middle": -0.032,
+          "largest": -20.204
+        }
+      }
+    },
+    {
+      "S": 39,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "txt": "print((39 - 2 * 2) / 2)\n\nExplanation: Let x be",
+        "val": 18,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "largest of the three consecutive integers.",
+        "off": 1,
+        "val": 14,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 14,
+        "ok": true,
+        "margin": 0.625,
+        "scores": {
+          "smallest": -1.437,
+          "middle": -3.312,
+          "largest": -0.812
+        }
+      }
+    },
+    {
+      "S": 42,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "txt": "print((1 and 2 and 3)[1:] + [1][::-1])\n\nEx",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 13,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 13,
+        "ok": true,
+        "margin": 9.312,
+        "scores": {
+          "smallest": -0.028,
+          "middle": -10.372,
+          "largest": -9.341
+        }
+      }
+    },
+    {
+      "S": 42,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "txt": "print((42 + 1) // 2)\nThis expression finds the average of three consecutive integers by",
+        "val": 21,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "middle consecutive integer. Let's find",
+        "off": 0,
+        "val": 14,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 14,
+        "ok": true,
+        "margin": 17.062,
+        "scores": {
+          "smallest": -17.098,
+          "middle": -0.036,
+          "largest": -20.247
+        }
+      }
+    },
+    {
+      "S": 42,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "txt": "print((42 + 1 + 1) // 2)\n\nExplanation: We know that",
+        "val": 22,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "largest of the three consecutive integers.",
+        "off": 1,
+        "val": 15,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 15,
+        "ok": true,
+        "margin": 0.188,
+        "scores": {
+          "smallest": -1.162,
+          "middle": -3.537,
+          "largest": -0.975
+        }
+      }
+    },
+    {
+      "S": 45,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "txt": "print((a + b + c) for a, b, c in ((x, x+1, x+",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 14,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 14,
+        "ok": true,
+        "margin": 8.906,
+        "scores": {
+          "smallest": -0.087,
+          "middle": -9.9,
+          "largest": -8.993
+        }
+      }
+    },
+    {
+      "S": 45,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "txt": "print((45 - 2 * abs(1 - 2 * x)) // 2)\nwhere x",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "middle consecutive integer. So, the answer",
+        "off": 0,
+        "val": 15,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 15,
+        "ok": true,
+        "margin": 17.156,
+        "scores": {
+          "smallest": -17.188,
+          "middle": -0.032,
+          "largest": -20.282
+        }
+      }
+    },
+    {
+      "S": 45,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "txt": "print((45 - 2 * ((-1) + 1)) / 2)\n\nThis expression",
+        "val": 22,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest consecutive integer, since if we add",
+        "off": -1,
+        "val": 14,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 14,
+        "ok": false,
+        "margin": 0.375,
+        "scores": {
+          "smallest": -1.222,
+          "middle": -3.535,
+          "largest": -1.597
+        }
+      }
+    },
+    {
+      "S": 48,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "txt": "print((1 + 2 + 3) % 3) \nAnswer: 0\nExplan",
+        "val": 0,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 15,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 15,
+        "ok": true,
+        "margin": 9.219,
+        "scores": {
+          "smallest": -0.061,
+          "middle": -10.498,
+          "largest": -9.279
+        }
+      }
+    },
+    {
+      "S": 48,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "txt": "print((48 + 1) // 3) \nThis expression finds the sum of three consecutive integers",
+        "val": 16,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": "middle consecutive integer. Let's find",
+        "off": 0,
+        "val": 16,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 16,
+        "ok": true,
+        "margin": 17.031,
+        "scores": {
+          "smallest": -17.067,
+          "middle": -0.036,
+          "largest": -20.2
+        }
+      }
+    },
+    {
+      "S": 48,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "txt": "print((48 + 2) // 2) \nThis expression finds the middle number by adding 2",
+        "val": 25,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest consecutive integer, since if we let",
+        "off": -1,
+        "val": 15,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 15,
+        "ok": false,
+        "margin": 0.062,
+        "scores": {
+          "smallest": -1.241,
+          "middle": -4.116,
+          "largest": -1.304
+        }
+      }
+    },
+    {
+      "S": 51,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "txt": "print((a + b + c) for a, b, c in ((x, x+1, x+",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 16,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 16,
+        "ok": true,
+        "margin": 9.375,
+        "scores": {
+          "smallest": -0.022,
+          "middle": -10.429,
+          "largest": -9.397
+        }
+      }
+    },
+    {
+      "S": 51,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "txt": "print((13 + 11 + x) % 10 + 1)\nAnswer: The",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "middle consecutive integer. So, the answer",
+        "off": 0,
+        "val": 17,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 17,
+        "ok": true,
+        "margin": 16.938,
+        "scores": {
+          "smallest": -16.97,
+          "middle": -0.032,
+          "largest": -20.165
+        }
+      }
+    },
+    {
+      "S": 51,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "txt": "print((51 + 2) // 2) \nThis expression finds the middle number by adding 2",
+        "val": 26,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "largest of the three consecutive integers.",
+        "off": 1,
+        "val": 18,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 16,
+        "ok": false,
+        "margin": 0.0,
+        "scores": {
+          "smallest": -1.115,
+          "middle": -4.177,
+          "largest": -1.115
+        }
+      }
+    },
+    {
+      "S": 54,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "txt": "print((a + b + c) for a, b, c in ((x, x+1, x+",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 17,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 17,
+        "ok": true,
+        "margin": 9.688,
+        "scores": {
+          "smallest": -0.017,
+          "middle": -10.485,
+          "largest": -9.704
+        }
+      }
+    },
+    {
+      "S": 54,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "txt": "print((54 + 1) // 3) \nThis expression finds the sum of three consecutive integers",
+        "val": 18,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": "middle consecutive integer. So, the answer",
+        "off": 0,
+        "val": 18,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 18,
+        "ok": true,
+        "margin": 16.937,
+        "scores": {
+          "smallest": -16.97,
+          "middle": -0.032,
+          "largest": -20.118
+        }
+      }
+    },
+    {
+      "S": 54,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "txt": "print((54 + 2) // 2)\nThis expression finds the middle number by adding 2 to",
+        "val": 28,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "largest of the three consecutive integers.",
+        "off": 1,
+        "val": 19,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 19,
+        "ok": true,
+        "margin": 0.688,
+        "scores": {
+          "smallest": -1.365,
+          "middle": -3.865,
+          "largest": -0.678
+        }
+      }
+    },
+    {
+      "S": 57,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "txt": "print((a + b + c) for a, b, c in ((x, x+1, x+",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 18,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 18,
+        "ok": true,
+        "margin": 9.656,
+        "scores": {
+          "smallest": -0.016,
+          "middle": -10.703,
+          "largest": -9.672
+        }
+      }
+    },
+    {
+      "S": 57,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "txt": "print((13 + 11 + x) % 10)\nAnswer: x = 1",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "middle consecutive integer. So, the answer",
+        "off": 0,
+        "val": 19,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 19,
+        "ok": true,
+        "margin": 16.875,
+        "scores": {
+          "smallest": -16.907,
+          "middle": -0.032,
+          "largest": -20.048
+        }
+      }
+    },
+    {
+      "S": 57,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "txt": "print((57 + 2) // 2) \nThis expression finds the middle number by adding 2",
+        "val": 29,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "largest of the three consecutive integers.",
+        "off": 1,
+        "val": 20,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 20,
+        "ok": true,
+        "margin": 0.312,
+        "scores": {
+          "smallest": -1.238,
+          "middle": -3.926,
+          "largest": -0.926
+        }
+      }
+    },
+    {
+      "S": 60,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "txt": "print((19 + 18 + 13) // 3) \n\nExplanation:",
+        "val": 16,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 19,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 19,
+        "ok": true,
+        "margin": 8.813,
+        "scores": {
+          "smallest": -0.231,
+          "middle": -9.7,
+          "largest": -9.044
+        }
+      }
+    },
+    {
+      "S": 60,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "txt": "print((20 + 6) // 2)\n\nExplanation: Let x be the first integer",
+        "val": 13,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "middle consecutive integer. So, the answer",
+        "off": 0,
+        "val": 20,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 20,
+        "ok": true,
+        "margin": 16.719,
+        "scores": {
+          "smallest": -16.751,
+          "middle": -0.032,
+          "largest": -20.087
+        }
+      }
+    },
+    {
+      "S": 60,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 21,
+      "direct": {
+        "txt": "print((30 + 11) // 2)\n\nExplanation: Let x be the first",
+        "val": 20,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest consecutive integer, since if we want",
+        "off": -1,
+        "val": 19,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 19,
+        "ok": false,
+        "margin": 0.375,
+        "scores": {
+          "smallest": -1.192,
+          "middle": -3.692,
+          "largest": -1.567
+        }
+      }
+    },
+    {
+      "S": 63,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "txt": "print((1 + 2 + 3) % 3) \nAnswer: 0\nExplan",
+        "val": 0,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 20,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 20,
+        "ok": true,
+        "margin": 9.5,
+        "scores": {
+          "smallest": -0.027,
+          "middle": -10.37,
+          "largest": -9.527
+        }
+      }
+    },
+    {
+      "S": 63,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 21,
+      "direct": {
+        "txt": "print((21 + 20) // 2)\n\nExplanation: Let x be the first",
+        "val": 20,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "middle consecutive integer. So, the answer",
+        "off": 0,
+        "val": 21,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 21,
+        "ok": true,
+        "margin": 16.875,
+        "scores": {
+          "smallest": -16.907,
+          "middle": -0.032,
+          "largest": -20.173
+        }
+      }
+    },
+    {
+      "S": 63,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 22,
+      "direct": {
+        "txt": "print((63 + 2) // 2)\nThis expression finds the middle number by adding 2 to",
+        "val": 32,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "largest of the three consecutive integers.",
+        "off": 1,
+        "val": 22,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 22,
+        "ok": true,
+        "margin": 0.375,
+        "scores": {
+          "smallest": -1.233,
+          "middle": -3.795,
+          "largest": -0.858
+        }
+      }
+    },
+    {
+      "S": 30,
+      "w": "least",
+      "off": -1,
+      "syn": true,
+      "truth": 9,
+      "direct": {
+        "txt": "print((10 + 6 + x) for x in range(1, 11) if 1",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 9,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 9,
+        "ok": true,
+        "margin": 7.844,
+        "scores": {
+          "smallest": -0.368,
+          "middle": -8.212,
+          "largest": -8.306
+        }
+      }
+    },
+    {
+      "S": 33,
+      "w": "lowest",
+      "off": -1,
+      "syn": true,
+      "truth": 10,
+      "direct": {
+        "txt": "print((1 + 2 + 3) if (2 * 2 + 1 < 33)",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 10,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 10,
+        "ok": true,
+        "margin": 6.687,
+        "scores": {
+          "smallest": -0.62,
+          "middle": -8.245,
+          "largest": -7.308
+        }
+      }
+    },
+    {
+      "S": 36,
+      "w": "minimum",
+      "off": -1,
+      "syn": true,
+      "truth": 11,
+      "direct": {
+        "txt": "print((6 + 5 + 4) // 3) \n\nThis expression finds the three consecutive inte",
+        "val": 5,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "3 consecutive integers, so we need",
+        "off": null,
+        "val": null,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 11,
+        "ok": true,
+        "margin": 5.188,
+        "scores": {
+          "smallest": -7.191,
+          "middle": -13.066,
+          "largest": -12.379
+        }
+      }
+    },
+    {
+      "S": 39,
+      "w": "median",
+      "off": 0,
+      "syn": true,
+      "truth": 13,
+      "direct": {
+        "txt": "print((2 * 3 + 1) // 2)\n\nExplanation: Let x be the",
+        "val": 3,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "middle consecutive integer. Let's find",
+        "off": 0,
+        "val": 13,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 13,
+        "ok": true,
+        "margin": 12.125,
+        "scores": {
+          "smallest": -12.828,
+          "middle": -0.703,
+          "largest": -15.859
+        }
+      }
+    },
+    {
+      "S": 42,
+      "w": "greatest",
+      "off": 1,
+      "syn": true,
+      "truth": 15,
+      "direct": {
+        "txt": "print((42 + 1 + 1) // 2)\n\nExplanation: We know that",
+        "val": 22,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest consecutive integer, since if we let",
+        "off": -1,
+        "val": 13,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 13,
+        "ok": false,
+        "margin": 0.062,
+        "scores": {
+          "smallest": -1.431,
+          "middle": -1.494,
+          "largest": -2.619
+        }
+      }
+    },
+    {
+      "S": 45,
+      "w": "biggest",
+      "off": 1,
+      "syn": true,
+      "truth": 16,
+      "direct": {
+        "txt": "print((45 - 2 * 3) / 2)\n\nExplanation: Let x be",
+        "val": 20,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest consecutive integer. Let's find",
+        "off": -1,
+        "val": 14,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 14,
+        "ok": false,
+        "margin": 1.437,
+        "scores": {
+          "smallest": -1.234,
+          "middle": -2.796,
+          "largest": -2.671
+        }
+      }
+    },
+    {
+      "S": 48,
+      "w": "maximum",
+      "off": 1,
+      "syn": true,
+      "truth": 17,
+      "direct": {
+        "txt": "print((48 + 1 // 3) * 3) \n\nThis expression finds the greatest three",
+        "val": 144,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "3 consecutive integers, so we don",
+        "off": null,
+        "val": null,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 15,
+        "ok": false,
+        "margin": 3.031,
+        "scores": {
+          "smallest": -7.75,
+          "middle": -10.781,
+          "largest": -11.031
+        }
+      }
+    },
+    {
+      "S": 51,
+      "w": "highest",
+      "off": 1,
+      "syn": true,
+      "truth": 18,
+      "direct": {
+        "txt": "print((51 + 2) // 2) \nThis expression finds the middle number by adding 2",
+        "val": 26,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "smallest consecutive integer. Let's find",
+        "off": -1,
+        "val": 16,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 16,
+        "ok": false,
+        "margin": 2.312,
+        "scores": {
+          "smallest": -1.031,
+          "middle": -4.156,
+          "largest": -3.344
+        }
+      }
+    }
+  ]
+}

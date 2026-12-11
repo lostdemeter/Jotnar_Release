@@ -1,0 +1,23 @@
+== cue control :: mistralai/Mistral-7B-Instruct-v0.2 :: raw :: 4 sums x 4 referents ==
+  ref=smallest S=30   -> smallest margin=+9.06 smallest=-0.01 middle=-9.07 largest=-12.82
+  ref=smallest S=33   -> smallest margin=+9.19 smallest=-0.01 middle=-9.19 largest=-12.98
+  ref=smallest S=36   -> smallest margin=+9.31 smallest=-0.01 middle=-9.32 largest=-13.19
+  ref=smallest S=39   -> smallest margin=+9.75 smallest=-0.01 middle=-9.76 largest=-13.32
+  smallest picked {'smallest': 4} mean margin +9.33
+  ref=middle   S=30   -> middle   margin=+10.03 smallest=-10.10 middle=-0.07 largest=-14.91
+  ref=middle   S=33   -> middle   margin=+10.66 smallest=-10.72 middle=-0.07 largest=-15.28
+  ref=middle   S=36   -> middle   margin=+10.16 smallest=-10.23 middle=-0.08 largest=-14.87
+  ref=middle   S=39   -> middle   margin=+10.44 smallest=-10.52 middle=-0.08 largest=-15.02
+  middle   picked {'middle': 4} mean margin +10.32
+  ref=largest  S=30   -> largest  margin=+1.87 smallest=-2.84 middle=-4.16 largest=-0.97
+  ref=largest  S=33   -> largest  margin=+2.75 smallest=-3.83 middle=-4.33 largest=-1.08
+  ref=largest  S=36   -> largest  margin=+2.38 smallest=-3.35 middle=-4.35 largest=-0.97
+  ref=largest  S=39   -> largest  margin=+3.00 smallest=-3.79 middle=-4.47 largest=-0.79
+  largest  picked {'largest': 4} mean margin +2.50
+  ref=zzqx     S=30   -> middle   margin=+0.06 smallest=-4.16 middle=-4.10 largest=-8.79
+  ref=zzqx     S=33   -> middle   margin=+0.31 smallest=-4.29 middle=-3.98 largest=-8.92
+  ref=zzqx     S=36   -> smallest margin=+0.06 smallest=-3.86 middle=-3.92 largest=-8.55
+  ref=zzqx     S=39   -> middle   margin=+0.25 smallest=-4.05 middle=-3.80 largest=-9.24
+  zzqx     picked {'middle': 3, 'smallest': 1} mean margin +0.17
+
+reading: a cue that tracks the referent is a read-out; a constant argmax across referents means the cue, not the model, sets the class.

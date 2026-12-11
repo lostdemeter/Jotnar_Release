@@ -1,0 +1,1362 @@
+[
+  {
+    "cell": "qwen25-1.5b-instruct",
+    "auc_all": null,
+    "auc_upper": null,
+    "upper_margins": {
+      "correct": {
+        "n": 16,
+        "min": 4.125,
+        "median": 6.625,
+        "max": 6.875
+      },
+      "wrong": null
+    },
+    "splits": [
+      {
+        "split": "by-sum fold 0",
+        "tune_sums": [
+          30,
+          36,
+          42,
+          48,
+          54,
+          60
+        ],
+        "tune": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "tau": 0.0,
+        "confirm_seen": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "confirm_combined": {
+          "n": 26,
+          "total": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.129
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 0.75,
+          "n": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 3.625,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 18
+          }
+        ],
+        "gateA": true
+      },
+      {
+        "split": "by-sum fold 1",
+        "tune_sums": [
+          33,
+          39,
+          45,
+          51,
+          57,
+          63
+        ],
+        "tune": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "tau": 0.0,
+        "confirm_seen": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "confirm_combined": {
+          "n": 26,
+          "total": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.129
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 0.75,
+          "n": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 3.5,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 18
+          }
+        ],
+        "gateA": true
+      },
+      {
+        "split": "by-word (seen -> synonyms)",
+        "tau": 0.0,
+        "tune": {
+          "n": 36,
+          "total": 36,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.096
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "confirm_combined": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 0.75,
+          "n": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 3.5,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 36
+          }
+        ],
+        "gateA": true
+      }
+    ]
+  },
+  {
+    "cell": "qwen25-1.5b-instruct_chat",
+    "auc_all": null,
+    "auc_upper": null,
+    "upper_margins": {
+      "correct": {
+        "n": 16,
+        "min": 5.5,
+        "median": 9.1875,
+        "max": 9.5
+      },
+      "wrong": null
+    },
+    "splits": [
+      {
+        "split": "by-sum fold 0",
+        "tune_sums": [
+          30,
+          36,
+          42,
+          48,
+          54,
+          60
+        ],
+        "tune": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "tau": 0.0,
+        "confirm_seen": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "confirm_combined": {
+          "n": 26,
+          "total": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.129
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 1.875,
+          "n": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 6.625,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 18
+          },
+          {
+            "tau": 9.188,
+            "coverage": 0.5,
+            "wrong_rate": 0.0,
+            "n": 9
+          }
+        ],
+        "gateA": true
+      },
+      {
+        "split": "by-sum fold 1",
+        "tune_sums": [
+          33,
+          39,
+          45,
+          51,
+          57,
+          63
+        ],
+        "tune": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "tau": 0.0,
+        "confirm_seen": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "confirm_combined": {
+          "n": 26,
+          "total": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.129
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 1.875,
+          "n": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 6.687,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 18
+          }
+        ],
+        "gateA": true
+      },
+      {
+        "split": "by-word (seen -> synonyms)",
+        "tau": 0.0,
+        "tune": {
+          "n": 36,
+          "total": 36,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.096
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "confirm_combined": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 1.875,
+          "n": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 6.625,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 36
+          }
+        ],
+        "gateA": true
+      }
+    ]
+  },
+  {
+    "cell": "qwen25-7b-instruct",
+    "auc_all": null,
+    "auc_upper": null,
+    "upper_margins": {
+      "correct": {
+        "n": 16,
+        "min": 9.812,
+        "median": 10.5,
+        "max": 11.187
+      },
+      "wrong": null
+    },
+    "splits": [
+      {
+        "split": "by-sum fold 0",
+        "tune_sums": [
+          30,
+          36,
+          42,
+          48,
+          54,
+          60
+        ],
+        "tune": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "tau": 0.0,
+        "confirm_seen": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "confirm_combined": {
+          "n": 26,
+          "total": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.129
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 1.375,
+          "n": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 3.25,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 18
+          },
+          {
+            "tau": 10.0,
+            "coverage": 0.5,
+            "wrong_rate": 0.0,
+            "n": 9
+          }
+        ],
+        "gateA": true
+      },
+      {
+        "split": "by-sum fold 1",
+        "tune_sums": [
+          33,
+          39,
+          45,
+          51,
+          57,
+          63
+        ],
+        "tune": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "tau": 0.0,
+        "confirm_seen": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "confirm_combined": {
+          "n": 26,
+          "total": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.129
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 1.375,
+          "n": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 3.25,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 18
+          },
+          {
+            "tau": 9.875,
+            "coverage": 0.5,
+            "wrong_rate": 0.0,
+            "n": 9
+          }
+        ],
+        "gateA": true
+      },
+      {
+        "split": "by-word (seen -> synonyms)",
+        "tau": 0.0,
+        "tune": {
+          "n": 36,
+          "total": 36,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.096
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "confirm_combined": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 1.375,
+          "n": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 3.25,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 36
+          }
+        ],
+        "gateA": true
+      }
+    ]
+  },
+  {
+    "cell": "qwen25-7b-instruct_chat",
+    "auc_all": null,
+    "auc_upper": null,
+    "upper_margins": {
+      "correct": {
+        "n": 16,
+        "min": 14.25,
+        "median": 14.875,
+        "max": 16.688
+      },
+      "wrong": null
+    },
+    "splits": [
+      {
+        "split": "by-sum fold 0",
+        "tune_sums": [
+          30,
+          36,
+          42,
+          48,
+          54,
+          60
+        ],
+        "tune": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "tau": 0.0,
+        "confirm_seen": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "confirm_combined": {
+          "n": 26,
+          "total": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.129
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 1.5,
+          "n": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 5.375,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 18
+          },
+          {
+            "tau": 9.75,
+            "coverage": 0.5,
+            "wrong_rate": 0.0,
+            "n": 9
+          }
+        ],
+        "gateA": true
+      },
+      {
+        "split": "by-sum fold 1",
+        "tune_sums": [
+          33,
+          39,
+          45,
+          51,
+          57,
+          63
+        ],
+        "tune": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "tau": 0.0,
+        "confirm_seen": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "confirm_combined": {
+          "n": 26,
+          "total": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.129
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 1.5,
+          "n": 26,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 5.125,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 18
+          }
+        ],
+        "gateA": true
+      },
+      {
+        "split": "by-word (seen -> synonyms)",
+        "tau": 0.0,
+        "tune": {
+          "n": 36,
+          "total": 36,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.096
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "confirm_combined": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.324
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 1.5,
+          "n": 8,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 5.125,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 36
+          },
+          {
+            "tau": 9.625,
+            "coverage": 0.5,
+            "wrong_rate": 0.0,
+            "n": 18
+          }
+        ],
+        "gateA": true
+      }
+    ]
+  },
+  {
+    "cell": "mistral-7b-v02",
+    "auc_all": 0.9767441860465116,
+    "auc_upper": 0.9333333333333333,
+    "upper_margins": {
+      "correct": {
+        "n": 15,
+        "min": 0.312,
+        "median": 2.062,
+        "max": 3.0
+      },
+      "wrong": {
+        "n": 1,
+        "min": 0.688,
+        "median": 0.688,
+        "max": 0.688
+      }
+    },
+    "splits": [
+      {
+        "split": "by-sum fold 0",
+        "tune_sums": [
+          30,
+          36,
+          42,
+          48,
+          54,
+          60
+        ],
+        "tune": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "tau": 0.0,
+        "confirm_seen": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 1,
+          "wrong_rate": 0.125,
+          "wrong_ci": [
+            0.022,
+            0.471
+          ]
+        },
+        "confirm_combined": {
+          "n": 26,
+          "total": 26,
+          "coverage": 1.0,
+          "wrong": 1,
+          "wrong_rate": 0.038461538461538464,
+          "wrong_ci": [
+            0.007,
+            0.189
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 0.812,
+          "n": 24,
+          "coverage": 0.9230769230769231,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 1.687,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 18
+          }
+        ],
+        "gateA": true
+      },
+      {
+        "split": "by-sum fold 1",
+        "tune_sums": [
+          33,
+          39,
+          45,
+          51,
+          57,
+          63
+        ],
+        "tune": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "tau": 0.0,
+        "confirm_seen": {
+          "n": 18,
+          "total": 18,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.176
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 1,
+          "wrong_rate": 0.125,
+          "wrong_ci": [
+            0.022,
+            0.471
+          ]
+        },
+        "confirm_combined": {
+          "n": 26,
+          "total": 26,
+          "coverage": 1.0,
+          "wrong": 1,
+          "wrong_rate": 0.038461538461538464,
+          "wrong_ci": [
+            0.007,
+            0.189
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 0.812,
+          "n": 24,
+          "coverage": 0.9230769230769231,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 1.688,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 18
+          },
+          {
+            "tau": 9.5,
+            "coverage": 0.5,
+            "wrong_rate": 0.0,
+            "n": 9
+          }
+        ],
+        "gateA": true
+      },
+      {
+        "split": "by-word (seen -> synonyms)",
+        "tau": 0.0,
+        "tune": {
+          "n": 36,
+          "total": 36,
+          "coverage": 1.0,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.096
+          ]
+        },
+        "confirm_syn": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 1,
+          "wrong_rate": 0.125,
+          "wrong_ci": [
+            0.022,
+            0.471
+          ]
+        },
+        "confirm_combined": {
+          "n": 8,
+          "total": 8,
+          "coverage": 1.0,
+          "wrong": 1,
+          "wrong_rate": 0.125,
+          "wrong_ci": [
+            0.022,
+            0.471
+          ]
+        },
+        "abstention_active": false,
+        "oracle_confirm": {
+          "tau": 0.812,
+          "n": 6,
+          "coverage": 0.75,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 1.687,
+            "coverage": 1.0,
+            "wrong_rate": 0.0,
+            "n": 36
+          }
+        ],
+        "gateA": false
+      }
+    ]
+  },
+  {
+    "cell": "mistral-7b-v02_chat",
+    "auc_all": 0.8923611111111112,
+    "auc_upper": 0.515625,
+    "upper_margins": {
+      "correct": {
+        "n": 8,
+        "min": 0.188,
+        "median": 0.4375,
+        "max": 0.875
+      },
+      "wrong": {
+        "n": 8,
+        "min": 0.0,
+        "median": 0.375,
+        "max": 3.031
+      }
+    },
+    "splits": [
+      {
+        "split": "by-sum fold 0",
+        "tune_sums": [
+          30,
+          36,
+          42,
+          48,
+          54,
+          60
+        ],
+        "tune": {
+          "n": 17,
+          "total": 18,
+          "coverage": 0.9444444444444444,
+          "wrong": 1,
+          "wrong_rate": 0.058823529411764705,
+          "wrong_ci": [
+            0.01,
+            0.27
+          ]
+        },
+        "tau": 0.188,
+        "confirm_seen": {
+          "n": 17,
+          "total": 18,
+          "coverage": 0.9444444444444444,
+          "wrong": 1,
+          "wrong_rate": 0.058823529411764705,
+          "wrong_ci": [
+            0.01,
+            0.27
+          ]
+        },
+        "confirm_syn": {
+          "n": 7,
+          "total": 8,
+          "coverage": 0.875,
+          "wrong": 3,
+          "wrong_rate": 0.42857142857142855,
+          "wrong_ci": [
+            0.158,
+            0.75
+          ]
+        },
+        "confirm_combined": {
+          "n": 24,
+          "total": 26,
+          "coverage": 0.9230769230769231,
+          "wrong": 4,
+          "wrong_rate": 0.16666666666666666,
+          "wrong_ci": [
+            0.067,
+            0.359
+          ]
+        },
+        "abstention_active": true,
+        "oracle_confirm": {
+          "tau": 5.188,
+          "n": 16,
+          "coverage": 0.6153846153846154,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 0.062,
+            "coverage": 1.0,
+            "wrong_rate": 0.111,
+            "n": 18
+          },
+          {
+            "tau": 9.312,
+            "coverage": 0.5,
+            "wrong_rate": 0.0,
+            "n": 9
+          }
+        ],
+        "gateA": false
+      },
+      {
+        "split": "by-sum fold 1",
+        "tune_sums": [
+          33,
+          39,
+          45,
+          51,
+          57,
+          63
+        ],
+        "tune": {
+          "n": 17,
+          "total": 18,
+          "coverage": 0.9444444444444444,
+          "wrong": 1,
+          "wrong_rate": 0.058823529411764705,
+          "wrong_ci": [
+            0.01,
+            0.27
+          ]
+        },
+        "tau": 0.312,
+        "confirm_seen": {
+          "n": 15,
+          "total": 18,
+          "coverage": 0.8333333333333334,
+          "wrong": 1,
+          "wrong_rate": 0.06666666666666667,
+          "wrong_ci": [
+            0.012,
+            0.298
+          ]
+        },
+        "confirm_syn": {
+          "n": 7,
+          "total": 8,
+          "coverage": 0.875,
+          "wrong": 3,
+          "wrong_rate": 0.42857142857142855,
+          "wrong_ci": [
+            0.158,
+            0.75
+          ]
+        },
+        "confirm_combined": {
+          "n": 22,
+          "total": 26,
+          "coverage": 0.8461538461538461,
+          "wrong": 4,
+          "wrong_rate": 0.18181818181818182,
+          "wrong_ci": [
+            0.073,
+            0.385
+          ]
+        },
+        "abstention_active": true,
+        "oracle_confirm": {
+          "tau": 5.188,
+          "n": 16,
+          "coverage": 0.6153846153846154,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 0.0,
+            "coverage": 1.0,
+            "wrong_rate": 0.111,
+            "n": 18
+          },
+          {
+            "tau": 9.531,
+            "coverage": 0.5,
+            "wrong_rate": 0.0,
+            "n": 9
+          }
+        ],
+        "gateA": false
+      },
+      {
+        "split": "by-word (seen -> synonyms)",
+        "tau": 0.5,
+        "tune": {
+          "n": 28,
+          "total": 36,
+          "coverage": 0.7777777777777778,
+          "wrong": 0,
+          "wrong_rate": 0.0,
+          "wrong_ci": [
+            0.0,
+            0.121
+          ]
+        },
+        "confirm_syn": {
+          "n": 7,
+          "total": 8,
+          "coverage": 0.875,
+          "wrong": 3,
+          "wrong_rate": 0.42857142857142855,
+          "wrong_ci": [
+            0.158,
+            0.75
+          ]
+        },
+        "confirm_combined": {
+          "n": 7,
+          "total": 8,
+          "coverage": 0.875,
+          "wrong": 3,
+          "wrong_rate": 0.42857142857142855,
+          "wrong_ci": [
+            0.158,
+            0.75
+          ]
+        },
+        "abstention_active": true,
+        "oracle_confirm": {
+          "tau": 5.188,
+          "n": 4,
+          "coverage": 0.5,
+          "wrong": 0,
+          "wrong_rate": 0.0
+        },
+        "curve_tune": [
+          {
+            "tau": 0.0,
+            "coverage": 1.0,
+            "wrong_rate": 0.111,
+            "n": 36
+          },
+          {
+            "tau": 9.438,
+            "coverage": 0.5,
+            "wrong_rate": 0.0,
+            "n": 18
+          }
+        ],
+        "gateA": false
+      }
+    ]
+  }
+]

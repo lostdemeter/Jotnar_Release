@@ -386,11 +386,15 @@ compute exactly.**
 1. **Query-side / path patching** — the site test ablates the operand's *outgoing* components; a
    query-side ablation and a path patch (operand → attention output at the decision site) would
    separate the read's source more sharply than "the embedding carries it."
-2. **Schema in the pipeline** — wire `pick` + the kernel offset table into the
-   coverage → formalize → execute product pipeline and re-measure held-out wording accuracy.
-3. **Force the selection into a constrained decode** — `pick` is 1.00 but sometimes returns prose
-   (Mistral synonyms 0.50). A grammar/choice constraint on the class (smallest/middle/largest) would
-   turn selection compliance into a decoding property, and is the natural product form.
+2. **Schema in the pipeline — done (`pick-pipeline-v1`).** `pick` + the fixed kernel offset table is
+   wired into a coverage → formalize → execute run and graded on held-out wording: **1.00 on every
+   Qwen cell** (including the 7B `largest` failure repaired), 0.88/0.50 on Mistral. See
+   `../pick-pipeline/`.
+3. **Force the selection into a constrained decode — done (`pick-pipeline-v1`).** A closed-set
+   first-token decode over `{smallest, middle, largest}` fixes the free-pick compliance loss (Qwen
+   raw `middle` 0.67→1.00; Mistral raw prose→0.98 overall) but exposes a near-tied upper referent in
+   Mistral chat (mean margin 0.38 nats, flips at S=45/48/51/60), so G2 fails there. The constraint
+   makes the selection gate explicit; it does not repair a weak selection. See `../pick-pipeline/`.
 
 ## Reproduce
 
@@ -413,4 +417,12 @@ for M in qwen25-1.5b-instruct qwen25-7b-instruct mistral-7b-v02; do
 done
 python llm/tools/frame_xmodel_summary.py --models qwen25-1.5b-instruct qwen25-7b-instruct mistral-7b-v02
 python llm/tools/frame_xmodel_summary.py --models qwen25-1.5b-instruct qwen25-7b-instruct mistral-7b-v02 --chat
+
+# constrained selection -> exact kernel, graded by executed value
+for M in qwen25-1.5b-instruct qwen25-7b-instruct mistral-7b-v02; do
+  python llm/tools/frame_pick_pipeline.py --model $M --n-sums 12
+  python llm/tools/frame_pick_pipeline.py --model $M --n-sums 12 --chat
+done
+python llm/tools/frame_pick_cue_control.py --model mistral-7b-v02 --chat --sums 45,48,51,60
+python llm/tools/frame_pick_cue_control.py --model qwen25-7b-instruct --chat --sums 45,48,51,60
 ```

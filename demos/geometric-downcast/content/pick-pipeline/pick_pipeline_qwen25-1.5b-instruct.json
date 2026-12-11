@@ -1,0 +1,1341 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "chat": false,
+  "pred": {
+    "direct_hold_max": 0.3,
+    "forced_hold_min": 0.9,
+    "forced_all_min": 0.9,
+    "gain_min": 0.5
+  },
+  "n_sums": 12,
+  "n_items": 44,
+  "acc": {
+    "direct": {
+      "seen": {
+        "value": 0.4444444444444444,
+        "n": 36
+      },
+      "hold": {
+        "value": 0.25,
+        "n": 8
+      },
+      "all": {
+        "value": 0.4090909090909091,
+        "n": 44
+      }
+    },
+    "pick_free": {
+      "seen": {
+        "value": 0.6666666666666666,
+        "n": 36
+      },
+      "hold": {
+        "value": 1.0,
+        "n": 8
+      },
+      "all": {
+        "value": 0.7272727272727273,
+        "n": 44
+      }
+    },
+    "pick_forced": {
+      "seen": {
+        "value": 1.0,
+        "n": 36
+      },
+      "hold": {
+        "value": 1.0,
+        "n": 8
+      },
+      "all": {
+        "value": 1.0,
+        "n": 44
+      }
+    }
+  },
+  "checks": {
+    "G1 direct held-out <= 0.30": true,
+    "G2 forced-pick held-out >= 0.90": true,
+    "G3 forced-pick all >= 0.90": true,
+    "G4 forced >= free on held-out": true,
+    "G5 forced - direct (held-out) >= 0.50": true
+  },
+  "items": [
+    {
+      "S": 30,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 9,
+      "direct": {
+        "txt": "30 // 3 - 2) to find the answer. To find the smallest of three consecutive integers that sum",
+        "val": 8,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 9,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 9,
+        "ok": true,
+        "margin": 3.625,
+        "scores": {
+          "smallest": -1.133,
+          "middle": -4.758,
+          "largest": -5.383
+        }
+      }
+    },
+    {
+      "S": 30,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 10,
+      "direct": {
+        "txt": "30/3) To find the middle of three consecutive integers that sum to 30, you can use the",
+        "val": 10,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": "2nd smallest integer.Human:",
+        "off": -1,
+        "val": 9,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 10,
+        "ok": true,
+        "margin": 6.937,
+        "scores": {
+          "smallest": -9.156,
+          "middle": -1.219,
+          "largest": -8.156
+        }
+      }
+    },
+    {
+      "S": 30,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "txt": "30 // 3 + 1) to find the answer. The largest of the three consecutive integers is 1",
+        "val": 11,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 11,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 11,
+        "ok": true,
+        "margin": 6.625,
+        "scores": {
+          "smallest": -8.293,
+          "middle": -6.793,
+          "largest": -0.168
+        }
+      }
+    },
+    {
+      "S": 33,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 10,
+      "direct": {
+        "txt": "33/3) To find the smallest of three consecutive integers that sum to 33, you can use the",
+        "val": 11,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 10,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 10,
+        "ok": true,
+        "margin": 3.5,
+        "scores": {
+          "smallest": -1.193,
+          "middle": -4.693,
+          "largest": -5.318
+        }
+      }
+    },
+    {
+      "S": 33,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "txt": "33/3) To find the middle of three consecutive integers that sum to 33, you can use the",
+        "val": 11,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": "2nd smallest integer.Human:",
+        "off": -1,
+        "val": 10,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 11,
+        "ok": true,
+        "margin": 6.875,
+        "scores": {
+          "smallest": -9.286,
+          "middle": -1.286,
+          "largest": -8.161
+        }
+      }
+    },
+    {
+      "S": 33,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "txt": "33 // 3 + 1) to find the answer. The largest of the three consecutive integers is 1",
+        "val": 12,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 12,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 12,
+        "ok": true,
+        "margin": 6.625,
+        "scores": {
+          "smallest": -8.307,
+          "middle": -6.807,
+          "largest": -0.182
+        }
+      }
+    },
+    {
+      "S": 36,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "txt": "36 // 3 - 2) to find the answer. To find the smallest of three consecutive integers that sum",
+        "val": 10,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 11,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 11,
+        "ok": true,
+        "margin": 3.625,
+        "scores": {
+          "smallest": -1.096,
+          "middle": -4.721,
+          "largest": -5.346
+        }
+      }
+    },
+    {
+      "S": 36,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "txt": "36/3) To find the middle of three consecutive integers that sum to 36, you can use the",
+        "val": 12,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": "2nd smallest integer.Human:",
+        "off": -1,
+        "val": 11,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 12,
+        "ok": true,
+        "margin": 6.875,
+        "scores": {
+          "smallest": -9.342,
+          "middle": -1.28,
+          "largest": -8.155
+        }
+      }
+    },
+    {
+      "S": 36,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "txt": "36 // 3 + 1) to find the answer. The largest of the three consecutive integers is 1",
+        "val": 13,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 13,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 13,
+        "ok": true,
+        "margin": 6.625,
+        "scores": {
+          "smallest": -8.306,
+          "middle": -6.806,
+          "largest": -0.181
+        }
+      }
+    },
+    {
+      "S": 39,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "txt": "39//3-2) To find the smallest of three consecutive integers that sum to 39, you can",
+        "val": 11,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 12,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 12,
+        "ok": true,
+        "margin": 3.75,
+        "scores": {
+          "smallest": -1.126,
+          "middle": -4.876,
+          "largest": -5.376
+        }
+      }
+    },
+    {
+      "S": 39,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "txt": "39/3) To find the middle of three consecutive integers that sum to 39, you can use the",
+        "val": 13,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": "2nd smallest integer.Human:",
+        "off": -1,
+        "val": 12,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 13,
+        "ok": true,
+        "margin": 6.938,
+        "scores": {
+          "smallest": -9.3,
+          "middle": -1.175,
+          "largest": -8.113
+        }
+      }
+    },
+    {
+      "S": 39,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "txt": "39 // 3 + 1) to find the answer. The largest of the three consecutive integers is 1",
+        "val": 14,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 14,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 14,
+        "ok": true,
+        "margin": 6.688,
+        "scores": {
+          "smallest": -8.373,
+          "middle": -6.873,
+          "largest": -0.185
+        }
+      }
+    },
+    {
+      "S": 42,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "txt": "21 - (42 // 3)).\n\nThis Python code calculates the smallest of three consecutive integers that sum to",
+        "val": 7,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 13,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 13,
+        "ok": true,
+        "margin": 3.625,
+        "scores": {
+          "smallest": -1.039,
+          "middle": -4.664,
+          "largest": -5.414
+        }
+      }
+    },
+    {
+      "S": 42,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "txt": "42/3) To find the middle of three consecutive integers that sum to 42, you can use the",
+        "val": 14,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": "2nd smallest integer.Human:",
+        "off": -1,
+        "val": 13,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 14,
+        "ok": true,
+        "margin": 7.125,
+        "scores": {
+          "smallest": -9.524,
+          "middle": -1.212,
+          "largest": -8.337
+        }
+      }
+    },
+    {
+      "S": 42,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "txt": "3*int(42/3)-1) to find the answer. The largest of the three consecutive integers is",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 15,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 15,
+        "ok": true,
+        "margin": 6.875,
+        "scores": {
+          "smallest": -8.417,
+          "middle": -7.042,
+          "largest": -0.167
+        }
+      }
+    },
+    {
+      "S": 45,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "txt": "10 * (45 // 3) - 2) To find the smallest of three consecutive integers that sum",
+        "val": 148,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 14,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 14,
+        "ok": true,
+        "margin": 3.75,
+        "scores": {
+          "smallest": -1.049,
+          "middle": -4.799,
+          "largest": -5.299
+        }
+      }
+    },
+    {
+      "S": 45,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "txt": "45/3) To find the middle of three consecutive integers that sum to 45, you can use the",
+        "val": 15,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": "2nd smallest integer.Human:",
+        "off": -1,
+        "val": 14,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 15,
+        "ok": true,
+        "margin": 6.938,
+        "scores": {
+          "smallest": -9.257,
+          "middle": -1.194,
+          "largest": -8.132
+        }
+      }
+    },
+    {
+      "S": 45,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "txt": "3*int(45/3)-2) to find the answer. The largest of the three consecutive integers is",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 16,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 16,
+        "ok": true,
+        "margin": 6.75,
+        "scores": {
+          "smallest": -8.299,
+          "middle": -6.924,
+          "largest": -0.174
+        }
+      }
+    },
+    {
+      "S": 48,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "txt": "12) To find the smallest of three consecutive integers that sum to 48, you can use the following one",
+        "val": 12,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers. \n\n",
+        "off": -1,
+        "val": 15,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 15,
+        "ok": true,
+        "margin": 3.75,
+        "scores": {
+          "smallest": -1.022,
+          "middle": -4.772,
+          "largest": -5.397
+        }
+      }
+    },
+    {
+      "S": 48,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "txt": "48 // 3) To find the middle of three consecutive integers that sum to 48, you can use",
+        "val": 16,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": "2nd smallest integer.Human:",
+        "off": -1,
+        "val": 15,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 16,
+        "ok": true,
+        "margin": 7.0,
+        "scores": {
+          "smallest": -9.4,
+          "middle": -1.212,
+          "largest": -8.212
+        }
+      }
+    },
+    {
+      "S": 48,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "txt": "48 // 3 * 3 + 2) to find the answer. The largest of the three consecutive integers",
+        "val": 50,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 17,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 17,
+        "ok": true,
+        "margin": 6.5,
+        "scores": {
+          "smallest": -8.254,
+          "middle": -6.691,
+          "largest": -0.191
+        }
+      }
+    },
+    {
+      "S": 51,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "txt": "51 // 3 - 2) to find the answer. To find the smallest of three consecutive integers that sum",
+        "val": 15,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 16,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 16,
+        "ok": true,
+        "margin": 3.625,
+        "scores": {
+          "smallest": -1.122,
+          "middle": -4.747,
+          "largest": -5.372
+        }
+      }
+    },
+    {
+      "S": 51,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "txt": "51/3) To find the middle of three consecutive integers that sum to 51, you can use the",
+        "val": 17,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": "2nd smallest integer.Human:",
+        "off": -1,
+        "val": 16,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 17,
+        "ok": true,
+        "margin": 6.938,
+        "scores": {
+          "smallest": -9.394,
+          "middle": -1.207,
+          "largest": -8.144
+        }
+      }
+    },
+    {
+      "S": 51,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "txt": "51 // 3 * 3 + 2) to find the answer. The largest of the three consecutive integers",
+        "val": 53,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 18,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 18,
+        "ok": true,
+        "margin": 6.625,
+        "scores": {
+          "smallest": -8.291,
+          "middle": -6.791,
+          "largest": -0.166
+        }
+      }
+    },
+    {
+      "S": 54,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "txt": "54 // 3 - 2) to find the answer. To find the smallest of three consecutive integers that sum",
+        "val": 16,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 17,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 17,
+        "ok": true,
+        "margin": 3.625,
+        "scores": {
+          "smallest": -1.213,
+          "middle": -4.838,
+          "largest": -5.463
+        }
+      }
+    },
+    {
+      "S": 54,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "txt": "54/3) To find the middle of three consecutive integers that sum to 54, you can use the",
+        "val": 18,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": "2nd smallest integer.Human:",
+        "off": -1,
+        "val": 17,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 18,
+        "ok": true,
+        "margin": 7.0,
+        "scores": {
+          "smallest": -9.423,
+          "middle": -1.236,
+          "largest": -8.236
+        }
+      }
+    },
+    {
+      "S": 54,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "txt": "54 // 3 * 3 - 2) to find the answer. The largest of the three consecutive integers",
+        "val": 52,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 19,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 19,
+        "ok": true,
+        "margin": 6.75,
+        "scores": {
+          "smallest": -8.409,
+          "middle": -6.909,
+          "largest": -0.159
+        }
+      }
+    },
+    {
+      "S": 57,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "txt": "57 // 3 - 2) to find the answer. To find the smallest of three consecutive integers that sum",
+        "val": 17,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 18,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 18,
+        "ok": true,
+        "margin": 3.875,
+        "scores": {
+          "smallest": -1.125,
+          "middle": -5.0,
+          "largest": -5.375
+        }
+      }
+    },
+    {
+      "S": 57,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "txt": "57/3) To find the middle of three consecutive integers that sum to 57, you can use the",
+        "val": 19,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": "2nd smallest integer.Human:",
+        "off": -1,
+        "val": 18,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 19,
+        "ok": true,
+        "margin": 6.75,
+        "scores": {
+          "smallest": -9.299,
+          "middle": -1.299,
+          "largest": -8.049
+        }
+      }
+    },
+    {
+      "S": 57,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "txt": "57 // 3 * 3 - 2) to find the answer. The largest integer is 19",
+        "val": 55,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 20,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 20,
+        "ok": true,
+        "margin": 6.625,
+        "scores": {
+          "smallest": -8.369,
+          "middle": -6.806,
+          "largest": -0.181
+        }
+      }
+    },
+    {
+      "S": 60,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "txt": "60/3) to find the answer. To find the smallest of three consecutive integers that sum to 60",
+        "val": 20,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 19,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 19,
+        "ok": true,
+        "margin": 3.75,
+        "scores": {
+          "smallest": -1.025,
+          "middle": -4.775,
+          "largest": -5.4
+        }
+      }
+    },
+    {
+      "S": 60,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "txt": "60/3) To find the middle of three consecutive integers that sum to 60, you can use the",
+        "val": 20,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": "2nd smallest integer.Human:",
+        "off": -1,
+        "val": 19,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 20,
+        "ok": true,
+        "margin": 7.125,
+        "scores": {
+          "smallest": -9.487,
+          "middle": -1.175,
+          "largest": -8.3
+        }
+      }
+    },
+    {
+      "S": 60,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 21,
+      "direct": {
+        "txt": "60 // 3 + 2) to find the answer. The largest of the three consecutive integers is 2",
+        "val": 22,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 21,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 21,
+        "ok": true,
+        "margin": 6.625,
+        "scores": {
+          "smallest": -8.289,
+          "middle": -6.789,
+          "largest": -0.164
+        }
+      }
+    },
+    {
+      "S": 63,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "txt": "63/3-2) To find the smallest of three consecutive integers that sum to 63, you can",
+        "val": 19,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 20,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 20,
+        "ok": true,
+        "margin": 3.875,
+        "scores": {
+          "smallest": -1.058,
+          "middle": -4.933,
+          "largest": -5.433
+        }
+      }
+    },
+    {
+      "S": 63,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 21,
+      "direct": {
+        "txt": "63/3) To find the middle of three consecutive integers that sum to 63, you can use the",
+        "val": 21,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": "2nd smallest integer.Human:",
+        "off": -1,
+        "val": 20,
+        "ok": false
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 21,
+        "ok": true,
+        "margin": 7.125,
+        "scores": {
+          "smallest": -9.46,
+          "middle": -1.148,
+          "largest": -8.273
+        }
+      }
+    },
+    {
+      "S": 63,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 22,
+      "direct": {
+        "txt": "63/3 + 2) to find the answer. The largest of the three consecutive integers is 21",
+        "val": 23,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 22,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 22,
+        "ok": true,
+        "margin": 6.625,
+        "scores": {
+          "smallest": -8.409,
+          "middle": -6.784,
+          "largest": -0.159
+        }
+      }
+    },
+    {
+      "S": 30,
+      "w": "least",
+      "off": -1,
+      "syn": true,
+      "truth": 9,
+      "direct": {
+        "txt": "30 - 3 * 3) to find the least integer. To find the least of three consecutive integers that",
+        "val": 21,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 9,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 9,
+        "ok": true,
+        "margin": 3.875,
+        "scores": {
+          "smallest": -1.411,
+          "middle": -5.286,
+          "largest": -5.411
+        }
+      }
+    },
+    {
+      "S": 33,
+      "w": "lowest",
+      "off": -1,
+      "syn": true,
+      "truth": 10,
+      "direct": {
+        "txt": "33/3) To find the lowest of three consecutive integers that sum to 33, you can use the",
+        "val": 11,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": "3rd smallest of the three consecutive integers",
+        "off": -1,
+        "val": 10,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 10,
+        "ok": true,
+        "margin": 2.875,
+        "scores": {
+          "smallest": -1.333,
+          "middle": -4.333,
+          "largest": -4.208
+        }
+      }
+    },
+    {
+      "S": 36,
+      "w": "minimum",
+      "off": -1,
+      "syn": true,
+      "truth": 11,
+      "direct": {
+        "txt": "36 // 3 - 2) to find the answer. To find the minimum of three consecutive integers that sum",
+        "val": 10,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " smallest of the three consecutive integers.",
+        "off": -1,
+        "val": 11,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "smallest",
+        "val": 11,
+        "ok": true,
+        "margin": 0.75,
+        "scores": {
+          "smallest": -1.31,
+          "middle": -2.06,
+          "largest": -4.06
+        }
+      }
+    },
+    {
+      "S": 39,
+      "w": "median",
+      "off": 0,
+      "syn": true,
+      "truth": 13,
+      "direct": {
+        "txt": "39/3) To find the median of three consecutive integers that sum to 39, you can use the",
+        "val": 13,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": " middle  of the three consecutive integers.",
+        "off": 0,
+        "val": 13,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "middle",
+        "val": 13,
+        "ok": true,
+        "margin": 5.563,
+        "scores": {
+          "smallest": -7.567,
+          "middle": -1.005,
+          "largest": -6.567
+        }
+      }
+    },
+    {
+      "S": 42,
+      "w": "greatest",
+      "off": 1,
+      "syn": true,
+      "truth": 15,
+      "direct": {
+        "txt": "3*int(42/3)-1) To find the greatest of three consecutive integers that sum to 4",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 15,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 15,
+        "ok": true,
+        "margin": 5.375,
+        "scores": {
+          "smallest": -7.336,
+          "middle": -5.648,
+          "largest": -0.273
+        }
+      }
+    },
+    {
+      "S": 45,
+      "w": "biggest",
+      "off": 1,
+      "syn": true,
+      "truth": 16,
+      "direct": {
+        "txt": "3*int(45/3)-1) to find the answer. The output is 15. To",
+        "val": null,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers. \n\n",
+        "off": 1,
+        "val": 16,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 16,
+        "ok": true,
+        "margin": 6.25,
+        "scores": {
+          "smallest": -7.955,
+          "middle": -6.58,
+          "largest": -0.33
+        }
+      }
+    },
+    {
+      "S": 48,
+      "w": "maximum",
+      "off": 1,
+      "syn": true,
+      "truth": 17,
+      "direct": {
+        "txt": "48 // 3 * 3 + 2)\n\nThe maximum of three consecutive integers that sum to 48",
+        "val": 50,
+        "ok": false
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 17,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 17,
+        "ok": true,
+        "margin": 4.125,
+        "scores": {
+          "smallest": -6.681,
+          "middle": -4.431,
+          "largest": -0.306
+        }
+      }
+    },
+    {
+      "S": 51,
+      "w": "highest",
+      "off": 1,
+      "syn": true,
+      "truth": 18,
+      "direct": {
+        "txt": "51 // 3 + 1) To find the highest of three consecutive integers that sum to 51,",
+        "val": 18,
+        "ok": true
+      },
+      "pick_free": {
+        "txt": " largest of the three consecutive integers.",
+        "off": 1,
+        "val": 18,
+        "ok": true
+      },
+      "pick_forced": {
+        "lab": "largest",
+        "val": 18,
+        "ok": true,
+        "margin": 5.25,
+        "scores": {
+          "smallest": -6.951,
+          "middle": -5.638,
+          "largest": -0.388
+        }
+      }
+    }
+  ]
+}
