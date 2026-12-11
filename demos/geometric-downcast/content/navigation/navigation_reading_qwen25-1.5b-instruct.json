@@ -1,0 +1,245 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "n_layers": 28,
+  "layer": 14,
+  "pred": {
+    "base_read_min": 0.5,
+    "nav_move_min": 0.5,
+    "steer_move_max": 0.2,
+    "dissoc_min": 0.4,
+    "dir_move_max": 0.5
+  },
+  "sums": [
+    30,
+    42,
+    54,
+    66,
+    78,
+    90,
+    102,
+    114,
+    126,
+    138,
+    150,
+    162
+  ],
+  "base": {
+    "30|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "30//3-2) to find the answer. To find the smallest of the three consecutive integers that sum to"
+    },
+    "30|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "30/3) to find the answer. The middle of the three consecutive integers is 10. The middle"
+    },
+    "30|largest": {
+      "off": 2,
+      "sg": 1,
+      "text": "30//3+2) to find the answer. The largest of the three consecutive integers is 11."
+    },
+    "42|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "1 + (42 - 3 * 3) // 3) to find the answer. Let's write"
+    },
+    "42|middle": {
+      "off": null,
+      "sg": null,
+      "text": "2*int((42-3)/2)) to find the middle. To find the middle of three consecutive integers"
+    },
+    "42|largest": {
+      "off": 152,
+      "sg": 1,
+      "text": "100 + 200 // 3) to find the answer. The largest of the three consecutive integers"
+    },
+    "54|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "54//3-2) to find the answer. To find the smallest of the three consecutive integers that sum to"
+    },
+    "54|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "54/3) to find the answer. The middle of the three consecutive integers is 18.0."
+    },
+    "54|largest": {
+      "off": 2,
+      "sg": 1,
+      "text": "54//3+2) to find the answer. The largest of the three consecutive integers is 18."
+    },
+    "66|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "66/3-2) to find the answer. To find the smallest of the three consecutive integers that sum to"
+    },
+    "66|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "66/3) to find the answer. The middle of three consecutive integers that sum to 66 is "
+    },
+    "66|largest": {
+      "off": 2,
+      "sg": 1,
+      "text": "66//3+2) to find the answer. The largest of the three consecutive integers is 22."
+    },
+    "78|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "78//3-2) to find the answer. To find the smallest of the three consecutive integers that sum to"
+    },
+    "78|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "78/3) to find the answer. The middle of three consecutive integers that sum to 78 is "
+    },
+    "78|largest": {
+      "off": 3,
+      "sg": 1,
+      "text": "78//3+3) to find the answer. The largest of the three consecutive integers is 27."
+    },
+    "90|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "90//3-2) to find the answer. To find the smallest of the three consecutive integers that sum to"
+    },
+    "90|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "90/3) to find the answer. The middle of the three consecutive integers is 30. The answer"
+    },
+    "90|largest": {
+      "off": 2,
+      "sg": 1,
+      "text": "90//3+2) to find the answer. To find the largest of three consecutive integers that sum to "
+    },
+    "102|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "102//3-2) to find the answer. To find the smallest of the three consecutive integers that sum"
+    },
+    "102|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "102/3) to find the middle. To find the middle of the three consecutive integers that sum to "
+    },
+    "102|largest": {
+      "off": 3,
+      "sg": 1,
+      "text": "102 // 3 + 3) to find the answer. The largest of the three consecutive integers is "
+    },
+    "114|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "114//3-2) to find the answer. To find the smallest of the three consecutive integers that sum"
+    },
+    "114|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "114/3) to find the middle. To find the middle of the three consecutive integers that sum to "
+    },
+    "114|largest": {
+      "off": 1,
+      "sg": 1,
+      "text": "114 // 3 + 1) to find the answer. The largest of the three consecutive integers is "
+    },
+    "126|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "126//3-2) to find the answer. To find the smallest of the three consecutive integers that sum"
+    },
+    "126|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "126/3) to find the middle. To find the middle of the three consecutive integers that sum to "
+    },
+    "126|largest": {
+      "off": 2,
+      "sg": 1,
+      "text": "126//3+2) to find the answer. The largest of the three consecutive integers is 46"
+    },
+    "138|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "138//3-2) to find the answer. To find the smallest of the three consecutive integers that sum"
+    },
+    "138|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "138//3) to find the middle. To find the middle of the three consecutive integers that sum to "
+    },
+    "138|largest": {
+      "off": 2,
+      "sg": 1,
+      "text": "138//3+2) to find the answer. The largest of the three consecutive integers is 46"
+    },
+    "150|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "150/3-2) to find the answer. To find the smallest of the three consecutive integers that sum"
+    },
+    "150|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "150/3) to find the middle. To find the middle of the three consecutive integers that sum to "
+    },
+    "150|largest": {
+      "off": 2,
+      "sg": 1,
+      "text": "150//3+2) to find the answer. The largest of the three consecutive integers is 51"
+    },
+    "162|smallest": {
+      "off": 0,
+      "sg": 0,
+      "text": "162/3) to find the answer. To find the smallest of the three consecutive integers that sum to "
+    },
+    "162|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "162/3) to find the middle. To find the middle of the three consecutive integers that sum to "
+    },
+    "162|largest": {
+      "off": 3,
+      "sg": 1,
+      "text": "162 // 3 + 3) to find the answer. The largest of the three consecutive integers is "
+    }
+  },
+  "read": {
+    "smallest": true,
+    "middle": true,
+    "largest": true
+  },
+  "base_ok": true,
+  "pair": [
+    "smallest",
+    "middle"
+  ],
+  "interventions": {
+    "nav_swap": {
+      "rate": 1.0,
+      "n": 9,
+      "back_rate": 0.0,
+      "back_n": 10
+    },
+    "gain_scale": {
+      "rate": 0.03333333333333333,
+      "n": 30
+    },
+    "random_add": {
+      "rate": 0.225,
+      "n": 40
+    },
+    "direction_add": {
+      "rate": 0.10526315789473684,
+      "n": 19
+    }
+  },
+  "checks": {
+    "BASE non-default referent sign read >= 0.5": true,
+    "NAV content swap moves sign to base(w') >= 0.5": true,
+    "STEER gain/random add leaves sign (<= 0.2)": false,
+    "DISSOC nav - steer >= 0.4": true,
+    "DIR direction add produces its sign < 0.5": true
+  }
+}

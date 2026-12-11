@@ -144,6 +144,59 @@ per-head result (one head at 3.4% used / 11× ratio) and the causal knockout (0.
 is consistent: **navigation is carried causally, weakly visible in a small set of heads, and not in
 the aggregate softmax even when time-localised.** The address is not the attention weight.
 
+## Reading follow-up — the referent is navigated; the magnitude is not gain-steered
+
+`llm/tools/frame_navigation_reading.py`. Artifact `navigation_reading_qwen25-1.5b-instruct.json`;
+logs `log_navigation_reading.txt` (12 sums) and `log_navigation_reading_smalln.txt` (first 8-sum run,
+same pattern). The item is the ambiguous reading: *"Three consecutive integers sum to S. What is the
+{smallest|middle|largest}?"* selects one referent. The **reading is graded by the sign of the
+offset** (which referent was selected), because the magnitude is systematically wrong:
+
+| referent | base expression | raw offset | sign (correct) |
+|---|---|---|---:|
+| smallest | `S//3 - 2` | −2 (should be −1) | −1 (11/12) |
+| middle | `S/3` | 0 (correct) | 0 (11/11) |
+| largest | `S//3 + 2` / `+3` / `+1` | +2/+3/+1 (should be +1) | +1 (12/12) |
+
+**Selection is correct; magnitude is wrong** — the reading/computation split in a single table. The
+model picks the right referent every time and bakes in a wrong offset.
+
+Interventions at L\*=14/28 on the single referent token (one token, all three words, position 12):
+
+| intervention | type | moves reading to target |
+|---|---|---:|
+| content swap smallest→middle | navigation | **9/9 (1.00)** |
+| content swap middle→smallest | navigation | **0/10 (0.00)** |
+| gain scale (0.5, 1.5, 2.0) | steering | 1/30 (0.03) |
+| random direction add | steering control | 9/40 (0.23) |
+| mean-difference direction ±d | steering | 2/19 (0.11) |
+
+| gate | verdict |
+|---|---|
+| BASE referent sign read ≥ 0.5 | PASS |
+| NAV content swap moves to base(w′) ≥ 0.5 | PASS (1.00) |
+| STEER gain/random leaves reading ≤ 0.2 | **FAIL (0.23)** |
+| DISSOC nav − steer ≥ 0.4 | PASS (0.77) |
+| DIR direction add carries its sign < 0.5 | PASS (0.11) |
+
+**Partial support, with a real asymmetry and a failed control.**
+
+- **Gain does not move the reading.** Scaling the referent residual 0.5–2.0 leaves the sign unchanged
+  29/30 times. A linear direction estimated from largest−smallest produces the target sign only 2/19.
+  The reading is not gain-steerable and is not carried by a single linear direction.
+- **Navigation moves the reading, but only toward the default.** Swapping the referent content to
+  "middle" moves the sign to 0 in 9/9; swapping "middle" to "smallest" moves it to −1 in 0/10. The
+  model has a default (middle) attractor: an address swap knocks an extreme back to it but cannot
+  push the default out to an extreme. "The reading moves with navigation" holds in one direction.
+- **The failed control.** Random direction perturbation changed the sign 9/40 (22.5%), just over the
+  20% bar. Inspection shows reversion-to-default or parseable garbage, not targeted readings
+  (`30//3-2` → `30//3`; `30//3+2` → `30//3*3+3`). That is *fragility to arbitrary direction
+  corruption*, not gain steering the reading. The gate is left failed.
+- **Net.** The reading is a content/direction selection at the referent token, invariant to gain,
+  only partially reachable by address swap (toward the default), and not carried by a linear
+  direction. `navigation ≠ steering` holds on the gain half; the navigation half is
+  direction-of-motion limited.
+
 ## Caveats
 
 - Attention is aggregated over heads, steps and layers, then renormalized over input positions. The
@@ -155,14 +208,22 @@ the aggregate softmax even when time-localised.** The address is not the attenti
   sampled layers and single-token positions.
 - Zeroing a whole residual vector is a strong intervention; the distractor's exact 0.00 is
   striking and replicated across five layers, but it is one intervention type.
+- The reading test grades by **sign**, because the model's magnitude is wrong. That measures
+  referent selection, not the offset formula; the offset is a separate formalization error. One
+  model, one site (L\*=14), 12 sums; the swap arms have n=9–10, so the asymmetry is a strong pattern
+  but a small sample. The random-add control is destructive rather than neutral, so the STEER
+  composite gate fails even though pure gain (scale, n=30) is inert.
+- The base reading (`S//3 ± 2`) is a *formalization* error, not an arithmetic one: the exact kernel
+  would faithfully compute the wrong expression. The fix is a schema that emits the referent
+  selection and lets the kernel build `n−1/n/n+1`, not a better evaluator.
 
 ## Next
 
-1. **Navigation vs steering on the reading** (`largest of three consecutive`): force the address
-   (token/head intervention) and hold gain fixed, or vice versa. The frame predicts the reading
-   moves with navigation, not with steering.
-2. **Value-path / MLP ablation vs attention ablation** — if head ablation is non-specific but token
+1. **Value-path / MLP ablation vs attention ablation** — if head ablation is non-specific but token
    knockout is clean, the read may be implemented downstream of attention (residual copy, MLP).
+2. **Schema-constrained offset** — since the referent sign is read correctly but the magnitude is
+   not, test whether emitting `{pick: smallest|middle|largest}` and building the offset in the exact
+   layer removes the residual error entirely. This is the formalization bottleneck, located.
 
 ## Reproduce
 
@@ -170,4 +231,5 @@ the aggregate softmax even when time-localised.** The address is not the attenti
 python llm/tools/frame_navigation.py --model qwen25-1.5b-instruct
 python llm/tools/frame_navigation_heads.py --model qwen25-1.5b-instruct
 python llm/tools/frame_navigation_step.py --model qwen25-1.5b-instruct
+python llm/tools/frame_navigation_reading.py --model qwen25-1.5b-instruct --n-sums 12 --n-intervene 10
 ```
