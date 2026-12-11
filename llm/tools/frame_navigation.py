@@ -138,7 +138,8 @@ def main() -> int:
     tok = AutoTokenizer.from_pretrained(name)
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
-    model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16).to(a.device).eval()
+    model = AutoModelForCausalLM.from_pretrained(
+        name, dtype=torch.bfloat16, attn_implementation="eager").to(a.device).eval()
     nl = len(model.model.layers)
     knock_layers = sorted({max(1, min(nl - 1, int(round(nl * f)))) for f in (0.2, 0.35, 0.5, 0.65, 0.8)})
 
