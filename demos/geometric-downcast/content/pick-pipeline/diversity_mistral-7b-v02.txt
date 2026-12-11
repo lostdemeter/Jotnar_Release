@@ -1,0 +1,17 @@
+== diversity :: mistralai/Mistral-7B-Instruct-v0.2 :: fresh sums 66..99 :: 44 items ==
+  11/44
+  22/44
+  33/44
+  44/44
+
+== result ==
+  agree 39/44 (coverage 0.89); accepted wrong 1/39 (0.03)
+  raw ok/chat bad 5 | raw bad/chat ok 0 | both bad 1
+    accepted wrong: S=87 w=highest raw=smallest chat=smallest truth=30
+
+== gate ==
+   PASS  coverage >= 0.75
+   PASS  accepted wrong <= 2
+   PASS  asymmetry raw-ok/chat-bad >= 2.0x reverse
+
+wrote /home/mintsession2/frame-harvest/target/pick-diversity/diversity_mistral-7b-v02.json

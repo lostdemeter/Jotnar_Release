@@ -170,24 +170,32 @@ station that is audible if you know where to listen — the meter can find it, b
 calibration band contains the interference. Chat is a wrong station at higher power: the squelch
 cannot help, and the only honest gate is to declare the band dead for that family.
 
-## Exploratory (post-hoc): cross-realization agreement
+## Cross-realization agreement — post-hoc, then confirmed on fresh sums
 
-**Not pre-registered.** Computed after the abstention sweep failed, so this is an observation, not a
-gate. Raw and chat are two antennas; require them to agree before accepting a class.
+Raw and chat are two antennas. Require them to agree before accepting a class. Post-hoc on sums
+30–63: 7 flips, all raw-correct/chat-wrong; agreement gives 37/44 coverage, 1/37 wrong. That
+observation was **not** a gate, so it was pre-registered on sums 66–99 (disjoint from 30–63, the next
+deterministic block, same 44-item structure) before the confirmation run.
 
-| model | raw correct / chat wrong | raw wrong / chat correct | both wrong | agree | accepted wrong |
-|---|---:|---:|---:|---:|---:|
-| Qwen-1.5B, Qwen-7B | 0 | 0 | 0 | 44/44 | 0 |
-| Mistral | **7** | 0 | **1** | 37/44 (0.84) | 1/37 (0.027) |
+| model | agree | accepted wrong | raw ok/chat bad | raw bad/chat ok | both bad | gate |
+|---|---:|---:|---:|---:|---:|---|
+| Mistral | 39/44 (0.89) | 1/39 (0.03) | **5** | 0 | 1 | **PASS** (coverage ≥0.75, wrong ≤2, asymmetry ≥2×) |
+| Qwen-1.5B (control) | 44/44 (1.00) | 0/44 | 0 | 0 | 0 | **PASS** (coverage ≥0.95, wrong ≤1) |
 
-- The **7 flips are exactly the chat upper-referent failures**; requiring agreement refuses them.
-  This converts the chat near-tie into refusals without a threshold (coverage 0.84, wrong 0.03).
-- The **shared miss is `highest`**: both realizations say `smallest` (chat margin 2.31). Diversity
-  cannot catch a station both antennas hear; that is a lexical failure, not an image.
-- The asymmetry (7/0) means the gate is currently "trust raw when chat disagrees," not a symmetric
-  truth oracle. It must be pre-registered on fresh sums before it is claimed as a control.
-- Radio: two antennas cancel a realization-specific image; they cannot cancel a co-channel station
-  that both receive.
+- **All four predictions confirmed.** Flips recur (5); agreement catches them; the shared lexical
+  miss survives; Qwen agrees everywhere.
+- **The five flips**: `largest` at S=69/90/99, `greatest` S=78, `maximum` S=84. Raw says `largest`,
+  chat says `smallest`; chat margins 0.25–1.94. The 1.94 shows the chat error is not always a
+  near-tie — the margin gate would not catch it, agreement does.
+- **The shared miss**: `highest` at S=87, both realizations say `smallest` (truth 30, chat margin
+  1.50). A station both antennas hear. Diversity cannot cancel it; the accepted-wrong bound allows
+  one such item, so the gate passes at 1/39.
+- **It is a diversity gate, not a truth oracle.** The asymmetry (5/0) means on this family it is
+  "trust raw when chat disagrees," not a symmetric agreement principle. This draw contains no case
+  where chat is right and raw wrong, so the symmetric claim is untested.
+- **Radio reading**: two antennas cancel a realization-specific image; they cannot cancel a
+  co-channel station that both receive. The margin gate handles noise; the agreement gate handles
+  images; neither handles a shared misread.
 
 ## What this does not establish
 
@@ -196,6 +204,14 @@ gate. Raw and chat are two antennas; require them to agree before accepting a cl
 - **Abstention is a coverage control, not a correctness control.** It can withhold a weak signal; it
   cannot detect a confident misread. The chat oracle is a family-level refusal, not item-level
   squelch.
+- **The diversity gate is one-directional on this family.** All 5 fresh flips are raw-correct/
+  chat-wrong; the gate is "trust raw when chat disagrees," not a symmetric agreement principle. No
+  case where chat is right and raw wrong occurred, so that half is untested.
+- **Diversity does not remove shared misreads.** `highest` at S=87 is accepted and wrong; the
+  accepted-wrong bound (≤2/44) allows it. The gate reduces realization-specific errors, not lexical
+  ones.
+- The fresh sums are the next deterministic block (66–99), not a random draw; wording is the same.
+  One run, greedy decoding.
 - The abstention cells are small: tuning n=18 (by sum) or 36 (by word), confirm n=26 or 8, one run.
   AUC with a single wrong item is coarse (raw upper AUC 0.93 is 14 of 15 correct above the one miss),
   and the Wilson intervals on 8 synonyms are wide (0/8 is consistent with ≤0.32).
@@ -219,4 +235,6 @@ python llm/tools/frame_pick_cue_control.py --model mistral-7b-v02 --chat --sums 
 python llm/tools/frame_pick_cue_control.py --model qwen25-7b-instruct --chat --sums 45,48,51,60
 python llm/tools/frame_pick_abstain.py            # primary (smallest-tau tie-break)
 python llm/tools/frame_pick_abstain.py --tie-break largest   # first pass, on the record
+python llm/tools/frame_pick_diversity.py --model mistral-7b-v02
+python llm/tools/frame_pick_diversity.py --model qwen25-1.5b-instruct
 ```

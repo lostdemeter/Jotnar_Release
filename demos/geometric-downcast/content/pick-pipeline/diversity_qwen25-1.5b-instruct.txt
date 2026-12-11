@@ -1,0 +1,15 @@
+== diversity :: Qwen/Qwen2.5-1.5B-Instruct :: fresh sums 66..99 :: 44 items ==
+  11/44
+  22/44
+  33/44
+  44/44
+
+== result ==
+  agree 44/44 (coverage 1.00); accepted wrong 0/44 (0.00)
+  raw ok/chat bad 0 | raw bad/chat ok 0 | both bad 0
+
+== gate ==
+   PASS  coverage >= 0.95
+   PASS  accepted wrong <= 1
+
+wrote /home/mintsession2/frame-harvest/target/pick-diversity/diversity_qwen25-1.5b-instruct.json
