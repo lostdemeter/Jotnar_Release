@@ -51,6 +51,32 @@ Predictions (derived, not blind: the base pick numbers are already recorded):
 
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --pick-probe
     python llm/tools/frame_product_pipeline.py --model qwen25-1.5b-instruct --pick-probe
+
+--------------------------------------------------------------------------------------------------
+M1 — CONSERVATIVE MISTRAL ARM. PRE-REGISTERED IN SOURCE BEFORE THE RUN.
+
+The first composition arm used the Qwen recipe unchanged (rank 16, alpha 32, lr 2e-4, 400 steps).
+It passed S0 on Qwen and failed it on Mistral (product 0.50 -> 0.00), so the Mistral interference
+question was left open. This arm keeps the contract and the probe fixed and only makes the update
+milder: rank 8, alpha 16 (same scale 2), lr 5e-5, 200 steps, n_train 2400, batch 8, seed 0,
+train_seed 11. Everything else is identical, including the pick probe and the 44 items.
+
+The S0 and I1-I3 gates are unchanged (0.80, 0.05, coverage 0.75 / wrong 2, flips +1). S0 is
+evaluated on the same six-shape held-out-wording sets. This is a recipe change to repair an invalid
+arm, not a threshold change: S0 can still fail, and if it does the arm is invalid again and the
+recipe-invariance finding stands with no interference claim. If S0 passes, the pick probe decides:
+selection survives (decision and margin) or it collapses.
+
+Predictions (not blind; the first arm's numbers are known):
+  P1  the milder recipe preserves format better: product >= 0.50 (no collapse), but it may not
+      reach 0.80; S0 is the test.
+  P2  if S0 passes, the pick argmax survives on the lower/middle referents and may still flip on
+      the upper family (the base chat failures).
+  P3  if the fine-tune is genuinely mild, the post-hoc margin shift is smaller than the first
+      arm's ~3.3 nats; that is measured, not gated.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --pick-probe \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag m1
 """
 from __future__ import annotations
 
@@ -232,6 +258,8 @@ def main() -> int:
     ap.add_argument("--train-seed", type=int, default=11)
     ap.add_argument("--pick-probe", action="store_true",
                     help="also probe the selection cells before and after the formalization fine-tune")
+    ap.add_argument("--run-tag", default="",
+                    help="suffix for the artifact name, e.g. m1, so arms do not overwrite each other")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "product-pipeline"))
     a = ap.parse_args()
@@ -440,6 +468,7 @@ def main() -> int:
               f"wrong {pick_trained['accepted_wrong']}", flush=True)
 
     res = {"model": name, "n_train": len(train), "steps": a.steps, "train_seed": a.train_seed,
+           "rank": a.rank, "alpha": a.alpha, "lr": a.lr, "run_tag": a.run_tag,
            "bound": BOUND, "base": {"product": base_per, "unseen": base_uns,
                                     "pipeline": bpa, "direct": bda},
            "trained": {"product": tr_per, "unseen": tr_uns,
@@ -450,8 +479,9 @@ def main() -> int:
     if pick_base and pick_trained:
         res["pick_probe"] = {"gate": PICK_GATE, "base": pick_base, "trained": pick_trained,
                              "drop": drops}
-    (out / f"product_{a.model}.json").write_text(json.dumps(res, indent=2))
-    print("wrote", out / f"product_{a.model}.json", flush=True)
+    stem = f"product_{a.model}" + (f"_{a.run_tag}" if a.run_tag else "")
+    (out / f"{stem}.json").write_text(json.dumps(res, indent=2))
+    print("wrote", out / f"{stem}.json", flush=True)
     return 0 if all(checks.values()) else 1
 
 
