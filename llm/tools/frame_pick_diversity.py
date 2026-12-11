@@ -102,16 +102,16 @@ def main() -> int:
         return {"lab": lab, "margin": ranked[0] - ranked[1],
                 "scores": {k: round(v, 3) for k, v in scores.items()}}
 
-    items = [{"S": S, "w": w, "syn": False} for S in SUMS for w in LABELS]
+    items = [{"S": S, "w": w, "syn": False, "off": OFF[w]} for S in SUMS for w in LABELS]
     for i, w in enumerate(SYN):
-        items.append({"S": SUMS[i % len(SUMS)], "w": w, "syn": True})
+        items.append({"S": SUMS[i % len(SUMS)], "w": w, "syn": True, "off": SYN[w]})
 
     rows = []
     print(f"== diversity :: {name} :: fresh sums {SUMS[0]}..{SUMS[-1]} :: {len(items)} items ==",
           flush=True)
     for k, it in enumerate(items):
         S, w = it["S"], it["w"]
-        truth = S // 3 + OFF[w]
+        truth = S // 3 + it["off"]
         r = forced(raw_prompt(S, w))
         c = forced(chat_prompt(S, w))
         r["val"] = S // 3 + OFF[r["lab"]]
