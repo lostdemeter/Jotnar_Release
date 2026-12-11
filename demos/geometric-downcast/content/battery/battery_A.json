@@ -1,0 +1,23 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "mode": "A",
+  "targets": [
+    "hours_min",
+    "tri_perim",
+    "money_split"
+  ],
+  "target": {
+    "hours_min": 1.0,
+    "tri_perim": 1.0,
+    "money_split": 1.0
+  },
+  "sibling": {
+    "hours_min": 1.0,
+    "tri_perim": 1.0,
+    "money_split": 1.0
+  },
+  "seen": 1.0,
+  "families": 21,
+  "steps": 400,
+  "final_loss": 2.4082641516542935e-06
+}

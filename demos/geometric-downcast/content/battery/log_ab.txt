@@ -1,0 +1,37 @@
+##### A #####
+battery ['hours_min', 'tri_perim', 'money_split'] | mode A | families 21
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9420.77it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  step 200/400 loss 0.0009
+  step 400/400 loss 0.0000
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   A     hours_min:1.00 tri_perim:1.00 money_split:1.00 | seen 1.00
+         sibling: hours_min:1.00 tri_perim:1.00 money_split:1.00
+wrote /home/mintsession2/frame-harvest/target/battery/battery_A.json
+##### B #####
+battery ['hours_min', 'tri_perim', 'money_split'] | mode B | families 21
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9282.05it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  step 200/400 loss 0.0012
+  step 400/400 loss 0.0012
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   B     hours_min:1.00 tri_perim:1.00 money_split:1.00 | seen 1.00
+         sibling: hours_min:1.00 tri_perim:1.00 money_split:0.20
+wrote /home/mintsession2/frame-harvest/target/battery/battery_B.json
+##### SUMMARY #####
+target          base     A     B  verdict
+hours_min       0.97  1.00  1.00  FAIL  (B 1.00 > 0.29; gap 0.00 < 0.50)
+tri_perim       0.92  1.00  1.00  FAIL  (B 1.00 > 0.27; gap 0.00 < 0.50)
+money_split     1.00  1.00  1.00  FAIL  (B 1.00 > 0.30; gap 0.00 < 0.50)
+
+testable 3 | passed 0 | failed 3 | skipped 0
+EXIT=1
+DONE
