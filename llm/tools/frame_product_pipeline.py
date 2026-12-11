@@ -77,6 +77,33 @@ Predictions (not blind; the first arm's numbers are known):
 
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --pick-probe \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag m1
+
+--------------------------------------------------------------------------------------------------
+FRESH-SUM CONFIRMATION OF M1 (--pick-confirm). PRE-REGISTERED IN SOURCE BEFORE THE RUN.
+
+M1 improved Mistral chat pick 0.82 -> 0.98 on the same 44 items (sums 30-63) used to measure the
+base. That is a paired before/after on one item set, not a rate. This retrains M1 from scratch
+(same seed 0 / train_seed 11) and probes a disjoint fresh block, 102..135 (12 sums, 36 seen + 8
+synonyms), which no prior run has used (30-63 was the pick block; 66-99 was diversity). The
+original block is probed too, as a retrain sanity check.
+
+Gates (same instrument, new items; must be able to fail):
+  D1  fresh trained raw >= 0.95          (original 1.00, allow a 0.05 drop)
+  D2  fresh trained chat >= 0.93         (original 0.98, allow a 0.05 drop)
+  D3  fresh chat improvement >= 0.10     (trained minus base on the same fresh block)
+  D4  fresh agreement coverage >= 0.75 and accepted wrong <= 2/44
+  D5  fresh upper-family chat AUC >= 0.80, or all upper correct (AUC undefined)
+  D6  retrain sanity: original block chat >= 0.93
+
+Predictions:
+  P1  the chat improvement is stable: D1-D3 pass.
+  P2  the residual near-tie recurs at most once; agreement keeps accepted wrong <= 2 (D4).
+  P3  the upper synonym family improves: fresh upper-synonym chat >= 6/8.
+  Falsification: D1/D2/D3 fail -> the M1 improvement was item-specific; D4 fails -> agreement no
+  longer contains the residual.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --pick-probe --pick-confirm \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag m1confirm
 """
 from __future__ import annotations
 
@@ -114,9 +141,12 @@ PICK_OFF = {"smallest": -1, "middle": 0, "largest": +1}
 PICK_SYN = {w: o for w, o in so.SYN.items() if w not in PICK_OFF}
 PICK_LABELS = ["smallest", "middle", "largest"]
 PICK_SUMS = list(range(30, 64, 3))          # 30, 33, ..., 63 -> 12 sums
+PICK_FRESH_SUMS = list(range(102, 136, 3))  # 102, ..., 135 -> 12 sums, unseen by any prior run
 PICK_ANS_CUE = "The question asks for the "
 PICK_UPPER = {"largest", "greatest", "biggest", "maximum", "highest"}
 PICK_GATE = {"drop_max": 0.05, "coverage_min": 0.75, "accepted_wrong_max": 2}
+CONFIRM_GATE = {"raw_min": 0.95, "chat_min": 0.93, "improvement_min": 0.10,
+                "coverage_min": 0.75, "accepted_wrong_max": 2, "upper_auc_min": 0.80}
 
 
 def make_family(shape, idx):
@@ -145,14 +175,17 @@ def build(fams, n, seed):
     return out
 
 
-def probe_pick(model, tok, device):
+def probe_pick(model, tok, device, sums=None):
     """Zero-shot forced-pick probe on the selection contract.
 
     Mirrors `frame_pick_diversity.py` exactly: first-token scoring over both tokenizations of each
-    class, ANS_CUE appended, same sums and synonyms. Returns 44-item cells and the diversity cells.
-    Selection is acceptance; the margin is reported, never treated as truth.
+    class, ANS_CUE appended, same synonyms. `sums` defaults to the original 30-63 block; the fresh
+    confirmation passes 102-135. Returns 44-item cells and the diversity cells. Selection is
+    acceptance; the margin is reported, never treated as truth.
     """
     import torch
+
+    sums = PICK_SUMS if sums is None else list(sums)
 
     lids = {}
     for w in PICK_LABELS:
@@ -185,9 +218,9 @@ def probe_pick(model, tok, device):
         return fc.render(tok, fc.pick_user(q_of(S, w)), True) + PICK_ANS_CUE
 
     items = [{"S": S, "w": w, "syn": False, "off": PICK_OFF[w]}
-             for S in PICK_SUMS for w in PICK_LABELS]
+             for S in sums for w in PICK_LABELS]
     for i, w in enumerate(PICK_SYN):
-        items.append({"S": PICK_SUMS[i % len(PICK_SUMS)], "w": w, "syn": True,
+        items.append({"S": sums[i % len(sums)], "w": w, "syn": True,
                       "off": PICK_SYN[w]})
 
     rows = []
@@ -258,6 +291,8 @@ def main() -> int:
     ap.add_argument("--train-seed", type=int, default=11)
     ap.add_argument("--pick-probe", action="store_true",
                     help="also probe the selection cells before and after the formalization fine-tune")
+    ap.add_argument("--pick-confirm", action="store_true",
+                    help="also probe the fresh 102-135 block (requires --pick-probe)")
     ap.add_argument("--run-tag", default="",
                     help="suffix for the artifact name, e.g. m1, so arms do not overwrite each other")
     ap.add_argument("--device", default="cuda")
@@ -392,6 +427,12 @@ def main() -> int:
               f"| agree {pick_base['coverage']:.2f} wrong {pick_base['accepted_wrong']} "
               f"| upper auc raw {pick_base['upper_auc_raw']} chat {pick_base['upper_auc_chat']}",
               flush=True)
+    pick_base_fresh = (probe_pick(model, tok, a.device, PICK_FRESH_SUMS)
+                       if a.pick_probe and a.pick_confirm else None)
+    if pick_base_fresh:
+        print(f"   pick base fresh raw {pick_base_fresh['acc_raw']:.2f} "
+              f"chat {pick_base_fresh['acc_chat']:.2f} | agree {pick_base_fresh['coverage']:.2f} "
+              f"wrong {pick_base_fresh['accepted_wrong']}", flush=True)
 
     def encode(q, e):
         p = tok(sm.make_prompt(q), add_special_tokens=False)["input_ids"]
@@ -427,6 +468,13 @@ def main() -> int:
               f"| agree {pick_trained['coverage']:.2f} wrong {pick_trained['accepted_wrong']} "
               f"| upper auc raw {pick_trained['upper_auc_raw']} chat {pick_trained['upper_auc_chat']}",
               flush=True)
+    pick_trained_fresh = (probe_pick(model, tok, a.device, PICK_FRESH_SUMS)
+                          if a.pick_probe and a.pick_confirm else None)
+    if pick_trained_fresh:
+        print(f"   pick train fresh raw {pick_trained_fresh['acc_raw']:.2f} "
+              f"chat {pick_trained_fresh['acc_chat']:.2f} | agree "
+              f"{pick_trained_fresh['coverage']:.2f} wrong {pick_trained_fresh['accepted_wrong']} "
+              f"| upper auc chat {pick_trained_fresh['upper_auc_chat']}", flush=True)
 
     def overall(rows):
         acc = float(np.mean([r["code_ok"] for r in rows]))
@@ -458,6 +506,23 @@ def main() -> int:
             pick_trained["accepted_wrong"] <= PICK_GATE["accepted_wrong_max"])
         checks["flips do not increase"] = (
             pick_trained["raw_ok_chat_bad"] <= pick_base["raw_ok_chat_bad"] + 1)
+    confirm_delta = None
+    if pick_base_fresh and pick_trained_fresh:
+        confirm_delta = {"raw": pick_trained_fresh["acc_raw"] - pick_base_fresh["acc_raw"],
+                         "chat": pick_trained_fresh["acc_chat"] - pick_base_fresh["acc_chat"]}
+        checks["fresh raw >= 0.95"] = pick_trained_fresh["acc_raw"] >= CONFIRM_GATE["raw_min"]
+        checks["fresh chat >= 0.93"] = pick_trained_fresh["acc_chat"] >= CONFIRM_GATE["chat_min"]
+        checks["fresh chat improvement >= 0.10"] = (
+            confirm_delta["chat"] >= CONFIRM_GATE["improvement_min"])
+        checks["fresh agreement coverage >= 0.75"] = (
+            pick_trained_fresh["coverage"] >= CONFIRM_GATE["coverage_min"])
+        checks["fresh accepted wrong <= 2"] = (
+            pick_trained_fresh["accepted_wrong"] <= CONFIRM_GATE["accepted_wrong_max"])
+        fa = pick_trained_fresh["upper_auc_chat"]
+        checks["fresh upper chat auc >= 0.80 (or all correct)"] = (
+            fa is None or fa >= CONFIRM_GATE["upper_auc_min"])
+        checks["retrain original chat >= 0.93"] = (
+            pick_trained is not None and pick_trained["acc_chat"] >= CONFIRM_GATE["chat_min"])
     print("\n== gate ==", flush=True)
     for k, v in checks.items():
         print(f"   {'PASS' if v else 'FAIL'}  {k}", flush=True)
@@ -466,6 +531,10 @@ def main() -> int:
         print(f"   pick delta raw {drops['raw']:+.3f} chat {drops['chat']:+.3f} | "
               f"trained agreement {pick_trained['coverage']:.2f} "
               f"wrong {pick_trained['accepted_wrong']}", flush=True)
+    if confirm_delta:
+        print(f"   fresh delta raw {confirm_delta['raw']:+.3f} chat {confirm_delta['chat']:+.3f} | "
+              f"fresh trained agreement {pick_trained_fresh['coverage']:.2f} "
+              f"wrong {pick_trained_fresh['accepted_wrong']}", flush=True)
 
     res = {"model": name, "n_train": len(train), "steps": a.steps, "train_seed": a.train_seed,
            "rank": a.rank, "alpha": a.alpha, "lr": a.lr, "run_tag": a.run_tag,
@@ -479,6 +548,10 @@ def main() -> int:
     if pick_base and pick_trained:
         res["pick_probe"] = {"gate": PICK_GATE, "base": pick_base, "trained": pick_trained,
                              "drop": drops}
+    if pick_base_fresh and pick_trained_fresh:
+        res["pick_confirm"] = {"gate": CONFIRM_GATE, "sums": PICK_FRESH_SUMS,
+                               "base": pick_base_fresh, "trained": pick_trained_fresh,
+                               "delta": confirm_delta}
     stem = f"product_{a.model}" + (f"_{a.run_tag}" if a.run_tag else "")
     (out / f"{stem}.json").write_text(json.dumps(res, indent=2))
     print("wrote", out / f"{stem}.json", flush=True)
