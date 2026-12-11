@@ -1,0 +1,19 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9404.33it/s]
+== navigation step :: Qwen/Qwen2.5-1.5B-Instruct :: 16 items :: 28 layers ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+  4/16 | all 0.0024 copy 0.0036 peak 0.0222
+  8/16 | all 0.0058 copy 0.0079 peak 0.0296
+  12/16 | all 0.0059 copy 0.0077 peak 0.0337
+  16/16 | all 0.0055 copy 0.0075 peak 0.0337
+
+== step profile ==
+  all-E gap 0.0055  copy gap 0.0075  peak gap 0.0223  ratio 1.4x
+
+== gate ==
+   FAIL  copy gap >= 0.05
+   FAIL  peak gap >= 0.10
+   FAIL  copy gap >= 3x all-E gap
+   FALSIFIED: null holds in time too
+wrote /home/mintsession2/frame-harvest/target/navigation/navigation_step_qwen25-1.5b-instruct.json
+EXIT_STEP=1

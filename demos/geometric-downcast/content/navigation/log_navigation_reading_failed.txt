@@ -1,0 +1,46 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9614.94it/s]
+== reading :: Qwen/Qwen2.5-1.5B-Instruct :: L*=14/28 :: 8 sums ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+  smallest offsets [None, None, None, None, None, None, None, None]  read 0.00
+  middle   offsets [0, None, 0, 0, 0, 0, 0, 0]  read 1.00
+  largest  offsets [None, None, None, None, None, None, None, 1]  read 1.00
+  read={'smallest': np.False_, 'middle': np.True_, 'largest': np.False_}  base_ok=False  primary pair=('smallest', 'largest')
+
+== interventions (L*=14, pair smallest->largest) ==
+  nav swap smallest->largest: nan (n=0)   back largest->smallest: nan (n=0)
+  gain scale: nan (n=0)   random add: 1.00 (n=4)   direction add: 0.00 (n=6)
+
+== gate ==
+   FAIL  BASE a non-default referent is read >= 0.5
+   FAIL  NAV content swap moves to base(w') >= 0.5
+   FAIL  STEER gain/random add leaves reading (<= 0.2)
+   FAIL  DISSOC nav - steer >= 0.4
+   PASS  DIR direction add moves < 0.5
+Traceback (most recent call last):
+  File "/home/mintsession2/frame-harvest/llm/tools/frame_navigation_reading.py", line 309, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/home/mintsession2/frame-harvest/llm/tools/frame_navigation_reading.py", line 303, in main
+    (out / f"navigation_reading_{a.model}.json").write_text(json.dumps(res, indent=2))
+                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/__init__.py", line 238, in dumps
+    **kw).encode(obj)
+          ^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/encoder.py", line 202, in encode
+    chunks = list(chunks)
+             ^^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/encoder.py", line 432, in _iterencode
+    yield from _iterencode_dict(o, _current_indent_level)
+  File "/usr/lib/python3.12/json/encoder.py", line 406, in _iterencode_dict
+    yield from chunks
+  File "/usr/lib/python3.12/json/encoder.py", line 406, in _iterencode_dict
+    yield from chunks
+  File "/usr/lib/python3.12/json/encoder.py", line 439, in _iterencode
+    o = _default(o)
+        ^^^^^^^^^^^
+  File "/usr/lib/python3.12/json/encoder.py", line 180, in default
+    raise TypeError(f'Object of type {o.__class__.__name__} '
+TypeError: Object of type bool is not JSON serializable
+EXIT_READ=1
+DONE

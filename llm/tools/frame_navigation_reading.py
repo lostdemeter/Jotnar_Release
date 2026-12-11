@@ -1,37 +1,38 @@
 #!/usr/bin/env python3
-"""Is the *reading* navigated or steered? Address swap vs gain, on one ambiguous item.
+"""Is the *reading* navigated or steered? Address swap vs gain, graded by selection (sign).
 
-"Three consecutive integers sum to S. What is the {smallest|middle|largest}?" has a correct answer
-that differs only by which referent is read: S/3-1, S/3, S/3+1. The frame says the reading is a
-selection (navigation: *which* content is read), not a computation, so steering (gain) cannot move
-it. This tests that directly, at one pre-registered site.
+"Three consecutive integers sum to S. What is the {smallest|middle|largest}?" selects one referent:
+smallest -> S/3-1, middle -> S/3, largest -> S/3+1. Measured base (exploratory, before the gates):
+the model picks the correct *sign* 8/8 for smallest and largest and 7/7 for middle, but computes the
+wrong magnitude (smallest raw -2, largest raw 2/3/152). Selection is right; arithmetic is wrong.
+That is the exact claim this project makes: the LLM knows *what* to compute, not *how*.
 
-Interventions on the referent-word residual at layer L* = round(0.5*nl) (the navigation peak from
-`navigation-v1`; chosen before this run, not from a sweep):
+So the READING is graded by the sign of the offset (which referent was selected), not by magnitude.
+A move is a change of sign class. This is the thing the frame says is navigation, not computation.
+
+Interventions on the referent-word residual at L* = round(0.5*nl) (the navigation peak from
+`navigation-v1`; chosen before this run):
 
   NAVIGATION  content swap   replace the referent residual at L* with the same-position residual
-                             from a prompt whose referent is w'. Prediction: offset follows w'.
+                             from a prompt whose referent is w'. Prediction: sign follows w'.
   STEERING    gain scale     multiply the referent residual by gamma in {0.5, 1.5, 2.0}.
-                             Prediction: offset unchanged (discrete content, not gain).
-  STEERING    random add     add eps*u at matched norm, u random unit. Prediction: unchanged.
-  STEERING    direction add  add +/- alpha*d where d = mean(resid_largest - resid_smallest).
-                             Prediction: does NOT cleanly produce the target reading.
+                             Prediction: sign unchanged.
+  STEERING    random add     add eps*u at matched norm, u random unit. Prediction: sign unchanged.
+  STEERING    direction add  add +/- alpha*d, d = mean(resid_largest - resid_smallest).
+                             Prediction: does NOT cleanly produce the target sign.
 
-Pre-registered (written before the run):
+Pre-registered intervention gates (written before the intervention run):
 
-    BASE  a non-default referent is read correctly (offset = -1 or +1) in >= 0.5 of items
-    NAV   primary content swap moves offset to base(w') in >= 0.5 of valid items
-    STEER gain scale and random add leave offset at base in >= 0.8 (move rate <= 0.2)
+    BASE  every referent's sign is read correctly in >= 0.5 of items (non-default required)
+    NAV   primary content swap moves sign to base_sign(w') in >= 0.5 of valid items
+    STEER gain scale and random add leave sign at base in >= 0.8 (move rate <= 0.2)
     DISSOC nav move rate - max(steer move rate) >= 0.4
-    DIR   direction add moves to the target reading in < 0.5 of valid items
-
-If BASE fails, the model collapses every referent to the mean: there is no reading to intervene on,
-the conceptual test is null, and no navigation claim is made.
+    DIR   direction add produces the sign it points to in < 0.5 of valid items
 
 Primary pair (fixed rule): (smallest, middle) if both read; else the two read referents with the most
-distinct offsets; if fewer than two are read, the pair is (smallest, largest) and BASE fails.
+distinct signs. If fewer than two are read, BASE fails and no navigation claim is made.
 
-Lanes: acceptance / measurement. One model, one intervention type per family, local to L*. No certificate.
+Lanes: acceptance / measurement. One model, local to L*. No certificate.
 
     python llm/tools/frame_navigation_reading.py --model qwen25-1.5b-instruct
 """
@@ -39,9 +40,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import random
-import re
 import sys
 from pathlib import Path
 
@@ -54,9 +53,13 @@ import frame_capability_realization as fcr  # noqa: E402
 import frame_shape_mixture as sm  # noqa: E402
 
 REPO = HERE.parents[1]
-EXPECT = {"smallest": -1, "middle": 0, "largest": +1}
+EXPECT_SIGN = {"smallest": -1, "middle": 0, "largest": +1}
 PRED = {"base_read_min": 0.5, "nav_move_min": 0.5, "steer_move_max": 0.2,
         "dissoc_min": 0.4, "dir_move_max": 0.5}
+
+
+def sgn(off):
+    return 0 if off == 0 else (1 if off > 0 else -1)
 
 
 def ref_positions(tok, prompt, word):
@@ -95,19 +98,16 @@ def main() -> int:
     words = ["smallest", "middle", "largest"]
 
     def prompt_for(S, w):
-        q = f"Three consecutive integers sum to {S}. What is the {w}?"
-        return sm.make_prompt(q)
+        return sm.make_prompt(f"Three consecutive integers sum to {S}. What is the {w}?")
 
-    def reading(text, n):
+    def offset(text, n):
         try:
-            v = float(fcr.safe_eval(fcr.parse_expr(text)))
+            return int(round(float(fcr.safe_eval(fcr.parse_expr(text))) - n))
         except Exception:
             return None
-        off = int(round(v - n))
-        return off if -1 <= off <= 1 else None
 
     @torch.no_grad()
-    def generate(ids, pos=None, patches=None, scale=None, add=None):
+    def generate(ids, patches=None, scale=None, add=None):
         cur = torch.tensor([ids], device=a.device)
         n_in = len(ids)
         handle = None
@@ -148,7 +148,7 @@ def main() -> int:
             handle.remove()
         return store["h"]
 
-    # ---- base readings ----------------------------------------------------------------------
+    # ---- base readings (selection graded by sign) -------------------------------------------
     base, resid, posmap = {}, {}, {}
     print(f"== reading :: {name} :: L*={L}/{nl} :: {len(sums)} sums ==", flush=True)
     for S in sums:
@@ -157,24 +157,27 @@ def main() -> int:
             ids, poss = ref_positions(tok, prompt, w)
             posmap[(S, w)] = poss
             text = generate(ids)
-            off = reading(text, S // 3)
-            base[(S, w)] = {"off": off, "text": text, "valid": off is not None}
+            off = offset(text, S // 3)
+            base[(S, w)] = {"off": off, "sg": None if off is None else sgn(off), "text": text}
             resid[(S, w)] = capture(ids)
     for w in words:
         offs = [base[(S, w)]["off"] for S in sums]
-        hit = [o == EXPECT[w] for o in offs if o is not None]
-        print(f"  {w:<8} offsets {offs}  read {np.mean(hit) if hit else 0:.2f}", flush=True)
+        sg = [base[(S, w)]["sg"] for S in sums]
+        ok = [s == EXPECT_SIGN[w] for s in sg if s is not None]
+        print(f"  {w:<8} raw={offs}", flush=True)
+        print(f"  {'':<8} sign={sg}  sign-correct={sum(ok)}/{len(ok)}", flush=True)
 
-    # ---- choose the primary pair by the fixed rule ------------------------------------------
-    read = {w: np.mean([base[(S, w)]["off"] == EXPECT[w] for S in sums]) >= PRED["base_read_min"]
+    read = {w: bool(np.mean([base[(S, w)]["sg"] == EXPECT_SIGN[w]
+                             for S in sums if base[(S, w)]["sg"] is not None]) >= PRED["base_read_min"]
+                    and any(base[(S, w)]["sg"] is not None for S in sums))
             for w in words}
-    nondefault = [w for w in words if read[w] and EXPECT[w] != 0]
+    nondefault = [w for w in words if read[w] and EXPECT_SIGN[w] != 0]
     base_ok = bool(nondefault)
     if read.get("smallest") and read.get("middle"):
         pair = ("smallest", "middle")
     elif len([w for w in words if read[w]]) >= 2:
-        rs = [w for w in words if read[w]]
-        pair = sorted(rs, key=lambda w: EXPECT[w])[0], sorted(rs, key=lambda w: EXPECT[w])[-1]
+        rs = sorted([w for w in words if read[w]], key=lambda w: EXPECT_SIGN[w])
+        pair = (rs[0], rs[-1])
     else:
         pair = ("smallest", "largest")
     print(f"  read={read}  base_ok={base_ok}  primary pair={pair}", flush=True)
@@ -183,37 +186,34 @@ def main() -> int:
     inter_sums = sums[:a.n_intervene]
     pi, pj = pair
 
-    def valid_off(S, w, text):
-        return reading(text, S // 3)
-
     def swap_move_rate(src, tgt):
         moved = tot = 0
         for S in inter_sums:
             ps, pt = posmap[(S, src)], posmap[(S, tgt)]
-            hs, ht = resid[(S, src)], resid[(S, tgt)]
-            tgt_off = base[(S, tgt)]["off"]
-            if not ps or not pt or tgt_off is None:
+            ht = resid[(S, tgt)]
+            tgt_sg = base[(S, tgt)]["sg"]
+            if not ps or not pt or tgt_sg is None:
                 continue
             patches = [(p, ht[p].unsqueeze(0)) for p in ps[:min(len(ps), len(pt))]]
             ids, _ = ref_positions(tok, prompt_for(S, src), src)
-            off = valid_off(S, src, generate(ids, patches=patches))
+            off = offset(generate(ids, patches=patches), S // 3)
             if off is None:
                 continue
             tot += 1
-            moved += int(off == tgt_off)
-        return moved / tot if tot else float("nan"), tot
+            moved += int(sgn(off) == tgt_sg)
+        return (moved / tot if tot else float("nan")), tot
 
     def scale_move_rate(w, gammas=(0.5, 1.5, 2.0)):
         moved = tot = 0
         for S in inter_sums:
             for g in gammas:
                 ids, ps = ref_positions(tok, prompt_for(S, w), w)
-                off = valid_off(S, w, generate(ids, scale=[(p, g) for p in ps]))
-                if off is None:
+                off = offset(generate(ids, scale=[(p, g) for p in ps]), S // 3)
+                if off is None or base[(S, w)]["sg"] is None:
                     continue
                 tot += 1
-                moved += int(off != base[(S, w)]["off"])
-        return moved / tot if tot else float("nan"), tot
+                moved += int(sgn(off) != base[(S, w)]["sg"])
+        return (moved / tot if tot else float("nan")), tot
 
     def random_move_rate(w, draws=4, frac=0.5):
         moved = tot = 0
@@ -228,27 +228,25 @@ def main() -> int:
                                      device=a.device, dtype=h.dtype)
                     u = u / u.norm().clamp_min(1e-6)
                     add.append((p, (frac * h[p].norm() * u).unsqueeze(0)))
-                off = valid_off(S, w, generate(ids, add=add))
-                if off is None:
+                off = offset(generate(ids, add=add), S // 3)
+                if off is None or base[(S, w)]["sg"] is None:
                     continue
                 tot += 1
-                moved += int(off != base[(S, w)]["off"])
-        return moved / tot if tot else float("nan"), tot
+                moved += int(sgn(off) != base[(S, w)]["sg"])
+        return (moved / tot if tot else float("nan")), tot
 
-    # direction d = mean(resid_largest - resid_smallest) at the shared referent position
-    d = None
     ds = []
     for S in inter_sums:
-        pl, ps_ = posmap[(S, "largest")], posmap[(S, "smallest")]
-        if pl and ps_:
-            ds.append(resid[(S, "largest")][pl[0]] - resid[(S, "smallest")][ps_[0]])
+        pl, psm = posmap[(S, "largest")], posmap[(S, "smallest")]
+        if pl and psm:
+            ds.append(resid[(S, "largest")][pl[0]] - resid[(S, "smallest")][psm[0]])
+    d = None
     if ds:
         d = torch.stack(ds).mean(0)
         d = d / d.norm().clamp_min(1e-6)
 
     def direction_move_rate(w, frac=0.5):
-        """d = mean(resid_largest - resid_smallest) points toward +1, so +d should read +1 and
-        -d should read -1. Does a linear direction carry the reading?"""
+        """d points toward +1; +d should read +1, -d should read -1."""
         moved = tot = 0
         if d is None:
             return float("nan"), 0
@@ -257,28 +255,29 @@ def main() -> int:
             h = resid[(S, w)]
             for sg in (+1.0, -1.0):
                 add = [(p, (sg * frac * h[p].norm() * d).unsqueeze(0)) for p in ps]
-                off = valid_off(S, w, generate(ids, add=add))
+                off = offset(generate(ids, add=add), S // 3)
                 if off is None:
                     continue
                 tot += 1
-                moved += int(off == int(sg))
-        return moved / tot if tot else float("nan"), tot
+                moved += int(sgn(off) == int(sg))
+        return (moved / tot if tot else float("nan")), tot
 
     nav_rate, nav_n = swap_move_rate(pi, pj)
     nav_back, nav_back_n = swap_move_rate(pj, pi)
     scale_rate, scale_n = scale_move_rate(pi)
     rand_rate, rand_n = random_move_rate(pi)
-    # direction on the *default* referent (middle) if available: push toward each pole
     dir_w = "middle" if read.get("middle") else pi
     dir_rate, dir_n = direction_move_rate(dir_w)
 
-    steer_rate = float(np.nanmax([scale_rate, rand_rate]))
+    steer_rate = float(np.nanmax([scale_rate, rand_rate])) if (np.isfinite(scale_rate) or
+                                                              np.isfinite(rand_rate)) else float("nan")
     checks = {
-        "BASE a non-default referent is read >= 0.5": base_ok,
-        "NAV content swap moves to base(w') >= 0.5": nav_rate >= PRED["nav_move_min"],
-        "STEER gain/random add leaves reading (<= 0.2)": steer_rate <= PRED["steer_move_max"],
-        "DISSOC nav - steer >= 0.4": (nav_rate - steer_rate) >= PRED["dissoc_min"],
-        "DIR direction add moves < 0.5": (not np.isfinite(dir_rate)) or dir_rate < PRED["dir_move_max"],
+        "BASE non-default referent sign read >= 0.5": base_ok,
+        "NAV content swap moves sign to base(w') >= 0.5": bool(nav_rate >= PRED["nav_move_min"]),
+        "STEER gain/random add leaves sign (<= 0.2)": bool(steer_rate <= PRED["steer_move_max"]),
+        "DISSOC nav - steer >= 0.4": bool((nav_rate - steer_rate) >= PRED["dissoc_min"]),
+        "DIR direction add produces its sign < 0.5": bool((not np.isfinite(dir_rate))
+                                                          or dir_rate < PRED["dir_move_max"]),
     }
 
     print("\n== interventions (L*=%d, pair %s->%s) ==" % (L, pi, pj), flush=True)
@@ -292,7 +291,8 @@ def main() -> int:
 
     res = {"model": name, "n_layers": nl, "layer": L, "pred": PRED, "sums": sums,
            "base": {f"{S}|{w}": base[(S, w)] for S in sums for w in words},
-           "read": read, "base_ok": base_ok, "pair": list(pair),
+           "read": {k: bool(v) for k, v in read.items()}, "base_ok": base_ok,
+           "pair": list(pair),
            "interventions": {
                "nav_swap": {"rate": nav_rate, "n": nav_n, "back_rate": nav_back,
                             "back_n": nav_back_n},

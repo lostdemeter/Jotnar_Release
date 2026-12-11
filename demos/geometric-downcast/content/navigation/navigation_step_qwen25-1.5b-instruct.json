@@ -1,0 +1,437 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "n_layers": 28,
+  "pred": {
+    "copy_gap_min": 0.05,
+    "peak_gap_min": 0.1,
+    "localise_ratio": 3.0
+  },
+  "n_items": 16,
+  "all_gap": 0.005478815760698992,
+  "copy_gap": 0.007527826143538704,
+  "peak_gap": 0.02227409929037094,
+  "ratio": 1.3739878237077818,
+  "checks": {
+    "copy gap >= 0.05": false,
+    "peak gap >= 0.10": false,
+    "copy gap >= 3x all-E gap": false
+  },
+  "falsified_null_in_time": true,
+  "items": [
+    {
+      "shape": "pct",
+      "q": "A price of 60 dollars for 9 items rises by 25%. What is the new price in dollars?",
+      "expr": "60*(100+25)/100",
+      "ans": 75,
+      "used": [
+        "60",
+        "25"
+      ],
+      "dist": [
+        "9"
+      ],
+      "n_expr_tokens": 14,
+      "copy_pos": [
+        33,
+        34,
+        36,
+        37,
+        38,
+        40,
+        41,
+        43,
+        44,
+        45
+      ],
+      "all_gap": 0.001726880377516084,
+      "copy_gap": 0.0028489716816693543,
+      "peak_gap": 0.0221972968429327,
+      "peak_pos": 40
+    },
+    {
+      "shape": "pct",
+      "q": "A price of 60 dollars for 9 items rises by 15%. What is the new price in dollars?",
+      "expr": "60*(100+15)/100",
+      "ans": 69,
+      "used": [
+        "60",
+        "15"
+      ],
+      "dist": [
+        "9"
+      ],
+      "n_expr_tokens": 14,
+      "copy_pos": [
+        33,
+        34,
+        36,
+        37,
+        38,
+        40,
+        41,
+        43,
+        44,
+        45
+      ],
+      "all_gap": 0.001343397101663868,
+      "copy_gap": 0.0025052508688531818,
+      "peak_gap": 0.018535196781158447,
+      "peak_pos": 40
+    },
+    {
+      "shape": "pct",
+      "q": "A price of 100 dollars for 9 items rises by 50%. What is the new price in dollars?",
+      "expr": "100*(100+50)/100",
+      "ans": 150,
+      "used": [
+        "100",
+        "50"
+      ],
+      "dist": [
+        "9"
+      ],
+      "n_expr_tokens": 15,
+      "copy_pos": [
+        34,
+        35,
+        36,
+        38,
+        39,
+        40,
+        42,
+        43,
+        45,
+        46,
+        47
+      ],
+      "all_gap": 0.0031335796428417478,
+      "copy_gap": 0.004651506436692382,
+      "peak_gap": 0.015663037076592445,
+      "peak_pos": 42
+    },
+    {
+      "shape": "pct",
+      "q": "A price of 40 dollars for 2 items rises by 25%. What is the new price in dollars?",
+      "expr": "40*(100+25)/100",
+      "ans": 50,
+      "used": [
+        "40",
+        "25"
+      ],
+      "dist": [
+        "2"
+      ],
+      "n_expr_tokens": 14,
+      "copy_pos": [
+        33,
+        34,
+        36,
+        37,
+        38,
+        40,
+        41,
+        43,
+        44,
+        45
+      ],
+      "all_gap": 0.003516447821831597,
+      "copy_gap": 0.004342977539636195,
+      "peak_gap": 0.011135646142065525,
+      "peak_pos": 37
+    },
+    {
+      "shape": "tri_area",
+      "q": "A triangle with 5 sides has base 34 and height 20. What is its area?",
+      "expr": "34*20/2",
+      "ans": 340,
+      "used": [
+        "34",
+        "20"
+      ],
+      "dist": [
+        "5"
+      ],
+      "n_expr_tokens": 8,
+      "copy_pos": [
+        30,
+        31,
+        33,
+        34,
+        36
+      ],
+      "all_gap": 0.010883842307521263,
+      "copy_gap": 0.015341268433257938,
+      "peak_gap": 0.025500161573290825,
+      "peak_pos": 33
+    },
+    {
+      "shape": "tri_area",
+      "q": "A triangle with 8 sides has base 16 and height 34. What is its area?",
+      "expr": "16*34/2",
+      "ans": 272,
+      "used": [
+        "16",
+        "34"
+      ],
+      "dist": [
+        "8"
+      ],
+      "n_expr_tokens": 8,
+      "copy_pos": [
+        30,
+        31,
+        33,
+        34,
+        36
+      ],
+      "all_gap": 0.006824228448749636,
+      "copy_gap": 0.010734956784290262,
+      "peak_gap": 0.029596159234642982,
+      "peak_pos": 33
+    },
+    {
+      "shape": "tri_area",
+      "q": "A triangle with 8 sides has base 18 and height 13. What is its area?",
+      "expr": "18*13/2",
+      "ans": 117,
+      "used": [
+        "18",
+        "13"
+      ],
+      "dist": [
+        "8"
+      ],
+      "n_expr_tokens": 8,
+      "copy_pos": [
+        30,
+        31,
+        33,
+        34,
+        36
+      ],
+      "all_gap": 0.0030510266878991388,
+      "copy_gap": 0.005542808014433831,
+      "peak_gap": 0.029090506955981255,
+      "peak_pos": 33
+    },
+    {
+      "shape": "tri_area",
+      "q": "A triangle with 3 sides has base 4 and height 8. What is its area?",
+      "expr": "4*8/2",
+      "ans": 16,
+      "used": [
+        "4",
+        "8"
+      ],
+      "dist": [
+        "3"
+      ],
+      "n_expr_tokens": 6,
+      "copy_pos": [
+        28,
+        30,
+        32
+      ],
+      "all_gap": 0.015557405597064644,
+      "copy_gap": 0.017213679462050397,
+      "peak_gap": 0.02752099744975567,
+      "peak_pos": 28
+    },
+    {
+      "shape": "hours_min",
+      "q": "A film runs 1 hours and 30 minutes across 2 reels. How many minutes is that?",
+      "expr": "1*60+30",
+      "ans": 90,
+      "used": [
+        "1",
+        "30"
+      ],
+      "dist": [
+        "2"
+      ],
+      "n_expr_tokens": 8,
+      "copy_pos": [
+        30,
+        32,
+        33,
+        35,
+        36
+      ],
+      "all_gap": 0.008033719954255503,
+      "copy_gap": 0.00904775564558804,
+      "peak_gap": 0.029336338862776756,
+      "peak_pos": 35
+    },
+    {
+      "shape": "hours_min",
+      "q": "A film runs 5 hours and 45 minutes across 6 reels. How many minutes is that?",
+      "expr": "5*60+45",
+      "ans": 345,
+      "used": [
+        "5",
+        "45"
+      ],
+      "dist": [
+        "6"
+      ],
+      "n_expr_tokens": 8,
+      "copy_pos": [
+        30,
+        32,
+        33,
+        35,
+        36
+      ],
+      "all_gap": 0.004665815409680363,
+      "copy_gap": 0.00539602916687727,
+      "peak_gap": 0.028079437091946602,
+      "peak_pos": 35
+    },
+    {
+      "shape": "hours_min",
+      "q": "A film runs 7 hours and 45 minutes across 6 reels. How many minutes is that?",
+      "expr": "7*60+45",
+      "ans": 465,
+      "used": [
+        "7",
+        "45"
+      ],
+      "dist": [
+        "6"
+      ],
+      "n_expr_tokens": 8,
+      "copy_pos": [
+        30,
+        32,
+        33,
+        35,
+        36
+      ],
+      "all_gap": 0.004970632930053398,
+      "copy_gap": 0.00537258367985487,
+      "peak_gap": 0.02764969691634178,
+      "peak_pos": 35
+    },
+    {
+      "shape": "hours_min",
+      "q": "A film runs 8 hours and 15 minutes across 4 reels. How many minutes is that?",
+      "expr": "8*60+15",
+      "ans": 495,
+      "used": [
+        "8",
+        "15"
+      ],
+      "dist": [
+        "4"
+      ],
+      "n_expr_tokens": 8,
+      "copy_pos": [
+        30,
+        32,
+        33,
+        35,
+        36
+      ],
+      "all_gap": 0.007102931915142108,
+      "copy_gap": 0.009199823206290602,
+      "peak_gap": 0.033731505274772644,
+      "peak_pos": 35
+    },
+    {
+      "shape": "money_split",
+      "q": "A bill of 120 dollars is split between 2 people after 3 discounts. How much does each pay?",
+      "expr": "120/2",
+      "ans": 60,
+      "used": [
+        "120",
+        "2"
+      ],
+      "dist": [
+        "3"
+      ],
+      "n_expr_tokens": 6,
+      "copy_pos": [
+        33,
+        34,
+        35,
+        37
+      ],
+      "all_gap": 0.0015650106749186914,
+      "copy_gap": 0.004552645259536803,
+      "peak_gap": 0.01353965513408184,
+      "peak_pos": 34
+    },
+    {
+      "shape": "money_split",
+      "q": "A bill of 300 dollars is split between 3 people after 4 discounts. How much does each pay?",
+      "expr": "300/3",
+      "ans": 100,
+      "used": [
+        "300",
+        "3"
+      ],
+      "dist": [
+        "4"
+      ],
+      "n_expr_tokens": 6,
+      "copy_pos": [
+        33,
+        34,
+        35,
+        37
+      ],
+      "all_gap": 0.0039796446047451655,
+      "copy_gap": 0.006796577130444348,
+      "peak_gap": 0.01419087778776884,
+      "peak_pos": 33
+    },
+    {
+      "shape": "money_split",
+      "q": "A bill of 480 dollars is split between 5 people after 4 discounts. How much does each pay?",
+      "expr": "480/5",
+      "ans": 96,
+      "used": [
+        "480",
+        "5"
+      ],
+      "dist": [
+        "4"
+      ],
+      "n_expr_tokens": 6,
+      "copy_pos": [
+        33,
+        34,
+        35,
+        37
+      ],
+      "all_gap": 0.006485936115495861,
+      "copy_gap": 0.00947913943673484,
+      "peak_gap": 0.01721661351621151,
+      "peak_pos": 34
+    },
+    {
+      "shape": "money_split",
+      "q": "A bill of 240 dollars is split between 5 people after 4 discounts. How much does each pay?",
+      "expr": "240/5",
+      "ans": 48,
+      "used": [
+        "240",
+        "5"
+      ],
+      "dist": [
+        "4"
+      ],
+      "n_expr_tokens": 6,
+      "copy_pos": [
+        33,
+        34,
+        35,
+        37
+      ],
+      "all_gap": 0.0048205525818048045,
+      "copy_gap": 0.007419245550408959,
+      "peak_gap": 0.013402462005615234,
+      "peak_pos": 33
+    }
+  ]
+}
