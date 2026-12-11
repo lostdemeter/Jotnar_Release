@@ -18,8 +18,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 
 
-def load(out: Path, kind: str, model: str):
-    p = out / f"{kind}_{model}.json"
+def load(out: Path, kind: str, model: str, sfx: str = ""):
+    p = out / f"{kind}_{model}{sfx}.json"
     if not p.exists():
         return None
     return json.loads(p.read_text())
@@ -37,22 +37,25 @@ def fmt(x, nd=2):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--models", nargs="+", required=True)
+    ap.add_argument("--chat", action="store_true", help="read the *_chat.json artifacts")
     ap.add_argument("--out", default=str(REPO / "target" / "navigation"))
     a = ap.parse_args()
     out = Path(a.out)
+    sfx = "_chat" if a.chat else ""
     rows = {}
     for m in a.models:
-        rd = load(out, "navigation_reading", m)
-        sc = load(out, "schema_offset", m)
-        si = load(out, "navigation_site", m)
+        rd = load(out, "navigation_reading", m, sfx)
+        sc = load(out, "schema_offset", m, sfx)
+        si = load(out, "navigation_site", m, sfx)
         r = {}
         if rd:
             b = rd.get("base", {})
-            def sign_hits(w):
+            def sign_hits(w, exp):
                 sg = [b[k]["sg"] for k in b if k.endswith("|" + w)]
-                return sum(1 for s in sg if s is not None), len([s for s in sg if s is not None])
+                valid = [s for s in sg if s is not None]
+                return sum(1 for s in valid if s == exp), len(valid)
             for w, exp in (("smallest", -1), ("middle", 0), ("largest", 1)):
-                h, n = sign_hits(w)
+                h, n = sign_hits(w, exp)
                 r[f"read_{w}"] = (h, n)
             iv = rd.get("interventions", {})
             r["nav_fwd"] = iv.get("nav_swap", {}).get("rate")
@@ -73,7 +76,7 @@ def main() -> int:
             r["site_checks"] = si.get("checks", {})
         rows[m] = r
 
-    print("== cross-model summary ==")
+    print("== cross-model summary" + (" (chat)" if a.chat else " (raw prefix)") + " ==")
     hdr = f"{'quantity':<22}" + "".join(f"{m[:20]:>22}" for m in a.models)
     print(hdr)
     print("-" * len(hdr))
@@ -97,8 +100,9 @@ def main() -> int:
             if ch:
                 bad = [k for k, v in ch.items() if not v]
                 print(f"  {m:<22} {gk:<16} {len(ch)-len(bad)}/{len(ch)} pass; fail={bad}")
-    (out / "xmodel_summary.json").write_text(json.dumps(rows, indent=2, default=str))
-    print("\nwrote", out / "xmodel_summary.json")
+    (out / f"xmodel_summary{'_chat' if a.chat else ''}.json").write_text(
+        json.dumps(rows, indent=2, default=str))
+    print("\nwrote", out / f"xmodel_summary{'_chat' if a.chat else ''}.json")
     return 0
 
 

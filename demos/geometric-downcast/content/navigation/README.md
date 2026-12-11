@@ -250,10 +250,114 @@ distractor token as control:
   > L, so "attn low" means the token's contextual *update* is not necessary — not that attention is
   uninvolved. A query-side / path-patch test would sharpen the source.
 
+## Cross-model replication — selection is model-invariant, the computation is not (`xmodel-v1`)
+
+`schema_offset`, `navigation_reading`, `navigation_site` on Qwen-1.5B, Qwen-7B, and
+Mistral-7B-Instruct-v0.2, in two realizations: raw completion prefix (`raw`) and native chat template
+(`chat`, `--chat`). Same items and gates; the grader (`parse_expr` + `safe_eval`) is unchanged, so
+`chat` changes the realization, not the measurement. The two are reported separately, never pooled.
+Artifacts `*_<model>{,_chat}.json`, `xmodel_summary{,_chat}.json`; logs `x_/xc_*.txt`.
+
+### Selection is the only stable contract
+
+| model / realization | direct extreme | pick extreme | adjust extreme | pick synonyms |
+|---|---:|---:|---:|---:|
+| Qwen-1.5B raw | 0.17 | **1.00** | 0.50† | **1.00** |
+| Qwen-1.5B chat | 0.04 | **1.00** | 0.00 | **1.00** |
+| Qwen-7B raw | 0.62 | **1.00** | 0.42 | **1.00** |
+| Qwen-7B chat | 0.42 | **1.00** | 0.00 | **1.00** |
+| Mistral raw | 0.00 | **1.00** | 0.00 | 0.50 |
+| Mistral chat | 0.00 | **1.00** | 0.00 | 0.50 |
+
+† degenerate: +1 for every referent.
+
+- **`pick` is 1.00 on the extremes in all six runs** — across model family, scale, and realization.
+  It is the only contract that survives all three.
+- **`direct` does not converge.** 1.5B 0.17→0.04, 7B 0.62→0.42, Mistral 0.00. The pre-registered
+  `direct extreme ≤ 0.30` is **falsified at 7B in both formats** (G1 FAIL). The free-form failure
+  mode moves with scale; it is not one fixed deficiency.
+- **`adjust` never formalizes the offset.** The only pass (1.5B raw, 0.50) is degenerate (+1 for
+  every referent); under chat all three models collapse to 0.00 because they explain instead of
+  emitting the integer. G3 fails in 5/6 runs, and the sixth is not evidence.
+- **Synonyms**: Qwen 8/8 in both formats; Mistral 0.50 in both (`median`, `biggest`, `maximum`,
+  `highest` return prose that names no class). Selection generalizes to unseen wording for Qwen,
+  only partially for Mistral.
+
+### The reading is not scale-stable; gain-invariance is
+
+Sign-correct base readings (no intervention):
+
+| model / realization | smallest | middle | largest |
+|---|---|---|---|
+| Qwen-1.5B raw | 11/12 | 11/11 | **12/12** |
+| Qwen-1.5B chat | 8/12 | 6/12 | 10/12 |
+| Qwen-7B raw | 12/12 | 9/12 | **2/12** |
+| Qwen-7B chat | 12/12 | 10/12 | **1/12** |
+| Mistral raw | – (0 valid) | – | – |
+| Mistral chat | 1/3 | 1/9 | 9/11 |
+
+- **7B reads "largest" as middle in both formats** (2/12, 1/12). This is the same failure the direct
+  contract shows (largest direct 4/12 raw), from an independent measurement: the 7B does not select
+  the largest referent, it selects the middle. 1.5B reads all three in raw but degrades under chat.
+- **Mistral free-form is not gradable in this contract.** Raw: comprehensions
+  (`sum(range(x,x+3)) for x in ...`). Chat: unrelated arithmetic. `pick` stays 1.00, so selection is
+  present while the computation is not expressible. Its chat reading cells rest on n=1–4 valid items
+  and are **underpowered — not evidence**, despite the gates passing.
+
+Interventions (move rate):
+
+| model / realization | nav fwd | nav back | gain | random | direction |
+|---|---:|---:|---:|---:|---:|
+| Qwen-1.5B raw | 1.00 | 0.00 | 0.03 | 0.23 | 0.11 |
+| Qwen-1.5B chat | 0.80 | 0.60 | 0.17 | 0.47 | 0.15 |
+| Qwen-7B raw | 0.50 | 0.90 | 0.00 | 0.00 | 0.20 |
+| Qwen-7B chat | 0.90 | 0.90 | 0.00 | 0.03 | 0.05 |
+| Mistral chat | 0.75 (n=4) | 1.00 (n=1) | 0.00 (n=3) | 0.00 (n=4) | 0.43 (n=7) |
+
+- **Gain never moves the reading** (0.00–0.17 in every run). That half replicates.
+- **The navigation/steering dissociation is cleanest at 7B** (5/5 gates, both formats): content swap
+  moves the sign in both directions; gain and random do not.
+- **The 1.5B dissociation is realization-dependent.** Raw passes 4/5 with random-add at 0.23; chat
+  fails STEER (random 0.47) and DISSOC. The one-directional raw asymmetry (1.00/0.00) reverses at
+  7B (0.50/0.90), so "only toward the default" is not a stable property.
+
+### Site — the embedding is the read in every solvable run
+
+| model / realization | resid | **embed** | attn | mlp | both | embed dist |
+|---|---:|---:|---:|---:|---:|---:|
+| Qwen-1.5B raw | 0.74 | **0.94** | 0.03 | 0.06 | 0.04 | 0.25 |
+| Qwen-1.5B chat | 0.69 | **0.94** | 0.02 | 0.03 | 0.07 | 0.38 |
+| Qwen-7B raw | 0.34 | **0.66** | 0.03 | 0.03 | 0.04 | 0.00 |
+| Qwen-7B chat | 0.33 | **0.69** | 0.01 | 0.03 | 0.02 | 0.38 |
+| Mistral chat | 0.36 | **0.81** | 0.15 | 0.17 | 0.14 | 0.50 |
+
+- **The operand's token embedding is the strongest carrier in all five runs**; attention-block and
+  MLP are ≤0.17. The direction replicates.
+- **The distractor control fails in every run** (0.00–0.50; `≤0.05` never passes), so this is
+  directional evidence, not an exclusive localization. Mistral's attn/MLP used equals its distractor
+  (0.15/0.15, 0.17/0.17): no selectivity at all.
+- Mistral raw site is omitted: the model does not solve the task there, so used/distractor is
+  meaningless (embed 0.34/0.75).
+
+### What this changes
+
+Pre-registered claims that did **not** replicate:
+
+- `direct extreme ≤ 0.30` — fails at 7B, both formats.
+- The `largest` referent reading — fails at 7B, both formats.
+- The `distractor ≤ 0.05` site control — fails in all six site runs.
+
+The claim that did replicate, and the one the architecture depends on: **`pick` is 1.00 everywhere.**
+The part you delegate to the kernel — the computation — is exactly the part whose failure mode
+changes with model, scale, and realization. The part you delegate to the LLM — the selection — is
+stable. That is the thesis with external validity: not "the model is bad at math," but **the model's
+stable competence is selection and its unstable competence is formalization, so bind selection and
+compute exactly.**
+
 ## Caveats
 
 - Attention is aggregated over heads, steps and layers, then renormalized over input positions. The
-  per-head follow-up below resolves part of this (one selective head exists, none dominant).
+  per-head follow-up above resolves part of this (one selective head exists, none dominant).
 - The task is a copying task (the operands appear in the expression), so "used" is close to "must be
   copied." That makes the causal test clean but narrow: it measures operand addressing, not the
   richer navigation that chooses a reading.
@@ -269,16 +373,24 @@ distractor token as control:
 - The base reading (`S//3 ± 2`) is a *formalization* error, not an arithmetic one: the exact kernel
   would faithfully compute the wrong expression. The fix is a schema that emits the referent
   selection and lets the kernel build `n−1/n/n+1`, not a better evaluator.
+- **Cross-model**: one deterministic run per cell, one model instance at a time; greedy decoding.
+  `chat` is a *different realization* (instruction-following vs prefix completion), so raw↔chat
+  differences are not a clean "format effect" — they change the task framing. The 7B "largest→middle"
+  failure is consistent across the direct and reading contracts but is specific to this prompt
+  family; a paraphrase could move it. Mistral chat reading rests on n=1–4 valid items and is
+  underpowered, not a pass. Mistral's synonym misses are partly instruction compliance (it returns
+  prose that names no class), not necessarily a selection failure.
 
 ## Next
 
 1. **Query-side / path patching** — the site test ablates the operand's *outgoing* components; a
    query-side ablation and a path patch (operand → attention output at the decision site) would
    separate the read's source more sharply than "the embedding carries it."
-2. **Cross-model replication** — every result here is Qwen-1.5B. Repeat the reading/site/schema
-   tests on the 7B and a different tokenizer (Mistral) before treating them as model-general.
-3. **Schema in the pipeline** — wire `pick` + the kernel offset table into the
+2. **Schema in the pipeline** — wire `pick` + the kernel offset table into the
    coverage → formalize → execute product pipeline and re-measure held-out wording accuracy.
+3. **Force the selection into a constrained decode** — `pick` is 1.00 but sometimes returns prose
+   (Mistral synonyms 0.50). A grammar/choice constraint on the class (smallest/middle/largest) would
+   turn selection compliance into a decoding property, and is the natural product form.
 
 ## Reproduce
 
@@ -289,4 +401,16 @@ python llm/tools/frame_navigation_step.py --model qwen25-1.5b-instruct
 python llm/tools/frame_navigation_reading.py --model qwen25-1.5b-instruct --n-sums 12 --n-intervene 10
 python llm/tools/frame_schema_offset.py --model qwen25-1.5b-instruct
 python llm/tools/frame_navigation_site.py --model qwen25-1.5b-instruct
+
+# cross-model (raw prefix and native chat)
+for M in qwen25-1.5b-instruct qwen25-7b-instruct mistral-7b-v02; do
+  python llm/tools/frame_schema_offset.py --model $M --n-sums 12
+  python llm/tools/frame_navigation_reading.py --model $M --n-sums 12 --n-intervene 10
+  python llm/tools/frame_navigation_site.py --model $M --n-items 8
+  python llm/tools/frame_schema_offset.py --model $M --n-sums 12 --chat
+  python llm/tools/frame_navigation_reading.py --model $M --n-sums 12 --n-intervene 10 --chat
+  python llm/tools/frame_navigation_site.py --model $M --n-items 8 --chat
+done
+python llm/tools/frame_xmodel_summary.py --models qwen25-1.5b-instruct qwen25-7b-instruct mistral-7b-v02
+python llm/tools/frame_xmodel_summary.py --models qwen25-1.5b-instruct qwen25-7b-instruct mistral-7b-v02 --chat
 ```

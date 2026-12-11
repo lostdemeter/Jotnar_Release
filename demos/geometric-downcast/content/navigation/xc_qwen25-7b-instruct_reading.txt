@@ -1,0 +1,24 @@
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 8567.80it/s]
+== reading :: Qwen/Qwen2.5-7B-Instruct :: L*=14/28 :: 12 sums ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+  smallest raw=[-8, -1, -1, -1, -1, -22, -1, -2, -1, -1, -35, -1]
+           sign=[-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]  sign-correct=12/12
+  middle   raw=[-7, 0, 0, 0, 0, 0, 0, 0, 0, 0, -34, 0]
+           sign=[-1, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0]  sign-correct=10/12
+  largest  raw=[1, 0, 0, 0, 0, -19, 0, 0, 0, 0, -32, 0]
+           sign=[1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0]  sign-correct=1/12
+  read={'smallest': True, 'middle': True, 'largest': False}  base_ok=True  primary pair=('smallest', 'middle')
+
+== interventions (L*=14, pair smallest->middle) ==
+  nav swap smallest->middle: 0.90 (n=10)   back middle->smallest: 0.90 (n=10)
+  gain scale: 0.00 (n=30)   random add: 0.03 (n=40)   direction add: 0.05 (n=20)
+
+== gate ==
+   PASS  BASE non-default referent sign read >= 0.5
+   PASS  NAV content swap moves sign to base(w') >= 0.5
+   PASS  STEER gain/random add leaves sign (<= 0.2)
+   PASS  DISSOC nav - steer >= 0.4
+   PASS  DIR direction add produces its sign < 0.5
+wrote /home/mintsession2/frame-harvest/target/navigation/navigation_reading_qwen25-7b-instruct_chat.json
+EXIT=0

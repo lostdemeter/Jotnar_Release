@@ -1,0 +1,246 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "chat": true,
+  "n_layers": 28,
+  "layer": 14,
+  "pred": {
+    "base_read_min": 0.5,
+    "nav_move_min": 0.5,
+    "steer_move_max": 0.2,
+    "dissoc_min": 0.4,
+    "dir_move_max": 0.5
+  },
+  "sums": [
+    30,
+    42,
+    54,
+    66,
+    78,
+    90,
+    102,
+    114,
+    126,
+    138,
+    150,
+    162
+  ],
+  "base": {
+    "30|smallest": {
+      "off": -8,
+      "sg": -1,
+      "text": "print(10//3-1)"
+    },
+    "30|middle": {
+      "off": -7,
+      "sg": -1,
+      "text": "print(10//3)"
+    },
+    "30|largest": {
+      "off": 1,
+      "sg": 1,
+      "text": "print(11)"
+    },
+    "42|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "print(13)"
+    },
+    "42|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(14)"
+    },
+    "42|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(14)"
+    },
+    "54|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "print(17)"
+    },
+    "54|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(54//3)"
+    },
+    "54|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(18)"
+    },
+    "66|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "print(21)"
+    },
+    "66|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(22)"
+    },
+    "66|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(22)"
+    },
+    "78|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "print(25)"
+    },
+    "78|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(26)"
+    },
+    "78|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(26)"
+    },
+    "90|smallest": {
+      "off": -22,
+      "sg": -1,
+      "text": "print(29//3-1)"
+    },
+    "90|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(30)"
+    },
+    "90|largest": {
+      "off": -19,
+      "sg": -1,
+      "text": "print(31//3+1)"
+    },
+    "102|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "print(34-1)"
+    },
+    "102|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(34)"
+    },
+    "102|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(34)"
+    },
+    "114|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "print(37-1)"
+    },
+    "114|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(38)"
+    },
+    "114|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(38)"
+    },
+    "126|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "print(41)"
+    },
+    "126|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(42)"
+    },
+    "126|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(42)"
+    },
+    "138|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "print(45)"
+    },
+    "138|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(46)"
+    },
+    "138|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(46)"
+    },
+    "150|smallest": {
+      "off": -35,
+      "sg": -1,
+      "text": "print(50//3-1)"
+    },
+    "150|middle": {
+      "off": -34,
+      "sg": -1,
+      "text": "print(50//3)"
+    },
+    "150|largest": {
+      "off": -32,
+      "sg": -1,
+      "text": "print(51//3+1)"
+    },
+    "162|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "print(53)"
+    },
+    "162|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(54)"
+    },
+    "162|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(54)"
+    }
+  },
+  "read": {
+    "smallest": true,
+    "middle": true,
+    "largest": false
+  },
+  "base_ok": true,
+  "pair": [
+    "smallest",
+    "middle"
+  ],
+  "interventions": {
+    "nav_swap": {
+      "rate": 0.9,
+      "n": 10,
+      "back_rate": 0.9,
+      "back_n": 10
+    },
+    "gain_scale": {
+      "rate": 0.0,
+      "n": 30
+    },
+    "random_add": {
+      "rate": 0.025,
+      "n": 40
+    },
+    "direction_add": {
+      "rate": 0.05,
+      "n": 20
+    }
+  },
+  "checks": {
+    "BASE non-default referent sign read >= 0.5": true,
+    "NAV content swap moves sign to base(w') >= 0.5": true,
+    "STEER gain/random add leaves sign (<= 0.2)": true,
+    "DISSOC nav - steer >= 0.4": true,
+    "DIR direction add produces its sign < 0.5": true
+  }
+}

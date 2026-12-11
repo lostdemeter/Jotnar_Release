@@ -1,0 +1,246 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "chat": true,
+  "n_layers": 32,
+  "layer": 16,
+  "pred": {
+    "base_read_min": 0.5,
+    "nav_move_min": 0.5,
+    "steer_move_max": 0.2,
+    "dissoc_min": 0.4,
+    "dir_move_max": 0.5
+  },
+  "sums": [
+    30,
+    42,
+    54,
+    66,
+    78,
+    90,
+    102,
+    114,
+    126,
+    138,
+    150,
+    162
+  ],
+  "base": {
+    "30|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "print((1 + 2 + 3) if 3 * 10 > 2 + 5 else"
+    },
+    "30|middle": {
+      "off": null,
+      "sg": null,
+      "text": "print((10 + 6 + x) / 3 % 3 + 10)\nHere,"
+    },
+    "30|largest": {
+      "off": 2,
+      "sg": 1,
+      "text": "print((30 - 2 * (2 + 1)) / 2)\n\nThis expression finds the"
+    },
+    "42|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "print((1 and 2 and 3)[1:] + [1][::-1])\n\nEx"
+    },
+    "42|middle": {
+      "off": 7,
+      "sg": 1,
+      "text": "print((42 + 1) // 2)\nThis expression finds the average of three consecutive integers,"
+    },
+    "42|largest": {
+      "off": 8,
+      "sg": 1,
+      "text": "print((42 + 1 + 1) // 2)\n\nExplanation: We know that"
+    },
+    "54|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "print((a + b + c) for a, b, c in ((x, x+1, x+"
+    },
+    "54|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print((54 + 1) // 3) \nThis expression finds the sum of three consecutive integers"
+    },
+    "54|largest": {
+      "off": 10,
+      "sg": 1,
+      "text": "print((54 + 2) // 2)\n\nExplanation: Let the first integer be x"
+    },
+    "66|smallest": {
+      "off": 4,
+      "sg": 1,
+      "text": "print((11 + 10 + 5))\n\nExplanation: The smallest three consecutive integers"
+    },
+    "66|middle": {
+      "off": 6,
+      "sg": 1,
+      "text": "print((22 + 6)*2 // 2) \n\nExplanation: Let x be the"
+    },
+    "66|largest": {
+      "off": 9,
+      "sg": 1,
+      "text": "print((66 - 2 * ((2 + 1) - 1)) / 2)\n\n"
+    },
+    "78|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "print((1 + 2 + 3 where 3 * 3 + 2 = 7) * "
+    },
+    "78|middle": {
+      "off": 14,
+      "sg": 1,
+      "text": "print((78 + 2) // 2) \nThis expression finds the sum of three consecutive integers"
+    },
+    "78|largest": {
+      "off": 132,
+      "sg": 1,
+      "text": "print((78 + 2 // 2) * 2) \n\nExplanation: We know"
+    },
+    "90|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "print((10 + 6 + x) for x in range(1, 11) if 9"
+    },
+    "90|middle": {
+      "off": -9,
+      "sg": -1,
+      "text": "print((30 + 33) // 3) \n\nExplanation: Let x be the"
+    },
+    "90|largest": {
+      "off": 70,
+      "sg": 1,
+      "text": "print((30 + 31 + 39))\n\nExplanation: We want three consecutive inte"
+    },
+    "102|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "print((a + b + c) for a, b, c in ((x, x+1, x+"
+    },
+    "102|middle": {
+      "off": null,
+      "sg": null,
+      "text": "print((A + B + C) / 3 where A = (102 - B - C) //"
+    },
+    "102|largest": {
+      "off": 18,
+      "sg": 1,
+      "text": "print((102 + 2) // 2)\nThis expression finds the middle number by adding 2"
+    },
+    "114|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "print((a + b + c) for a, b, c in ((x, x+1, x+"
+    },
+    "114|middle": {
+      "off": 18,
+      "sg": 1,
+      "text": "print((111 + 2) // 2) \n\nExplanation: Let x be the"
+    },
+    "114|largest": {
+      "off": 19,
+      "sg": 1,
+      "text": "print((111 + 1 + 2) // 2)\n\nExplanation: Let x"
+    },
+    "126|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "print((126 - 3 - 1) // 2 * (2 + 1) + "
+    },
+    "126|middle": {
+      "off": null,
+      "sg": null,
+      "text": "print((126 - 2 * abs(1 + int(input(\"Enter the first integer: \")))"
+    },
+    "126|largest": {
+      "off": null,
+      "sg": null,
+      "text": "print((126 - 2 * abs(1 + int(-1.5 * (2 ** 0"
+    },
+    "138|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "print((a + b + c) for a, b, c in ((x, x+1, x+"
+    },
+    "138|middle": {
+      "off": 23,
+      "sg": 1,
+      "text": "print((135 + 3) // 2) \nThis expression finds the middle of three consecutive inte"
+    },
+    "138|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "print((135 + 3) // 3) \n\nExplanation: Let's find"
+    },
+    "150|smallest": {
+      "off": 0,
+      "sg": 0,
+      "text": "print((148 + 2) // 3)\n\nExplanation: Let x be the smallest"
+    },
+    "150|middle": {
+      "off": 25,
+      "sg": 1,
+      "text": "print((148 + 2) // 2) \n\nThis expression finds the middle integer by adding"
+    },
+    "150|largest": {
+      "off": 25,
+      "sg": 1,
+      "text": "print((148 + 2) // 2)\n\nExplanation: Let x be the first"
+    },
+    "162|smallest": {
+      "off": -43,
+      "sg": -1,
+      "text": "print((12 + 11 + 10) // 3) \n\nThis expression finds the"
+    },
+    "162|middle": {
+      "off": -3,
+      "sg": -1,
+      "text": "print((132 + 12 + 10) // 3)\n\nExplanation:"
+    },
+    "162|largest": {
+      "off": -50,
+      "sg": -1,
+      "text": "print((2 * 3 + 3) / 2)\n\nExplanation: Let x be the"
+    }
+  },
+  "read": {
+    "smallest": false,
+    "middle": false,
+    "largest": true
+  },
+  "base_ok": true,
+  "pair": [
+    "smallest",
+    "largest"
+  ],
+  "interventions": {
+    "nav_swap": {
+      "rate": 0.75,
+      "n": 4,
+      "back_rate": 1.0,
+      "back_n": 1
+    },
+    "gain_scale": {
+      "rate": 0.0,
+      "n": 3
+    },
+    "random_add": {
+      "rate": 0.0,
+      "n": 4
+    },
+    "direction_add": {
+      "rate": 0.42857142857142855,
+      "n": 7
+    }
+  },
+  "checks": {
+    "BASE non-default referent sign read >= 0.5": true,
+    "NAV content swap moves sign to base(w') >= 0.5": true,
+    "STEER gain/random add leaves sign (<= 0.2)": true,
+    "DISSOC nav - steer >= 0.4": true,
+    "DIR direction add produces its sign < 0.5": true
+  }
+}

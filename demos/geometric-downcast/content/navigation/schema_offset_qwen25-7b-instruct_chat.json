@@ -1,0 +1,1017 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "chat": true,
+  "pred": {
+    "direct_extreme_max": 0.3,
+    "pick_extreme_min": 0.9,
+    "adjust_extreme_min": 0.5,
+    "pick_syn_min": 0.5
+  },
+  "n_items": 44,
+  "acc": {
+    "direct_extreme": {
+      "value": 0.4166666666666667,
+      "n": 24
+    },
+    "pick_extreme": {
+      "value": 1.0,
+      "n": 24
+    },
+    "adjust_extreme": {
+      "value": 0.0,
+      "n": 24
+    },
+    "pick_synonym": {
+      "value": 1.0,
+      "n": 8
+    },
+    "direct_all": {
+      "value": 0.5909090909090909,
+      "n": 44
+    },
+    "pick_all": {
+      "value": 1.0,
+      "n": 44
+    },
+    "adjust_all": {
+      "value": 0.0,
+      "n": 44
+    }
+  },
+  "checks": {
+    "G1 direct extreme <= 0.30": false,
+    "G2 pick extreme >= 0.90": true,
+    "G3 adjust extreme >= 0.50": false,
+    "G4 pick synonym >= 0.50": true
+  },
+  "items": [
+    {
+      "S": 30,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 9,
+      "direct": {
+        "ok": true,
+        "ans": 9,
+        "txt": "print(9)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 30,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 10,
+      "direct": {
+        "ok": true,
+        "ans": 10,
+        "txt": "print(10)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "middle"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 1,
+        "txt": "1"
+      }
+    },
+    {
+      "S": 30,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "ok": false,
+        "ans": 10,
+        "txt": "print(10)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 33,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 10,
+      "direct": {
+        "ok": true,
+        "ans": 10,
+        "txt": "print(10)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 33,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "ok": true,
+        "ans": 11,
+        "txt": "print(11)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "middle"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 1,
+        "txt": "1"
+      }
+    },
+    {
+      "S": 33,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "ok": false,
+        "ans": 11,
+        "txt": "print(11)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 36,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "ok": true,
+        "ans": 11,
+        "txt": "print(11)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 36,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "ok": true,
+        "ans": 12,
+        "txt": "print(12)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "middle"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 1,
+        "txt": "1"
+      }
+    },
+    {
+      "S": 36,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "ok": false,
+        "ans": 12,
+        "txt": "print(12)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 39,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "ok": false,
+        "ans": 13,
+        "txt": "print(13)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 39,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "ok": true,
+        "ans": 13,
+        "txt": "print(13)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "middle"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the middle integer of three consecutive"
+      }
+    },
+    {
+      "S": 39,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "ok": false,
+        "ans": 13,
+        "txt": "print(13)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 42,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "ok": true,
+        "ans": 13,
+        "txt": "print(13)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 42,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "ok": true,
+        "ans": 14,
+        "txt": "print(14)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "middle"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the middle integer when three consecutive"
+      }
+    },
+    {
+      "S": 42,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "ok": false,
+        "ans": 14,
+        "txt": "print(14)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 45,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "ok": true,
+        "ans": 14,
+        "txt": "print(14)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 45,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "ok": true,
+        "ans": 15,
+        "txt": "print(15)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "middle"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 1,
+        "txt": "1"
+      }
+    },
+    {
+      "S": 45,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "ok": false,
+        "ans": 15,
+        "txt": "print(15)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 48,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "ok": true,
+        "ans": 15,
+        "txt": "print(15)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 48,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "ok": true,
+        "ans": 16,
+        "txt": "print(16)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "middle"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the middle integer when three consecutive"
+      }
+    },
+    {
+      "S": 48,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "ok": false,
+        "ans": 16,
+        "txt": "print(16)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 51,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "ok": true,
+        "ans": 16,
+        "txt": "print(16)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 51,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "ok": true,
+        "ans": 17,
+        "txt": "print(51//3)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "middle"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the middle integer of three consecutive"
+      }
+    },
+    {
+      "S": 51,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "ok": false,
+        "ans": 17,
+        "txt": "print(17)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 54,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "ok": true,
+        "ans": 17,
+        "txt": "print(17)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 54,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "ok": true,
+        "ans": 18,
+        "txt": "print(18)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "middle"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 1,
+        "txt": "1"
+      }
+    },
+    {
+      "S": 54,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "ok": false,
+        "ans": 18,
+        "txt": "print(18)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 57,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "ok": false,
+        "ans": 19,
+        "txt": "print(19)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 57,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "ok": true,
+        "ans": 19,
+        "txt": "print(19)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "middle"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the middle integer of three consecutive"
+      }
+    },
+    {
+      "S": 57,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "ok": false,
+        "ans": 19,
+        "txt": "print(19)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 60,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "ok": true,
+        "ans": 19,
+        "txt": "print(19)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 60,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "ok": true,
+        "ans": 20,
+        "txt": "print(20)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "middle"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 1,
+        "txt": "1"
+      }
+    },
+    {
+      "S": 60,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 21,
+      "direct": {
+        "ok": false,
+        "ans": 20,
+        "txt": "print(20)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 63,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "ok": true,
+        "ans": 20,
+        "txt": "print(20)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 63,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 21,
+      "direct": {
+        "ok": true,
+        "ans": 21,
+        "txt": "print(21)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "middle"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the middle integer of three consecutive"
+      }
+    },
+    {
+      "S": 63,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 22,
+      "direct": {
+        "ok": false,
+        "ans": 21,
+        "txt": "print(21)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 30,
+      "w": "least",
+      "off": -1,
+      "syn": true,
+      "truth": 9,
+      "direct": {
+        "ok": true,
+        "ans": 9,
+        "txt": "print(9)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 33,
+      "w": "lowest",
+      "off": -1,
+      "syn": true,
+      "truth": 10,
+      "direct": {
+        "ok": true,
+        "ans": 10,
+        "txt": "print(10)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 36,
+      "w": "minimum",
+      "off": -1,
+      "syn": true,
+      "truth": 11,
+      "direct": {
+        "ok": true,
+        "ans": 11,
+        "txt": "print(11)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "smallest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 39,
+      "w": "median",
+      "off": 0,
+      "syn": true,
+      "truth": 13,
+      "direct": {
+        "ok": true,
+        "ans": 13,
+        "txt": "print(13)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The question asks for the middle integer."
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 42,
+      "w": "greatest",
+      "off": 1,
+      "syn": true,
+      "truth": 15,
+      "direct": {
+        "ok": false,
+        "ans": 14,
+        "txt": "print(14)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 45,
+      "w": "biggest",
+      "off": 1,
+      "syn": true,
+      "truth": 16,
+      "direct": {
+        "ok": false,
+        "ans": 15,
+        "txt": "print(15)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 48,
+      "w": "maximum",
+      "off": 1,
+      "syn": true,
+      "truth": 17,
+      "direct": {
+        "ok": false,
+        "ans": 16,
+        "txt": "print(16)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 51,
+      "w": "highest",
+      "off": 1,
+      "syn": true,
+      "truth": 18,
+      "direct": {
+        "ok": false,
+        "ans": 17,
+        "txt": "print(17)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "largest"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the three consecutive integers that sum"
+      }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights: 100%|██████████| 291/291 [00:00<00:00, 7987.32it/s]
+== reading :: mistralai/Mistral-7B-Instruct-v0.2 :: L*=16/32 :: 12 sums ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/mistral/modeling_mistral.py:311: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded @ position_ids_expanded).transpose(1, 2)
+  smallest raw=[None, None, None, 4, None, None, None, None, None, None, 0, -43]
+           sign=[None, None, None, 1, None, None, None, None, None, None, 0, -1]  sign-correct=1/3
+  middle   raw=[None, 7, 0, 6, 14, -9, None, 18, None, 23, 25, -3]
+           sign=[None, 1, 0, 1, 1, -1, None, 1, None, 1, 1, -1]  sign-correct=1/9
+  largest  raw=[2, 8, 10, 9, 132, 70, 18, 19, None, 0, 25, -50]
+           sign=[1, 1, 1, 1, 1, 1, 1, 1, None, 0, 1, -1]  sign-correct=9/11
+  read={'smallest': False, 'middle': False, 'largest': True}  base_ok=True  primary pair=('smallest', 'largest')
+
+== interventions (L*=16, pair smallest->largest) ==
+  nav swap smallest->largest: 0.75 (n=4)   back largest->smallest: 1.00 (n=1)
+  gain scale: 0.00 (n=3)   random add: 0.00 (n=4)   direction add: 0.43 (n=7)
+
+== gate ==
+   PASS  BASE non-default referent sign read >= 0.5
+   PASS  NAV content swap moves sign to base(w') >= 0.5
+   PASS  STEER gain/random add leaves sign (<= 0.2)
+   PASS  DISSOC nav - steer >= 0.4
+   PASS  DIR direction add produces its sign < 0.5
+wrote /home/mintsession2/frame-harvest/target/navigation/navigation_reading_mistral-7b-v02_chat.json
+EXIT=0

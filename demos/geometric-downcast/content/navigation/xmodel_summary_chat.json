@@ -1,0 +1,269 @@
+{
+  "qwen25-1.5b-instruct": {
+    "read_smallest": [
+      8,
+      12
+    ],
+    "read_middle": [
+      6,
+      12
+    ],
+    "read_largest": [
+      10,
+      12
+    ],
+    "nav_fwd": 0.8,
+    "nav_back": 0.6,
+    "gain": 0.16666666666666666,
+    "random": 0.475,
+    "dir": 0.15,
+    "reading_checks": {
+      "BASE non-default referent sign read >= 0.5": true,
+      "NAV content swap moves sign to base(w') >= 0.5": true,
+      "STEER gain/random add leaves sign (<= 0.2)": false,
+      "DISSOC nav - steer >= 0.4": false,
+      "DIR direction add produces its sign < 0.5": true
+    },
+    "L": 14,
+    "acc_direct_extreme": [
+      0.041666666666666664,
+      24
+    ],
+    "acc_pick_extreme": [
+      1.0,
+      24
+    ],
+    "acc_adjust_extreme": [
+      0.0,
+      24
+    ],
+    "acc_pick_synonym": [
+      1.0,
+      8
+    ],
+    "acc_direct_all": [
+      0.11363636363636363,
+      44
+    ],
+    "acc_pick_all": [
+      1.0,
+      44
+    ],
+    "acc_adjust_all": [
+      0.0,
+      44
+    ],
+    "schema_checks": {
+      "G1 direct extreme <= 0.30": true,
+      "G2 pick extreme >= 0.90": true,
+      "G3 adjust extreme >= 0.50": false,
+      "G4 pick synonym >= 0.50": true
+    },
+    "resid": [
+      0.6875,
+      0.175
+    ],
+    "embed": [
+      0.9375,
+      0.375
+    ],
+    "attn": [
+      0.01875,
+      0.025
+    ],
+    "mlp": [
+      0.03125,
+      0.025
+    ],
+    "both": [
+      0.075,
+      0.05
+    ],
+    "site_checks": {
+      "resid used >= 0.30": true,
+      "embed used >= 0.30": true,
+      "attn used >= 0.30": false,
+      "mlp used >= 0.30": false,
+      "both used >= 0.30": false,
+      "dist <= 0.05 (all)": false
+    }
+  },
+  "qwen25-7b-instruct": {
+    "read_smallest": [
+      12,
+      12
+    ],
+    "read_middle": [
+      10,
+      12
+    ],
+    "read_largest": [
+      1,
+      12
+    ],
+    "nav_fwd": 0.9,
+    "nav_back": 0.9,
+    "gain": 0.0,
+    "random": 0.025,
+    "dir": 0.05,
+    "reading_checks": {
+      "BASE non-default referent sign read >= 0.5": true,
+      "NAV content swap moves sign to base(w') >= 0.5": true,
+      "STEER gain/random add leaves sign (<= 0.2)": true,
+      "DISSOC nav - steer >= 0.4": true,
+      "DIR direction add produces its sign < 0.5": true
+    },
+    "L": 14,
+    "acc_direct_extreme": [
+      0.4166666666666667,
+      24
+    ],
+    "acc_pick_extreme": [
+      1.0,
+      24
+    ],
+    "acc_adjust_extreme": [
+      0.0,
+      24
+    ],
+    "acc_pick_synonym": [
+      1.0,
+      8
+    ],
+    "acc_direct_all": [
+      0.5909090909090909,
+      44
+    ],
+    "acc_pick_all": [
+      1.0,
+      44
+    ],
+    "acc_adjust_all": [
+      0.0,
+      44
+    ],
+    "schema_checks": {
+      "G1 direct extreme <= 0.30": false,
+      "G2 pick extreme >= 0.90": true,
+      "G3 adjust extreme >= 0.50": false,
+      "G4 pick synonym >= 0.50": true
+    },
+    "resid": [
+      0.325,
+      0.1
+    ],
+    "embed": [
+      0.6875,
+      0.375
+    ],
+    "attn": [
+      0.00625,
+      0.025
+    ],
+    "mlp": [
+      0.03125,
+      0.075
+    ],
+    "both": [
+      0.01875,
+      0.05
+    ],
+    "site_checks": {
+      "resid used >= 0.30": true,
+      "embed used >= 0.30": true,
+      "attn used >= 0.30": false,
+      "mlp used >= 0.30": false,
+      "both used >= 0.30": false,
+      "dist <= 0.05 (all)": false
+    }
+  },
+  "mistral-7b-v02": {
+    "read_smallest": [
+      1,
+      3
+    ],
+    "read_middle": [
+      1,
+      9
+    ],
+    "read_largest": [
+      9,
+      11
+    ],
+    "nav_fwd": 0.75,
+    "nav_back": 1.0,
+    "gain": 0.0,
+    "random": 0.0,
+    "dir": 0.42857142857142855,
+    "reading_checks": {
+      "BASE non-default referent sign read >= 0.5": true,
+      "NAV content swap moves sign to base(w') >= 0.5": true,
+      "STEER gain/random add leaves sign (<= 0.2)": true,
+      "DISSOC nav - steer >= 0.4": true,
+      "DIR direction add produces its sign < 0.5": true
+    },
+    "L": 16,
+    "acc_direct_extreme": [
+      0.0,
+      24
+    ],
+    "acc_pick_extreme": [
+      1.0,
+      24
+    ],
+    "acc_adjust_extreme": [
+      0.0,
+      24
+    ],
+    "acc_pick_synonym": [
+      0.5,
+      8
+    ],
+    "acc_direct_all": [
+      0.045454545454545456,
+      44
+    ],
+    "acc_pick_all": [
+      0.9090909090909091,
+      44
+    ],
+    "acc_adjust_all": [
+      0.0,
+      44
+    ],
+    "schema_checks": {
+      "G1 direct extreme <= 0.30": true,
+      "G2 pick extreme >= 0.90": true,
+      "G3 adjust extreme >= 0.50": false,
+      "G4 pick synonym >= 0.50": true
+    },
+    "resid": [
+      0.35625,
+      0.25
+    ],
+    "embed": [
+      0.8125,
+      0.5
+    ],
+    "attn": [
+      0.15,
+      0.15
+    ],
+    "mlp": [
+      0.16875,
+      0.175
+    ],
+    "both": [
+      0.14375,
+      0.225
+    ],
+    "site_checks": {
+      "resid used >= 0.30": true,
+      "embed used >= 0.30": true,
+      "attn used >= 0.30": false,
+      "mlp used >= 0.30": false,
+      "both used >= 0.30": false,
+      "dist <= 0.05 (all)": false
+    }
+  }
+}

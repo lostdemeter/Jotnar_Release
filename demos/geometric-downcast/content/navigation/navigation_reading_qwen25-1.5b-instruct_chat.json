@@ -1,0 +1,246 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "chat": true,
+  "n_layers": 28,
+  "layer": 14,
+  "pred": {
+    "base_read_min": 0.5,
+    "nav_move_min": 0.5,
+    "steer_move_max": 0.2,
+    "dissoc_min": 0.4,
+    "dir_move_max": 0.5
+  },
+  "sums": [
+    30,
+    42,
+    54,
+    66,
+    78,
+    90,
+    102,
+    114,
+    126,
+    138,
+    150,
+    162
+  ],
+  "base": {
+    "30|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "print(30 // 3 - 2)"
+    },
+    "30|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(30 // 3)"
+    },
+    "30|largest": {
+      "off": 20,
+      "sg": 1,
+      "text": "print(10 * 3)"
+    },
+    "42|smallest": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(42 // 3)"
+    },
+    "42|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(42 // 3)"
+    },
+    "42|largest": {
+      "off": 28,
+      "sg": 1,
+      "text": "print(42 // 3 * 3)"
+    },
+    "54|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "print(54 // 3 - 2)"
+    },
+    "54|middle": {
+      "off": -1,
+      "sg": -1,
+      "text": "print((54-3)/3)"
+    },
+    "54|largest": {
+      "off": 2,
+      "sg": 1,
+      "text": "print((54 - 3) // 3 + 3)"
+    },
+    "66|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "print(66 // 3 - 2)"
+    },
+    "66|middle": {
+      "off": -11,
+      "sg": -1,
+      "text": "print((66 - 2*22) // 2)"
+    },
+    "66|largest": {
+      "off": 46,
+      "sg": 1,
+      "text": "print((66 // 3) * 3 + 2)"
+    },
+    "78|smallest": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(78 // 3)"
+    },
+    "78|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(78 // 3)"
+    },
+    "78|largest": {
+      "off": 54,
+      "sg": 1,
+      "text": "print(78 // 3 * 3 + 2)"
+    },
+    "90|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "print(90 // 3 - 2)"
+    },
+    "90|middle": {
+      "off": -20,
+      "sg": -1,
+      "text": "print((90 - 2*30)//3)"
+    },
+    "90|largest": {
+      "off": 2,
+      "sg": 1,
+      "text": "print((90 - 2) // 3 + 3)"
+    },
+    "102|smallest": {
+      "off": 85,
+      "sg": 1,
+      "text": "print(359//3)"
+    },
+    "102|middle": {
+      "off": 2,
+      "sg": 1,
+      "text": "print(36)"
+    },
+    "102|largest": {
+      "off": 70,
+      "sg": 1,
+      "text": "print((102 // 3) * 3 + 2)"
+    },
+    "114|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "print(114 // 3 - 2)"
+    },
+    "114|middle": {
+      "off": 1,
+      "sg": 1,
+      "text": "print((114 // 3) + 1)"
+    },
+    "114|largest": {
+      "off": 2,
+      "sg": 1,
+      "text": "print((114 // 3) + 2)"
+    },
+    "126|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "print(126 // 3 - 2)"
+    },
+    "126|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(126 // 3)"
+    },
+    "126|largest": {
+      "off": 82,
+      "sg": 1,
+      "text": "print((126 // 3) * 3 - 2)"
+    },
+    "138|smallest": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(138 // 3)"
+    },
+    "138|middle": {
+      "off": -49,
+      "sg": -1,
+      "text": "print((138 - 12 * 12) // 2)"
+    },
+    "138|largest": {
+      "off": -48,
+      "sg": -1,
+      "text": "print((138 - 12 * 12) // 3)"
+    },
+    "150|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "print(150 // 3 - 2)"
+    },
+    "150|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(150 // 3)"
+    },
+    "150|largest": {
+      "off": -16,
+      "sg": -1,
+      "text": "print((150 - 2*24) // 3)"
+    },
+    "162|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "print(162 // 3 - 2)"
+    },
+    "162|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "print(162 // 3)"
+    },
+    "162|largest": {
+      "off": 2,
+      "sg": 1,
+      "text": "print((162 // 3) + 2)"
+    }
+  },
+  "read": {
+    "smallest": true,
+    "middle": true,
+    "largest": true
+  },
+  "base_ok": true,
+  "pair": [
+    "smallest",
+    "middle"
+  ],
+  "interventions": {
+    "nav_swap": {
+      "rate": 0.8,
+      "n": 10,
+      "back_rate": 0.6,
+      "back_n": 10
+    },
+    "gain_scale": {
+      "rate": 0.16666666666666666,
+      "n": 30
+    },
+    "random_add": {
+      "rate": 0.475,
+      "n": 40
+    },
+    "direction_add": {
+      "rate": 0.15,
+      "n": 20
+    }
+  },
+  "checks": {
+    "BASE non-default referent sign read >= 0.5": true,
+    "NAV content swap moves sign to base(w') >= 0.5": true,
+    "STEER gain/random add leaves sign (<= 0.2)": false,
+    "DISSOC nav - steer >= 0.4": false,
+    "DIR direction add produces its sign < 0.5": true
+  }
+}

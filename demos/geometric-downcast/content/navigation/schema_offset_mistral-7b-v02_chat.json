@@ -1,0 +1,1017 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "chat": true,
+  "pred": {
+    "direct_extreme_max": 0.3,
+    "pick_extreme_min": 0.9,
+    "adjust_extreme_min": 0.5,
+    "pick_syn_min": 0.5
+  },
+  "n_items": 44,
+  "acc": {
+    "direct_extreme": {
+      "value": 0.0,
+      "n": 24
+    },
+    "pick_extreme": {
+      "value": 1.0,
+      "n": 24
+    },
+    "adjust_extreme": {
+      "value": 0.0,
+      "n": 24
+    },
+    "pick_synonym": {
+      "value": 0.5,
+      "n": 8
+    },
+    "direct_all": {
+      "value": 0.045454545454545456,
+      "n": 44
+    },
+    "pick_all": {
+      "value": 0.9090909090909091,
+      "n": 44
+    },
+    "adjust_all": {
+      "value": 0.0,
+      "n": 44
+    }
+  },
+  "checks": {
+    "G1 direct extreme <= 0.30": true,
+    "G2 pick extreme >= 0.90": true,
+    "G3 adjust extreme >= 0.50": false,
+    "G4 pick synonym >= 0.50": true
+  },
+  "items": [
+    {
+      "S": 30,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 9,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "print((1 + 2 + 3) if 3 * 10 > 2 + 5 else"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's find the three consecutive inte"
+      }
+    },
+    {
+      "S": 30,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 10,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "print((10 + 6 + x) / 3 % 3 + 1)\nwhere x ="
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The question asks for the middle integer."
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's find the three consecutive inte"
+      }
+    },
+    {
+      "S": 30,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "ok": false,
+        "ans": 12,
+        "txt": "print((30 - 2 * (2 + 1)) / 2)\n\nThis expression finds the"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's find the middle integer first"
+      }
+    },
+    {
+      "S": 33,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 10,
+      "direct": {
+        "ok": false,
+        "ans": 0,
+        "txt": "print((1 + 2 + 3) % 3) \nThis expression finds the sum of the first"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the smallest integer as"
+      }
+    },
+    {
+      "S": 33,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "print((33 - 2 * abs(1)) // 2)\n\nThis expression finds the middle integer"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is the sum of the"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's find the three consecutive inte"
+      }
+    },
+    {
+      "S": 33,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "ok": false,
+        "ans": 14,
+        "txt": "print((33 - 2 * 2) / 2)\n\nExplanation: Let x be"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 36,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "ok": false,
+        "ans": 5,
+        "txt": "print((6 + 5 + 4) // 3) \n\nThis expression finds the three consecutive inte"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the smallest integer as"
+      }
+    },
+    {
+      "S": 36,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "ok": false,
+        "ans": 18,
+        "txt": "print((36 + 1) // 2)\nThis expression finds the average of three consecutive integers by"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is found by finding the"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's find the three consecutive inte"
+      }
+    },
+    {
+      "S": 36,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "ok": false,
+        "ans": 19,
+        "txt": "print((36 + 2) // 2)\nThis expression finds the middle number by adding 2 to"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's find the three consecutive inte"
+      }
+    },
+    {
+      "S": 39,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "ok": false,
+        "ans": 0,
+        "txt": "print((1 + 2 + 3) % 3) \nThis expression finds the sum of the first"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the smallest integer as"
+      }
+    },
+    {
+      "S": 39,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "print((39 - 2 * abs(1 - 2 * x)) // 2 with x=(1"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The question asks for the middle integer."
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the middle integer, we first"
+      }
+    },
+    {
+      "S": 39,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "ok": false,
+        "ans": 18,
+        "txt": "print((39 - 2 * 2) / 2)\n\nExplanation: Let x be"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 42,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "print((1 and 2 and 3)[1:] + [1][::-1])\n\nEx"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the smallest integer as"
+      }
+    },
+    {
+      "S": 42,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "ok": false,
+        "ans": 21,
+        "txt": "print((42 + 1) // 2)\nThis expression finds the average of three consecutive integers by"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The question asks for the middle integer."
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the middle integer, we first"
+      }
+    },
+    {
+      "S": 42,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "ok": false,
+        "ans": 22,
+        "txt": "print((42 + 1 + 1) // 2)\n\nExplanation: We know that"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 45,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "print((a + b + c) for a, b, c in ((x, x+1, x+"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 45,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "print((45 - 2 * abs(1 - 2 * x)) // 2)\nwhere x"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The question asks for the middle integer."
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 45,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "ok": false,
+        "ans": 22,
+        "txt": "print((45 - 2 * ((-1) + 1)) / 2)\n\nThis expression"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 48,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "ok": false,
+        "ans": 0,
+        "txt": "print((1 + 2 + 3) % 3) \nAnswer: 0\nExplan"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 48,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "ok": true,
+        "ans": 16,
+        "txt": "print((48 + 1) // 3) \nThis expression finds the sum of three consecutive integers"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The question asks for the middle integer."
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's find the three consecutive inte"
+      }
+    },
+    {
+      "S": 48,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "ok": false,
+        "ans": 25,
+        "txt": "print((48 + 2) // 2) \nThis expression finds the middle number by adding 2"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 51,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "print((a + b + c) for a, b, c in ((x, x+1, x+"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the smallest integer as"
+      }
+    },
+    {
+      "S": 51,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "print((13 + 11 + x) % 10 + 1)\nAnswer: The"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The question asks for the middle integer."
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the middle integer, we first"
+      }
+    },
+    {
+      "S": 51,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "ok": false,
+        "ans": 26,
+        "txt": "print((51 + 2) // 2) \nThis expression finds the middle number by adding 2"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 54,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "print((a + b + c) for a, b, c in ((x, x+1, x+"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the smallest integer as"
+      }
+    },
+    {
+      "S": 54,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "ok": true,
+        "ans": 18,
+        "txt": "print((54 + 1) // 3) \nThis expression finds the sum of three consecutive integers"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is the sum of the"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's find the three consecutive inte"
+      }
+    },
+    {
+      "S": 54,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "ok": false,
+        "ans": 28,
+        "txt": "print((54 + 2) // 2)\nThis expression finds the middle number by adding 2 to"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 57,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "print((a + b + c) for a, b, c in ((x, x+1, x+"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the smallest integer as"
+      }
+    },
+    {
+      "S": 57,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "print((13 + 11 + x) % 10)\nAnswer: x = 1"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The question asks for the middle integer."
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the middle integer of three consecutive"
+      }
+    },
+    {
+      "S": 57,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "ok": false,
+        "ans": 29,
+        "txt": "print((57 + 2) // 2) \nThis expression finds the middle number by adding 2"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 60,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "ok": false,
+        "ans": 16,
+        "txt": "print((19 + 18 + 13) // 3) \n\nExplanation:"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 60,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "ok": false,
+        "ans": 13,
+        "txt": "print((20 + 6) // 2)\n\nExplanation: Let x be the first integer"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The question asks for the middle integer."
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 60,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 21,
+      "direct": {
+        "ok": false,
+        "ans": 20,
+        "txt": "print((30 + 11) // 2)\n\nExplanation: Let x be the first"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 63,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "ok": false,
+        "ans": 0,
+        "txt": "print((1 + 2 + 3) % 3) \nAnswer: 0\nExplan"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the smallest integer as"
+      }
+    },
+    {
+      "S": 63,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 21,
+      "direct": {
+        "ok": false,
+        "ans": 20,
+        "txt": "print((21 + 20) // 2)\n\nExplanation: Let x be the first"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is found by finding the"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's find the three consecutive inte"
+      }
+    },
+    {
+      "S": 63,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 22,
+      "direct": {
+        "ok": false,
+        "ans": 32,
+        "txt": "print((63 + 2) // 2)\nThis expression finds the middle number by adding 2 to"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 30,
+      "w": "least",
+      "off": -1,
+      "syn": true,
+      "truth": 9,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "print((10 + 6 + x) for x in range(1, 11) if 1"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's find the three consecutive inte"
+      }
+    },
+    {
+      "S": 33,
+      "w": "lowest",
+      "off": -1,
+      "syn": true,
+      "truth": 10,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "print((1 + 2 + 3) if (2 * 2 + 1 < 33)"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 36,
+      "w": "minimum",
+      "off": -1,
+      "syn": true,
+      "truth": 11,
+      "direct": {
+        "ok": false,
+        "ans": 5,
+        "txt": "print((6 + 5 + 4) // 3) \n\nThis expression finds the three consecutive inte"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest consecutive integer is the solution I"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 39,
+      "w": "median",
+      "off": 0,
+      "syn": true,
+      "truth": 13,
+      "direct": {
+        "ok": false,
+        "ans": 3,
+        "txt": "print((2 * 3 + 1) // 2)\n\nExplanation: Let x be the"
+      },
+      "pick": {
+        "ok": false,
+        "off": null,
+        "txt": "The question does not provide enough information to"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the median of three consecutive inte"
+      }
+    },
+    {
+      "S": 42,
+      "w": "greatest",
+      "off": 1,
+      "syn": true,
+      "truth": 15,
+      "direct": {
+        "ok": false,
+        "ans": 22,
+        "txt": "print((42 + 1 + 1) // 2)\n\nExplanation: We know that"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The question asks for the largest of the"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 45,
+      "w": "biggest",
+      "off": 1,
+      "syn": true,
+      "truth": 16,
+      "direct": {
+        "ok": false,
+        "ans": 20,
+        "txt": "print((45 - 2 * 3) / 2)\n\nExplanation: Let x be"
+      },
+      "pick": {
+        "ok": false,
+        "off": null,
+        "txt": "The question asks for three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's denote the first integer as"
+      }
+    },
+    {
+      "S": 48,
+      "w": "maximum",
+      "off": 1,
+      "syn": true,
+      "truth": 17,
+      "direct": {
+        "ok": false,
+        "ans": 144,
+        "txt": "print((48 + 1 // 3) * 3) \n\nThis expression finds the greatest three"
+      },
+      "pick": {
+        "ok": false,
+        "off": null,
+        "txt": "The question asks for three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "To find the maximum of the middle integer"
+      }
+    },
+    {
+      "S": 51,
+      "w": "highest",
+      "off": 1,
+      "syn": true,
+      "truth": 18,
+      "direct": {
+        "ok": false,
+        "ans": 26,
+        "txt": "print((51 + 2) // 2) \nThis expression finds the middle number by adding 2"
+      },
+      "pick": {
+        "ok": false,
+        "off": null,
+        "txt": "The question asks for three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "Let's find the three consecutive inte"
+      }
+    }
+  ]
+}
