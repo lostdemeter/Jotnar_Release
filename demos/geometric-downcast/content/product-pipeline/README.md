@@ -72,10 +72,13 @@ Gates: **S0** arm valid (trained product ≥0.80 and ≥base); **I1** per-realiz
 | Qwen-1.5B | 0.63→**1.00** | 1.00→**1.00** | 1.00→**1.00** | 44/44 | 0 | PASS | PASS | PASS |
 | Mistral-7B | 0.50→**0.00** | 0.98→0.30 | 0.82→0.30 | 44/44 | **31** | **FAIL** | **FAIL** | **FAIL** |
 
-- **Qwen: clean, no interference.** The product fine-tune reproduces the original artifact
-  exactly (0.63→1.00, direct 0.51→0.41), and selection is unchanged on both realizations
-  (44/44, 0 wrong). On this model the two contracts coexist; composition passes. This is the
-  positive arm.
+- **Qwen: the decision survived, but the read-out did not.** The product fine-tune reproduces the
+  original artifact exactly (0.63→1.00, direct 0.51→0.41), and the pick argmax is unchanged on
+  both realizations (44/44, 0 wrong). But this is **not** "no interference": every one of the 44
+  items moved (post-hoc, not pre-registered), mean |Δmargin| **3.30** raw / **3.13** chat, max 5.1,
+  with margins *increasing* (e.g. raw 3.6→6.8). The fine-tune sharpens the class distribution; the
+  labels were at ceiling (1.00 base), so no argmax flipped. The contract output survived; the
+  margin cell did not. I1 as pre-registered is a label gate, not a margin gate.
 - **Mistral: the arm is invalid, and S0 said so before the pick number was read.** The same
   recipe drives product accuracy 0.50→0.00: every shape is `no_expr` or `wrong_expr`, direct 0.00.
   The formalization fine-tune is destructive on Mistral, so the pick collapse is **not** evidence
@@ -94,6 +97,11 @@ diversity gate reports coverage 1.00 and accepts 31 wrong. The antennas are no l
 a fine-tune can turn two realizations into one prior. This is the co-channel failure again, but
 self-inflicted: diversity gates realization-specific images, not a shared degenerate read-out.
 The I3 pass is vacuous for the same reason (0 flips because both sides are identically wrong).
+
+**A label gate is not a margin gate.** Qwen's pre-registered I1 passed, but the post-hoc margin
+analysis shows the fine-tune moved every pick item by ~3 nats. "Composition passes" means the
+argmax/agreement gate re-passes, not that the measured margin cell is invariant. The margin must
+be re-measured after any fine-tune; it cannot be inherited.
 
 **What this does not establish.** The Mistral composition question is **unanswered** — the arm
 failed validity, so we do not know whether a *working* Mistral formalizer would leave selection
