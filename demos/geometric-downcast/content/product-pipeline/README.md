@@ -1,7 +1,8 @@
 # Product pipeline — cover the distribution, formalize, execute, gate on the value
 
 `llm/tools/frame_product_pipeline.py`. Artifact `product_qwen25-1.5b-instruct.json`; log
-`log_corrected.txt`.
+`log_corrected.txt`. Composition probe: `--pick-probe`, artifacts `product_{mistral-7b-v02,
+qwen25-1.5b-instruct}.json`, logs `log_compose_*.txt`.
 
 This integrates the measured pieces into the architecture the programme has been pointing at:
 
@@ -55,10 +56,62 @@ Pre-registered bounds, written in `BOUND` before the run:
   training caused the failure.
 - **Coverage only helps.** No covered shape regressed; the base failures were repaired.
 
+## Composition / interference (`--pick-probe`)
+
+Pre-registered in the module docstring before the run. The question is whether fine-tuning the
+formalization contract moves the **selection** cells measured in `../pick-pipeline/`. The probe
+re-measures the same 44 pick items (sums 30–63, 36 seen + 8 synonyms, raw and chat) at base and
+after the product fine-tune **in the same process**, so the delta is the LoRA and nothing else.
+The pick prompt never appears in training.
+
+Gates: **S0** arm valid (trained product ≥0.80 and ≥base); **I1** per-realization pick drop ≤0.05;
+**I2** trained agreement coverage ≥0.75 and accepted wrong ≤2/44; **I3** flips do not increase.
+
+| model | product base→trained | pick raw base→trained | pick chat base→trained | agreement | accepted wrong | S0 | I1 | I2 |
+|---|---:|---:|---:|---:|---:|---|---|---|
+| Qwen-1.5B | 0.63→**1.00** | 1.00→**1.00** | 1.00→**1.00** | 44/44 | 0 | PASS | PASS | PASS |
+| Mistral-7B | 0.50→**0.00** | 0.98→0.30 | 0.82→0.30 | 44/44 | **31** | **FAIL** | **FAIL** | **FAIL** |
+
+- **Qwen: clean, no interference.** The product fine-tune reproduces the original artifact
+  exactly (0.63→1.00, direct 0.51→0.41), and selection is unchanged on both realizations
+  (44/44, 0 wrong). On this model the two contracts coexist; composition passes. This is the
+  positive arm.
+- **Mistral: the arm is invalid, and S0 said so before the pick number was read.** The same
+  recipe drives product accuracy 0.50→0.00: every shape is `no_expr` or `wrong_expr`, direct 0.00.
+  The formalization fine-tune is destructive on Mistral, so the pick collapse is **not** evidence
+  that a working formalization contract interferes with selection. It is evidence that the recipe
+  is not model-invariant. Per the pre-registered S0 clause, this is a failed arm, not an
+  interference result.
+
+**The collapse is a constant, not a shifted margin.** Trained Mistral predicts `middle` on all
+88 decodes (44 items × raw/chat); base raw was balanced 16 smallest / 13 middle / 15 largest. The
+trained margins are 0.86–0.91, so the model is confidently wrong, not noisy. In-process base
+reproduces the recorded pick cells (37/44 agreement, 7 flips, 1 shared miss), so the probe is the
+same instrument.
+
+**Agreement cannot certify a shared collapse.** With both realizations pinned to `middle`, the
+diversity gate reports coverage 1.00 and accepts 31 wrong. The antennas are no longer independent;
+a fine-tune can turn two realizations into one prior. This is the co-channel failure again, but
+self-inflicted: diversity gates realization-specific images, not a shared degenerate read-out.
+The I3 pass is vacuous for the same reason (0 flips because both sides are identically wrong).
+
+**What this does not establish.** The Mistral composition question is **unanswered** — the arm
+failed validity, so we do not know whether a *working* Mistral formalizer would leave selection
+intact. One recipe (rank 16, α32, lr 2e-4, 400 steps); the failure may be recipe-specific and is
+not identified as a property of Mistral. Qwen is a single model and a single draw. The probe is on
+the same 44 items, so it is an interference test, not a fresh-generalization test.
+
+The natural follow-up is a Mistral-compatible fine-tune that reaches S0 (lower lr / fewer steps /
+a different target), pre-registered before it runs, then the same probe. If it still collapses
+selection, that is a real interference result; if it reaches S0 and selection survives, the Qwen
+positive generalises.
+
 ## What it does not establish
 
-- One model (Qwen-1.5B), one data draw. The sampler-variance result (`../prospective/`) says a
-  single draw is not an effect size; this is a demonstration, not an estimate.
+- One model for the positive result (Qwen-1.5B), one data draw. Mistral was run only as a
+  composition arm and the recipe is destructive there (see above), so it does not extend the
+  coverage claim. The sampler-variance result (`../prospective/`) says a single draw is not an
+  effect size; this is a demonstration, not an estimate.
 - `avg3` had no base headroom, so the unseen control is weak evidence — it cannot distinguish
   "coverage failed to generalise" from "this shape was never learnable here".
 - The evaluator is exact integer arithmetic; kernel exactness is carried from
@@ -78,4 +131,6 @@ different prompts, and trained arms showed `no_expr` 26–40/40. Full record in
 
 ```
 python llm/tools/frame_product_pipeline.py --model qwen25-1.5b-instruct
+python llm/tools/frame_product_pipeline.py --model qwen25-1.5b-instruct --pick-probe
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --pick-probe
 ```

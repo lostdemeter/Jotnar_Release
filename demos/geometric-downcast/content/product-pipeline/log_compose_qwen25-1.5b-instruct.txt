@@ -1,0 +1,37 @@
+== product pipeline :: Qwen/Qwen2.5-1.5B-Instruct :: 2400 train :: held-out wording per shape ==
+   base:tip_split pipeline 0.05  direct 0.00  [ok 2 no_expr 31 wrong_expr 7]
+   base:hours_min pipeline 0.93  direct 0.82  [ok 37 no_expr 0 wrong_expr 3]
+   base:tri_perim pipeline 0.90  direct 0.75  [ok 36 no_expr 2 wrong_expr 2]
+   base:money_split pipeline 1.00  direct 1.00  [ok 40 no_expr 0 wrong_expr 0]
+   base:pct_of_pct pipeline 0.90  direct 0.45  [ok 36 no_expr 0 wrong_expr 4]
+   base:disc_fee pipeline 0.00  direct 0.05  [ok 0 no_expr 0 wrong_expr 40]
+   base:avg3  pipeline 0.00  direct 0.10  [ok 0 no_expr 40 wrong_expr 0]
+   base:PRODUCT pipeline 0.63 direct 0.51
+   base:UNSEEN  pipeline 0.00 direct 0.10
+   pick base      raw 1.00 chat 1.00 | agree 1.00 wrong 0 | upper auc raw None chat None
+  step 200/400 loss 0.0000
+  step 400/400 loss 0.0000
+   trained:tip_split pipeline 1.00  direct 0.00  [ok 40 no_expr 0 wrong_expr 0]
+   trained:hours_min pipeline 1.00  direct 0.57  [ok 40 no_expr 0 wrong_expr 0]
+   trained:tri_perim pipeline 1.00  direct 0.60  [ok 40 no_expr 0 wrong_expr 0]
+   trained:money_split pipeline 1.00  direct 0.93  [ok 40 no_expr 0 wrong_expr 0]
+   trained:pct_of_pct pipeline 1.00  direct 0.35  [ok 40 no_expr 0 wrong_expr 0]
+   trained:disc_fee pipeline 1.00  direct 0.03  [ok 40 no_expr 0 wrong_expr 0]
+   trained:avg3 pipeline 0.00  direct 0.07  [ok 0 no_expr 0 wrong_expr 40]
+   trained:PRODUCT pipeline 1.00 direct 0.41
+   trained:UNSEEN  pipeline 0.00 direct 0.07
+   pick trained   raw 1.00 chat 1.00 | agree 1.00 wrong 0 | upper auc raw None chat None
+
+== gate ==
+   PASS  pipeline_product >= bound
+   PASS  coverage does not hurt product
+   PASS  unseen stays a failure (control)
+   PASS  labels reproduce by exact execution
+   PASS  pick raw drop <= 0.05
+   PASS  pick chat drop <= 0.05
+   PASS  trained diversity coverage >= 0.75
+   PASS  trained accepted wrong <= 2
+   PASS  flips do not increase
+   product pipeline 0.63 -> 1.00 | unseen 0.00 -> 0.00
+   pick delta raw +0.000 chat +0.000 | trained agreement 1.00 wrong 0
+wrote /home/mintsession2/frame-harvest/target/product-pipeline/product_qwen25-1.5b-instruct.json
