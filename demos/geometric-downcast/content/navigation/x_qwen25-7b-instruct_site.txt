@@ -1,0 +1,30 @@
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 8379.76it/s]
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+  1/8
+  2/8
+  3/8
+  4/8
+  5/8
+  6/8
+  7/8
+  8/8
+
+== site profile (used / distractor) ==
+  resid  0.34 / 0.17
+  embed  0.66 / 0.00
+  attn   0.03 / 0.00
+  mlp    0.03 / 0.03
+  both   0.04 / 0.03
+  per-layer resid used: {6: 0.44, 10: 0.34, 14: 0.34, 18: 0.34, 22: 0.22}
+
+== gate ==
+   PASS  resid used >= 0.30
+   PASS  embed used >= 0.30
+   FAIL  attn used >= 0.30
+   FAIL  mlp used >= 0.30
+   FAIL  both used >= 0.30
+   FAIL  dist <= 0.05 (all)
+wrote /home/mintsession2/frame-harvest/target/navigation/navigation_site_qwen25-7b-instruct.json
+EXIT=1
+DONE_qwen25-7b-instruct

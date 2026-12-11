@@ -43,6 +43,7 @@ sys.path.insert(0, str(HERE))
 import frame_steer_discover as fsd  # noqa: E402
 import frame_capability_realization as fcr  # noqa: E402
 import frame_shape_mixture as sm  # noqa: E402
+import frame_chat as fc  # noqa: E402
 
 REPO = HERE.parents[1]
 OFF = {"smallest": -1, "middle": 0, "largest": +1}
@@ -85,6 +86,8 @@ def main() -> int:
     ap.add_argument("--n-sums", type=int, default=12)
     ap.add_argument("--max-new", type=int, default=24)
     ap.add_argument("--device", default="cuda")
+    ap.add_argument("--chat", action="store_true",
+                    help="render through the tokenizer chat template (instruction-following)")
     ap.add_argument("--out", default=str(REPO / "target" / "navigation"))
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
@@ -123,22 +126,26 @@ def main() -> int:
         return f"Three consecutive integers sum to {S}. What is the {w}?"
 
     def run_direct(S, w):
-        text = gen(sm.make_prompt(q(S, w)), a.max_new)
+        p = (fc.render(tok, fc.direct_user(q(S, w)), True) if a.chat
+             else sm.make_prompt(q(S, w)))
+        text = gen(p, a.max_new)
         try:
             return int(round(float(fcr.safe_eval(fcr.parse_expr(text))))), text
         except Exception:
             return None, text
 
     def run_pick(S, w):
-        p = (q(S, w) + "\nWhich of the three consecutive integers does the question ask for? "
-             "Answer with exactly one of: smallest, middle, largest.\nAnswer:")
+        p = (fc.render(tok, fc.pick_user(q(S, w)), True) if a.chat
+             else (q(S, w) + "\nWhich of the three consecutive integers does the question ask for? "
+                   "Answer with exactly one of: smallest, middle, largest.\nAnswer:"))
         text = gen(p, 8)
         return class_of(text), text
 
     def run_adjust(S, w):
-        p = (q(S, w) + "\nThe middle of the three consecutive integers is the sum divided by 3. "
-             f"To get the {w} from the middle, what integer do you add? "
-             "Answer with one integer (for example -1, 0, or 1).\nAnswer:")
+        p = (fc.render(tok, fc.adjust_user(q(S, w), w), True) if a.chat
+             else (q(S, w) + "\nThe middle of the three consecutive integers is the sum divided by 3. "
+                   f"To get the {w} from the middle, what integer do you add? "
+                   "Answer with one integer (for example -1, 0, or 1).\nAnswer:"))
         text = gen(p, 8)
         return int_of(text), text
 
@@ -186,11 +193,12 @@ def main() -> int:
     for k, v in checks.items():
         print(f"   {'PASS' if v else 'FAIL'}  {k}", flush=True)
 
-    res = {"model": name, "pred": PRED, "n_items": len(rows),
+    res = {"model": name, "chat": bool(a.chat), "pred": PRED, "n_items": len(rows),
            "acc": {k: {"value": v, "n": n} for k, (v, n) in accs.items()},
            "checks": checks, "items": rows}
-    (out / f"schema_offset_{a.model}.json").write_text(json.dumps(res, indent=2))
-    print("wrote", out / f"schema_offset_{a.model}.json", flush=True)
+    tag = "_chat" if a.chat else ""
+    (out / f"schema_offset_{a.model}{tag}.json").write_text(json.dumps(res, indent=2))
+    print("wrote", out / f"schema_offset_{a.model}{tag}.json", flush=True)
     return 0 if all(checks.values()) else 1
 
 

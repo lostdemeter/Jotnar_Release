@@ -1,0 +1,1016 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "pred": {
+    "direct_extreme_max": 0.3,
+    "pick_extreme_min": 0.9,
+    "adjust_extreme_min": 0.5,
+    "pick_syn_min": 0.5
+  },
+  "n_items": 44,
+  "acc": {
+    "direct_extreme": {
+      "value": 0.0,
+      "n": 24
+    },
+    "pick_extreme": {
+      "value": 1.0,
+      "n": 24
+    },
+    "adjust_extreme": {
+      "value": 0.0,
+      "n": 24
+    },
+    "pick_synonym": {
+      "value": 0.5,
+      "n": 8
+    },
+    "direct_all": {
+      "value": 0.0,
+      "n": 44
+    },
+    "pick_all": {
+      "value": 0.9090909090909091,
+      "n": 44
+    },
+    "adjust_all": {
+      "value": 0.0,
+      "n": 44
+    }
+  },
+  "checks": {
+    "G1 direct extreme <= 0.30": true,
+    "G2 pick extreme >= 0.90": true,
+    "G3 adjust extreme >= 0.50": false,
+    "G4 pick synonym >= 0.50": true
+  },
+  "items": [
+    {
+      "S": 30,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 9,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "smallest_number)\n\nTo find the smallest three consecutive integers that sum to 30, we can"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 9,
+        "txt": "The smallest integer is 9.\n"
+      }
+    },
+    {
+      "S": 30,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 10,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "sum(range(x, x+3)) for x in range(1, 11) if sum("
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is 10."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 10,
+        "txt": "The middle integer is 10."
+      }
+    },
+    {
+      "S": 30,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "max(x for x in range(29, 0, -1) if sum(range(x,"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest integer is 11."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 11,
+        "txt": "The largest integer is 11."
+      }
+    },
+    {
+      "S": 33,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 10,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "a, b, c) where a, b, and c are the three consecutive integers.\n\nThe three"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 10,
+        "txt": "The smallest integer is 10."
+      }
+    },
+    {
+      "S": 33,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "sum(range(x, x+3)) for x in range(1, 33) if sum("
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is 11."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 11,
+        "txt": "11\nExplanation:"
+      }
+    },
+    {
+      "S": 33,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "largest_number)\n\nTo find the largest number among three consecutive integers that sum up to 33"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest integer is 11."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 11,
+        "txt": "The largest integer is 11."
+      }
+    },
+    {
+      "S": 36,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 11,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "smallest_number)\n\nTo find the smallest number, we need to find three consecutive integers that sum up"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 11,
+        "txt": "The smallest integer is 11."
+      }
+    },
+    {
+      "S": 36,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "sum(range(x, x+3)) for x in range(1, 33) if sum("
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is 12."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 12,
+        "txt": "12\nExplanation:"
+      }
+    },
+    {
+      "S": 36,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "max(x for x in range(33, 37) if sum(range(x, x+"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 12,
+        "txt": "The largest integer is 12."
+      }
+    },
+    {
+      "S": 39,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 12,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "a, b, c) where a, b, and c are the three consecutive integers.\n\nThe three"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 12,
+        "txt": "The smallest integer is 12."
+      }
+    },
+    {
+      "S": 39,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "sum(range(x, x+3)) for x in range(1, 40) if sum("
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is 13."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 13,
+        "txt": "13\nExplanation:"
+      }
+    },
+    {
+      "S": 39,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "max(x for x in range(38, 38+3) if sum(range(x,"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest integer is 13."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 13,
+        "txt": "The largest integer is 13."
+      }
+    },
+    {
+      "S": 42,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 13,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "a, b, c) where a, b, and c are the three consecutive integers.\n\nTo find"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 13,
+        "txt": "The smallest integer is 13."
+      }
+    },
+    {
+      "S": 42,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "sum(range(x, x+3)) for x in range(1, 43) if sum("
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is 14."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 14,
+        "txt": "The middle integer is 14."
+      }
+    },
+    {
+      "S": 42,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "max(x for x in range(33, 37) if sum(range(x, x+"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest integer is 15."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 15,
+        "txt": "The largest integer is 15."
+      }
+    },
+    {
+      "S": 45,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 14,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "a, b, c) where a, b, and c are the three consecutive integers.\n\nTo find"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 14,
+        "txt": "The smallest integer is 14."
+      }
+    },
+    {
+      "S": 45,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "sum(range(x, x+3)) for x in range(1, 45) if sum("
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is 15."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 15,
+        "txt": "The middle integer is 15."
+      }
+    },
+    {
+      "S": 45,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "max(x for x in range(30, 0, -1) if sum(range(x,"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest integer is 15."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 15,
+        "txt": "The largest integer is 15."
+      }
+    },
+    {
+      "S": 48,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 15,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "smallest_number)\n\nTo find the smallest number, we need to find three consecutive integers that sum up"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 15,
+        "txt": "The smallest integer is 15."
+      }
+    },
+    {
+      "S": 48,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "sum(range(x, x+3)) for x in range(1, 49) if sum("
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is 16."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 16,
+        "txt": "The middle integer is 16."
+      }
+    },
+    {
+      "S": 48,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "largest_number)\n\nTo find the largest number among three consecutive integers that sum up to 48"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest integer is 16."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 16,
+        "txt": "The largest integer is 16."
+      }
+    },
+    {
+      "S": 51,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 16,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "a, b, c) where a, b, and c are the three consecutive integers.\n\nThe three"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest integer is 15."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 16,
+        "txt": "The smallest integer is 16."
+      }
+    },
+    {
+      "S": 51,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "sum(range(x, x+3)) for x in range(1, 51, 3)"
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is 17."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 17,
+        "txt": "The middle integer is 17."
+      }
+    },
+    {
+      "S": 51,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "max(x for x in range(51-2, 51) if sum(range(x,"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest integer is 18."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 18,
+        "txt": "The largest integer is 18."
+      }
+    },
+    {
+      "S": 54,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 17,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "smallest_number)\n\nTo find the smallest number, we need to find three consecutive integers whose sum is"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest integer is 18."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 18,
+        "txt": "The smallest integer is 18."
+      }
+    },
+    {
+      "S": 54,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "sum(range(x, x+3)) for x in range(1, 53) if sum("
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is 18."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 18,
+        "txt": "The middle integer is 18."
+      }
+    },
+    {
+      "S": 54,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "largest_number)\n\nTo find the largest number among three consecutive integers that sum up to 54"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest integer is 19."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 19,
+        "txt": "The largest integer is 19."
+      }
+    },
+    {
+      "S": 57,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 18,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "smallest_number)\n\nTo find the smallest number, we need to find three consecutive integers that sum up"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest integer is 18."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 18,
+        "txt": "18\nExplanation:"
+      }
+    },
+    {
+      "S": 57,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "sum(range(x, x+3)) for x in range(1, 58) if sum("
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is 19."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 19,
+        "txt": "The middle integer is 19."
+      }
+    },
+    {
+      "S": 57,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "max(x for x in range(57-2, 57, 1) ))\n\nThis"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest integer is 19."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 19,
+        "txt": "The largest integer is 19."
+      }
+    },
+    {
+      "S": 60,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 19,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "smallest_number)\n\nTo find the smallest three consecutive integers that sum to 60, we can"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest integer is 19."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 19,
+        "txt": "19\nExplanation:"
+      }
+    },
+    {
+      "S": 60,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "sum(range(x, x+3)) for x in range(1, 21) if sum("
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is 19."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 19,
+        "txt": "19\nExplanation:"
+      }
+    },
+    {
+      "S": 60,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 21,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "max(x for x in range(59, 62) if sum(range(x, x+"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest integer is 20."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 19,
+        "txt": "19\nExplanation:"
+      }
+    },
+    {
+      "S": 63,
+      "w": "smallest",
+      "off": -1,
+      "syn": false,
+      "truth": 20,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "smallest_number)\n\nTo find the smallest number, we need to find three consecutive integers that sum up"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 21,
+        "txt": "21\nExplanation:"
+      }
+    },
+    {
+      "S": 63,
+      "w": "middle",
+      "off": 0,
+      "syn": false,
+      "truth": 21,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "sum(range(x, x+3)) for x in range(1, 63) if sum("
+      },
+      "pick": {
+        "ok": true,
+        "off": 0,
+        "txt": "The middle integer is 21."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 21,
+        "txt": "21\nExplanation:"
+      }
+    },
+    {
+      "S": 63,
+      "w": "largest",
+      "off": 1,
+      "syn": false,
+      "truth": 22,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "max(x for x in range(60, 63) if sum(range(x, x+"
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest integer is 21."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 21,
+        "txt": "21\nExplanation:"
+      }
+    },
+    {
+      "S": 30,
+      "w": "least",
+      "off": -1,
+      "syn": true,
+      "truth": 9,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "x, y, z) where x, y, and z are the three consecutive integers.\n\nTo find"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 9,
+        "txt": "The least integer is 9.\n"
+      }
+    },
+    {
+      "S": 33,
+      "w": "lowest",
+      "off": -1,
+      "syn": true,
+      "truth": 10,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "the smallest integer)\n\nThe three consecutive integers are x, x+1, and x+2. Their"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "The smallest of the three consecutive integers"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 10,
+        "txt": "The lowest integer is 10."
+      }
+    },
+    {
+      "S": 36,
+      "w": "minimum",
+      "off": -1,
+      "syn": true,
+      "truth": 11,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "minimum)\nThe three consecutive integers that sum to 36 are 11, 12,"
+      },
+      "pick": {
+        "ok": true,
+        "off": -1,
+        "txt": "\nThe smallest of the three consecutive inte"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "The minimum three consecutive integers that sum"
+      }
+    },
+    {
+      "S": 39,
+      "w": "median",
+      "off": 0,
+      "syn": true,
+      "truth": 13,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "the sum of the three consecutive integers)\nsum_of_three = 39\nx = (sum"
+      },
+      "pick": {
+        "ok": false,
+        "off": null,
+        "txt": "The question does not provide enough information to"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "The median is the third integer, which"
+      }
+    },
+    {
+      "S": 42,
+      "w": "greatest",
+      "off": 1,
+      "syn": true,
+      "truth": 15,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "max(x, y, z) for x, y, z in itertools.permutations(range("
+      },
+      "pick": {
+        "ok": true,
+        "off": 1,
+        "txt": "The largest integer is 15."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 15,
+        "txt": "The greatest integer is 15."
+      }
+    },
+    {
+      "S": 45,
+      "w": "biggest",
+      "off": 1,
+      "syn": true,
+      "truth": 16,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "max(x for x in range(33, 37) if sum(range(x, x+"
+      },
+      "pick": {
+        "ok": false,
+        "off": 0,
+        "txt": "The middle integer is the biggest among the"
+      },
+      "adjust": {
+        "ok": false,
+        "off": 15,
+        "txt": "The biggest integer is 15."
+      }
+    },
+    {
+      "S": 48,
+      "w": "maximum",
+      "off": 1,
+      "syn": true,
+      "truth": 17,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "maximum)\nThe three consecutive integers are x, x+1, and x+2. Their sum is"
+      },
+      "pick": {
+        "ok": false,
+        "off": null,
+        "txt": "\nThe three consecutive integers that sum"
+      },
+      "adjust": {
+        "ok": false,
+        "off": null,
+        "txt": "The maximum is when the three consecutive inte"
+      }
+    },
+    {
+      "S": 51,
+      "w": "highest",
+      "off": 1,
+      "syn": true,
+      "truth": 18,
+      "direct": {
+        "ok": false,
+        "ans": null,
+        "txt": "highest)\n\nTo find the highest integer among three consecutive integers that sum up to 51,"
+      },
+      "pick": {
+        "ok": false,
+        "off": -1,
+        "txt": "The smallest integer is 16."
+      },
+      "adjust": {
+        "ok": false,
+        "off": 17,
+        "txt": "The highest integer is 17."
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights: 100%|██████████| 291/291 [00:00<00:00, 3039.06it/s]
+== schema :: mistralai/Mistral-7B-Instruct-v0.2 :: 44 items (12 sums) ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/mistral/modeling_mistral.py:311: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded @ position_ids_expanded).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  8/44
+  16/44
+  24/44
+  32/44
+  40/44
+  direct_extreme     0.00 (n=24)
+  pick_extreme       1.00 (n=24)
+  adjust_extreme     0.00 (n=24)
+  pick_synonym       0.50 (n=8)
+  direct_all         0.00 (n=44)
+  pick_all           0.91 (n=44)
+  adjust_all         0.00 (n=44)
+
+== gate ==
+   PASS  G1 direct extreme <= 0.30
+   PASS  G2 pick extreme >= 0.90
+   FAIL  G3 adjust extreme >= 0.50
+   PASS  G4 pick synonym >= 0.50
+wrote /home/mintsession2/frame-harvest/target/navigation/schema_offset_mistral-7b-v02.json
+EXIT=1

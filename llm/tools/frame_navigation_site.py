@@ -46,6 +46,7 @@ import frame_steer_discover as fsd  # noqa: E402
 import frame_capability_realization as fcr  # noqa: E402
 import frame_shape_mixture as sm  # noqa: E402
 import frame_navigation as fn  # noqa: E402
+import frame_chat as fc  # noqa: E402
 
 REPO = HERE.parents[1]
 COMPS = ["resid", "attn", "mlp", "both"]
@@ -58,6 +59,8 @@ def main() -> int:
     ap.add_argument("--n-items", type=int, default=8)
     ap.add_argument("--max-new", type=int, default=20)
     ap.add_argument("--device", default="cuda")
+    ap.add_argument("--chat", action="store_true",
+                    help="render through the tokenizer chat template (instruction-following)")
     ap.add_argument("--out", default=str(REPO / "target" / "navigation"))
     a = ap.parse_args()
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
@@ -85,7 +88,7 @@ def main() -> int:
                           "used": used, "dist": dist})
 
     def encode(qq):
-        prompt = sm.make_prompt(qq)
+        prompt = fc.render(tok, fc.direct_user(qq), True) if a.chat else sm.make_prompt(qq)
         enc = tok(prompt, return_offsets_mapping=True, add_special_tokens=True)
         return prompt, enc["input_ids"]
 
@@ -179,11 +182,13 @@ def main() -> int:
     for k, v in checks.items():
         print(f"   {'PASS' if v else 'FAIL'}  {k}", flush=True)
 
-    res = {"model": name, "n_layers": nl, "knock_layers": knock_layers, "pred": PRED,
+    res = {"model": name, "chat": bool(a.chat), "n_layers": nl, "knock_layers": knock_layers,
+           "pred": PRED,
            "n_items": len(items), "means": means, "per_layer_resid": per_layer,
            "checks": checks}
-    (out / f"navigation_site_{a.model}.json").write_text(json.dumps(res, indent=2))
-    print("wrote", out / f"navigation_site_{a.model}.json", flush=True)
+    tag = "_chat" if a.chat else ""
+    (out / f"navigation_site_{a.model}{tag}.json").write_text(json.dumps(res, indent=2))
+    print("wrote", out / f"navigation_site_{a.model}{tag}.json", flush=True)
     return 0 if all(checks.values()) else 1
 
 

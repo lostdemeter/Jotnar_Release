@@ -1,0 +1,28 @@
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 8511.79it/s]
+== schema :: Qwen/Qwen2.5-7B-Instruct :: 44 items (12 sums) ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+  8/44
+  16/44
+  24/44
+  32/44
+  40/44
+  direct_extreme     0.62 (n=24)
+  pick_extreme       1.00 (n=24)
+  adjust_extreme     0.42 (n=24)
+  pick_synonym       1.00 (n=8)
+  direct_all         0.70 (n=44)
+  pick_all           1.00 (n=44)
+  adjust_all         0.52 (n=44)
+
+== gate ==
+   FAIL  G1 direct extreme <= 0.30
+   PASS  G2 pick extreme >= 0.90
+   FAIL  G3 adjust extreme >= 0.50
+   PASS  G4 pick synonym >= 0.50
+wrote /home/mintsession2/frame-harvest/target/navigation/schema_offset_qwen25-7b-instruct.json
+EXIT=1

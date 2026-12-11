@@ -1,0 +1,245 @@
+{
+  "model": "mistralai/Mistral-7B-Instruct-v0.2",
+  "n_layers": 32,
+  "layer": 16,
+  "pred": {
+    "base_read_min": 0.5,
+    "nav_move_min": 0.5,
+    "steer_move_max": 0.2,
+    "dissoc_min": 0.4,
+    "dir_move_max": 0.5
+  },
+  "sums": [
+    30,
+    42,
+    54,
+    66,
+    78,
+    90,
+    102,
+    114,
+    126,
+    138,
+    150,
+    162
+  ],
+  "base": {
+    "30|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "smallest_number)\n\nTo find the smallest three consecutive integers that sum to 30, we can"
+    },
+    "30|middle": {
+      "off": null,
+      "sg": null,
+      "text": "sum(range(x, x+3)) for x in range(1, 11) if sum("
+    },
+    "30|largest": {
+      "off": null,
+      "sg": null,
+      "text": "max(x for x in range(29, 0, -1) if sum(range(x,"
+    },
+    "42|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "a, b, c) where a, b, and c are the three consecutive integers.\n\nTo find"
+    },
+    "42|middle": {
+      "off": null,
+      "sg": null,
+      "text": "sum(range(x, x+3)) for x in range(1, 43) if sum("
+    },
+    "42|largest": {
+      "off": null,
+      "sg": null,
+      "text": "max(x for x in range(33, 37) if sum(range(x, x+"
+    },
+    "54|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "smallest_number)\n\nTo find the smallest number, we need to find three consecutive integers that sum up"
+    },
+    "54|middle": {
+      "off": null,
+      "sg": null,
+      "text": "sum(range(x, x+3)) for x in range(1, 53) if sum("
+    },
+    "54|largest": {
+      "off": null,
+      "sg": null,
+      "text": "largest_number)\n\nTo find the largest number among three consecutive integers that sum up to 54"
+    },
+    "66|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "a, b, c) where a, b, and c are the three consecutive integers.\n\nThe three"
+    },
+    "66|middle": {
+      "off": null,
+      "sg": null,
+      "text": "sum(range(x, x+3)) for x in range(1, 34) if sum("
+    },
+    "66|largest": {
+      "off": null,
+      "sg": null,
+      "text": "largest_number)\n\nTo find the largest number among three consecutive integers that sum up to 66"
+    },
+    "78|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "smallest_number)\n\nTo find the smallest number, we need to find three consecutive integers that sum up"
+    },
+    "78|middle": {
+      "off": null,
+      "sg": null,
+      "text": "sum(range(x, x+3)) for x in range(1, 78, 3)"
+    },
+    "78|largest": {
+      "off": null,
+      "sg": null,
+      "text": "largest_number)\n\nTo find the largest number among three consecutive integers that sum up to 78"
+    },
+    "90|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "smallest_three_numbers(30))\n\nTo find the smallest three consecutive integers that sum to"
+    },
+    "90|middle": {
+      "off": null,
+      "sg": null,
+      "text": "sum(range(x, x+3)) for x in range(1, 30) if sum("
+    },
+    "90|largest": {
+      "off": null,
+      "sg": null,
+      "text": "largest_number)\n\nTo find the largest number among three consecutive integers that sum up to 90"
+    },
+    "102|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "a, b, c) where a, b, and c are the three consecutive integers.\n\nTo find"
+    },
+    "102|middle": {
+      "off": null,
+      "sg": null,
+      "text": "sum(range(x, x+3)) for x in range(1, 103) if sum"
+    },
+    "102|largest": {
+      "off": null,
+      "sg": null,
+      "text": "max(x for x in range(100, 105) if sum(range(x,"
+    },
+    "114|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "a, b, c) where a, b, and c are the three consecutive integers.\n\nTo find"
+    },
+    "114|middle": {
+      "off": null,
+      "sg": null,
+      "text": "sum(range(x, x+3)) for x in range(1, 113) if sum"
+    },
+    "114|largest": {
+      "off": null,
+      "sg": null,
+      "text": "max(x for x in range(111, 114) if sum(range(x,"
+    },
+    "126|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "smallest_number)\n\nTo find the smallest number, we need to find three consecutive integers that sum up"
+    },
+    "126|middle": {
+      "off": null,
+      "sg": null,
+      "text": "sum(range(x, x+3)) for x in range(1, 127) if sum"
+    },
+    "126|largest": {
+      "off": null,
+      "sg": null,
+      "text": "largest_number)\n\nTo find the largest number among three consecutive integers that sum up to 12"
+    },
+    "138|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "smallest_number)\n\nTo find the smallest number, we need to find three consecutive integers that sum up"
+    },
+    "138|middle": {
+      "off": null,
+      "sg": null,
+      "text": "sum(range(x, x+3)) for x in range(1, 139) if sum"
+    },
+    "138|largest": {
+      "off": null,
+      "sg": null,
+      "text": "largest_number)\n\nTo find the largest number among three consecutive integers that sum up to 13"
+    },
+    "150|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "smallest_number)\n\nTo find the smallest of three consecutive integers that sum to 150,"
+    },
+    "150|middle": {
+      "off": null,
+      "sg": null,
+      "text": "sum(range(x, x+3)) for x in range(1, 151) if sum"
+    },
+    "150|largest": {
+      "off": null,
+      "sg": null,
+      "text": "largest_number)\n\nTo find the largest number among three consecutive integers that sum up to 15"
+    },
+    "162|smallest": {
+      "off": null,
+      "sg": null,
+      "text": "a, b, c) where a, b, and c are the three consecutive integers.\n\nTo find"
+    },
+    "162|middle": {
+      "off": null,
+      "sg": null,
+      "text": "sum(range(x, x+3)) for x in range(1, 101) if sum"
+    },
+    "162|largest": {
+      "off": null,
+      "sg": null,
+      "text": "max(x for x in range(162, 162+3) if sum(range("
+    }
+  },
+  "read": {
+    "smallest": false,
+    "middle": false,
+    "largest": false
+  },
+  "base_ok": false,
+  "pair": [
+    "smallest",
+    "largest"
+  ],
+  "interventions": {
+    "nav_swap": {
+      "rate": NaN,
+      "n": 0,
+      "back_rate": NaN,
+      "back_n": 0
+    },
+    "gain_scale": {
+      "rate": NaN,
+      "n": 0
+    },
+    "random_add": {
+      "rate": NaN,
+      "n": 0
+    },
+    "direction_add": {
+      "rate": NaN,
+      "n": 0
+    }
+  },
+  "checks": {
+    "BASE non-default referent sign read >= 0.5": false,
+    "NAV content swap moves sign to base(w') >= 0.5": false,
+    "STEER gain/random add leaves sign (<= 0.2)": false,
+    "DISSOC nav - steer >= 0.4": false,
+    "DIR direction add produces its sign < 0.5": true
+  }
+}

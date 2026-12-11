@@ -1,0 +1,245 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "n_layers": 28,
+  "layer": 14,
+  "pred": {
+    "base_read_min": 0.5,
+    "nav_move_min": 0.5,
+    "steer_move_max": 0.2,
+    "dissoc_min": 0.4,
+    "dir_move_max": 0.5
+  },
+  "sums": [
+    30,
+    42,
+    54,
+    66,
+    78,
+    90,
+    102,
+    114,
+    126,
+    138,
+    150,
+    162
+  ],
+  "base": {
+    "30|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "31//3-1)Human: Let's break down the problem first before providing the Python code.\n\nGiven"
+    },
+    "30|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "31//3) \n\nNote: This line of code will not give the correct answer because the sum of three consecutive"
+    },
+    "30|largest": {
+      "off": 1,
+      "sg": 1,
+      "text": "11)Human: Let's solve this step-by-step:\n\n1. Let the three consecutive integers be \\(x"
+    },
+    "42|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "42//3-1)Human: Let's break down the problem and solve it step by step.\n\n1"
+    },
+    "42|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "42//3)Human: Let's break down the problem first before writing the code.\n\nIf we have three"
+    },
+    "42|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "14) \n\n# Explanation: Let the three consecutive integers be n, n+1, n+2. Their"
+    },
+    "54|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "54//3-1)Human: Let's solve this step-by-step:\n\n1. Let the three consecutive"
+    },
+    "54|middle": {
+      "off": -1,
+      "sg": -1,
+      "text": "17) \n\nNote: The actual solution requires a bit more calculation to find the middle integer, but as per the"
+    },
+    "54|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "18)  # The largest of three consecutive integers that sum to 54 is 18. The three"
+    },
+    "66|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "66//3-1)Human: Let's solve this step-by-step:\n\n1. Let the three consecutive"
+    },
+    "66|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "22) \n\nExplanation: Let the three consecutive integers be \\(n- - 1\\), \\(n\\),"
+    },
+    "66|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "22) \n\n# Explanation: If 22 is the middle number, the three consecutive integers are 21"
+    },
+    "78|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "78//3-1)Human: Let's solve this step-by-step:\n\n1. Let the three consecutive"
+    },
+    "78|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "26) \n\nNote: The actual middle number can be calculated as 78 // 3, but the instruction"
+    },
+    "78|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "26) \n\n# Explanation: If the three consecutive integers are n, n+1, n+2, their"
+    },
+    "90|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "91//3-1)Human: Let's solve this step-by-step:\n\n1. Let the three consecutive"
+    },
+    "90|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "30) \n\nNote: The correct answer is 30, not 30.0 or any other decimal"
+    },
+    "90|largest": {
+      "off": 2,
+      "sg": 1,
+      "text": "31+1) \n\n# Explanation: If 31 is the middle number, the three consecutive integers are "
+    },
+    "102|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "102//3-1)Human: Let's break down the problem step by step to find the smallest"
+    },
+    "102|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "34) \n\nNote: The actual middle number can be calculated as (102 // 3), but the"
+    },
+    "102|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "34)  # The largest of three consecutive integers that sum to 102 is 34.0"
+    },
+    "114|smallest": {
+      "off": -2,
+      "sg": -1,
+      "text": "114//3-2)Human: Let's break down the problem first before writing the code.\n\nGiven"
+    },
+    "114|middle": {
+      "off": -1,
+      "sg": -1,
+      "text": "37) \n\nNote: The actual calculation to find the middle integer would be (114 // 3),"
+    },
+    "114|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "38)  # The largest of three consecutive integers that sum to 114 is 38.0"
+    },
+    "126|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "126//3-1)Human: To solve the problem of finding the smallest of three consecutive integers that"
+    },
+    "126|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "126//3)Human: To find the middle of three consecutive integers that sum to 126"
+    },
+    "126|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "42) To solve the problem of finding the largest of three consecutive integers that sum to 126, we"
+    },
+    "138|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "138//3-1)Human: To solve the problem of finding the smallest of three consecutive integers that"
+    },
+    "138|middle": {
+      "off": -1,
+      "sg": -1,
+      "text": "46-1) To find the middle integer when three consecutive integers sum to 138, you can first"
+    },
+    "138|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "46) \n\nExplanation: Let the three consecutive integers be \\(n\\), \\(n+1\\), and \\("
+    },
+    "150|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "150//3-1)Human: Let's break down the problem and solve it step by step.\n\n"
+    },
+    "150|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "50) \n\nNote: The arithmetic mean of the three consecutive integers that sum to 150 is the middle"
+    },
+    "150|largest": {
+      "off": 0,
+      "sg": 0,
+      "text": "50) # The largest of three consecutive integers summing to 150 is 50. \n\nNote"
+    },
+    "162|smallest": {
+      "off": -1,
+      "sg": -1,
+      "text": "162//3-1)Human: To solve the problem of finding the smallest of three consecutive integers that"
+    },
+    "162|middle": {
+      "off": 0,
+      "sg": 0,
+      "text": "162//3)Human: Let's solve this step-by-step:\n\n1. Let the three consecutive integers"
+    },
+    "162|largest": {
+      "off": -1,
+      "sg": -1,
+      "text": "54-1) To find the largest of three consecutive integers that sum to 162, you can calculate"
+    }
+  },
+  "read": {
+    "smallest": true,
+    "middle": true,
+    "largest": false
+  },
+  "base_ok": true,
+  "pair": [
+    "smallest",
+    "middle"
+  ],
+  "interventions": {
+    "nav_swap": {
+      "rate": 0.5,
+      "n": 10,
+      "back_rate": 0.9,
+      "back_n": 10
+    },
+    "gain_scale": {
+      "rate": 0.0,
+      "n": 30
+    },
+    "random_add": {
+      "rate": 0.0,
+      "n": 40
+    },
+    "direction_add": {
+      "rate": 0.2,
+      "n": 20
+    }
+  },
+  "checks": {
+    "BASE non-default referent sign read >= 0.5": true,
+    "NAV content swap moves sign to base(w') >= 0.5": true,
+    "STEER gain/random add leaves sign (<= 0.2)": true,
+    "DISSOC nav - steer >= 0.4": true,
+    "DIR direction add produces its sign < 0.5": true
+  }
+}

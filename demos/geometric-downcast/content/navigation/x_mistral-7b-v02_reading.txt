@@ -1,0 +1,28 @@
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights: 100%|██████████| 291/291 [00:00<00:00, 8077.77it/s]
+== reading :: mistralai/Mistral-7B-Instruct-v0.2 :: L*=16/32 :: 12 sums ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/mistral/modeling_mistral.py:311: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded @ position_ids_expanded).transpose(1, 2)
+  smallest raw=[None, None, None, None, None, None, None, None, None, None, None, None]
+           sign=[None, None, None, None, None, None, None, None, None, None, None, None]  sign-correct=0/0
+  middle   raw=[None, None, None, None, None, None, None, None, None, None, None, None]
+           sign=[None, None, None, None, None, None, None, None, None, None, None, None]  sign-correct=0/0
+  largest  raw=[None, None, None, None, None, None, None, None, None, None, None, None]
+           sign=[None, None, None, None, None, None, None, None, None, None, None, None]  sign-correct=0/0
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/numpy/_core/fromnumeric.py:3862: RuntimeWarning: Mean of empty slice
+  return _methods._mean(a, axis=axis, dtype=dtype,
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/numpy/_core/_methods.py:142: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+  read={'smallest': False, 'middle': False, 'largest': False}  base_ok=False  primary pair=('smallest', 'largest')
+
+== interventions (L*=16, pair smallest->largest) ==
+  nav swap smallest->largest: nan (n=0)   back largest->smallest: nan (n=0)
+  gain scale: nan (n=0)   random add: nan (n=0)   direction add: nan (n=0)
+
+== gate ==
+   FAIL  BASE non-default referent sign read >= 0.5
+   FAIL  NAV content swap moves sign to base(w') >= 0.5
+   FAIL  STEER gain/random add leaves sign (<= 0.2)
+   FAIL  DISSOC nav - steer >= 0.4
+   PASS  DIR direction add produces its sign < 0.5
+wrote /home/mintsession2/frame-harvest/target/navigation/navigation_reading_mistral-7b-v02.json
+EXIT=1
