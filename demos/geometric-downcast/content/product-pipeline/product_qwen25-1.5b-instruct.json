@@ -1,0 +1,136 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "n_train": 2400,
+  "steps": 400,
+  "train_seed": 11,
+  "bound": {
+    "pipeline_product_min": 0.8,
+    "pipeline_unseen_max": 0.4
+  },
+  "base": {
+    "product": {
+      "tip_split": {
+        "pipeline": 0.05,
+        "direct": 0.0,
+        "n_ok": 2,
+        "n_no_expr": 31,
+        "n_wrong_expr": 7
+      },
+      "hours_min": {
+        "pipeline": 0.925,
+        "direct": 0.825,
+        "n_ok": 37,
+        "n_no_expr": 0,
+        "n_wrong_expr": 3
+      },
+      "tri_perim": {
+        "pipeline": 0.9,
+        "direct": 0.75,
+        "n_ok": 36,
+        "n_no_expr": 2,
+        "n_wrong_expr": 2
+      },
+      "money_split": {
+        "pipeline": 1.0,
+        "direct": 1.0,
+        "n_ok": 40,
+        "n_no_expr": 0,
+        "n_wrong_expr": 0
+      },
+      "pct_of_pct": {
+        "pipeline": 0.9,
+        "direct": 0.45,
+        "n_ok": 36,
+        "n_no_expr": 0,
+        "n_wrong_expr": 4
+      },
+      "disc_fee": {
+        "pipeline": 0.0,
+        "direct": 0.05,
+        "n_ok": 0,
+        "n_no_expr": 0,
+        "n_wrong_expr": 40
+      }
+    },
+    "unseen": {
+      "avg3": {
+        "pipeline": 0.0,
+        "direct": 0.1,
+        "n_ok": 0,
+        "n_no_expr": 40,
+        "n_wrong_expr": 0
+      }
+    },
+    "pipeline": 0.6291666666666667,
+    "direct": 0.5125
+  },
+  "trained": {
+    "product": {
+      "tip_split": {
+        "pipeline": 1.0,
+        "direct": 0.0,
+        "n_ok": 40,
+        "n_no_expr": 0,
+        "n_wrong_expr": 0
+      },
+      "hours_min": {
+        "pipeline": 1.0,
+        "direct": 0.575,
+        "n_ok": 40,
+        "n_no_expr": 0,
+        "n_wrong_expr": 0
+      },
+      "tri_perim": {
+        "pipeline": 1.0,
+        "direct": 0.6,
+        "n_ok": 40,
+        "n_no_expr": 0,
+        "n_wrong_expr": 0
+      },
+      "money_split": {
+        "pipeline": 1.0,
+        "direct": 0.925,
+        "n_ok": 40,
+        "n_no_expr": 0,
+        "n_wrong_expr": 0
+      },
+      "pct_of_pct": {
+        "pipeline": 1.0,
+        "direct": 0.35,
+        "n_ok": 40,
+        "n_no_expr": 0,
+        "n_wrong_expr": 0
+      },
+      "disc_fee": {
+        "pipeline": 1.0,
+        "direct": 0.025,
+        "n_ok": 40,
+        "n_no_expr": 0,
+        "n_wrong_expr": 0
+      }
+    },
+    "unseen": {
+      "avg3": {
+        "pipeline": 0.0,
+        "direct": 0.075,
+        "n_ok": 0,
+        "n_no_expr": 0,
+        "n_wrong_expr": 40
+      }
+    },
+    "pipeline": 1.0,
+    "direct": 0.4125
+  },
+  "unseen_pipeline": {
+    "base": 0.0,
+    "trained": 0.0
+  },
+  "label_exact": true,
+  "checks": {
+    "pipeline_product >= bound": true,
+    "coverage does not hurt product": true,
+    "unseen stays a failure (control)": true,
+    "labels reproduce by exact execution": true
+  },
+  "final_loss": 2.2380442089797726e-06
+}
