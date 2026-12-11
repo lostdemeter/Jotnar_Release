@@ -197,6 +197,59 @@ Interventions at L\*=14/28 on the single referent token (one token, all three wo
   direction. `navigation ≠ steering` holds on the gain half; the navigation half is
   direction-of-motion limited.
 
+## Schema follow-up — selection transfers, the offset does not (`schema-offset-v1`)
+
+`llm/tools/frame_schema_offset.py`. Artifact `schema_offset_qwen25-1.5b-instruct.json`; log
+`log_schema_offset.txt`. Three contracts on the same 44 items (12 sums, 3 seen referents, 8 held-out
+synonyms), all graded by executing the result:
+
+| contract | LLM emits | kernel does | extreme accuracy |
+|---|---|---|---:|
+| direct | full `print(S/3 ± k)` | evaluate | 0.17 (4/24) |
+| pick | one of smallest/middle/largest | fixed `{−1,0,+1}` table + `S//3` | **1.00 (24/24)** |
+| adjust | one integer to add to the middle | `S//3 + integer` | 0.50 (degenerate) |
+
+- **Selection is reliable and generalizes.** `pick` is 24/24 on the extremes and **8/8 on held-out
+  synonyms** (`least/lowest/minimum` → smallest; `median` → middle; `greatest/biggest/maximum/highest`
+  → largest). The model maps unseen words to the right class.
+- **The offset is not formalized even when isolated.** `adjust` passes G3 only degenerately: it emits
+  **+1 for every referent** (smallest 10/12 = +1; middle 12/12 = +1; largest 12/12 = +1). Correct for
+  largest, wrong for the rest. Asking for the integer directly does not recover it.
+- **The fix is the kernel table.** `pick` + a fixed `{smallest:−1, middle:0, largest:+1}` table is
+  **1.00 on the extremes and synonyms**, vs direct 0.17. The LLM selects; the kernel computes.
+- Direct failures are the extremes: `30 // 3 - 2` → 8 (smallest), `33/3` → 11 (smallest, offset
+  dropped). The middle is right, so `direct_all` = 0.41, not 0.17.
+
+All four gates pass, but **G3 is a degenerate pass** and is not counted as evidence that the LLM can
+formalize the offset. The headline is G2/G4: selection + a kernel table closes the gap.
+
+## Site follow-up — the read is the token embedding, not contextual attention (`navigation-site-v1`)
+
+`llm/tools/frame_navigation_site.py`. Artifact `navigation_site_qwen25-1.5b-instruct.json`; log
+`log_navigation_site.txt`. Zero one component at the operand token, 8 items, layers 6/10/14/18/22,
+distractor token as control:
+
+| component | used flip | distractor flip |
+|---|---:|---:|
+| residual (layer input) | 0.74 | 0.12 |
+| **embedding** | **0.94** | 0.25 |
+| attention-block output | 0.03 | 0.15 |
+| MLP output | 0.06 | 0.03 |
+| attn + MLP | 0.04 | 0.07 |
+
+- **The operand is read by its content.** Zeroing the token embedding flips 0.94; the residual control
+  0.74 (per layer 0.81/0.84/0.81/0.66/0.56). The attention-block and MLP contributions at the token
+  are nearly irrelevant (0.03–0.06). The read is a **residual/content copy**, not a contextualised
+  attention/MLP computation.
+- **This explains the attention null.** If the read copies token content, softmax mass (where the
+  query looks) need not reflect it. The address is the content, not the weight.
+- **The control is not clean.** Zeroing any number's embedding is disruptive: the distractor embedding
+  flips 0.25. "Embedding" is necessary and used ≫ distractor (3.75×), but the ablation is coarse. The
+  `dist ≤ 0.05` gate **fails**; the residual control is cleaner (0.74 vs 0.12). Both failures stand.
+- **Caveat.** Ablating the operand's outgoing attn/MLP at layer L tests its contribution to layers
+  > L, so "attn low" means the token's contextual *update* is not necessary — not that attention is
+  uninvolved. A query-side / path-patch test would sharpen the source.
+
 ## Caveats
 
 - Attention is aggregated over heads, steps and layers, then renormalized over input positions. The
@@ -219,11 +272,13 @@ Interventions at L\*=14/28 on the single referent token (one token, all three wo
 
 ## Next
 
-1. **Value-path / MLP ablation vs attention ablation** — if head ablation is non-specific but token
-   knockout is clean, the read may be implemented downstream of attention (residual copy, MLP).
-2. **Schema-constrained offset** — since the referent sign is read correctly but the magnitude is
-   not, test whether emitting `{pick: smallest|middle|largest}` and building the offset in the exact
-   layer removes the residual error entirely. This is the formalization bottleneck, located.
+1. **Query-side / path patching** — the site test ablates the operand's *outgoing* components; a
+   query-side ablation and a path patch (operand → attention output at the decision site) would
+   separate the read's source more sharply than "the embedding carries it."
+2. **Cross-model replication** — every result here is Qwen-1.5B. Repeat the reading/site/schema
+   tests on the 7B and a different tokenizer (Mistral) before treating them as model-general.
+3. **Schema in the pipeline** — wire `pick` + the kernel offset table into the
+   coverage → formalize → execute product pipeline and re-measure held-out wording accuracy.
 
 ## Reproduce
 
@@ -232,4 +287,6 @@ python llm/tools/frame_navigation.py --model qwen25-1.5b-instruct
 python llm/tools/frame_navigation_heads.py --model qwen25-1.5b-instruct
 python llm/tools/frame_navigation_step.py --model qwen25-1.5b-instruct
 python llm/tools/frame_navigation_reading.py --model qwen25-1.5b-instruct --n-sums 12 --n-intervene 10
+python llm/tools/frame_schema_offset.py --model qwen25-1.5b-instruct
+python llm/tools/frame_navigation_site.py --model qwen25-1.5b-instruct
 ```
