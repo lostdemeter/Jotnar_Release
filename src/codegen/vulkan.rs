@@ -486,7 +486,13 @@ fn lower(ins: &BoundInstr, ctx: &Ctx, tabs: &mut Tables) -> Result<Lowered> {
         ("SLICE", CKind::T) | ("SLICE", CKind::F) => slice(ins, ctx, tabs, out_ord, out_kind),
         ("IGET", CKind::I) => iget(ins, ctx, tabs, out_ord),
         ("TBETA", CKind::T) => tbeta(ins, ctx, out_ord, out_n),
-        ("SILU", CKind::T) => silu(ins, ctx, tabs, out_ord),
+        ("SILU", CKind::T) => {
+            if ctx.t2.is_some() {
+                silu2(ins, ctx, tabs, out_ord)
+            } else {
+                silu(ins, ctx, tabs, out_ord)
+            }
+        }
         ("SOFTMAX_WIDE", CKind::T) => softmax_inner(ins, ctx, tabs, out_ord, true),
         ("SOFTMAX", CKind::T) => softmax_inner(ins, ctx, tabs, out_ord, false),
         ("GELU", CKind::T) => gelu(ins, ctx, tabs, out_ord),
@@ -1685,6 +1691,107 @@ void main()
 }
 
 /// SILU = x * sigmoid(x), sigmoid through the frozen sigx/sig tables.
+/// SILU on a four-plane T2 stream.
+///
+/// Mirrors `phi_core::t2::silu`: to_fixed at BIAS, sigmoid-LUT on the 14-bit
+/// ladder, rescale by the bridge shift, from_fixed back to four planes. The
+/// sigmoid table and the bridge tables are the same ones the T path and the
+/// non-FPU emitter use, so this is the reference algorithm, not a new one.
+fn silu2(
+    ins: &BoundInstr,
+    ctx: &Ctx,
+    tabs: &mut Tables,
+    out_ord: usize,
+) -> Result<Lowered> {
+    if ins.args.len() != 1 {
+        return Err(Error::asm("Vulkan: SILU expects 1 operand"));
+    }
+    let a = ctx.ordinal(&ins.args[0])?;
+    if ctx.info(a)?.kind != CKind::T {
+        return Err(Error::asm("Vulkan: T2 SILU on a non-T stream"));
+    }
+    let out_n = ctx.elems(out_ord)?;
+    if ctx.elems(a)? != out_n {
+        return Err(Error::unimplemented("Vulkan: SILU shape mismatch"));
+    }
+    let planes = |ord: usize| -> Result<(usize, usize, usize, usize)> {
+        Ok((
+            ctx.plane_of(ord, Comp::S)?,
+            ctx.plane_of(ord, Comp::E)?,
+            ctx.plane_of(ord, Comp::M)?,
+            ctx.plane_of(ord, Comp::Z)?,
+        ))
+    };
+    let (a_s, a_e, a_m, a_z) = planes(a)?;
+    let (o_s, o_e, o_m, o_z) = planes(out_ord)?;
+
+    let f = ctx.f;
+    let sig = tabs.get("sig", || phi_core::lattice::sig_lut().to_vec());
+    let frac = tabs.get("frac", || phi_core::lattice::l_frac_for(f));
+    let frachi = tabs.get("frachi", || phi_core::lattice::frac_hi_for(f));
+    let coarse = tabs.get("coarse", || phi_core::lattice::l_coarse().to_vec());
+    let fine = tabs.get("fine", || phi_core::lattice::l_fine().to_vec());
+
+    let m_bits = ctx.t2.expect("t2");
+    let ladder = ladder2_glsl(m_bits, f, true);
+    let bufs = vec![
+        a_s, a_e, a_m, a_z, o_s, o_e, o_m, o_z, sig, frac, frachi, coarse, fine,
+    ];
+
+    let src = format!(
+        r#"#version 450
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+layout(local_size_x = {LOCAL_SIZE}) in;
+layout(std430, binding = 0) readonly buffer AS {{ int as_[]; }};
+layout(std430, binding = 1) readonly buffer AE {{ int ae[]; }};
+layout(std430, binding = 2) readonly buffer AM {{ int am[]; }};
+layout(std430, binding = 3) readonly buffer AZ {{ uint az[]; }};
+layout(std430, binding = 4) buffer OS {{ int os_[]; }};
+layout(std430, binding = 5) buffer OE {{ int oe[]; }};
+layout(std430, binding = 6) buffer OM {{ int om[]; }};
+layout(std430, binding = 7) buffer OZ {{ uint oz[]; }};
+layout(std430, binding = 8) readonly buffer SIG {{ int64_t sig[]; }};
+layout(std430, binding = 9) readonly buffer FRAC {{ int64_t frac[]; }};
+layout(std430, binding = 10) readonly buffer FRACHI {{ int64_t frachi[]; }};
+layout(std430, binding = 11) readonly buffer COARSE {{ int64_t coarse[]; }};
+layout(std430, binding = 12) readonly buffer FINE {{ int64_t fine[]; }};
+layout(push_constant) uniform PC {{ uint n; uint p0; uint p1; uint p2; }} pc;
+{ladder}
+const int64_t SIGSPAN = 262144;
+
+void main()
+{{
+  uint i = gl_GlobalInvocationID.x;
+  if (i >= pc.n) return;
+  int64_t q = t2_to_fixed(as_[i], ae[i], am[i], az[i], int64_t(T2BIAS));
+  int sh = T2F - 14;
+  int64_t x14 = sh >= 0 ? (q / (int64_t(1) << sh)) : (q << (-sh));
+  int64_t y14;
+  if (x14 < -SIGSPAN) y14 = 0;
+  else if (x14 > SIGSPAN) y14 = 16384;
+  else y14 = sig[int(x14 + SIGSPAN)];
+  int64_t out14 = (x14 * y14) / 16384;
+  int64_t ofixed = sh >= 0 ? (out14 * (int64_t(1) << sh))
+                           : (out14 / (int64_t(1) << (-sh)));
+  T2 o = t2_from_fixed(ofixed, int64_t(T2BIAS));
+  os_[i] = o.s;
+  oe[i] = o.e;
+  om[i] = o.m;
+  oz[i] = o.z;
+}}
+"#
+    );
+
+    let groups = [div_ceil(out_n, LOCAL_SIZE as usize) as u32, 1, 1];
+    Ok((
+        src,
+        bufs,
+        [out_n as u32, 0, 0, 0],
+        groups,
+        [LOCAL_SIZE, 1, 1],
+    ))
+}
+
 fn silu(ins: &BoundInstr, ctx: &Ctx, tabs: &mut Tables, out_ord: usize) -> Result<Lowered> {
     if ctx.t2.is_some() {
         return Err(Error::unimplemented(
