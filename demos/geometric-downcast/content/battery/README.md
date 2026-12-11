@@ -70,6 +70,12 @@ such. It does **not** turn the failed prediction into a pass. A clean negative c
 operator skeleton fixed and vary only the template, or use a non-arithmetic control; that is a
 new experiment, not this one.
 
+A second explanation arrives from `../prospective/`: repeating the `tri_area` design over three
+data draws gives B target = 0.20, **1.00**, 0.29 (gap 0.80, **0.00**, 0.71). B is a *stochastic*
+destroyer, not a reliable one. So preservation in the battery is consistent with absence being a
+risk rather than a guarantee — independently of the skeleton confound. Both are reported; neither
+is used to soften the 0/3 verdict.
+
 Note the asymmetry with `../prospective/`: `tri_area = a*b/2` **was** destroyed in B (1.00 → 0.20)
 under a similar design, while `tri_perim = a+b+c` was not. Whatever decides fragility is finer
 than "operator skeleton" alone.
