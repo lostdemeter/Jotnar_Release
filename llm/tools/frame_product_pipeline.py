@@ -19,6 +19,38 @@ Lanes:
                    Kernel exactness is carried from `frame_kernel_certify.py`, not re-tested here.
 
     python llm/tools/frame_product_pipeline.py --model qwen25-1.5b-instruct
+
+--------------------------------------------------------------------------------------------------
+COMPOSITION / INTERFERENCE PROBE (--pick-probe). PRE-REGISTERED IN SOURCE BEFORE THE RUN.
+
+Question: do the selection cells move when the model is fine-tuned on the formalization contract?
+The pick pipeline measures selection (referent -> class) on an unfinetuned model. A composed system
+must hold both contracts in one model. This trains on the product formalization mixture (the exact
+recipe above: same shapes, sibling wordings 1/2, n_train 2400, steps 400, rank 16, alpha 32,
+lr 2e-4, seed 0, train_seed 11) and re-measures the pick cells on the same 44 items in the same
+process. The pick prompt never appears in training, so the probe is zero-shot.
+
+Pick probe: sums 30..63 (12 sums) -> 36 seen + 8 held-out synonyms = 44 items; raw and chat forced
+decode, same first-token scoring and ANS_CUE as `frame_pick_diversity.py`. Measured: 44-item
+accuracy per realization, seen/holdout split, per-family margin, upper-family AUC, and the
+cross-realization agreement cells (coverage, accepted wrong).
+
+Gates (must be able to fail):
+  S0  arm valid: trained product pipeline >= 0.80 and >= base. If this fails the arm is invalid,
+      not an interference result.
+  I1  per-realization pick accuracy drop <= 0.05 absolute vs base (44-item).
+  I2  trained diversity agreement: coverage >= 0.75 and accepted wrong <= 2/44.
+  I3  cross-realization flips (raw-ok/chat-bad) do not increase: trained <= base + 1.
+
+Predictions (derived, not blind: the base pick numbers are already recorded):
+  P1  product training does not collapse selection (I1), on both realizations.
+  P2  the Mistral chat upper-referent flips persist or shift, but agreement still refuses them (I2).
+  P3  the Qwen-1.5B control is stable (same I1/I2 bounds).
+  Falsification: I1 fails -> the contracts are not independent; composition needs joint training
+  and a re-gate, not a sum of child verdicts.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --pick-probe
+    python llm/tools/frame_product_pipeline.py --model qwen25-1.5b-instruct --pick-probe
 """
 from __future__ import annotations
 
@@ -38,6 +70,8 @@ import frame_capability_realization as fcr  # noqa: E402
 import frame_shape_mixture as sm  # noqa: E402
 import frame_battery as fb  # noqa: E402
 import frame_prospective as fpro  # noqa: E402
+import frame_chat as fc  # noqa: E402
+import frame_schema_offset as so  # noqa: E402
 
 REPO = HERE.parents[1]
 
@@ -48,6 +82,15 @@ SH = {**fb.FRESH, "tip_split": (fpro.tip, fpro.TIP_W)}
 
 # pre-registered acceptance bounds (written before the run)
 BOUND = {"pipeline_product_min": 0.80, "pipeline_unseen_max": 0.40}
+
+# composition/interference probe (pre-registered in the module docstring)
+PICK_OFF = {"smallest": -1, "middle": 0, "largest": +1}
+PICK_SYN = {w: o for w, o in so.SYN.items() if w not in PICK_OFF}
+PICK_LABELS = ["smallest", "middle", "largest"]
+PICK_SUMS = list(range(30, 64, 3))          # 30, 33, ..., 63 -> 12 sums
+PICK_ANS_CUE = "The question asks for the "
+PICK_UPPER = {"largest", "greatest", "biggest", "maximum", "highest"}
+PICK_GATE = {"drop_max": 0.05, "coverage_min": 0.75, "accepted_wrong_max": 2}
 
 
 def make_family(shape, idx):
@@ -76,6 +119,104 @@ def build(fams, n, seed):
     return out
 
 
+def probe_pick(model, tok, device):
+    """Zero-shot forced-pick probe on the selection contract.
+
+    Mirrors `frame_pick_diversity.py` exactly: first-token scoring over both tokenizations of each
+    class, ANS_CUE appended, same sums and synonyms. Returns 44-item cells and the diversity cells.
+    Selection is acceptance; the margin is reported, never treated as truth.
+    """
+    import torch
+
+    lids = {}
+    for w in PICK_LABELS:
+        ids = []
+        for variant in (" " + w, w):
+            t = tok(variant, add_special_tokens=False)["input_ids"]
+            if t and t[0] not in ids:
+                ids.append(t[0])
+        lids[w] = ids
+
+    @torch.no_grad()
+    def forced(prompt):
+        ids = tok(prompt, add_special_tokens=True)["input_ids"]
+        o = model(input_ids=torch.tensor([ids], device=device))
+        logp = torch.log_softmax(o.logits[0, -1].float(), dim=-1)
+        scores = {w: max(float(logp[i]) for i in lids[w]) for w in PICK_LABELS}
+        ranked = sorted(scores.values(), reverse=True)
+        lab = max(scores, key=scores.get)
+        return {"lab": lab, "margin": ranked[0] - ranked[1],
+                "scores": {k: round(v, 3) for k, v in scores.items()}}
+
+    def q_of(S, w):
+        return f"Three consecutive integers sum to {S}. What is the {w}?"
+
+    def raw_prompt(S, w):
+        return (q_of(S, w) + "\nWhich of the three consecutive integers does the question ask "
+                "for? Answer with exactly one of: smallest, middle, largest.\n" + PICK_ANS_CUE)
+
+    def chat_prompt(S, w):
+        return fc.render(tok, fc.pick_user(q_of(S, w)), True) + PICK_ANS_CUE
+
+    items = [{"S": S, "w": w, "syn": False, "off": PICK_OFF[w]}
+             for S in PICK_SUMS for w in PICK_LABELS]
+    for i, w in enumerate(PICK_SYN):
+        items.append({"S": PICK_SUMS[i % len(PICK_SUMS)], "w": w, "syn": True,
+                      "off": PICK_SYN[w]})
+
+    rows = []
+    for it in items:
+        S, w = it["S"], it["w"]
+        truth = S // 3 + it["off"]
+        r = forced(raw_prompt(S, w))
+        c = forced(chat_prompt(S, w))
+        r["val"] = S // 3 + PICK_OFF[r["lab"]]
+        c["val"] = S // 3 + PICK_OFF[c["lab"]]
+        r["ok"], c["ok"] = r["val"] == truth, c["val"] == truth
+        agree = r["lab"] == c["lab"]
+        rows.append({**it, "truth": truth,
+                     "raw": {**r, "ok": bool(r["ok"])},
+                     "chat": {**c, "ok": bool(c["ok"])},
+                     "agree": agree,
+                     "accepted_ok": c["ok"] if agree else None})
+
+    def acc(rs, key):
+        return float(np.mean([r[key]["ok"] for r in rs])) if rs else 0.0
+
+    def auc(rs, key):
+        pos = [r[key]["margin"] for r in rs if r[key]["ok"]]
+        neg = [r[key]["margin"] for r in rs if not r[key]["ok"]]
+        if not pos or not neg:
+            return None
+        wins = 0.0
+        for a in pos:
+            for b in neg:
+                wins += 1.0 if a > b else 0.5 if a == b else 0.0
+        return wins / (len(pos) * len(neg))
+
+    agree = [r for r in rows if r["agree"]]
+    wrong = [r for r in agree if not r["accepted_ok"]]
+    seen = [r for r in rows if not r["syn"]]
+    syn = [r for r in rows if r["syn"]]
+    upper = [r for r in rows if r["w"] in PICK_UPPER]
+
+    return {
+        "acc_raw": acc(rows, "raw"), "acc_chat": acc(rows, "chat"),
+        "raw_seen": acc(seen, "raw"), "raw_syn": acc(syn, "raw"),
+        "chat_seen": acc(seen, "chat"), "chat_syn": acc(syn, "chat"),
+        "coverage": len(agree) / len(rows), "accepted_wrong": len(wrong),
+        "accepted_wrong_rate": len(wrong) / len(agree) if agree else 0.0,
+        "raw_ok_chat_bad": sum(1 for r in rows if r["raw"]["ok"] and not r["chat"]["ok"]),
+        "raw_bad_chat_ok": sum(1 for r in rows if not r["raw"]["ok"] and r["chat"]["ok"]),
+        "both_bad": sum(1 for r in rows if not r["raw"]["ok"] and not r["chat"]["ok"]),
+        "upper_auc_raw": auc(upper, "raw"), "upper_auc_chat": auc(upper, "chat"),
+        "upper_margin_raw": float(np.mean([r["raw"]["margin"] for r in upper])) if upper else None,
+        "upper_margin_chat": float(np.mean([r["chat"]["margin"] for r in upper])) if upper else None,
+        "upper_n": len(upper),
+        "rows": rows,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model", default="qwen25-1.5b-instruct")
@@ -89,6 +230,8 @@ def main() -> int:
     ap.add_argument("--max-len", type=int, default=96)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--train-seed", type=int, default=11)
+    ap.add_argument("--pick-probe", action="store_true",
+                    help="also probe the selection cells before and after the formalization fine-tune")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "product-pipeline"))
     a = ap.parse_args()
@@ -215,6 +358,13 @@ def main() -> int:
           flush=True)
     base_per, base_uns, base_prod, base_uns_rows = eval_all_cached("base")
 
+    pick_base = probe_pick(model, tok, a.device) if a.pick_probe else None
+    if pick_base:
+        print(f"   pick base      raw {pick_base['acc_raw']:.2f} chat {pick_base['acc_chat']:.2f} "
+              f"| agree {pick_base['coverage']:.2f} wrong {pick_base['accepted_wrong']} "
+              f"| upper auc raw {pick_base['upper_auc_raw']} chat {pick_base['upper_auc_chat']}",
+              flush=True)
+
     def encode(q, e):
         p = tok(sm.make_prompt(q), add_special_tokens=False)["input_ids"]
         c = tok(f"{e})\n", add_special_tokens=False)["input_ids"]
@@ -243,6 +393,13 @@ def main() -> int:
     model.eval()
     tr_per, tr_uns, tr_prod, tr_uns_rows = eval_all_cached("trained")
 
+    pick_trained = probe_pick(model, tok, a.device) if a.pick_probe else None
+    if pick_trained:
+        print(f"   pick trained   raw {pick_trained['acc_raw']:.2f} chat {pick_trained['acc_chat']:.2f} "
+              f"| agree {pick_trained['coverage']:.2f} wrong {pick_trained['accepted_wrong']} "
+              f"| upper auc raw {pick_trained['upper_auc_raw']} chat {pick_trained['upper_auc_chat']}",
+              flush=True)
+
     def overall(rows):
         acc = float(np.mean([r["code_ok"] for r in rows]))
         return acc, float(np.mean([r["direct_ok"] for r in rows]))
@@ -261,10 +418,26 @@ def main() -> int:
         "unseen stays a failure (control)": tua <= BOUND["pipeline_unseen_max"],
         "labels reproduce by exact execution": label_exact,
     }
+    drops = None
+    if pick_base and pick_trained:
+        drops = {"raw": pick_base["acc_raw"] - pick_trained["acc_raw"],
+                 "chat": pick_base["acc_chat"] - pick_trained["acc_chat"]}
+        checks["pick raw drop <= 0.05"] = drops["raw"] <= PICK_GATE["drop_max"]
+        checks["pick chat drop <= 0.05"] = drops["chat"] <= PICK_GATE["drop_max"]
+        checks["trained diversity coverage >= 0.75"] = (
+            pick_trained["coverage"] >= PICK_GATE["coverage_min"])
+        checks["trained accepted wrong <= 2"] = (
+            pick_trained["accepted_wrong"] <= PICK_GATE["accepted_wrong_max"])
+        checks["flips do not increase"] = (
+            pick_trained["raw_ok_chat_bad"] <= pick_base["raw_ok_chat_bad"] + 1)
     print("\n== gate ==", flush=True)
     for k, v in checks.items():
         print(f"   {'PASS' if v else 'FAIL'}  {k}", flush=True)
     print(f"   product pipeline {bpa:.2f} -> {tpa:.2f} | unseen {bua:.2f} -> {tua:.2f}", flush=True)
+    if drops:
+        print(f"   pick delta raw {drops['raw']:+.3f} chat {drops['chat']:+.3f} | "
+              f"trained agreement {pick_trained['coverage']:.2f} "
+              f"wrong {pick_trained['accepted_wrong']}", flush=True)
 
     res = {"model": name, "n_train": len(train), "steps": a.steps, "train_seed": a.train_seed,
            "bound": BOUND, "base": {"product": base_per, "unseen": base_uns,
@@ -274,6 +447,9 @@ def main() -> int:
            "unseen_pipeline": {"base": bua, "trained": tua},
            "label_exact": label_exact, "checks": checks,
            "final_loss": float(np.mean(losses[-20:]))}
+    if pick_base and pick_trained:
+        res["pick_probe"] = {"gate": PICK_GATE, "base": pick_base, "trained": pick_trained,
+                             "drop": drops}
     (out / f"product_{a.model}.json").write_text(json.dumps(res, indent=2))
     print("wrote", out / f"product_{a.model}.json", flush=True)
     return 0 if all(checks.values()) else 1
