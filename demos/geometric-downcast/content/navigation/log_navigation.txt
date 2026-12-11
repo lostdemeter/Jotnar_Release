@@ -1,0 +1,25 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 9065.92it/s]
+== navigation :: Qwen/Qwen2.5-1.5B-Instruct :: 16 items :: 28 layers ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+  4/16 correct 4 | attn used 0.008 dist 0.007
+  8/16 correct 8 | attn used 0.012 dist 0.008
+  12/16 correct 11 | attn used 0.011 dist 0.008
+  16/16 correct 15 | attn used 0.010 dist 0.007
+
+== navigation profile ==
+  per-token attention fraction to input: used 0.010  distractor 0.007  filler 0.008
+  causal flip rate by layer (used / dist / filler):
+    L6   0.68 / 0.00 / 0.12
+    L10  0.74 / 0.00 / 0.38
+    L14  0.77 / 0.00 / 0.12
+    L18  0.68 / 0.00 / 0.00
+    L22  0.55 / 0.00 / 0.00
+
+== gate ==
+   FAIL  attention used - distractor >= 0.05
+   PASS  causal used - distractor >= 0.15
+   PASS  causal used >= 0.30
+wrote /home/mintsession2/frame-harvest/target/navigation/navigation_qwen25-1.5b-instruct.json
+EXIT=1
+DONE

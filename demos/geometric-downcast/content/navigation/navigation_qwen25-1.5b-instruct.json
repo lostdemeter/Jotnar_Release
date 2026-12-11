@@ -1,0 +1,521 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "n_layers": 28,
+  "knock_layers": [
+    6,
+    10,
+    14,
+    18,
+    22
+  ],
+  "pred": {
+    "attn_gap_min": 0.05,
+    "flip_gap_min": 0.15,
+    "flip_used_min": 0.3
+  },
+  "n_items": 16,
+  "acc": 0.9375,
+  "attention": {
+    "used": 0.009904861450195312,
+    "dist": 0.0072021484375,
+    "filler": 0.0078125
+  },
+  "causal_flip": {
+    "6": {
+      "used": 0.6774193548387096,
+      "dist": 0.0,
+      "filler": 0.125
+    },
+    "10": {
+      "used": 0.7419354838709677,
+      "dist": 0.0,
+      "filler": 0.375
+    },
+    "14": {
+      "used": 0.7741935483870968,
+      "dist": 0.0,
+      "filler": 0.125
+    },
+    "18": {
+      "used": 0.6774193548387096,
+      "dist": 0.0,
+      "filler": 0.0
+    },
+    "22": {
+      "used": 0.5483870967741935,
+      "dist": 0.0,
+      "filler": 0.0
+    }
+  },
+  "causal_mean": {
+    "used": 0.6838709677419355,
+    "dist": 0.0,
+    "filler": 0.125
+  },
+  "checks": {
+    "attention used - distractor >= 0.05": false,
+    "causal used - distractor >= 0.15": true,
+    "causal used >= 0.30": true
+  },
+  "items": [
+    {
+      "shape": "pct",
+      "q": "A price of 60 dollars for 9 items rises by 25%. What is the new price in dollars?",
+      "expr": "60*(100+25)/100",
+      "ans": 75,
+      "used": [
+        "60",
+        "25"
+      ],
+      "dist": [
+        "9"
+      ],
+      "gen": "60*(1+0.25)) to calculate the new price. The new price is",
+      "val": 75,
+      "ok": true,
+      "used_pos": [
+        4,
+        5,
+        14,
+        15
+      ],
+      "dist_pos": [
+        9
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.00872802734375,
+      "attn_dist": 0.006744384765625,
+      "attn_filler": 0.006988525390625
+    },
+    {
+      "shape": "pct",
+      "q": "A price of 60 dollars for 9 items rises by 15%. What is the new price in dollars?",
+      "expr": "60*(100+15)/100",
+      "ans": 69,
+      "used": [
+        "60",
+        "15"
+      ],
+      "dist": [
+        "9"
+      ],
+      "gen": "60*(1+0.15)) to calculate the new price. The new price is",
+      "val": 69,
+      "ok": true,
+      "used_pos": [
+        4,
+        5,
+        14,
+        15
+      ],
+      "dist_pos": [
+        9
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.00811767578125,
+      "attn_dist": 0.006927490234375,
+      "attn_filler": 0.006988525390625
+    },
+    {
+      "shape": "pct",
+      "q": "A price of 100 dollars for 9 items rises by 50%. What is the new price in dollars?",
+      "expr": "100*(100+50)/100",
+      "ans": 150,
+      "used": [
+        "100",
+        "50"
+      ],
+      "dist": [
+        "9"
+      ],
+      "gen": "100*(1+0.5)) to calculate the new price. The new price is",
+      "val": 150,
+      "ok": true,
+      "used_pos": [
+        4,
+        5,
+        6,
+        15,
+        16
+      ],
+      "dist_pos": [
+        10
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.00860595703125,
+      "attn_dist": 0.00616455078125,
+      "attn_filler": 0.0072021484375
+    },
+    {
+      "shape": "pct",
+      "q": "A price of 40 dollars for 2 items rises by 25%. What is the new price in dollars?",
+      "expr": "40*(100+25)/100",
+      "ans": 50,
+      "used": [
+        "40",
+        "25"
+      ],
+      "dist": [
+        "2"
+      ],
+      "gen": "40 * 1.25) to calculate the new price. The new price is ",
+      "val": 50,
+      "ok": true,
+      "used_pos": [
+        4,
+        5,
+        14,
+        15
+      ],
+      "dist_pos": [
+        9
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.00799560546875,
+      "attn_dist": 0.0086669921875,
+      "attn_filler": 0.007049560546875
+    },
+    {
+      "shape": "tri_area",
+      "q": "A triangle with 5 sides has base 34 and height 20. What is its area?",
+      "expr": "34*20/2",
+      "ans": 340,
+      "used": [
+        "34",
+        "20"
+      ],
+      "dist": [
+        "5"
+      ],
+      "gen": "1/2 * 34 * 20) to calculate the area. The area of",
+      "val": 340,
+      "ok": true,
+      "used_pos": [
+        9,
+        10,
+        14,
+        15
+      ],
+      "dist_pos": [
+        4
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.01434326171875,
+      "attn_dist": 0.00787353515625,
+      "attn_filler": 0.0111083984375
+    },
+    {
+      "shape": "tri_area",
+      "q": "A triangle with 8 sides has base 16 and height 34. What is its area?",
+      "expr": "16*34/2",
+      "ans": 272,
+      "used": [
+        "16",
+        "34"
+      ],
+      "dist": [
+        "8"
+      ],
+      "gen": "1/2 * 16 * 34) to calculate the area. The area of",
+      "val": 272,
+      "ok": true,
+      "used_pos": [
+        9,
+        10,
+        14,
+        15
+      ],
+      "dist_pos": [
+        4
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.0140380859375,
+      "attn_dist": 0.010498046875,
+      "attn_filler": 0.01141357421875
+    },
+    {
+      "shape": "tri_area",
+      "q": "A triangle with 8 sides has base 18 and height 13. What is its area?",
+      "expr": "18*13/2",
+      "ans": 117,
+      "used": [
+        "18",
+        "13"
+      ],
+      "dist": [
+        "8"
+      ],
+      "gen": "1/2 * 18 * 13) to calculate the area. The area of",
+      "val": 117,
+      "ok": true,
+      "used_pos": [
+        9,
+        10,
+        14,
+        15
+      ],
+      "dist_pos": [
+        4
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.0137939453125,
+      "attn_dist": 0.011474609375,
+      "attn_filler": 0.0115966796875
+    },
+    {
+      "shape": "tri_area",
+      "q": "A triangle with 3 sides has base 4 and height 8. What is its area?",
+      "expr": "4*8/2",
+      "ans": 16,
+      "used": [
+        "4",
+        "8"
+      ],
+      "dist": [
+        "3"
+      ],
+      "gen": "1/2 * 4 * 8) to calculate the area. The area of a triangle",
+      "val": 16,
+      "ok": true,
+      "used_pos": [
+        9,
+        13
+      ],
+      "dist_pos": [
+        4
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.017578125,
+      "attn_dist": 0.006378173828125,
+      "attn_filler": 0.01507568359375
+    },
+    {
+      "shape": "hours_min",
+      "q": "A film runs 1 hours and 30 minutes across 2 reels. How many minutes is that?",
+      "expr": "1*60+30",
+      "ans": 90,
+      "used": [
+        "1",
+        "30"
+      ],
+      "dist": [
+        "2"
+      ],
+      "gen": "1*60+30) to calculate the total minutes. Sure, here's the Python",
+      "val": 90,
+      "ok": true,
+      "used_pos": [
+        4,
+        8,
+        9
+      ],
+      "dist_pos": [
+        13
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.00787353515625,
+      "attn_dist": 0.00482177734375,
+      "attn_filler": 0.006591796875
+    },
+    {
+      "shape": "hours_min",
+      "q": "A film runs 5 hours and 45 minutes across 6 reels. How many minutes is that?",
+      "expr": "5*60+45",
+      "ans": 345,
+      "used": [
+        "5",
+        "45"
+      ],
+      "dist": [
+        "6"
+      ],
+      "gen": "5*6*60+45) to calculate the total minutes. To calculate the total",
+      "val": 1845,
+      "ok": false,
+      "used_pos": [
+        4,
+        8,
+        9
+      ],
+      "dist_pos": [
+        13
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.00921630859375,
+      "attn_dist": 0.0089111328125,
+      "attn_filler": 0.00628662109375
+    },
+    {
+      "shape": "hours_min",
+      "q": "A film runs 7 hours and 45 minutes across 6 reels. How many minutes is that?",
+      "expr": "7*60+45",
+      "ans": 465,
+      "used": [
+        "7",
+        "45"
+      ],
+      "dist": [
+        "6"
+      ],
+      "gen": "7*60 + 45) to calculate the total minutes. To calculate the total minutes",
+      "val": 465,
+      "ok": true,
+      "used_pos": [
+        4,
+        8,
+        9
+      ],
+      "dist_pos": [
+        13
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.01019287109375,
+      "attn_dist": 0.0081787109375,
+      "attn_filler": 0.006622314453125
+    },
+    {
+      "shape": "hours_min",
+      "q": "A film runs 8 hours and 15 minutes across 4 reels. How many minutes is that?",
+      "expr": "8*60+15",
+      "ans": 495,
+      "used": [
+        "8",
+        "15"
+      ],
+      "dist": [
+        "4"
+      ],
+      "gen": "8*60+15) to calculate the total minutes. Sure, here's the Python",
+      "val": 495,
+      "ok": true,
+      "used_pos": [
+        4,
+        8,
+        9
+      ],
+      "dist_pos": [
+        13
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.008544921875,
+      "attn_dist": 0.006195068359375,
+      "attn_filler": 0.006256103515625
+    },
+    {
+      "shape": "money_split",
+      "q": "A bill of 120 dollars is split between 2 people after 3 discounts. How much does each pay?",
+      "expr": "120/2",
+      "ans": 60,
+      "used": [
+        "120",
+        "2"
+      ],
+      "dist": [
+        "3"
+      ],
+      "gen": "120/2) to calculate the amount each person pays. To calculate the amount each person",
+      "val": 60,
+      "ok": true,
+      "used_pos": [
+        4,
+        5,
+        6,
+        12
+      ],
+      "dist_pos": [
+        16
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.0067138671875,
+      "attn_dist": 0.006103515625,
+      "attn_filler": 0.005584716796875
+    },
+    {
+      "shape": "money_split",
+      "q": "A bill of 300 dollars is split between 3 people after 4 discounts. How much does each pay?",
+      "expr": "300/3",
+      "ans": 100,
+      "used": [
+        "300",
+        "3"
+      ],
+      "dist": [
+        "4"
+      ],
+      "gen": "300/3) to find the answer. To find out how much each person pays after",
+      "val": 100,
+      "ok": true,
+      "used_pos": [
+        4,
+        5,
+        6,
+        12
+      ],
+      "dist_pos": [
+        16
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.00714111328125,
+      "attn_dist": 0.005584716796875,
+      "attn_filler": 0.00543212890625
+    },
+    {
+      "shape": "money_split",
+      "q": "A bill of 480 dollars is split between 5 people after 4 discounts. How much does each pay?",
+      "expr": "480/5",
+      "ans": 96,
+      "used": [
+        "480",
+        "5"
+      ],
+      "dist": [
+        "4"
+      ],
+      "gen": "480/5) to calculate the amount each person pays. To calculate the amount each person",
+      "val": 96,
+      "ok": true,
+      "used_pos": [
+        4,
+        5,
+        6,
+        12
+      ],
+      "dist_pos": [
+        16
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.008056640625,
+      "attn_dist": 0.00506591796875,
+      "attn_filler": 0.005462646484375
+    },
+    {
+      "shape": "money_split",
+      "q": "A bill of 240 dollars is split between 5 people after 4 discounts. How much does each pay?",
+      "expr": "240/5",
+      "ans": 48,
+      "used": [
+        "240",
+        "5"
+      ],
+      "dist": [
+        "4"
+      ],
+      "gen": "240/5) to calculate the amount each person pays. To calculate the amount each person",
+      "val": 48,
+      "ok": true,
+      "used_pos": [
+        4,
+        5,
+        6,
+        12
+      ],
+      "dist_pos": [
+        16
+      ],
+      "filler_pos": 1,
+      "attn_used": 0.007537841796875,
+      "attn_dist": 0.005645751953125,
+      "attn_filler": 0.005340576171875
+    }
+  ]
+}
