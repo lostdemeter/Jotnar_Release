@@ -97,11 +97,13 @@ AUC goes 0.52→**1.00** (raw is all-correct, so its AUC is undefined). Chat syn
 4/8→7/8. This is zero-shot transfer: the pick prompt never appears in the product mixture. It is
 also n=1 on the repaired and residual items; do not read it as a stable rate.
 
-**P3 is falsified: the margin shift is not a damage proxy.** M1's post-hoc shift is mean |Δmargin|
-**3.87** raw / **3.13** chat (max 8.13), comparable to the hot arm's ~3.3 — even though the output
-is better. The absolute margin cell moves under any real fine-tune; the informative cell is the
-ordering (upper AUC), not the value. "Margin changed" ≠ "interference." The margin must be
-re-measured after any fine-tune; it cannot be inherited.
+**P3 as pre-registered is not supported; shift magnitude is not a damage proxy.** M1's post-hoc
+shift is mean |Δmargin| **3.87** raw / **3.13** chat (max 8.13), larger than the ~3.3 Qwen baseline
+the prediction named. Within Mistral it is smaller than the hot arm's **5.73** raw / **7.56** chat,
+so the milder recipe does perturb less — but a 3–4 nat shift still accompanies *better* output. The
+absolute margin cell moves under any real fine-tune; the informative cell is the ordering (upper
+AUC), not the value. "Margin changed" ≠ "interference." The margin must be re-measured after any
+fine-tune; it cannot be inherited.
 
 **The M0 collapse still teaches the agreement lesson.** Trained M0 predicts `middle` on all 88
 decodes (base raw was 16/13/15 balanced), margins 0.86–0.91, and the diversity gate reports 44/44
