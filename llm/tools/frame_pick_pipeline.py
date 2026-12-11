@@ -14,8 +14,8 @@ Stages, in the product pipeline's vocabulary:
   formalize  three contracts on the same items:
                direct      emit `print(<expr>)`, execute it                (current pipeline)
                pick_free   emit smallest/middle/largest, parse the class   (schema_offset)
-               pick_forced closed-set selection: score the three label tokens and take the argmax
-                           (a hard constrained decode over the schema; no prose possible)
+               pick_forced closed-set selection: score each class word's first token and take the
+                           argmax (a hard constrained decode over the schema; no prose possible)
   execute    kernel: ans = S//3 + OFFSET[class]. Exact integer arithmetic, no model in the value.
   gate       accuracy is the executed value, on seen and held-out wording.
 
@@ -102,13 +102,19 @@ def main() -> int:
                 "Answer with exactly one of: smallest, middle, largest.\nAnswer:")
 
     def label_ids(label):
-        """The canonical continuation is the leading-space label. All three tokenizers render
-        ` label` as exactly one token, so the closed-set comparison is over one token per label
-        (mixing space and no-space forms would bias labels with different tokenizations)."""
-        t = tok(" " + label, add_special_tokens=False)["input_ids"]
-        if len(t) != 1:
-            raise SystemExit(f"label {label!r} is not a single token under this tokenizer")
-        return t[0]
+        """Candidate first tokens for the label. The class word may start with a space (after
+        `Answer:`) or without one (after the assistant turn's newline), and Qwen renders the
+        no-space form as a multi-token word. A closed-set decode only needs the *first* token, so
+        score the max over both forms' first tokens; requiring a single-token word silently
+        excluded the chat form and mis-scored it."""
+        ids = []
+        for variant in (" " + label, label):
+            t = tok(variant, add_special_tokens=False)["input_ids"]
+            if t and t[0] not in ids:
+                ids.append(t[0])
+        if not ids:
+            raise SystemExit(f"label {label!r} has no token")
+        return ids
 
     LIDS = {w: label_ids(w) for w in LABELS}
 
@@ -129,7 +135,7 @@ def main() -> int:
         ids = tok(prompt, add_special_tokens=True)["input_ids"]
         o = model(input_ids=torch.tensor([ids], device=a.device))
         logp = torch.log_softmax(o.logits[0, -1].float(), dim=-1)
-        scores = {w: float(logp[LIDS[w]]) for w in LABELS}
+        scores = {w: max(float(logp[i]) for i in LIDS[w]) for w in LABELS}
         best = max(scores, key=scores.get)
         ranked = sorted(scores.values(), reverse=True)
         return best, scores, ranked[0] - ranked[1]
