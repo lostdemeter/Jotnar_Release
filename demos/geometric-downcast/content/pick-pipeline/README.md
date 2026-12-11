@@ -141,6 +141,8 @@ coverage ≥ 0.50) is reported but is **not deployable**.
 | Mistral raw | 0.93 | 0 | 1/26 (0.04) | **1/8 (0.12)** | by-sum PASS, by-word **FAIL** |
 | Mistral chat | **0.52** | 0.19–0.50 | 4/24–22 (0.17–0.18) | **3/7–8 (0.43)** | **FAIL all** |
 
+By-sum confirm is 26 items (18 seen + 8 synonyms); by-word confirm is the 8 synonyms only.
+
 Upper-referent margins (min/median/max):
 
 | cell | correct | wrong |
@@ -167,6 +169,25 @@ Upper-referent margins (min/median/max):
 station that is audible if you know where to listen — the meter can find it, but only if the
 calibration band contains the interference. Chat is a wrong station at higher power: the squelch
 cannot help, and the only honest gate is to declare the band dead for that family.
+
+## Exploratory (post-hoc): cross-realization agreement
+
+**Not pre-registered.** Computed after the abstention sweep failed, so this is an observation, not a
+gate. Raw and chat are two antennas; require them to agree before accepting a class.
+
+| model | raw correct / chat wrong | raw wrong / chat correct | both wrong | agree | accepted wrong |
+|---|---:|---:|---:|---:|---:|
+| Qwen-1.5B, Qwen-7B | 0 | 0 | 0 | 44/44 | 0 |
+| Mistral | **7** | 0 | **1** | 37/44 (0.84) | 1/37 (0.027) |
+
+- The **7 flips are exactly the chat upper-referent failures**; requiring agreement refuses them.
+  This converts the chat near-tie into refusals without a threshold (coverage 0.84, wrong 0.03).
+- The **shared miss is `highest`**: both realizations say `smallest` (chat margin 2.31). Diversity
+  cannot catch a station both antennas hear; that is a lexical failure, not an image.
+- The asymmetry (7/0) means the gate is currently "trust raw when chat disagrees," not a symmetric
+  truth oracle. It must be pre-registered on fresh sums before it is claimed as a control.
+- Radio: two antennas cancel a realization-specific image; they cannot cancel a co-channel station
+  that both receive.
 
 ## What this does not establish
 
