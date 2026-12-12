@@ -3,7 +3,8 @@
 `llm/tools/frame_product_pipeline.py`. Artifact `product_qwen25-1.5b-instruct.json`; log
 `log_corrected.txt`. Composition probe: `--pick-probe`, artifacts `product_{mistral-7b-v02,
 qwen25-1.5b-instruct}.json`, `product_mistral-7b-v02_m1.json`,
-`product_mistral-7b-v02_m1confirm.json`, `product_mistral-7b-v02_reverse.json`; logs
+`product_mistral-7b-v02_m1confirm.json`, `product_mistral-7b-v02_reverse.json`,
+`product_mistral-7b-v02_reverse-chat.json`; logs
 `log_compose_*.txt`.
 
 This integrates the measured pieces into the architecture the programme has been pointing at:
@@ -174,20 +175,38 @@ formalization.
   1.75/4.12 and 2.19/5.12. This is a second, smaller instance of the M0 lesson: agreement 1.00
   cannot certify a shared wrong read-out.
 
-**What the reverse does not establish.** One run, one recipe, one 36-item training set (≈44 epochs,
-training loss → 0.0000). The failure is pre-registered and real, but it is a property of *this*
-selection-training recipe, not a law that selection training always damages formalization. The
-reverse is not the inverse: the forward arm finds a valid formalizer that leaves selection intact
-(and improves chat selection), while the reverse finds a valid selection update that destroys the
-formalizer's format. The asymmetry is the result; a milder or mixed selection recipe is untested.
+**Chat-site variant (`compose-reverse-chat-v1`).** Pre-registered test of the site hypothesis: same
+36 items, same bare class token, same M1 recipe, but the training prompt is the chat template
+instead of the raw prefix. R0/R0b pass (chat 0.82→0.98 on the 44 items, seen 1.00/1.00, raw pick
+unchanged 0.98), so the arm is valid. R1 **fails again**, but the mechanism flips:
+
+| site | product | ok / no_expr / wrong_expr (240) |
+|---|---:|---|
+| raw | 0.50→0.20 | 119/53/68 → 47/130/63 |
+| chat | 0.50→**0.36** | 119/53/68 → **86/16/138** |
+
+The chat-site update preserves the expression format (`no_expr` 53→16) but shifts values
+(`wrong_expr` 68→138). It is strongly redistributive: `tri_perim` 0.38→**0.97**, `pct_of_pct`
+0.68→0.07, `tip_split` 0.38→0.00 (all `wrong_expr`, not `no_expr`). The unseen control is partially
+breached: `avg3` 0.00→**0.125** (5/40), under the 0.40 gate but no longer zero. On the pick side
+chat 0.82→0.98, raw unchanged, agreement 0.84→1.00, accepted wrong 1; the shared error is now only
+`minimum`→`middle` (margins 10.13/20.31), and `maximum` is repaired.
+
+**What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
+(≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
+Raw-site training collapses the format; chat-site training keeps the format and moves the values.
+The common factor is the 36-item/200-step update, not the prompt realization. The forward arm still
+stands: a valid formalizer keeps selection intact (and improves chat selection). Neither reverse arm
+supports "selection training is safe"; both fail the pre-registered R1. A milder or mixed selection
+recipe is untested, and it is the next fork.
 
 **What this does not establish.** M1 is a single pre-registered repair chosen after M0 failed, not
 a hyperparameter grid; the S0 threshold did not move. Two blocks now agree (30–63, 102–135), but
 each is one run and one draw; the residual `maximum` is a stable word-level near-tie (n=2 sums), and
 the `highest` repair is n=2. Qwen's pick was at ceiling, so its survival is weak evidence. The
-reverse direction was then tested (`--reverse-pick`) and **failed R1**: product 0.50→0.20, mostly
-format-level; see the reverse section above. The fresh block is the next deterministic block, not a
-random draw.
+reverse direction was then tested twice (`--reverse-pick`, raw and chat sites); both **failed R1**
+(0.50→0.20 format-level raw; 0.50→0.36 value-level chat); see the reverse section above. The fresh
+block is the next deterministic block, not a random draw.
 
 ## What it does not establish
 
@@ -222,4 +241,6 @@ python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --pick-probe -
     --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag m1confirm
 python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
     --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-chat
 ```
