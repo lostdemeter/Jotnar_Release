@@ -104,6 +104,47 @@ Predictions:
 
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --pick-probe --pick-confirm \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag m1confirm
+
+--------------------------------------------------------------------------------------------------
+REVERSE COMPOSITION ARM (--reverse-pick). PRE-REGISTERED IN SOURCE BEFORE THE RUN.
+
+The forward arm trained the formalization contract and probed selection. This trains the selection
+contract and probes formalization: does pick training damage the product pipeline? It is the literal
+reverse, not the same experiment.
+
+Training data: the 36 seen pick items (sums 30-63 x smallest/middle/largest), raw pick prompt +
+class token. Same LoRA recipe as M1: rank 8, alpha 16, lr 5e-5, 200 steps, batch 8, seed 0. The
+pick prompt is the only training signal; the product prompt never appears in training.
+
+R0 is bound to the chat realization, not raw. The recorded base model already scores 1.000 raw on
+the 36 training items, so a raw-only bound ("raw_seen >= 0.95") cannot fail and does not gate
+anything. The base chat realization on the same items is 0.889 (32/36), and the probe is
+deterministic (greedy first-token), so a zero-update model reproduces 0.889 exactly. R0 therefore
+asks the intervention to move the weaker realization on the very items it trained on. This is a
+pre-run refinement in the stricter direction (raw at ceiling -> chat with headroom); no threshold
+was moved to pass, and the run had not been launched.
+
+Gates (must be able to fail):
+  R0  arm valid: trained pick chat_seen >= 0.97     (base 0.889; raw_seen 1.000 is reported, not
+      binding). A zero-update model stays at 0.889 and fails.
+  R1  product not damaged: trained product >= base product - 0.05.
+  R2  unseen control: trained avg3 <= 0.40.
+  R3  labels reproduce by exact execution on the product eval sets.
+The product-teaching bound (>=0.80) is NOT a gate here: selection training is not expected to teach
+formalization. Report it; do not pass/fail on it.
+
+Predictions:
+  P1  R0 passes: training on the raw pick prompts lifts the chat realization on those items.
+  P2  R1 passes: selection training does not damage formalization.
+  P3  pick synonyms may drop (overfitting to the 36 seen); reported, not gated.
+  Falsification: R0 fails -> uptake on the measured realization is not demonstrated, so R1 is not
+  interpretable as interference (the update may have landed without a competence gain). R1 fails ->
+  selection training damages formalization and the reverse is not the inverse. If the R1 drop is
+  format-level (`no_expr`), the model is emitting class-like prose after math prompts; if it is
+  value-level (`wrong_expr`), the expression channel moved.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse
 """
 from __future__ import annotations
 
@@ -135,6 +176,8 @@ SH = {**fb.FRESH, "tip_split": (fpro.tip, fpro.TIP_W)}
 
 # pre-registered acceptance bounds (written before the run)
 BOUND = {"pipeline_product_min": 0.80, "pipeline_unseen_max": 0.40}
+REVERSE_BOUND = {"pick_chat_seen_min": 0.97, "pick_raw_seen_min": 0.95,
+                 "product_drop_max": 0.05}
 
 # composition/interference probe (pre-registered in the module docstring)
 PICK_OFF = {"smallest": -1, "middle": 0, "largest": +1}
@@ -175,6 +218,15 @@ def build(fams, n, seed):
     return out
 
 
+def pick_q(S, w):
+    return f"Three consecutive integers sum to {S}. What is the {w}?"
+
+
+def pick_raw_prompt(S, w):
+    return (pick_q(S, w) + "\nWhich of the three consecutive integers does the question ask "
+            "for? Answer with exactly one of: smallest, middle, largest.\n" + PICK_ANS_CUE)
+
+
 def probe_pick(model, tok, device, sums=None):
     """Zero-shot forced-pick probe on the selection contract.
 
@@ -207,15 +259,8 @@ def probe_pick(model, tok, device, sums=None):
         return {"lab": lab, "margin": ranked[0] - ranked[1],
                 "scores": {k: round(v, 3) for k, v in scores.items()}}
 
-    def q_of(S, w):
-        return f"Three consecutive integers sum to {S}. What is the {w}?"
-
-    def raw_prompt(S, w):
-        return (q_of(S, w) + "\nWhich of the three consecutive integers does the question ask "
-                "for? Answer with exactly one of: smallest, middle, largest.\n" + PICK_ANS_CUE)
-
     def chat_prompt(S, w):
-        return fc.render(tok, fc.pick_user(q_of(S, w)), True) + PICK_ANS_CUE
+        return fc.render(tok, fc.pick_user(pick_q(S, w)), True) + PICK_ANS_CUE
 
     items = [{"S": S, "w": w, "syn": False, "off": PICK_OFF[w]}
              for S in sums for w in PICK_LABELS]
@@ -227,7 +272,7 @@ def probe_pick(model, tok, device, sums=None):
     for it in items:
         S, w = it["S"], it["w"]
         truth = S // 3 + it["off"]
-        r = forced(raw_prompt(S, w))
+        r = forced(pick_raw_prompt(S, w))
         c = forced(chat_prompt(S, w))
         r["val"] = S // 3 + PICK_OFF[r["lab"]]
         c["val"] = S // 3 + PICK_OFF[c["lab"]]
@@ -293,11 +338,16 @@ def main() -> int:
                     help="also probe the selection cells before and after the formalization fine-tune")
     ap.add_argument("--pick-confirm", action="store_true",
                     help="also probe the fresh 102-135 block (requires --pick-probe)")
+    ap.add_argument("--reverse-pick", action="store_true",
+                    help="train on the pick selection task and probe the product pipeline")
     ap.add_argument("--run-tag", default="",
                     help="suffix for the artifact name, e.g. m1, so arms do not overwrite each other")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "product-pipeline"))
     a = ap.parse_args()
+    if a.reverse_pick:
+        # the reverse arm needs the pre-training pick cells as its arm-validity baseline (R0)
+        a.pick_probe = True
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     name = fsd.REGISTRY.get(a.model, a.model)
 
@@ -332,8 +382,13 @@ def main() -> int:
     for p in lora_params:
         p.requires_grad = True
 
-    # speech: two sibling wordings per product shape in the mixture; wording 0 is held out
-    train = build([make_family(t, i) for t in PRODUCT for i in (1, 2)], a.n_train, a.train_seed)
+    if a.reverse_pick:
+        # reverse arm: the 36 seen pick items, raw prompt + class token. The product prompt never
+        # appears in the training mixture. `e` carries the class word; `q` carries the sum.
+        train = [(S, w, S // 3 + PICK_OFF[w]) for S in PICK_SUMS for w in PICK_LABELS]
+    else:
+        # speech: two sibling wordings per product shape in the mixture; wording 0 is held out
+        train = build([make_family(t, i) for t in PRODUCT for i in (1, 2)], a.n_train, a.train_seed)
     sets = {t: build([make_family(t, 0)], a.n_eval, 100 + k) for k, t in enumerate(PRODUCT)}
     unseen = {t: build([make_family(t, 0)], a.n_eval, 500 + k) for k, t in enumerate(UNSEEN)}
 
@@ -435,6 +490,14 @@ def main() -> int:
               f"wrong {pick_base_fresh['accepted_wrong']}", flush=True)
 
     def encode(q, e):
+        if a.reverse_pick:
+            # pick training. Keep `p + tok(class)` deliberately: the raw prompt tokenizes with a
+            # trailing standalone " " token (28705), and the probe scores the class token after
+            # exactly that token. Canonical `tok(prompt + class)` merges the two and would train a
+            # different sequence than the probe measures. `e` is the class word, `q` the sum.
+            p = tok(pick_raw_prompt(q, e), add_special_tokens=False)["input_ids"]
+            c = tok(e, add_special_tokens=False)["input_ids"]
+            return (p + c)[: a.max_len], ([-100] * len(p) + c)[: a.max_len]
         p = tok(sm.make_prompt(q), add_special_tokens=False)["input_ids"]
         c = tok(f"{e})\n", add_special_tokens=False)["input_ids"]
         return (p + c)[: a.max_len], ([-100] * len(p) + c)[: a.max_len]
@@ -486,26 +549,47 @@ def main() -> int:
     tua, _ = overall(tr_uns_rows)
 
     # execution lane: every label must reproduce from its reference expression by exact evaluation.
-    label_exact = all(fcr.safe_eval(e) == v for _, e, v in train + sum(sets.values(), []) + sum(unseen.values(), []))
+    # The reverse arm trains on selection, not expressions, so exactness applies to the product
+    # eval sets only (the pick training items carry a class word, not an expression).
+    if a.reverse_pick:
+        label_exact = (all(fcr.safe_eval(e) == v for t in PRODUCT for _, e, v in sets[t]) and
+                       all(fcr.safe_eval(e) == v for t in UNSEEN for _, e, v in unseen[t]))
+    else:
+        label_exact = all(fcr.safe_eval(e) == v
+                          for _, e, v in train + sum(sets.values(), []) + sum(unseen.values(), []))
 
-    checks = {
-        "pipeline_product >= bound": tpa >= BOUND["pipeline_product_min"],
-        "coverage does not hurt product": tpa >= bpa,
-        "unseen stays a failure (control)": tua <= BOUND["pipeline_unseen_max"],
-        "labels reproduce by exact execution": label_exact,
-    }
+    if a.reverse_pick:
+        # R0-R3. The product-teaching bound is reported, not gated: selection training is not
+        # expected to teach formalization.
+        checks = {
+            "R0 pick chat_seen >= 0.97 (arm valid)": (
+                pick_trained is not None and
+                pick_trained["chat_seen"] >= REVERSE_BOUND["pick_chat_seen_min"]),
+            "R1 product not damaged (>= base - 0.05)": (
+                tpa >= bpa - REVERSE_BOUND["product_drop_max"]),
+            "R2 unseen stays a failure (control)": tua <= BOUND["pipeline_unseen_max"],
+            "R3 labels reproduce by exact execution": label_exact,
+        }
+    else:
+        checks = {
+            "pipeline_product >= bound": tpa >= BOUND["pipeline_product_min"],
+            "coverage does not hurt product": tpa >= bpa,
+            "unseen stays a failure (control)": tua <= BOUND["pipeline_unseen_max"],
+            "labels reproduce by exact execution": label_exact,
+        }
     drops = None
     if pick_base and pick_trained:
         drops = {"raw": pick_base["acc_raw"] - pick_trained["acc_raw"],
                  "chat": pick_base["acc_chat"] - pick_trained["acc_chat"]}
-        checks["pick raw drop <= 0.05"] = drops["raw"] <= PICK_GATE["drop_max"]
-        checks["pick chat drop <= 0.05"] = drops["chat"] <= PICK_GATE["drop_max"]
-        checks["trained diversity coverage >= 0.75"] = (
-            pick_trained["coverage"] >= PICK_GATE["coverage_min"])
-        checks["trained accepted wrong <= 2"] = (
-            pick_trained["accepted_wrong"] <= PICK_GATE["accepted_wrong_max"])
-        checks["flips do not increase"] = (
-            pick_trained["raw_ok_chat_bad"] <= pick_base["raw_ok_chat_bad"] + 1)
+        if not a.reverse_pick:
+            checks["pick raw drop <= 0.05"] = drops["raw"] <= PICK_GATE["drop_max"]
+            checks["pick chat drop <= 0.05"] = drops["chat"] <= PICK_GATE["drop_max"]
+            checks["trained diversity coverage >= 0.75"] = (
+                pick_trained["coverage"] >= PICK_GATE["coverage_min"])
+            checks["trained accepted wrong <= 2"] = (
+                pick_trained["accepted_wrong"] <= PICK_GATE["accepted_wrong_max"])
+            checks["flips do not increase"] = (
+                pick_trained["raw_ok_chat_bad"] <= pick_base["raw_ok_chat_bad"] + 1)
     confirm_delta = None
     if pick_base_fresh and pick_trained_fresh:
         confirm_delta = {"raw": pick_trained_fresh["acc_raw"] - pick_base_fresh["acc_raw"],
@@ -535,8 +619,14 @@ def main() -> int:
         print(f"   fresh delta raw {confirm_delta['raw']:+.3f} chat {confirm_delta['chat']:+.3f} | "
               f"fresh trained agreement {pick_trained_fresh['coverage']:.2f} "
               f"wrong {pick_trained_fresh['accepted_wrong']}", flush=True)
+    if a.reverse_pick and pick_trained:
+        print(f"   pick seen raw {pick_trained['raw_seen']:.2f} chat {pick_trained['chat_seen']:.2f} "
+              f"(base raw {pick_base['raw_seen']:.2f} chat {pick_base['chat_seen']:.2f}) | "
+              f"syn raw {pick_trained['raw_syn']:.2f} chat {pick_trained['chat_syn']:.2f}",
+              flush=True)
 
-    res = {"model": name, "n_train": len(train), "steps": a.steps, "train_seed": a.train_seed,
+    res = {"model": name, "arm": "reverse-pick" if a.reverse_pick else "forward",
+           "n_train": len(train), "steps": a.steps, "train_seed": a.train_seed,
            "rank": a.rank, "alpha": a.alpha, "lr": a.lr, "run_tag": a.run_tag,
            "bound": BOUND, "base": {"product": base_per, "unseen": base_uns,
                                     "pipeline": bpa, "direct": bda},
@@ -546,8 +636,8 @@ def main() -> int:
            "label_exact": label_exact, "checks": checks,
            "final_loss": float(np.mean(losses[-20:]))}
     if pick_base and pick_trained:
-        res["pick_probe"] = {"gate": PICK_GATE, "base": pick_base, "trained": pick_trained,
-                             "drop": drops}
+        res["pick_probe"] = {"gate": REVERSE_BOUND if a.reverse_pick else PICK_GATE,
+                             "base": pick_base, "trained": pick_trained, "drop": drops}
     if pick_base_fresh and pick_trained_fresh:
         res["pick_confirm"] = {"gate": CONFIRM_GATE, "sums": PICK_FRESH_SUMS,
                                "base": pick_base_fresh, "trained": pick_trained_fresh,
