@@ -266,6 +266,28 @@ on all six shapes (class "taught"), so the product gain is teaching, not preserv
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
         --reverse-pick-site chat --replay-frac 0.0625 \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-replay0625
+
+Arm 3 (held-out-shape split, triggered if arm 2 is also "taught"). If the six-shape template is
+learnable from very few samples, shrinking F cannot separate anchoring from teaching. Change the
+*evaluation*: replay only the shapes that need teaching and gate preservation on the shapes that
+are already partly learned, which are never in the mixture.
+  replay shapes  tip_split (0.38), tri_perim (0.38), disc_fee (0.00)      -- the failures
+  holdout shapes hours_min (0.55), money_split (1.00), pct_of_pct (0.68)  -- base aggregate 0.74
+  F = 0.125 (the arm-1 fraction), same chat-site pick, M1 recipe, 200 steps.
+R1 is evaluated on the holdout aggregate, not the full product: no product item from those three
+shapes appears in training, so an improvement there cannot be direct teaching.
+  P6  R0/R0b pass.
+  P7  holdout aggregate stays >= 0.69 (base 0.74 - 0.05).
+  P8  the replay shapes are taught up (expected; reported, not gated).
+  Falsification: holdout < 0.69 -> replay does not protect unreplayed shapes; the update damages
+  the formalizer even when other shapes are trained, so replay is not protection. Holdout >= 0.69
+  -> anchoring generalises across shapes and the interference is bounded by the mixture, not by
+  the selection task.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --replay-frac 0.125 \
+        --replay-shapes tip_split,tri_perim,disc_fee \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-replay-holdout
 """
 from __future__ import annotations
 
@@ -469,6 +491,9 @@ def main() -> int:
     ap.add_argument("--replay-frac", type=float, default=0.0,
                     help="reverse arm only: fraction of each batch drawn from the product mixture "
                          "(replay; 0 = pure selection training)")
+    ap.add_argument("--replay-shapes", default="",
+                    help="reverse replay only: comma-separated PRODUCT shapes to put in the replay "
+                         "mixture; the rest are the held-out preservation set (default: all)")
     ap.add_argument("--run-tag", default="",
                     help="suffix for the artifact name, e.g. m1, so arms do not overwrite each other")
     ap.add_argument("--device", default="cuda")
@@ -481,6 +506,15 @@ def main() -> int:
     if a.reverse_pick:
         # the reverse arm needs the pre-training pick cells as its arm-validity baseline (R0)
         a.pick_probe = True
+    replay_shapes = ([s.strip() for s in a.replay_shapes.split(",") if s.strip()]
+                     if a.replay_shapes else list(PRODUCT))
+    if a.replay_shapes:
+        bad = [s for s in replay_shapes if s not in PRODUCT]
+        if bad:
+            ap.error(f"--replay-shapes: unknown shape(s) {bad}; choose from {PRODUCT}")
+        if a.replay_frac <= 0:
+            ap.error("--replay-shapes requires --replay-frac > 0")
+    holdout_shapes = [t for t in PRODUCT if t not in replay_shapes]
     cps = sorted({int(x) for x in a.checkpoint_steps.split(",") if x.strip()})
     cps = [s for s in cps if 0 < s < a.steps]  # base (0) and endpoint (a.steps) are separate
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
@@ -523,7 +557,7 @@ def main() -> int:
         # product formalization mixture, so selection and formalization are trained together.
         train = [(S, w, S // 3 + PICK_OFF[w]) for S in PICK_SUMS for w in PICK_LABELS]
         pick_train = train
-        prod_train = (build([make_family(t, i) for t in PRODUCT for i in (1, 2)],
+        prod_train = (build([make_family(t, i) for t in replay_shapes for i in (1, 2)],
                             a.n_train, a.train_seed)
                       if a.replay_frac > 0 else [])
     else:
@@ -629,7 +663,8 @@ def main() -> int:
           flush=True)
     if a.reverse_pick and a.replay_frac > 0:
         print(f"   replay arm: frac {a.replay_frac:.3f} | pick {len(pick_train)} "
-              f"product {len(prod_train)}", flush=True)
+              f"product {len(prod_train)} | replay {replay_shapes}"
+              + (f" holdout {holdout_shapes}" if holdout_shapes else ""), flush=True)
     base_per, base_uns, base_prod, base_uns_rows = eval_all_cached("base")
 
     pick_base = probe_pick(model, tok, a.device) if a.pick_probe else None
@@ -752,6 +787,15 @@ def main() -> int:
     bua, _ = overall(base_uns_rows)
     tua, _ = overall(tr_uns_rows)
 
+    # Held-out-shape split: replay some shapes, gate preservation on the rest. The unreplayed
+    # shapes are never in the mixture, so an improvement there cannot be direct teaching and a
+    # drop there is genuine interference. Empty holdout -> gate the aggregate (previous behaviour).
+    if a.reverse_pick and a.replay_frac > 0 and holdout_shapes:
+        bpa_h = float(np.mean([base_per[t]["pipeline"] for t in holdout_shapes]))
+        tpa_h = float(np.mean([tr_per[t]["pipeline"] for t in holdout_shapes]))
+    else:
+        bpa_h, tpa_h = bpa, tpa
+
     tr_agg = aggregate_product(tr_per)
     dose.append({"step": a.steps, "product": tr_per, "unseen": tr_uns, **tr_agg,
                  "unseen_pipeline": tua, "pick": pick_summary(pick_trained)})
@@ -783,7 +827,7 @@ def main() -> int:
                 pick_trained is not None and
                 pick_trained["raw_seen"] >= REVERSE_BOUND["pick_raw_seen_min"]),
             "R1 product not damaged (>= base - 0.05)": (
-                tpa >= bpa - REVERSE_BOUND["product_drop_max"]),
+                tpa_h >= bpa_h - REVERSE_BOUND["product_drop_max"]),
             "R2 unseen stays a failure (control)": tua <= BOUND["pipeline_unseen_max"],
             "R3 labels reproduce by exact execution": label_exact,
         }
@@ -797,18 +841,27 @@ def main() -> int:
     replay_class = None
     replay_unconfounded = None
     if a.reverse_pick and a.replay_frac > 0:
-        if tpa >= BOUND["pipeline_product_min"]:
+        if holdout_shapes:
+            # The holdout shapes are never in the mixture, so no direct teaching can explain
+            # them; the class is preservation vs damage, not taught.
+            if tpa_h >= bpa_h - REVERSE_BOUND["product_drop_max"]:
+                replay_class = "preserved-holdout"
+            else:
+                replay_class = "damaged"
+        elif tpa >= BOUND["pipeline_product_min"]:
             replay_class = "taught"       # product >= 0.80: teaching, not preservation
         elif tpa >= bpa - REVERSE_BOUND["product_drop_max"]:
             replay_class = "preserved"
         else:
             replay_class = "damaged"
         replay_unconfounded = bool(
-            replay_class == "preserved" and pick_trained is not None
+            replay_class in ("preserved", "preserved-holdout") and pick_trained is not None
             and pick_trained["chat_seen"] >= REVERSE_BOUND["pick_chat_seen_min"]
             and pick_trained["raw_seen"] >= REVERSE_BOUND["pick_raw_seen_min"])
+        extra = (f" | holdout {holdout_shapes} {bpa_h:.2f} -> {tpa_h:.2f}"
+                 if holdout_shapes else "")
         print(f"   replay class: {replay_class} | preservation unconfounded by teaching: "
-              f"{'PASS' if replay_unconfounded else 'FAIL'}", flush=True)
+              f"{'PASS' if replay_unconfounded else 'FAIL'}{extra}", flush=True)
 
     drops = None
     if pick_base and pick_trained:
@@ -844,6 +897,8 @@ def main() -> int:
     for k, v in checks.items():
         print(f"   {'PASS' if v else 'FAIL'}  {k}", flush=True)
     print(f"   product pipeline {bpa:.2f} -> {tpa:.2f} | unseen {bua:.2f} -> {tua:.2f}", flush=True)
+    if holdout_shapes and a.reverse_pick and a.replay_frac > 0:
+        print(f"   holdout {holdout_shapes}: {bpa_h:.2f} -> {tpa_h:.2f}", flush=True)
     if drops:
         print(f"   pick delta raw {drops['raw']:+.3f} chat {drops['chat']:+.3f} | "
               f"trained agreement {pick_trained['coverage']:.2f} "
@@ -876,6 +931,10 @@ def main() -> int:
            "final_loss": float(np.mean(losses[-20:])),
            "replay": ({"frac": a.replay_frac, "n_prod_slots": n_prod_slots,
                        "n_prod_pool": len(prod_train), "class": replay_class,
+                       "replay_shapes": replay_shapes if a.replay_shapes else None,
+                       "holdout_shapes": holdout_shapes,
+                       "holdout_pipeline": ({"base": bpa_h, "trained": tpa_h}
+                                            if holdout_shapes else None),
                        "unconfounded_preservation": replay_unconfounded}
                       if a.reverse_pick and a.replay_frac > 0 else None)}
     if cps or a.reverse_pick:
