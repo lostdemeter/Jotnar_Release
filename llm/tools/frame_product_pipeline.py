@@ -427,6 +427,29 @@ live. Primary prediction:
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
         --reverse-pick-site chat --anchor-distill 10.0 \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-l10
+
+Arm 9 (per-cell floor replication, --cell-floor 0.10, seed 1). Arm 7 passed its pre-registered
+aggregate gate (holdout 0.74 -> 0.79) while one holdout cell collapsed: pct_of_pct 0.68 -> 0.40 (11
+items, >2 SE), masked by hours_min 0.55 -> 0.97. An aggregate R1 cannot distinguish "the anchor
+preserves the holdout" from "the anchor redistributes within it". This arm repeats arm 7 exactly with
+seed 1 and adds an opt-in per-cell floor, so the earlier arms keep their recorded gate sets.
+
+Floor size: a 40-item cell at p ~ 0.5 has SE ~ 0.079, so 0.10 is ~1.3 SE - deliberately loose, sized
+to catch the observed 0.28 collapse while tolerating one-cell sampling noise. The aggregate keeps the
+0.05 bound.
+  P24  R1 passes: holdout aggregate >= 0.69.
+  P25  R1c passes: every holdout cell >= base - 0.10, i.e. hours_min >= 0.45, money_split >= 0.90,
+       pct_of_pct >= 0.58. pct is the cell that failed.
+  P26  class stays preserved-holdout (implied by R1).
+  Falsification: pct < 0.58 again -> the collapse is systematic, the anchor redistributes within the
+       holdout rather than preserving it, and "preserved-holdout" must be read as aggregate-only (the
+       class needs a per-cell qualifier, or R1c becomes the class). P25 passing -> arm 7's pct drop
+       is seed-level cell variance, and the aggregate class stands with a per-cell caveat.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-distill 1.0 \
+        --anchor-shapes tip_split,tri_perim,disc_fee --cell-floor 0.10 --seed 1 \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-holdout-seed1
 """
 from __future__ import annotations
 
@@ -644,6 +667,9 @@ def main() -> int:
                     help="anchor items per training step")
     ap.add_argument("--anchor-temp", type=float, default=2.0,
                     help="temperature for the KL anchor")
+    ap.add_argument("--cell-floor", type=float, default=0.0,
+                    help="anchor holdout only: also require every holdout cell >= base - this value "
+                         "(0 = off, so earlier arms keep their pre-registered gate set)")
     ap.add_argument("--run-tag", default="",
                     help="suffix for the artifact name, e.g. m1, so arms do not overwrite each other")
     ap.add_argument("--device", default="cuda")
@@ -1084,6 +1110,12 @@ def main() -> int:
             "R2 unseen stays a failure (control)": tua <= BOUND["pipeline_unseen_max"],
             "R3 labels reproduce by exact execution": label_exact,
         }
+        if a.cell_floor > 0 and holdout_cells:
+            # Opt-in per-cell floor. An aggregate can rise while a cell collapses (arm 7:
+            # pct_of_pct 0.68 -> 0.40 behind hours_min 0.55 -> 0.97), so this gates the worst cell.
+            worst = min(v["trained"] - v["base"] for v in holdout_cells.values())
+            checks[f"R1c no holdout cell below base - {a.cell_floor:.2f}"] = (
+                worst >= -a.cell_floor)
     else:
         checks = {
             "pipeline_product >= bound": tpa >= BOUND["pipeline_product_min"],
@@ -1223,6 +1255,7 @@ def main() -> int:
                        "holdout_pipeline": ({"base": bpa_h, "trained": tpa_h}
                                             if anchor_holdout else None),
                        "holdout_cells": holdout_cells,
+                       "cell_floor": a.cell_floor or None,
                        "kl_final": anchor_kl_final, "class": anchor_class}
                       if a.anchor_distill > 0 else None)}
     if cps or a.reverse_pick:
