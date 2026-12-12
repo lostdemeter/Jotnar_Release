@@ -305,6 +305,14 @@ Per-shape (base → anchor): `tip_split` 0.38→0.50, `hours_min` 0.55→0.97, `
   is an explicit auxiliary loss, and without it the pure arm still fails R1. It also does not
   establish a rate: one λ, one seed, one draw.
 
+**Replication (`compose-reverse-anchor-seed1-v1`).** Same arm, `--seed 1` (different LoRA init; the
+batch-order rng is fixed at 7): product 0.50→**0.77**, pick chat/raw 1.00/1.00, agreement 1.00, 0
+accepted wrong, anchor KL 0.043; R0/R0b/R1/R2/R3 pass and the class is still `preserved`. Per-shape:
+`tip_split` 0.93, `hours_min` 1.00, `tri_perim` 1.00, `money_split` 1.00, `pct_of_pct` 0.62,
+`disc_fee` 0.07. Two seeds now give product 0.72 and 0.77: both below 0.80, but the second is within
+0.03 of the teaching threshold. The anchor bounds the interference on both draws, but the
+preservation/teaching boundary is thin at λ=1.0; a λ sweep is the next check.
+
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
 Raw-site training collapses the format; chat-site training keeps the format and moves the values.
@@ -327,10 +335,11 @@ did not reproduce the 200-step endpoint byte-for-byte (P3 failed: 0.34 vs 0.36),
 indicative of shape, not exact counts. Replay was then tested in three arms: the two full-mixture
 fractions pass R1 but are classified `taught` (product ≥0.80), and the held-out-shape arm fails R1
 (holdout 0.74→0.05), so replay is selective teaching, not preservation. A label-free base-distribution
-anchor then passed every gate (product 0.72, pick 1.00, anchor KL 0.042), bounding the interference
-without product labels; but it is one λ/seed/draw, and the base distribution can carry correct-answer
-mass, so label-free is not information-free. See the reverse section above. The fresh block is the
-next deterministic block, not a random draw.
+anchor then passed every gate on two seeds (product 0.72/0.77, pick 1.00, anchor KL 0.042/0.043),
+bounding the interference without product labels; but it is one λ and two draws, the second is within
+0.03 of the 0.80 teaching threshold, and the base distribution can carry correct-answer mass, so
+label-free is not information-free. See the reverse section above. The fresh block is the next
+deterministic block, not a random draw.
 
 ## What it does not establish
 
