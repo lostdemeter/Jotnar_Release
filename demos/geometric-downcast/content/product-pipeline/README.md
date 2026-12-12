@@ -447,6 +447,45 @@ that made prompt-disjointness impossible. Answering it needs new families (new t
 data change, not a training change. The cross-model control (below) is the question that *is*
 constructible at this scale.
 
+**Cross-model control (`compose-reverse-qwen-chat`): damage needs error pressure, and a flat
+aggregate still moves.** Every reverse arm above runs on Mistral-7B, whose base chat realization on
+the 36 pick items is 0.889 — the selection task is not solved, so the update has error to fit.
+Qwen2.5-1.5B is at **1.00** on the same probe, so training the same 36 items there is a nearly
+redundant update: little loss at step 0. Same data, chat site, M1 recipe (rank 8, α16, lr 5e-5, 200
+steps), seed 0.
+
+| shape | base ok/40 | trained | Δ | base `no_expr`/`wrong` | trained `no_expr`/`wrong` |
+|---|---:|---:|---:|---:|---:|
+| `tip_split` | 2 | 0 | −2 | 31 / 7 | 39 / 1 |
+| `hours_min` | 37 | 40 | +3 | 0 / 3 | 0 / 0 |
+| `tri_perim` | 36 | 34 | −2 | 2 / 2 | 4 / 2 |
+| `money_split` | 40 | 40 | 0 | 0 / 0 | 0 / 0 |
+| `pct_of_pct` | 36 | 37 | +1 | 0 / 4 | 0 / 3 |
+| `disc_fee` | 0 | 0 | 0 | 0 / 40 | 29 / 11 |
+| **`PRODUCT`** | **151** | **151** | **0** | | |
+
+R0/R0b/R1/R2/R3 all pass, `EXIT=0`; pick chat 1.00→1.00, raw 1.00→0.98, agreement 0.98, 0 accepted
+wrong; `avg3` stays 0.00.
+
+- **P28 is falsified: damage requires error pressure.** The pre-registered prediction was R1 fail —
+  that the update drifts the formalizer regardless of loss. It passed: product 0.63→**0.63**. On a
+  model where the selection task is already solved, the same 36-item/200-step update leaves the
+  aggregate unchanged. That is the qualification the falsifier named in advance:
+  "selection training damages the formalizer" holds *when the task is not already solved*, not
+  unconditionally.
+- **The aggregate is flat, the model is not.** 151→151 hides `hours_min` +3, `pct_of_pct` +1,
+  `tip_split` −2, `tri_perim` −2 (each inside one SE of 3.2 items), and — the part the ok/40 metric
+  cannot see — a shift of the failure channel toward abstention: `disc_fee` 40 `wrong_expr` → 29
+  `no_expr` + 11 `wrong_expr`, `tip_split` 31→39 `no_expr`. R1 passing means *accuracy* did not move;
+  it does not mean the formalizer was untouched. This is the "aggregate hides the cells" lesson
+  again, and the first case where the movement is in the channel rather than the score.
+- **Low headroom, and a confound.** Two of Qwen's cells are already at floor (`tip_split` 2/40,
+  `disc_fee` 0/40), so they cannot show a large drop; the four cells with room sum 149→151, net +2
+  and within noise. The comparison also confounds error pressure with model identity/size — Qwen-1.5B
+  differs from Mistral-7B in more than its pick baseline. The clean isolator is within-model: train
+  Mistral on only the items it already gets right at the chat site. Until that runs, "damage requires
+  error pressure" is the registered reading of one model pair, not a mechanism.
+
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
 Raw-site training collapses the format; chat-site training keeps the format and moves the values.
@@ -476,8 +515,11 @@ shapes (so the "preserved" class is not yet a held-out result), and the base dis
 correct-answer mass, so label-free is not information-free. A shape-disjoint holdout then confirmed
 the transfer (0.74→0.79 on shapes the anchor never sees) while showing a cell collapse inside the
 passing aggregate (`pct_of_pct` 0.68→0.40), and the λ sweep showed the penalty's weight is inert over
-20×. See the reverse section above. The fresh block is the next deterministic block, not a random
-draw.
+20×. A cross-model control on Qwen — a nearly redundant update, since its pick is already 1.00 — then
+held aggregate product at 0.63→0.63 while the cells and the failure channel moved, falsifying the
+prediction that the update damages regardless of error pressure; it is one model pair, with model
+identity confounded against error pressure. See the reverse section above. The fresh block is the next
+deterministic block, not a random draw.
 
 ## What it does not establish
 
