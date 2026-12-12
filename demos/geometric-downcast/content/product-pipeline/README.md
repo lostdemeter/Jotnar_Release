@@ -229,6 +229,45 @@ docstring before the run; no threshold moved.
   real breach at an intermediate dose. R2 passing at 200 must not be read as "the control was never
   breached."
 
+**Replay (`compose-reverse-replay-v1`): replay is selective teaching, not protection.** The dose
+curve left no safe point, so the next variable is the *training mixture*: `--replay-frac` draws that
+fraction of each batch from the product formalization mixture (sibling wordings 1/2) and the rest
+from the 36 pick items, with pick still at the chat site and the M1 recipe. The pre-registered
+confound is that replay trains the product task, so a high product score can be *teaching*, not
+*preservation*. Classification: **preserved** (`base−0.05 ≤ product < 0.80` and R0/R0b pass),
+**taught** (product ≥ 0.80), **damaged** (product < base−0.05).
+
+| arm | F | product slots | product | per-shape | class |
+|---|---:|---:|---:|---|---|
+| replay-125 | 0.125 | 210 | 1.00 | all six 1.00 | taught |
+| replay-0625 | 0.0625 | 102 | 0.81 | tip 0.82, disc_fee 0.03, rest 1.00 | taught |
+| replay-holdout | 0.125, 3 shapes | 210 | 0.52 | replay: tip 1.00, tri 1.00, disc 0.97; holdout: hours 0.10, money 0.00, pct 0.05 | **damaged** |
+
+All three pass R0/R0b (pick chat 0.98→1.00, raw 1.00, agreement 1.00, 0 accepted wrong) and R2
+(`avg3` stays 0.00).
+
+- **Full-mixture replay passes R1 but is `taught`.** At F=0.125 product hits 1.00 on all six shapes,
+  including `disc_fee` 0.00→1.00 and `tip_split` 0.38→1.00. Halving F to 0.0625 only takes the
+  aggregate to 0.81 (and `disc_fee` stays 0.03): the six-shape templates are learnable from ~100
+  product samples, so fraction-within-this-mixture cannot separate anchoring from teaching.
+  Both are usable two-task models; neither is evidence that selection training preserved the
+  formalizer.
+- **Held-out-shape replay fails R1.** The third arm replays only `tip_split,tri_perim,disc_fee` and
+  gates on the disjoint holdout `hours_min,money_split,pct_of_pct` (base 0.74), which never appears
+  in training. The replay shapes are taught (1.00 / 1.00 / 0.97), but the **holdout collapses
+  0.74→0.05**: `hours_min` 0.55→0.10, `money_split` 1.00→0.00, `pct_of_pct` 0.68→0.05. Every
+  holdout miss is `wrong_expr` with 0 `no_expr`: the format channel survives, the value mapping is
+  overwritten.
+- **The aggregate hides the damage.** Full product is 0.50→0.52 because replay-shape gains
+  (tip +0.62, tri +0.62, disc +0.97) offset the holdout collapse. Only the held-out gate sees it.
+  This is the clearest instance of "gate the thing you care about, not the average."
+
+**Conclusion from the replay block.** Replay protects only the shapes in its mixture. It is joint
+training — a usable two-task model when all six shapes are included — not preservation. The selection
+update damages the formalizer at the value level per shape; a shape survives by being retaught, not
+by being anchored. The next fork is an explicit anchor that does not use product labels: a
+completion-level distillation penalty toward the frozen base on a fixed product prompt set.
+
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
 Raw-site training collapses the format; chat-site training keeps the format and moves the values.
@@ -236,8 +275,10 @@ The common factor is the 36-item/200-step update, not the prompt realization. Th
 stands: a valid formalizer keeps selection intact (and improves chat selection). Neither reverse arm
 supports "selection training is safe"; both fail the pre-registered R1. The dose curve (above) then
 closed the "smaller update" question for this recipe: uptake and damage co-occur by step 25, and no
-checkpoint from 25 to 200 is safe. A mixed or replayed selection recipe is untested, and it is the
-next fork.
+checkpoint from 25 to 200 is safe. Replay (above) was then tested: the full mixture reaches both
+tasks but is teaching, and the held-out split shows unreplayed shapes still collapse at the value
+level. Neither a smaller dose nor shape replay isolates preservation; the next fork is an explicit
+anchor (distillation) that does not use product labels.
 
 **What this does not establish.** M1 is a single pre-registered repair chosen after M0 failed, not
 a hyperparameter grid; the S0 threshold did not move. Two blocks now agree (30–63, 102–135), but
@@ -246,8 +287,10 @@ the `highest` repair is n=2. Qwen's pick was at ceiling, so its survival is weak
 reverse direction was then tested twice (`--reverse-pick`, raw and chat sites); both **failed R1**
 (0.50→0.20 format-level raw; 0.50→0.36 value-level chat); the dose curve found no safe checkpoint and
 did not reproduce the 200-step endpoint byte-for-byte (P3 failed: 0.34 vs 0.36), so that curve is
-indicative of shape, not exact counts; see the reverse section above. The fresh block is the next
-deterministic block, not a random draw.
+indicative of shape, not exact counts. Replay was then tested in three arms: the two full-mixture
+fractions pass R1 but are classified `taught` (product ≥0.80), and the held-out-shape arm fails R1
+(holdout 0.74→0.05), so replay is selective teaching, not preservation. See the reverse section
+above. The fresh block is the next deterministic block, not a random draw.
 
 ## What it does not establish
 
@@ -287,4 +330,14 @@ python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick
 python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
     --reverse-pick-site chat --checkpoint-steps 25,50,100 \
     --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-chat-dose
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --replay-frac 0.125 \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-replay125
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --replay-frac 0.0625 \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-replay0625
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --replay-frac 0.125 \
+    --replay-shapes tip_split,tri_perim,disc_fee \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-replay-holdout
 ```
