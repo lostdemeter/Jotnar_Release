@@ -370,6 +370,38 @@ varied. Neither probe may be used to move R1, R0, or the teaching line.
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
         --reverse-pick-site chat --anchor-distill 0.5 \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-l05
+
+Arm 7 (disjoint-by-shape anchor). MEASURED BEFORE THE ARM; this corrects the record for arms 4-5.
+
+The anchor sets of arms 4-5 were declared "disjoint from the eval draws" on the strength of the seed
+convention (anchor seed 900+k, eval 100+k). Measured afterwards, that is false: five of the six
+families have only 30-51 distinct prompts in total, the eval draw already covers 75-90% of each
+space, and 78 of the 174 unique eval prompts are also anchor prompts (hours_min 19/22, money_split
+16/22, pct_of_pct 15/25, tip_split 14/24, disc_fee 12/18, tri_perim 2/32). A prompt-disjoint
+32-items/shape anchor set therefore does not exist at this scale. Consequence: arms 4-5 are measured
+partly on prompts the anchor explicitly targets, so they are not a held-out preservation test. The
+mechanism result (a trust region around the base distribution) is unaffected; the "held-out" word
+was. The least confounded evidence is tri_perim (2/32 overlap, 0.38->1.00). R2 is unaffected: the
+unseen control uses separate UNSEEN families, so no anchor prompt is a control prompt.
+
+Disjointness that does exist at this scale is by *shape*. Anchor on three shapes, gate R1 on the
+other three, which are never in the anchor set by construction. No labels are used anywhere.
+  anchor shapes   tip_split (0.38), tri_perim (0.38), disc_fee (0.00)      -- the failures
+  holdout shapes  hours_min (0.55), money_split (1.00), pct_of_pct (0.68)  -- base aggregate 0.74
+  lambda 1.0 (the arm-4 value), T=2, 32 items/shape, 4/step, M1 recipe, seed 0.
+  P20  R0/R0b pass: selection still converges.
+  P21  R1 passes on the holdout aggregate (>= 0.69): the anchor protects shapes it never touches,
+       so it is a trust region, not prompt-level pinning. This is the decisive prediction.
+  P22  the anchored shapes stay far from teaching: each <= 0.60 (base 0.38/0.38/0.00), and disc_fee
+       <= 0.20. The replay arm with labels drove these same three to 0.97-1.00, so this separates a
+       distribution anchor from teaching directly.
+  Falsification: holdout < 0.69 -> the anchor holds only prompts it explicitly targets; arms 4-5
+       then reduce to "the anchor pins the evaluated problems", not preservation.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-distill 1.0 \
+        --anchor-shapes tip_split,tri_perim,disc_fee \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-holdout
 """
 from __future__ import annotations
 
@@ -610,9 +642,19 @@ def main() -> int:
     holdout_shapes = [t for t in PRODUCT if t not in replay_shapes]
     anchor_shapes = ([s.strip() for s in a.anchor_shapes.split(",") if s.strip()]
                      if a.anchor_shapes else list(PRODUCT))
+    # Prompt disjointness is not available at this scale: five of six families have 30-51 distinct
+    # prompts and the eval draw already covers 75-90% of each space, so an eval-disjoint anchor set
+    # of 32/shape does not exist. Shape disjointness does exist: anchor on some shapes, gate R1 on
+    # the rest, which are never in the anchor set by construction.
+    anchor_holdout = ([t for t in PRODUCT if t not in anchor_shapes]
+                      if (a.anchor_distill > 0 and a.anchor_shapes) else [])
     bad_anchor = [s for s in anchor_shapes if s not in PRODUCT]
     if bad_anchor:
         ap.error(f"--anchor-shapes: unknown shape(s) {bad_anchor}; choose from {PRODUCT}")
+    if a.replay_frac > 0 and a.anchor_distill > 0:
+        # Two different gating stories (labels on replay shapes vs a distribution on anchor
+        # shapes); combining them would make R1's reference set ambiguous. Not defined yet.
+        ap.error("--replay-frac and --anchor-distill are separate arms; do not combine")
     if a.anchor_distill < 0:
         ap.error("--anchor-distill must be >= 0")
     cps = sorted({int(x) for x in a.checkpoint_steps.split(",") if x.strip()})
@@ -952,10 +994,18 @@ def main() -> int:
 
     # Held-out-shape split: replay some shapes, gate preservation on the rest. The unreplayed
     # shapes are never in the mixture, so an improvement there cannot be direct teaching and a
-    # drop there is genuine interference. Empty holdout -> gate the aggregate (previous behaviour).
+    # drop there is genuine interference. The anchor arm uses the same split by shape, because a
+    # prompt-disjoint anchor set does not exist for these families. Empty holdout -> gate the
+    # aggregate (previous behaviour).
     if a.reverse_pick and a.replay_frac > 0 and holdout_shapes:
-        bpa_h = float(np.mean([base_per[t]["pipeline"] for t in holdout_shapes]))
-        tpa_h = float(np.mean([tr_per[t]["pipeline"] for t in holdout_shapes]))
+        gate_shapes = holdout_shapes
+    elif anchor_holdout:
+        gate_shapes = anchor_holdout
+    else:
+        gate_shapes = []
+    if gate_shapes:
+        bpa_h = float(np.mean([base_per[t]["pipeline"] for t in gate_shapes]))
+        tpa_h = float(np.mean([tr_per[t]["pipeline"] for t in gate_shapes]))
     else:
         bpa_h, tpa_h = bpa, tpa
 
@@ -1028,14 +1078,26 @@ def main() -> int:
 
     anchor_class = None
     if a.anchor_distill > 0:
-        if tpa < bpa - REVERSE_BOUND["product_drop_max"]:
+        if anchor_holdout:
+            # No labels are used anywhere in the anchor arm, so "taught" cannot occur on the
+            # holdout shapes; the only question is whether the anchor protects them from damage.
+            anchor_class = ("preserved-holdout"
+                            if tpa_h >= bpa_h - REVERSE_BOUND["product_drop_max"]
+                            else "damaged")
+        elif tpa < bpa - REVERSE_BOUND["product_drop_max"]:
             anchor_class = "damaged"
         elif tpa >= BOUND["pipeline_product_min"]:
             anchor_class = "taught"
         else:
             anchor_class = "preserved"
+        extra = ""
+        if anchor_holdout:
+            moved = {t: [round(base_per[t]["pipeline"], 2), round(tr_per[t]["pipeline"], 2)]
+                     for t in anchor_shapes}
+            extra = (f" | holdout {anchor_holdout} {bpa_h:.2f} -> {tpa_h:.2f}"
+                     f" | anchored {moved}")
         print(f"   anchor class: {anchor_class} | product {bpa:.2f} -> {tpa:.2f} | "
-              f"KL {anchor_kl_final:.3f}", flush=True)
+              f"KL {anchor_kl_final:.3f}{extra}", flush=True)
 
     drops = None
     if pick_base and pick_trained:
@@ -1073,6 +1135,9 @@ def main() -> int:
     print(f"   product pipeline {bpa:.2f} -> {tpa:.2f} | unseen {bua:.2f} -> {tua:.2f}", flush=True)
     if holdout_shapes and a.reverse_pick and a.replay_frac > 0:
         print(f"   holdout {holdout_shapes}: {bpa_h:.2f} -> {tpa_h:.2f}", flush=True)
+    if anchor_holdout:
+        print(f"   anchor holdout {anchor_holdout}: {bpa_h:.2f} -> {tpa_h:.2f} (R1 reference)",
+              flush=True)
     if drops:
         print(f"   pick delta raw {drops['raw']:+.3f} chat {drops['chat']:+.3f} | "
               f"trained agreement {pick_trained['coverage']:.2f} "
@@ -1114,6 +1179,9 @@ def main() -> int:
            "anchor": ({"distill": a.anchor_distill, "temp": a.anchor_temp,
                        "shapes": anchor_shapes, "n_items": len(anchor_cache),
                        "n_positions": sum(x["n"] for x in anchor_cache),
+                       "holdout_shapes": anchor_holdout,
+                       "holdout_pipeline": ({"base": bpa_h, "trained": tpa_h}
+                                            if anchor_holdout else None),
                        "kl_final": anchor_kl_final, "class": anchor_class}
                       if a.anchor_distill > 0 else None)}
     if cps or a.reverse_pick:
