@@ -145,6 +145,47 @@ Predictions:
 
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse
+
+--------------------------------------------------------------------------------------------------
+REVERSE ARM, CHAT SITE (--reverse-pick --reverse-pick-site chat). PRE-REGISTERED BEFORE THE RUN.
+
+The raw-site reverse arm failed R1: training selection on the raw pick prompt (36 seen items, bare
+class token, M1 recipe) drove the product pipeline 0.496 -> 0.196, mostly format-level (`no_expr`
+53 -> 130, `wrong_expr` flat 68 -> 63). The next question is causal: is the damage a property of
+selection training as such, or of training it on the *raw prose channel* that the product pipeline
+also uses?
+
+This arm changes exactly one variable: the training prompt's realization. Same 36 items, same bare
+class token, same M1 recipe (rank 8, alpha 16, lr 5e-5, 200 steps, batch 8, seed 0). The prompt is
+rendered through the model's chat template (`fc.render(tok, fc.pick_user(q), True)`) instead of the
+raw completion prefix. The product eval is unchanged and still raw, so R1 asks whether the raw
+formalizer is spared when selection is trained at the chat site.
+
+Tokenization matches the instrument: `probe_pick` scores the chat prompt after
+`tok(prompt, add_special_tokens=True)`. Because the chat template already carries `<s>`, that is a
+double BOS. Training uses the same call so the context is the probe's context, not a re-tokenized
+lookalike. (The raw-site arm used add_special_tokens=False; that asymmetry is in the record.)
+
+Gates (must be able to fail):
+  R0   arm valid: trained pick chat_seen >= 0.97  (base 0.889; zero-update model stays 0.889)
+  R0b  raw floor: trained pick raw_seen >= 0.95   (base 1.000; catches raw-channel damage)
+  R1   product not damaged: trained product >= base product - 0.05.
+  R2   unseen control: trained avg3 <= 0.40.
+  R3   labels reproduce by exact execution on the product eval sets.
+The product-teaching bound (>=0.80) is still reported, not gated.
+
+Predictions:
+  P1  R0/R0b pass: the chat-site update lands on the chat realization and leaves raw pick intact.
+  P2  R1 passes: the raw product channel is spared. If so, the collapse is site-specific, not a
+      global property of selection training.
+  P3  chat synonyms may drop (overfitting to the 36 seen items in the trained site); reported.
+  Falsification: R1 fails -> the collapse is not site-local; the bare-class objective damages the
+  raw formalizer even when trained through the chat template, so the cause is the task/target format
+  or the dose, not the raw prose site. If R0 fails -> the chat-site arm is invalid (no demonstrated
+  uptake) and R1 is not interpretable.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-chat
 """
 from __future__ import annotations
 
@@ -227,6 +268,10 @@ def pick_raw_prompt(S, w):
             "for? Answer with exactly one of: smallest, middle, largest.\n" + PICK_ANS_CUE)
 
 
+def pick_chat_prompt(tok, S, w):
+    return fc.render(tok, fc.pick_user(pick_q(S, w)), True) + PICK_ANS_CUE
+
+
 def probe_pick(model, tok, device, sums=None):
     """Zero-shot forced-pick probe on the selection contract.
 
@@ -259,9 +304,6 @@ def probe_pick(model, tok, device, sums=None):
         return {"lab": lab, "margin": ranked[0] - ranked[1],
                 "scores": {k: round(v, 3) for k, v in scores.items()}}
 
-    def chat_prompt(S, w):
-        return fc.render(tok, fc.pick_user(pick_q(S, w)), True) + PICK_ANS_CUE
-
     items = [{"S": S, "w": w, "syn": False, "off": PICK_OFF[w]}
              for S in sums for w in PICK_LABELS]
     for i, w in enumerate(PICK_SYN):
@@ -273,7 +315,7 @@ def probe_pick(model, tok, device, sums=None):
         S, w = it["S"], it["w"]
         truth = S // 3 + it["off"]
         r = forced(pick_raw_prompt(S, w))
-        c = forced(chat_prompt(S, w))
+        c = forced(pick_chat_prompt(tok, S, w))
         r["val"] = S // 3 + PICK_OFF[r["lab"]]
         c["val"] = S // 3 + PICK_OFF[c["lab"]]
         r["ok"], c["ok"] = r["val"] == truth, c["val"] == truth
@@ -340,6 +382,8 @@ def main() -> int:
                     help="also probe the fresh 102-135 block (requires --pick-probe)")
     ap.add_argument("--reverse-pick", action="store_true",
                     help="train on the pick selection task and probe the product pipeline")
+    ap.add_argument("--reverse-pick-site", choices=["raw", "chat"], default="raw",
+                    help="prompt realization used to train the reverse arm (default raw)")
     ap.add_argument("--run-tag", default="",
                     help="suffix for the artifact name, e.g. m1, so arms do not overwrite each other")
     ap.add_argument("--device", default="cuda")
@@ -491,11 +535,16 @@ def main() -> int:
 
     def encode(q, e):
         if a.reverse_pick:
-            # pick training. Keep `p + tok(class)` deliberately: the raw prompt tokenizes with a
-            # trailing standalone " " token (28705), and the probe scores the class token after
-            # exactly that token. Canonical `tok(prompt + class)` merges the two and would train a
-            # different sequence than the probe measures. `e` is the class word, `q` the sum.
-            p = tok(pick_raw_prompt(q, e), add_special_tokens=False)["input_ids"]
+            # pick training. Keep `p + tok(class)` deliberately: the prompt tokenizes with a
+            # trailing standalone " " token, and the probe scores the class token after that token.
+            # Canonical `tok(prompt + class)` merges the two and would train a different sequence
+            # than the probe measures. `e` is the class word, `q` the sum.
+            if a.reverse_pick_site == "chat":
+                # match probe_pick's forced(): add_special_tokens=True on a template that already
+                # carries <s>, i.e. the probe's double-BOS context, not a lookalike
+                p = tok(pick_chat_prompt(tok, q, e), add_special_tokens=True)["input_ids"]
+            else:
+                p = tok(pick_raw_prompt(q, e), add_special_tokens=False)["input_ids"]
             c = tok(e, add_special_tokens=False)["input_ids"]
             return (p + c)[: a.max_len], ([-100] * len(p) + c)[: a.max_len]
         p = tok(sm.make_prompt(q), add_special_tokens=False)["input_ids"]
@@ -565,6 +614,9 @@ def main() -> int:
             "R0 pick chat_seen >= 0.97 (arm valid)": (
                 pick_trained is not None and
                 pick_trained["chat_seen"] >= REVERSE_BOUND["pick_chat_seen_min"]),
+            "R0b pick raw_seen >= 0.95 (floor)": (
+                pick_trained is not None and
+                pick_trained["raw_seen"] >= REVERSE_BOUND["pick_raw_seen_min"]),
             "R1 product not damaged (>= base - 0.05)": (
                 tpa >= bpa - REVERSE_BOUND["product_drop_max"]),
             "R2 unseen stays a failure (control)": tua <= BOUND["pipeline_unseen_max"],
@@ -620,12 +672,15 @@ def main() -> int:
               f"fresh trained agreement {pick_trained_fresh['coverage']:.2f} "
               f"wrong {pick_trained_fresh['accepted_wrong']}", flush=True)
     if a.reverse_pick and pick_trained:
-        print(f"   pick seen raw {pick_trained['raw_seen']:.2f} chat {pick_trained['chat_seen']:.2f} "
+        print(f"   reverse site {a.reverse_pick_site} | pick seen raw "
+              f"{pick_trained['raw_seen']:.2f} chat {pick_trained['chat_seen']:.2f} "
               f"(base raw {pick_base['raw_seen']:.2f} chat {pick_base['chat_seen']:.2f}) | "
               f"syn raw {pick_trained['raw_syn']:.2f} chat {pick_trained['chat_syn']:.2f}",
               flush=True)
 
-    res = {"model": name, "arm": "reverse-pick" if a.reverse_pick else "forward",
+    res = {"model": name,
+           "arm": (f"reverse-pick-{a.reverse_pick_site}" if a.reverse_pick else "forward"),
+           "reverse_site": a.reverse_pick_site if a.reverse_pick else None,
            "n_train": len(train), "steps": a.steps, "train_seed": a.train_seed,
            "rank": a.rank, "alpha": a.alpha, "lr": a.lr, "run_tag": a.run_tag,
            "bound": BOUND, "base": {"product": base_per, "unseen": base_uns,
