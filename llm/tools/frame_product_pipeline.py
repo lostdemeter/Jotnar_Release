@@ -313,6 +313,20 @@ lambda = 1.0, seed 0.
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
         --reverse-pick-site chat --anchor-distill 1.0 \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor
+
+Arm 5 (anchor replication, --seed 1). The anchor result (product 0.72, pick 1.00, class preserved)
+is one seed and one draw, and 0.72 sits close to the 0.80 teaching threshold. Retrain with seed 1
+(different LoRA init; the batch-order rng stays fixed at 7) and the same lambda=1.0.
+  P12  R0/R0b pass: pick chat_seen >= 0.97.
+  P13  R1 passes: product >= base - 0.05.
+  P14  the class stays "preserved" (product < 0.80). If product >= 0.80, the preservation claim is
+       not robust at lambda=1.0 and the anchor is partially teaching.
+  Falsification: R1 fails -> the anchor result is seed-dependent; R0 fails -> the anchor/selection
+  balance is unstable.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-distill 1.0 --seed 1 \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-seed1
 """
 from __future__ import annotations
 
