@@ -402,6 +402,31 @@ other three, which are never in the anchor set by construction. No labels are us
         --reverse-pick-site chat --anchor-distill 1.0 \
         --anchor-shapes tip_split,tri_perim,disc_fee \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-holdout
+
+Arm 8 (lambda=10 diagnostic), TRIGGERED BY ARM 6's UPPER PROBE AND PRE-REGISTERED BEFORE ITS RUN.
+
+lambda=2.0 did not behave as a stronger anchor: product 0.7167 -> 0.7250 (tip +3 items, pct -1, the
+rest 0; one SE on a 40-item cell is 3.2 items) and final KL 0.0422 -> 0.0436. P16 and P17 both
+failed. Two different causes predict that same plateau, and they have opposite consequences:
+
+  (a) floor   the anchor is already near its achievable minimum KL (~0.04) at lambda=1, so more
+              weight buys almost nothing. lambda is a live dial whose useful range is exhausted.
+  (b) schedule  the cosine LR is ~0 late in training, so the model stops where it stopped, and the
+              anchor's weight never gets to act. lambda is not the lever; the schedule is.
+  (c) coverage  what binds is which prompts are anchored, not how hard. lambda is not a lever at all.
+
+lambda=10 is the cheapest separator of (a) from (b)/(c): a 10x penalty must lower KL if weight is
+live. Primary prediction:
+  P23  KL_final <= 0.03 and product <= 0.71 (>= 5 items below the lambda=2.0 run, beyond one SE).
+  Falsification: KL stays ~0.044 and product ~0.72 -> weight is not the mechanism. Do not treat
+       lambda as a tunable knob; the anchor's effect is set by coverage and the schedule, and the
+       right next variable is the shape-disjoint holdout (arm 7), not lambda.
+  Partial: KL drops but product holds -> the anchor is thinning the completion distribution without
+       restoring the greedy value; report the split rather than a single class.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-distill 10.0 \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-l10
 """
 from __future__ import annotations
 
