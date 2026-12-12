@@ -670,6 +670,9 @@ def main() -> int:
     ap.add_argument("--cell-floor", type=float, default=0.0,
                     help="anchor holdout only: also require every holdout cell >= base - this value "
                          "(0 = off, so earlier arms keep their pre-registered gate set)")
+    ap.add_argument("--grad-log", type=int, default=0,
+                    help="diagnostic: print step, task loss, anchor KL and pre-clip LoRA grad norm "
+                         "every N steps (0 = off). Short runs with this on are NOT product baselines")
     ap.add_argument("--run-tag", default="",
                     help="suffix for the artifact name, e.g. m1, so arms do not overwrite each other")
     ap.add_argument("--device", default="cuda")
@@ -974,9 +977,18 @@ def main() -> int:
             loss = task_loss + a.anchor_distill * kl
             model.train()
         opt.zero_grad(); loss.backward()
+        gnorm = None
+        if a.grad_log:
+            gnorm = float(torch.sqrt(sum((p.grad.detach() ** 2).sum()
+                                         for p in lora_params if p.grad is not None)))
         torch.nn.utils.clip_grad_norm_(lora_params, 1.0)
         opt.step(); sched.step()
         losses.append(float(task_loss))
+        if a.grad_log and step % a.grad_log == 0:
+            print(f"   grad step {step:3d} task {float(task_loss):.4f} "
+                  f"kl {float(kl) if anchor_cache else 0.0:.4f} "
+                  f"|grad| {gnorm:.3f} {'CLIPPED' if gnorm > 1.0 else ''} "
+                  f"lr {sched.get_last_lr()[0]:.2e}", flush=True)
         if step % 200 == 0:
             print(f"  step {step}/{a.steps} loss {np.mean(losses[-100:]):.4f}", flush=True)
         if step in cps:
