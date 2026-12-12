@@ -251,6 +251,21 @@ Predictions (arm 1, F = 0.125, one product slot per 8 on average):
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
         --reverse-pick-site chat --replay-frac 0.125 \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-replay125
+
+Arm 2 (F = 0.0625), triggered by arm 1. F = 0.125 passed R0/R0b/R1/R2/R3 but drove product to 1.00
+on all six shapes (class "taught"), so the product gain is teaching, not preservation; avg3 stayed
+0.00, so it is shape-specific. Halve F:
+  P4  the pick slots still converge by 200 steps (pick converged by step 25 in the pure arm).
+  P5  product falls below 0.80 if ~210 product samples were above the teaching threshold and ~105
+      are below it. If it stays "taught", the six-shape template is learnable from very few
+      samples and the fraction cannot separate anchoring from teaching; the next fork is a
+      held-out-shape replay split (replay some shapes, test preservation on the rest).
+  Falsification: a second "taught" outcome rejects fraction-within-this-mixture as the separator;
+      do not keep shrinking F, change the evaluation to held-out shapes.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --replay-frac 0.0625 \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-replay0625
 """
 from __future__ import annotations
 
