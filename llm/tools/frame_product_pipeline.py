@@ -450,6 +450,32 @@ to catch the observed 0.28 collapse while tolerating one-cell sampling noise. Th
         --reverse-pick-site chat --anchor-distill 1.0 \
         --anchor-shapes tip_split,tri_perim,disc_fee --cell-floor 0.10 --seed 1 \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-holdout-seed1
+
+Arm 10 (cross-model control, Qwen). Every reverse arm so far is Mistral-7B, where the base chat
+realization on the 36 pick items is 0.889 - the selection task is not solved and the update has real
+error to learn from. Qwen2.5-1.5B already scores 1.00 on the same probe, so training the 36 items
+there is a *redundant* update: the loss is near zero at step 0. That makes it a clean test of what
+drives the product damage - learning pressure (error) or the update direction itself (any consistent
+drift).
+
+R0 is vacuous as an uptake gate on Qwen (base is at ceiling), so it is reported as a floor ("pick does
+not break") and is not read as arm validity; the informative quantity is R1.
+
+  P27  R0 floor passes: pick stays 1.00, 0 accepted wrong.
+  P28  R1 fails: product falls below base - 0.05. On Mistral the damage came mostly from the 32/36
+       items that were already correct (low loss), so a near-zero-loss update should still drift:
+       damage is a property of the update, not of error correction.
+       Falsification: R1 passes -> damage requires error pressure; interference is a learning
+       phenomenon and "selection training damages the formalizer" must be qualified by "when the
+       task is not already solved". That is a substantial refinement, stated here rather than after.
+  P29  if damage occurs, the channel is value-level (wrong_expr up, no_expr not up), as on Mistral.
+
+Same 36 items, chat site, M1 recipe (rank 8, alpha 16, lr 5e-5, 200 steps), seed 0. The arm needs no
+new data and no code change.
+
+    python llm/tools/frame_product_pipeline.py --model qwen25-1.5b-instruct --reverse-pick \
+        --reverse-pick-site chat --rank 8 --alpha 16 --lr 5e-5 --steps 200 \
+        --run-tag reverse-qwen-chat
 """
 from __future__ import annotations
 
