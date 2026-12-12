@@ -327,6 +327,49 @@ is one seed and one draw, and 0.72 sits close to the 0.80 teaching threshold. Re
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
         --reverse-pick-site chat --anchor-distill 1.0 --seed 1 \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-seed1
+
+Arm 6 (anchor lambda sweep). Two seeds at lambda=1.0 give product 0.72 (seed 0) and 0.77 (seed 1),
+both class "preserved" but the second within 0.03 of the 0.80 teaching line. That is one lambda; the
+*width* of the feasible window is unmeasured. Sweep outward from 1.0 at seed 0 (so each point is
+comparable to the seed-0 lambda=1.0 arm), changing nothing else: same 192 anchor items (wording 0,
+seed 900+k), T=2, 32 items/shape, 4 items/step, M1 recipe, chat-site pick, 200 steps.
+
+The window is defined before the runs: the set of lambda with R0 + R0b + R1 all passing and product
+< 0.80 (below the teaching line). A single point is a point; the sweep is what turns "the anchor
+works" into "the anchor works over this range, and here is where it stops".
+
+lambda = 2.0 (stronger anchor, the upper probe):
+  P15  R0/R0b pass: selection still converges under the stronger anchor.
+  P16  R1 passes and product <= 0.72: a stronger anchor holds the base harder, so the product should
+       not rise above the lambda=1.0 seed-0 value (0.72), and should sit closer to base (0.50).
+  P17  the beyond-base gains shrink: tri_perim < 1.00 and hours_min < 0.97, with final anchor KL
+       <= 0.042. These are exactly the two shapes that improved past the greedy base at lambda=1.0,
+       so a stronger pull toward the base distribution should retract them.
+  Falsification: R0 fails -> lambda=1.0 is at (or past) the upper feasible bound; the window's upper
+       edge is <= 1.0 and the result is a narrow band, not a plateau. Report that as the finding.
+  Falsification: product >= 0.80 at lambda=2.0 -> the anchor is not monotone in lambda; report and do
+       not interpret the sweep as a window until the direction is explained.
+
+lambda = 0.5 (weaker anchor, the lower probe):
+  P18  R0/R0b pass; product >= 0.72, and possibly >= 0.80. A weaker anchor lets more of the pick
+       update's redistribution survive, and at lambda=1.0 that redistribution was already teaching
+       on four shapes (tip 0.50, hours 0.97, tri 1.00, pct 0.72), so less anchor should push product
+       toward the teaching side of the line.
+  P19  final anchor KL > 0.042: weaker pull, larger drift from base.
+  Falsification: R1 fails at lambda=0.5 -> lambda=1.0 is near the lower protective bound, and the
+       window's lower edge is >= 0.5.
+  Falsification: product < 0.72 at lambda=0.5 -> non-monotone; report before interpreting.
+
+Both probes are pre-registered here, before either runs, so the sweep is not an adaptive search for a
+passing point: the threshold (0.80) and the gate set are unchanged from arms 4-5, and only lambda is
+varied. Neither probe may be used to move R1, R0, or the teaching line.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-distill 2.0 \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-l2
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-distill 0.5 \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-l05
 """
 from __future__ import annotations
 
