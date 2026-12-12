@@ -358,6 +358,44 @@ stays 0.00.
   diagnostic (P23: a 10× penalty must lower KL if weight is live); if it stays at 0.044, weight is not
   the mechanism and the sweep axis is closed.
 
+**Shape-disjoint anchor (`compose-reverse-anchor-holdout-v1`): the anchor transfers across shapes, and
+the aggregate hides a cell collapse.** Anchor on `tip_split,tri_perim,disc_fee` (96 prompts, half the
+arm-4 set), gate R1 on the three shapes never anchored — `hours_min,money_split,pct_of_pct` (base
+0.74). λ=1.0, seed 0, everything else unchanged.
+
+| shape | role | base | trained |
+|---|---|---:|---:|
+| `tip_split` | anchored | 0.38 | **0.17** |
+| `tri_perim` | anchored | 0.38 | 1.00 |
+| `disc_fee` | anchored | 0.00 | 0.15 |
+| `hours_min` | holdout | 0.55 | 0.97 |
+| `money_split` | holdout | 1.00 | 1.00 |
+| `pct_of_pct` | holdout | 0.68 | **0.40** |
+
+R0/R0b/R1/R2/R3 pass; holdout 0.74→**0.79**; product 0.50→0.62; anchor KL 0.024; class
+`preserved-holdout`; pick chat/raw 1.00/1.00, agreement 1.00, 0 accepted wrong; `avg3` 0.00.
+
+- **P21 passes, decisively.** The anchor protects shapes it never touches: the holdout *rises* to
+  0.79. That is the answer to the overlap correction — arms 4–5 were confounded in *which prompts*
+  they measured, not in whether the mechanism generalises. The base-distribution anchor is not
+  prompt-local pinning.
+- **P22 is falsified.** Anchored shapes are not held near base: `tri_perim` goes to 1.00 (the helpful
+  redistribution survives the anchor, as at λ=1 on all shapes) and `tip_split` — **which is in the
+  anchor set** — falls 0.38→0.17. So "anchored" is neither necessary (holdout improves) nor
+  sufficient (tip degrades) for protection. The anchor constrains total drift, not per-shape outputs.
+- **The aggregate hides a cell collapse, again.** `pct_of_pct` drops 0.68→0.40 (27→16 ok, 11 items,
+  >2 SE) inside a holdout aggregate that *rose* to 0.79 because `hours_min` went 0.55→0.97. This is
+  the replay-holdout lesson recurring inside a passing gate: R1 as an aggregate can pass while a cell
+  collapses. The per-shape values are in this artifact's product block; this run predates the
+  `holdout_cells` field, which later arms record explicitly. A per-cell floor is the next
+  pre-registered gate, not a retroactive one, so this arm's pre-registered gate set is unchanged.
+- **Coverage, not weight, is the live variable.** 192 anchor items over six shapes → product 0.72
+  with `tip_split` 0.50; 96 items over three → 0.62 with `tip_split` 0.17, even though `tip_split` is
+  anchored in both. λ from 0.5 to 2.0 changes nothing. The reading is that the anchor acts as a global
+  constraint on how far the LoRA can drift, set by the number of distinct anchored prompts, not by the
+  penalty's size. That is a hypothesis from one comparison (the two runs differ in both shape
+  composition and item count, so they are confounded), not a measured mechanism.
+
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
 Raw-site training collapses the format; chat-site training keeps the format and moves the values.
@@ -384,8 +422,11 @@ anchor then passed every gate on two seeds (product 0.72/0.77, pick 1.00, anchor
 bounding the interference without product labels; but it is one λ and two draws, the second is within
 0.03 of the 0.80 teaching threshold, its anchor prompts overlap the eval prompts on five of six
 shapes (so the "preserved" class is not yet a held-out result), and the base distribution can carry
-correct-answer mass, so label-free is not information-free. See the reverse section above. The fresh
-block is the next deterministic block, not a random draw.
+correct-answer mass, so label-free is not information-free. A shape-disjoint holdout then confirmed
+the transfer (0.74→0.79 on shapes the anchor never sees) while showing a cell collapse inside the
+passing aggregate (`pct_of_pct` 0.68→0.40), and the λ sweep showed the penalty's weight is inert over
+20×. See the reverse section above. The fresh block is the next deterministic block, not a random
+draw.
 
 ## What it does not establish
 

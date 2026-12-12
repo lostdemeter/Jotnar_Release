@@ -1034,6 +1034,21 @@ def main() -> int:
     else:
         bpa_h, tpa_h = bpa, tpa
 
+    # Per-cell diagnostics for the shape holdout. The aggregate can pass while one cell collapses
+    # (arm 7: pct_of_pct 0.68 -> 0.40 hidden behind hours_min 0.55 -> 0.97). Reported, not gated:
+    # the pre-registered gate set is unchanged, so an artifact's EXIT status still matches what was
+    # pre-registered. A per-cell floor is the next pre-registered gate, not a retroactive one.
+    holdout_cells = None
+    if anchor_holdout:
+        holdout_cells = {t: {"base": base_per[t]["pipeline"],
+                             "trained": tr_per[t]["pipeline"]} for t in anchor_holdout}
+        worst_t = min(holdout_cells, key=lambda t: holdout_cells[t]["trained"] -
+                      holdout_cells[t]["base"])
+        worst_d = holdout_cells[worst_t]["trained"] - holdout_cells[worst_t]["base"]
+        print("   anchor holdout cells: " + " | ".join(
+            f"{t} {v['base']:.2f}->{v['trained']:.2f}" for t, v in holdout_cells.items())
+            + f" | worst {worst_t} {worst_d:+.2f}", flush=True)
+
     tr_agg = aggregate_product(tr_per)
     dose.append({"step": a.steps, "product": tr_per, "unseen": tr_uns, **tr_agg,
                  "unseen_pipeline": tua, "pick": pick_summary(pick_trained)})
@@ -1207,6 +1222,7 @@ def main() -> int:
                        "holdout_shapes": anchor_holdout,
                        "holdout_pipeline": ({"base": bpa_h, "trained": tpa_h}
                                             if anchor_holdout else None),
+                       "holdout_cells": holdout_cells,
                        "kl_final": anchor_kl_final, "class": anchor_class}
                       if a.anchor_distill > 0 else None)}
     if cps or a.reverse_pick:
