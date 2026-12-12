@@ -288,6 +288,31 @@ shapes appears in training, so an improvement there cannot be direct teaching.
         --reverse-pick-site chat --replay-frac 0.125 \
         --replay-shapes tip_split,tri_perim,disc_fee \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-replay-holdout
+
+Arm 4 (label-free anchor, --anchor-distill). The replay block showed that labels on a shape teach
+it and shapes absent from the mixture are overwritten at the value level. This arm asks whether a
+soft anchor to the frozen base's completion distribution — which uses NO product labels — prevents
+that overwrite. Training is the same chat-site selection contract (F=0, M1 recipe) plus a KL
+penalty between the current and base completion distributions on a fixed product anchor set. The
+base logits are cached once before training (LoRA is zero, so the wrapped model equals the base);
+anchor items are wording-0 draws with seed 900+k, disjoint from the eval (100+k) and unseen (500+k)
+draws.
+
+Design: all six shapes in the anchor, 32 items per shape, 4 items per step, temperature 2,
+lambda = 1.0, seed 0.
+  P9   R0/R0b pass: the pick slots still converge against the anchor.
+  P10  R1 passes and product stays in the preservation band [base-0.05, 0.80): the anchor holds the
+       base behaviour without teaching. Compare arm 1 (labels on all six shapes -> product 1.00,
+       taught): same coverage, different target.
+  P11  per-shape: the anchor is strongest where the base is already right (money 1.00, pct 0.68,
+       hours 0.55); disc_fee (base 0.00) stays near 0.00 rather than jumping.
+  Falsification: R1 fails -> KL at lambda=1.0 does not bind the value mapping; raise lambda.
+  Product >= 0.80 -> the anchor is teaching, not preserving (unexpected without labels); report
+  before claiming preservation. R0 fails -> the anchor overpowers selection; lower lambda.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-distill 1.0 \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor
 """
 from __future__ import annotations
 
@@ -494,13 +519,24 @@ def main() -> int:
     ap.add_argument("--replay-shapes", default="",
                     help="reverse replay only: comma-separated PRODUCT shapes to put in the replay "
                          "mixture; the rest are the held-out preservation set (default: all)")
+    ap.add_argument("--anchor-distill", type=float, default=0.0,
+                    help="reverse arm only: weight of a KL anchor to the frozen base's completion "
+                         "distribution on product prompts (0 = off; uses no product labels)")
+    ap.add_argument("--anchor-shapes", default="",
+                    help="comma-separated PRODUCT shapes in the distillation anchor set (default: all)")
+    ap.add_argument("--anchor-items", type=int, default=32,
+                    help="anchor items per shape (wording 0, seed 900+k, disjoint from eval seeds)")
+    ap.add_argument("--anchor-batch", type=int, default=4,
+                    help="anchor items per training step")
+    ap.add_argument("--anchor-temp", type=float, default=2.0,
+                    help="temperature for the KL anchor")
     ap.add_argument("--run-tag", default="",
                     help="suffix for the artifact name, e.g. m1, so arms do not overwrite each other")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "product-pipeline"))
     a = ap.parse_args()
-    if a.replay_frac > 0 and not a.reverse_pick:
-        a.reverse_pick = True  # replay is defined on the selection arm
+    if (a.replay_frac > 0 or a.anchor_distill > 0) and not a.reverse_pick:
+        a.reverse_pick = True  # replay and the anchor are defined on the selection arm
     if not (0.0 <= a.replay_frac < 1.0):
         ap.error("--replay-frac must be in [0, 1)")
     if a.reverse_pick:
@@ -515,6 +551,13 @@ def main() -> int:
         if a.replay_frac <= 0:
             ap.error("--replay-shapes requires --replay-frac > 0")
     holdout_shapes = [t for t in PRODUCT if t not in replay_shapes]
+    anchor_shapes = ([s.strip() for s in a.anchor_shapes.split(",") if s.strip()]
+                     if a.anchor_shapes else list(PRODUCT))
+    bad_anchor = [s for s in anchor_shapes if s not in PRODUCT]
+    if bad_anchor:
+        ap.error(f"--anchor-shapes: unknown shape(s) {bad_anchor}; choose from {PRODUCT}")
+    if a.anchor_distill < 0:
+        ap.error("--anchor-distill must be >= 0")
     cps = sorted({int(x) for x in a.checkpoint_steps.split(",") if x.strip()})
     cps = [s for s in cps if 0 < s < a.steps]  # base (0) and endpoint (a.steps) are separate
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
@@ -566,6 +609,14 @@ def main() -> int:
         pick_train, prod_train = [], []
     sets = {t: build([make_family(t, 0)], a.n_eval, 100 + k) for k, t in enumerate(PRODUCT)}
     unseen = {t: build([make_family(t, 0)], a.n_eval, 500 + k) for k, t in enumerate(UNSEEN)}
+    anchor_items = []
+    if a.anchor_distill > 0:
+        # Disjoint draw (seed 900+k) from the same wording-0 families as the eval, so the anchor
+        # prompts are not the eval items. The targets are the base model's completion logits,
+        # not the labels: no product answer is used.
+        for k, t in enumerate(anchor_shapes):
+            for q, e, v in build([make_family(t, 0)], a.anchor_items, 900 + k):
+                anchor_items.append({"shape": t, "q": q, "e": e})
 
     class StopOn(StoppingCriteria):
         def __init__(self, plen, kind):
@@ -680,6 +731,26 @@ def main() -> int:
               f"chat {pick_base_fresh['acc_chat']:.2f} | agree {pick_base_fresh['coverage']:.2f} "
               f"wrong {pick_base_fresh['accepted_wrong']}", flush=True)
 
+    anchor_cache = []
+    if a.anchor_distill > 0:
+        # Cache the base model's completion distribution. The LoRA is zero at this point, so the
+        # wrapped model equals the frozen base. Only the positions that predict the completion
+        # tokens are kept; the targets are distributions, not the answer labels.
+        with torch.no_grad():
+            for it in anchor_items:
+                p = tok(sm.make_prompt(it["q"]), add_special_tokens=False)["input_ids"]
+                c = tok(f"{it['e']})\n", add_special_tokens=False)["input_ids"]
+                ids = p + c
+                start = len(p) - 1
+                lo = model(input_ids=torch.tensor([ids], device=a.device)
+                           ).logits[0, start:start + len(c)]
+                anchor_cache.append({"shape": it["shape"], "ids": ids, "start": start,
+                                     "n": len(c),
+                                     "base": lo.float().to(torch.float16).cpu()})
+        npos = sum(x["n"] for x in anchor_cache)
+        print(f"   anchor: {len(anchor_cache)} items / {npos} positions | "
+              f"lambda {a.anchor_distill} T {a.anchor_temp}", flush=True)
+
     base_agg = aggregate_product(base_per)
     dose = [{"step": 0, "product": base_per, "unseen": base_uns, **base_agg,
              "unseen_pipeline": float(np.mean([base_uns[t]["pipeline"] for t in UNSEEN])),
@@ -732,11 +803,30 @@ def main() -> int:
         ids = torch.tensor([x[0] + [tok.pad_token_id] * (L - len(x[0])) for x in enc], device=a.device)
         lab = torch.tensor([x[1] + [-100] * (L - len(x[1])) for x in enc], device=a.device)
         att = (ids != tok.pad_token_id).long()
-        loss = model(input_ids=ids, attention_mask=att, labels=lab).loss
+        task_loss = model(input_ids=ids, attention_mask=att, labels=lab).loss
+        loss = task_loss
+        if anchor_cache:
+            # Label-free anchor: match the frozen base's completion distribution. Eval mode makes
+            # the anchor forward deterministic and consistent with the cache.
+            model.eval()
+            kl = torch.zeros((), device=a.device)
+            ab = [anchor_cache[rng.randrange(len(anchor_cache))]
+                  for _ in range(a.anchor_batch)]
+            for it in ab:
+                a_ids = torch.tensor([it["ids"]], device=a.device)
+                lo = model(input_ids=a_ids).logits[0, it["start"]:it["start"] + it["n"]].float()
+                base = it["base"].to(a.device).float()
+                kl = kl + torch.nn.functional.kl_div(
+                    torch.log_softmax(lo / a.anchor_temp, dim=-1),
+                    torch.softmax(base / a.anchor_temp, dim=-1),
+                    reduction="batchmean") * (a.anchor_temp ** 2)
+            kl = kl / len(ab)
+            loss = task_loss + a.anchor_distill * kl
+            model.train()
         opt.zero_grad(); loss.backward()
         torch.nn.utils.clip_grad_norm_(lora_params, 1.0)
         opt.step(); sched.step()
-        losses.append(float(loss))
+        losses.append(float(task_loss))
         if step % 200 == 0:
             print(f"  step {step}/{a.steps} loss {np.mean(losses[-100:]):.4f}", flush=True)
         if step in cps:
@@ -760,6 +850,22 @@ def main() -> int:
     if a.reverse_pick and a.replay_frac > 0:
         print(f"   replay slots used: {n_prod_slots}/{a.steps * a.batch} "
               f"({n_prod_slots / (a.steps * a.batch):.3f})", flush=True)
+
+    anchor_kl_final = None
+    if anchor_cache:
+        model.eval()
+        with torch.no_grad():
+            tot = 0.0
+            for it in anchor_cache:
+                a_ids = torch.tensor([it["ids"]], device=a.device)
+                lo = model(input_ids=a_ids).logits[0, it["start"]:it["start"] + it["n"]].float()
+                base = it["base"].to(a.device).float()
+                tot += float(torch.nn.functional.kl_div(
+                    torch.log_softmax(lo / a.anchor_temp, dim=-1),
+                    torch.softmax(base / a.anchor_temp, dim=-1),
+                    reduction="batchmean") * (a.anchor_temp ** 2))
+            anchor_kl_final = tot / len(anchor_cache)
+        print(f"   anchor KL final: {anchor_kl_final:.4f} (mean per item)", flush=True)
 
     model.eval()
     tr_per, tr_uns, tr_prod, tr_uns_rows = eval_all_cached("trained")
@@ -863,6 +969,17 @@ def main() -> int:
         print(f"   replay class: {replay_class} | preservation unconfounded by teaching: "
               f"{'PASS' if replay_unconfounded else 'FAIL'}{extra}", flush=True)
 
+    anchor_class = None
+    if a.anchor_distill > 0:
+        if tpa < bpa - REVERSE_BOUND["product_drop_max"]:
+            anchor_class = "damaged"
+        elif tpa >= BOUND["pipeline_product_min"]:
+            anchor_class = "taught"
+        else:
+            anchor_class = "preserved"
+        print(f"   anchor class: {anchor_class} | product {bpa:.2f} -> {tpa:.2f} | "
+              f"KL {anchor_kl_final:.3f}", flush=True)
+
     drops = None
     if pick_base and pick_trained:
         drops = {"raw": pick_base["acc_raw"] - pick_trained["acc_raw"],
@@ -936,7 +1053,12 @@ def main() -> int:
                        "holdout_pipeline": ({"base": bpa_h, "trained": tpa_h}
                                             if holdout_shapes else None),
                        "unconfounded_preservation": replay_unconfounded}
-                      if a.reverse_pick and a.replay_frac > 0 else None)}
+                      if a.reverse_pick and a.replay_frac > 0 else None),
+           "anchor": ({"distill": a.anchor_distill, "temp": a.anchor_temp,
+                       "shapes": anchor_shapes, "n_items": len(anchor_cache),
+                       "n_positions": sum(x["n"] for x in anchor_cache),
+                       "kl_final": anchor_kl_final, "class": anchor_class}
+                      if a.anchor_distill > 0 else None)}
     if cps or a.reverse_pick:
         res["checkpoint_steps"] = cps
         res["dose"] = dose
