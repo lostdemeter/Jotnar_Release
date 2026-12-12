@@ -192,21 +192,62 @@ breached: `avg3` 0.00→**0.125** (5/40), under the 0.40 gate but no longer zero
 chat 0.82→0.98, raw unchanged, agreement 0.84→1.00, accepted wrong 1; the shared error is now only
 `minimum`→`middle` (margins 10.13/20.31), and `maximum` is repaired.
 
+**Dose curve (`compose-reverse-dose-v1`, `--checkpoint-steps`).** Both reverse arms fail R1 at 36
+items / 200 steps (loss→0.0000). The dose curve asks whether the common factor is update *size*
+rather than site: it trains the chat-site selection contract once (same 36 items, bare class token,
+M1 recipe, seed 0) and evaluates the product pipeline and the pick probe at steps 0, 25, 50, 100 and
+the endpoint 200 **on the same run**. Predictions P1/P1b/P2/P3 were pre-registered in the module
+docstring before the run; no threshold moved.
+
+| step | product | ok / no_expr / wrong_expr | pick chat / seen | agree / wrong | unseen |
+|---:|---:|---|---:|---:|---:|
+| 0 (base) | 0.50 | 119 / 53 / 68 | 0.82 / 0.89 | 0.84 / 1 | 0.00 |
+| 25 | 0.38 | 92 / 19 / 129 | 0.98 / 1.00 | 1.00 / 1 | 0.62 |
+| 50 | 0.38 | 91 / 17 / 132 | 0.98 / 1.00 | 1.00 / 1 | 0.07 |
+| 100 | 0.35 | 83 / 23 / 134 | 0.98 / 1.00 | 1.00 / 1 | 0.03 |
+| 200 | 0.34 | 81 / 25 / 134 | 0.98 / 1.00 | 1.00 / 1 | 0.05 |
+
+- **P1 passes.** The channel split moves with dose, and it moves *early*: `no_expr` 53→19 and
+  `wrong_expr` 68→129 by step 25, then essentially plateaus. Site selects the channel; dose selects
+  how far it shifts, and almost all of the shift happens in the first 25 steps.
+- **P1b passes (as stated).** Aggregate product is not monotone per shape: `tri_perim`
+  0.38→0.90→1.00→0.97→0.95, while `hours_min` 0.55→0.28 and `money_split` 1.00→0.72 fall. The
+  aggregate 0.50→0.38→0.38→0.35→0.34 is redistribution, not uniform erosion.
+- **P2 fails: there is no safe point.** By step 25 pick chat is already 0.98 and product is already
+  0.38, below the 0.446 R1 floor. `dose_safe_points = []` — no checkpoint satisfies R0
+  (chat_seen ≥0.97) + R0b (raw_seen ≥0.95) + R1 (product ≥ base−0.05) simultaneously. Selection
+  uptake and product damage co-occur at the earliest checkpoint measured, so the common factor is
+  the 36-item update itself, not a length of 200 that a smaller dose could avoid.
+- **P3 fails on counts.** The 200-step endpoint does not reproduce `compose-reverse-chat-v1`
+  exactly: product 0.34 vs 0.36, `no_expr` 25 vs 16, `wrong_expr` 134 vs 138. Pick chat (0.98),
+  seen (1.00) and agreement (1.00) do match. The checkpoint evaluations run inside the training loop
+  (eval/train mode toggles and intermediate decodes), so the endpoint is not identical to the
+  standalone run; treat the curve as indicative of shape, not exact per-item counts. The qualitative
+  result (R1 fails, value-level channel at the chat site) is unchanged.
+- **The unseen control is not clean.** `avg3` is non-monotone across the curve: 0.00 → **0.62** at
+  step 25 → 0.07/0.03/0.05. It clears the R2 ≤0.40 gate only at the endpoint; the 0.62 transient is a
+  real breach at an intermediate dose. R2 passing at 200 must not be read as "the control was never
+  breached."
+
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
 Raw-site training collapses the format; chat-site training keeps the format and moves the values.
 The common factor is the 36-item/200-step update, not the prompt realization. The forward arm still
 stands: a valid formalizer keeps selection intact (and improves chat selection). Neither reverse arm
-supports "selection training is safe"; both fail the pre-registered R1. A milder or mixed selection
-recipe is untested, and it is the next fork.
+supports "selection training is safe"; both fail the pre-registered R1. The dose curve (above) then
+closed the "smaller update" question for this recipe: uptake and damage co-occur by step 25, and no
+checkpoint from 25 to 200 is safe. A mixed or replayed selection recipe is untested, and it is the
+next fork.
 
 **What this does not establish.** M1 is a single pre-registered repair chosen after M0 failed, not
 a hyperparameter grid; the S0 threshold did not move. Two blocks now agree (30–63, 102–135), but
 each is one run and one draw; the residual `maximum` is a stable word-level near-tie (n=2 sums), and
 the `highest` repair is n=2. Qwen's pick was at ceiling, so its survival is weak evidence. The
 reverse direction was then tested twice (`--reverse-pick`, raw and chat sites); both **failed R1**
-(0.50→0.20 format-level raw; 0.50→0.36 value-level chat); see the reverse section above. The fresh
-block is the next deterministic block, not a random draw.
+(0.50→0.20 format-level raw; 0.50→0.36 value-level chat); the dose curve found no safe checkpoint and
+did not reproduce the 200-step endpoint byte-for-byte (P3 failed: 0.34 vs 0.36), so that curve is
+indicative of shape, not exact counts; see the reverse section above. The fresh block is the next
+deterministic block, not a random draw.
 
 ## What it does not establish
 
@@ -243,4 +284,7 @@ python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick
     --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse
 python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
     --reverse-pick-site chat --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-chat
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --checkpoint-steps 25,50,100 \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-chat-dose
 ```

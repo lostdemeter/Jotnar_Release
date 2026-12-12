@@ -1,0 +1,37 @@
+== product pipeline :: mistralai/Mistral-7B-Instruct-v0.2 :: 36 train :: held-out wording per shape ==
+   base:tip_split pipeline 0.38  direct 0.00  [ok 15 no_expr 21 wrong_expr 4]
+   base:hours_min pipeline 0.55  direct 0.72  [ok 22 no_expr 0 wrong_expr 18]
+   base:tri_perim pipeline 0.38  direct 0.07  [ok 15 no_expr 25 wrong_expr 0]
+   base:money_split pipeline 1.00  direct 0.20  [ok 40 no_expr 0 wrong_expr 0]
+   base:pct_of_pct pipeline 0.68  direct 0.12  [ok 27 no_expr 0 wrong_expr 13]
+   base:disc_fee pipeline 0.00  direct 0.03  [ok 0 no_expr 7 wrong_expr 33]
+   base:avg3  pipeline 0.00  direct 0.10  [ok 0 no_expr 40 wrong_expr 0]
+   base:PRODUCT pipeline 0.50 direct 0.19
+   base:UNSEEN  pipeline 0.00 direct 0.10
+   pick base      raw 0.98 chat 0.82 | agree 0.84 wrong 1 | upper auc raw 0.9333333333333333 chat 0.515625
+   dose step  25 product 0.38 [ok 92 no_expr 19 wrong_expr 129] unseen 0.62 | pick raw 0.98 chat 0.98 seen chat 1.00 | agree 1.00 wrong 1
+   dose step  50 product 0.38 [ok 91 no_expr 17 wrong_expr 132] unseen 0.07 | pick raw 0.98 chat 0.98 seen chat 1.00 | agree 1.00 wrong 1
+   dose step 100 product 0.35 [ok 83 no_expr 23 wrong_expr 134] unseen 0.03 | pick raw 0.98 chat 0.98 seen chat 1.00 | agree 1.00 wrong 1
+  step 200/200 loss 0.0000
+   trained:tip_split pipeline 0.00  direct 0.00  [ok 0 no_expr 0 wrong_expr 40]
+   trained:hours_min pipeline 0.28  direct 0.00  [ok 11 no_expr 11 wrong_expr 18]
+   trained:tri_perim pipeline 0.95  direct 0.00  [ok 38 no_expr 0 wrong_expr 2]
+   trained:money_split pipeline 0.72  direct 0.00  [ok 29 no_expr 0 wrong_expr 11]
+   trained:pct_of_pct pipeline 0.07  direct 0.07  [ok 3 no_expr 14 wrong_expr 23]
+   trained:disc_fee pipeline 0.00  direct 0.00  [ok 0 no_expr 0 wrong_expr 40]
+   trained:avg3 pipeline 0.05  direct 0.07  [ok 2 no_expr 27 wrong_expr 11]
+   trained:PRODUCT pipeline 0.34 direct 0.01
+   trained:UNSEEN  pipeline 0.05 direct 0.07
+   pick trained   raw 0.98 chat 0.98 | agree 1.00 wrong 1 | upper auc raw None chat None
+
+== gate ==
+   PASS  R0 pick chat_seen >= 0.97 (arm valid)
+   PASS  R0b pick raw_seen >= 0.95 (floor)
+   FAIL  R1 product not damaged (>= base - 0.05)
+   PASS  R2 unseen stays a failure (control)
+   PASS  R3 labels reproduce by exact execution
+   product pipeline 0.50 -> 0.34 | unseen 0.00 -> 0.05
+   pick delta raw +0.000 chat -0.159 | trained agreement 1.00 wrong 1
+   reverse site chat | pick seen raw 1.00 chat 1.00 (base raw 1.00 chat 0.89) | syn raw 0.88 chat 0.88
+   dose safe points (R0+R0b+R1): none
+wrote /home/mintsession2/frame-harvest/target/product-pipeline/product_mistral-7b-v02_reverse-chat-dose.json
