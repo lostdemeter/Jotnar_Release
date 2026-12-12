@@ -328,6 +328,36 @@ accepted wrong, anchor KL 0.043; R0/R0b/R1/R2/R3 pass and the class is still `pr
 0.03 of the teaching threshold. The anchor bounds the interference on both draws, but the
 preservation/teaching boundary is thin at λ=1.0; a λ sweep is the next check.
 
+**λ sweep (`compose-reverse-anchor-l2`, `compose-reverse-anchor-l05`): the anchor's weight is inert
+over 20×.** Two outer probes at seed 0, same 192-prompt anchor set, same recipe, only λ changed. The
+window was defined before the runs as the λ with R0+R0b+R1 passing and product < 0.80.
+
+| λ | ok/240 | product | KL final | ok per shape (tip / hours / tri / money / pct / disc) |
+|---:|---:|---:|---:|---|
+| 0.5 | 174 | 0.725 | 0.041 | 23 / 39 / 40 / 40 / 28 / 4 |
+| 1.0 | 172 | 0.717 | 0.042 | 20 / 39 / 40 / 40 / 29 / 4 |
+| 2.0 | 174 | 0.725 | 0.044 | 23 / 39 / 40 / 40 / 28 / 4 |
+
+All three pass R0/R0b/R1/R2/R3, pick chat/raw 1.00/1.00, agreement 1.00, 0 accepted wrong; `avg3`
+stays 0.00.
+
+- **The pre-registered directions failed, in the same direction.** λ=2.0 was predicted to hold product
+  ≤0.72 and retract the beyond-base gains (P16/P17): it did neither — 0.725, with `tri_perim` 1.00 and
+  `hours_min` 0.97 unchanged. λ=0.5 was predicted to drift *further* from base (P19: KL > 0.042): it
+  drifted least (0.041). P15 and P18 pass.
+- **The differences are noise, and for λ=0.5 vs 2.0 they are zero.** One SE on a 40-item cell is 3.2
+  items; the only cells that move are `tip_split` 20↔23 and `pct_of_pct` 29↔28. λ=0.5 and λ=2.0 give
+  identical per-shape counts.
+- **So λ is not a knob in this range.** 20× the weight buys nothing, which means the arm-4 result is
+  not a lucky tuning point, but it also means weight cannot be used to trade preservation against
+  teaching. Final KL does not even fall with weight (0.041/0.042/0.044), so the run is not sitting at
+  an anchor-minimising equilibrium. The honest reading is that the binding variable is *coverage*
+  (which shapes and prompts are anchored), not the penalty size — with the cosine schedule decaying
+  LR to ~0 by step 200 as a live alternative explanation (the model stops where the task phase put it,
+  and a late-stage anchor has no room to act). That alternative is pre-registered as the λ=10
+  diagnostic (P23: a 10× penalty must lower KL if weight is live); if it stays at 0.044, weight is not
+  the mechanism and the sweep axis is closed.
+
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
 Raw-site training collapses the format; chat-site training keeps the format and moves the values.
@@ -408,4 +438,14 @@ python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick
 python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
     --reverse-pick-site chat --anchor-distill 1.0 \
     --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-distill 0.5 \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-l05
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-distill 2.0 \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-l2
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-distill 1.0 \
+    --anchor-shapes tip_split,tri_perim,disc_fee \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-holdout
 ```
