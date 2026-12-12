@@ -215,6 +215,42 @@ Predictions:
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
         --reverse-pick-site chat --checkpoint-steps 25,50,100 \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-chat-dose
+
+--------------------------------------------------------------------------------------------------
+REPLAY ARM (--reverse-pick --replay-frac). PRE-REGISTERED BEFORE THE RUN.
+
+The dose curve found no safe point: at 36 items the pick uptake and the product damage co-occur by
+step 25, so a smaller update does not separate them. The next variable is the *training mixture*,
+not the update size: mix a small fraction of the product formalization data into the selection
+update (replay), so the formalizer is anchored while selection is learned.
+
+At each step a slot is drawn from the product mixture with probability F and from the 36 pick items
+otherwise; F is fixed for the run. Product items are the same sibling wordings 1/2 used by the
+forward arm; evaluation is still the held-out wording 0. Pick is trained at the chat site (the site
+whose damage channel is value-level, not format-level), M1 recipe, seed 0.
+
+The confound is pre-registered. Replay trains the product task, so a high product score can be
+*teaching*, not *preservation*. Classification of the trained arm:
+  preserved  base - 0.05 <= product < 0.80 and R0/R0b pass: pick rose and the formalizer held
+             without being retaught.
+  taught     product >= 0.80: the mixed update taught formalization; this is a usable two-task
+             model, but it is not evidence that selection training preserved the formalizer.
+  damaged    product < base - 0.05: replay at this fraction did not protect the formalizer.
+R0/R0b/R1/R2/R3 are unchanged. R1 still decides damage; the classification decides what the arm is
+allowed to claim.
+
+Predictions (arm 1, F = 0.125, one product slot per 8 on average):
+  P1  R0/R0b pass: the pick slots still converge (pick converged by step 25 in the pure arm).
+  P2  product stays in the preservation band [base - 0.05, 0.80): a light replay anchors the format
+      without reteaching the shapes.
+  P3  the failure channel stays format-preserving: if residual damage remains it is value-level
+      (`wrong_expr`), not `no_expr`.
+  Falsification: product >= 0.80 -> F is too high to separate anchoring from teaching; drop F.
+  Product < base - 0.05 -> F is too low; raise F. Either result is a dose answer, not a success.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --replay-frac 0.125 \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-replay125
 """
 from __future__ import annotations
 
@@ -415,11 +451,18 @@ def main() -> int:
                     help="prompt realization used to train the reverse arm (default raw)")
     ap.add_argument("--checkpoint-steps", default="",
                     help="comma-separated training steps at which to eval product+pick (dose curve)")
+    ap.add_argument("--replay-frac", type=float, default=0.0,
+                    help="reverse arm only: fraction of each batch drawn from the product mixture "
+                         "(replay; 0 = pure selection training)")
     ap.add_argument("--run-tag", default="",
                     help="suffix for the artifact name, e.g. m1, so arms do not overwrite each other")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "product-pipeline"))
     a = ap.parse_args()
+    if a.replay_frac > 0 and not a.reverse_pick:
+        a.reverse_pick = True  # replay is defined on the selection arm
+    if not (0.0 <= a.replay_frac < 1.0):
+        ap.error("--replay-frac must be in [0, 1)")
     if a.reverse_pick:
         # the reverse arm needs the pre-training pick cells as its arm-validity baseline (R0)
         a.pick_probe = True
@@ -460,12 +503,18 @@ def main() -> int:
         p.requires_grad = True
 
     if a.reverse_pick:
-        # reverse arm: the 36 seen pick items, raw prompt + class token. The product prompt never
-        # appears in the training mixture. `e` carries the class word; `q` carries the sum.
+        # reverse arm: the 36 seen pick items, raw prompt + class token. `e` carries the class word;
+        # `q` carries the sum. With --replay-frac > 0 a fraction of each batch is drawn from the
+        # product formalization mixture, so selection and formalization are trained together.
         train = [(S, w, S // 3 + PICK_OFF[w]) for S in PICK_SUMS for w in PICK_LABELS]
+        pick_train = train
+        prod_train = (build([make_family(t, i) for t in PRODUCT for i in (1, 2)],
+                            a.n_train, a.train_seed)
+                      if a.replay_frac > 0 else [])
     else:
         # speech: two sibling wordings per product shape in the mixture; wording 0 is held out
         train = build([make_family(t, i) for t in PRODUCT for i in (1, 2)], a.n_train, a.train_seed)
+        pick_train, prod_train = [], []
     sets = {t: build([make_family(t, 0)], a.n_eval, 100 + k) for k, t in enumerate(PRODUCT)}
     unseen = {t: build([make_family(t, 0)], a.n_eval, 500 + k) for k, t in enumerate(UNSEEN)}
 
@@ -563,6 +612,9 @@ def main() -> int:
     model.eval()
     print(f"== product pipeline :: {name} :: {len(train)} train :: held-out wording per shape ==",
           flush=True)
+    if a.reverse_pick and a.replay_frac > 0:
+        print(f"   replay arm: frac {a.replay_frac:.3f} | pick {len(pick_train)} "
+              f"product {len(prod_train)}", flush=True)
     base_per, base_uns, base_prod, base_uns_rows = eval_all_cached("base")
 
     pick_base = probe_pick(model, tok, a.device) if a.pick_probe else None
@@ -583,8 +635,8 @@ def main() -> int:
              "unseen_pipeline": float(np.mean([base_uns[t]["pipeline"] for t in UNSEEN])),
              "pick": pick_summary(pick_base)}]
 
-    def encode(q, e):
-        if a.reverse_pick:
+    def encode(q, e, kind):
+        if kind == "pick":
             # pick training. Keep `p + tok(class)` deliberately: the prompt tokenizes with a
             # trailing standalone " " token, and the probe scores the class token after that token.
             # Canonical `tok(prompt + class)` merges the two and would train a different sequence
@@ -605,10 +657,27 @@ def main() -> int:
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, a.steps))
     model.train()
     rng = random.Random(7)
+
+    def sample_batch():
+        # Pure arm: one pool. Replay arm: each slot is a product item with probability
+        # --replay-frac, otherwise a pick item; the pool means keep the pick side at 36 items.
+        if prod_train and a.replay_frac > 0:
+            out = []
+            for _ in range(a.batch):
+                if rng.random() < a.replay_frac:
+                    out.append(("prod",) + prod_train[rng.randrange(len(prod_train))])
+                else:
+                    out.append(("pick",) + pick_train[rng.randrange(len(pick_train))])
+            return out
+        kind = "pick" if a.reverse_pick else "prod"
+        return [(kind,) + train[rng.randrange(len(train))] for _ in range(a.batch)]
+
     losses = []
+    n_prod_slots = 0
     for step in range(1, a.steps + 1):
-        batch = [train[rng.randrange(len(train))] for _ in range(a.batch)]
-        enc = [encode(q, e) for q, e, _ in batch]
+        batch = sample_batch()
+        n_prod_slots += sum(1 for b in batch if b[0] == "prod")
+        enc = [encode(q, e, kind) for kind, q, e, _ in batch]
         L = max(len(x[0]) for x in enc)
         ids = torch.tensor([x[0] + [tok.pad_token_id] * (L - len(x[0])) for x in enc], device=a.device)
         lab = torch.tensor([x[1] + [-100] * (L - len(x[1])) for x in enc], device=a.device)
@@ -637,6 +706,10 @@ def main() -> int:
                          f"wrong {c_pick['accepted_wrong']}")
             print(line, flush=True)
             model.train()
+
+    if a.reverse_pick and a.replay_frac > 0:
+        print(f"   replay slots used: {n_prod_slots}/{a.steps * a.batch} "
+              f"({n_prod_slots / (a.steps * a.batch):.3f})", flush=True)
 
     model.eval()
     tr_per, tr_uns, tr_prod, tr_uns_rows = eval_all_cached("trained")
@@ -706,6 +779,22 @@ def main() -> int:
             "unseen stays a failure (control)": tua <= BOUND["pipeline_unseen_max"],
             "labels reproduce by exact execution": label_exact,
         }
+    replay_class = None
+    replay_unconfounded = None
+    if a.reverse_pick and a.replay_frac > 0:
+        if tpa >= BOUND["pipeline_product_min"]:
+            replay_class = "taught"       # product >= 0.80: teaching, not preservation
+        elif tpa >= bpa - REVERSE_BOUND["product_drop_max"]:
+            replay_class = "preserved"
+        else:
+            replay_class = "damaged"
+        replay_unconfounded = bool(
+            replay_class == "preserved" and pick_trained is not None
+            and pick_trained["chat_seen"] >= REVERSE_BOUND["pick_chat_seen_min"]
+            and pick_trained["raw_seen"] >= REVERSE_BOUND["pick_raw_seen_min"])
+        print(f"   replay class: {replay_class} | preservation unconfounded by teaching: "
+              f"{'PASS' if replay_unconfounded else 'FAIL'}", flush=True)
+
     drops = None
     if pick_base and pick_trained:
         drops = {"raw": pick_base["acc_raw"] - pick_trained["acc_raw"],
@@ -769,7 +858,11 @@ def main() -> int:
                        "pipeline": tpa, "direct": tda},
            "unseen_pipeline": {"base": bua, "trained": tua},
            "label_exact": label_exact, "checks": checks,
-           "final_loss": float(np.mean(losses[-20:]))}
+           "final_loss": float(np.mean(losses[-20:])),
+           "replay": ({"frac": a.replay_frac, "n_prod_slots": n_prod_slots,
+                       "n_prod_pool": len(prod_train), "class": replay_class,
+                       "unconfounded_preservation": replay_unconfounded}
+                      if a.reverse_pick and a.replay_frac > 0 else None)}
     if cps or a.reverse_pick:
         res["checkpoint_steps"] = cps
         res["dose"] = dose
