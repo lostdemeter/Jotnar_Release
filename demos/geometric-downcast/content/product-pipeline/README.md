@@ -270,9 +270,9 @@ by being anchored. The anchor arm below then supplies the anchor and bounds the 
 **Label-free anchor (`compose-reverse-anchor-v1`): a base-distribution anchor bounds the
 interference.** Pure chat-site selection training overwrites the value mapping (the held-out split
 above: 0.74→0.05). This arm adds a KL penalty between the current and the **frozen base's completion
-distributions** on 192 product prompts (wording-0 draws, seed 900+k, disjoint from the eval draws; 32
-per shape, 4 per step, T=2, λ=1.0). The targets are the base logits, not the product labels. The base
-logits are cached once before training, when the LoRA is zero.
+distributions** on 192 product prompts (wording-0 draws, seed 900+k; 32 per shape, 4 per step, T=2,
+λ=1.0). The targets are the base logits, not the product labels. The base logits are cached once
+before training, when the LoRA is zero.
 
 | | base | pure chat (`compose-reverse-chat-v1`) | anchor |
 |---|---:|---:|---:|
@@ -304,6 +304,21 @@ Per-shape (base → anchor): `tip_split` 0.38→0.50, `hours_min` 0.55→0.97, `
   0.72 / pick 1.00. It does not establish that selection training is intrinsically safe: the anchor
   is an explicit auxiliary loss, and without it the pure arm still fails R1. It also does not
   establish a rate: one λ, one seed, one draw.
+- **Correction (`compose-reverse-anchor-holdout-v1`): the anchor set is not prompt-disjoint from the
+  eval.** The arm above was written as "seed 900+k, disjoint from the eval draws". That was a claim
+  about seeds, and it is false about prompts. Measured after the run: five of the six families have
+  only 30–51 distinct prompts in total, the eval draw already covers 75–90% of each space, and 78 of
+  the 174 unique eval prompts are also anchor prompts — `hours_min` 19/22, `money_split` 16/22,
+  `pct_of_pct` 15/25, `tip_split` 14/24, `disc_fee` 12/18, `tri_perim` 2/32. A prompt-disjoint
+  32-per-shape anchor set therefore **does not exist at this scale**. The consequence is narrow but
+  real: on those shapes the anchor explicitly targets the evaluated prompts, so this arm is not a
+  held-out preservation test, and "the anchor preserved the formalizer" is, for five shapes, "the
+  anchor held the prompts it was given". The mechanism result (a trust region around the base
+  distribution, which lifts greedy accuracy above base where base carries correct mass) is
+  unaffected, and `tri_perim` (2/32 overlap, 0.38→1.00) is its least confounded evidence. R2 is
+  unaffected: the unseen control uses separate `UNSEEN` families, so no anchor prompt is a control
+  prompt. The test that actually separates pinning from preservation gates on **shapes** the anchor
+  never sees; that arm follows.
 
 **Replication (`compose-reverse-anchor-seed1-v1`).** Same arm, `--seed 1` (different LoRA init; the
 batch-order rng is fixed at 7): product 0.50→**0.77**, pick chat/raw 1.00/1.00, agreement 1.00, 0
@@ -337,9 +352,10 @@ fractions pass R1 but are classified `taught` (product ≥0.80), and the held-ou
 (holdout 0.74→0.05), so replay is selective teaching, not preservation. A label-free base-distribution
 anchor then passed every gate on two seeds (product 0.72/0.77, pick 1.00, anchor KL 0.042/0.043),
 bounding the interference without product labels; but it is one λ and two draws, the second is within
-0.03 of the 0.80 teaching threshold, and the base distribution can carry correct-answer mass, so
-label-free is not information-free. See the reverse section above. The fresh block is the next
-deterministic block, not a random draw.
+0.03 of the 0.80 teaching threshold, its anchor prompts overlap the eval prompts on five of six
+shapes (so the "preserved" class is not yet a held-out result), and the base distribution can carry
+correct-answer mass, so label-free is not information-free. See the reverse section above. The fresh
+block is the next deterministic block, not a random draw.
 
 ## What it does not establish
 
