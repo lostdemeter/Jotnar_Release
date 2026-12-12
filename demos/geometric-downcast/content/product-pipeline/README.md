@@ -265,8 +265,45 @@ All three pass R0/R0b (pick chat 0.98→1.00, raw 1.00, agreement 1.00, 0 accept
 **Conclusion from the replay block.** Replay protects only the shapes in its mixture. It is joint
 training — a usable two-task model when all six shapes are included — not preservation. The selection
 update damages the formalizer at the value level per shape; a shape survives by being retaught, not
-by being anchored. The next fork is an explicit anchor that does not use product labels: a
-completion-level distillation penalty toward the frozen base on a fixed product prompt set.
+by being anchored. The anchor arm below then supplies the anchor and bounds the damage.
+
+**Label-free anchor (`compose-reverse-anchor-v1`): a base-distribution anchor bounds the
+interference.** Pure chat-site selection training overwrites the value mapping (the held-out split
+above: 0.74→0.05). This arm adds a KL penalty between the current and the **frozen base's completion
+distributions** on 192 product prompts (wording-0 draws, seed 900+k, disjoint from the eval draws; 32
+per shape, 4 per step, T=2, λ=1.0). The targets are the base logits, not the product labels. The base
+logits are cached once before training, when the LoRA is zero.
+
+| | base | pure chat (`compose-reverse-chat-v1`) | anchor |
+|---|---:|---:|---:|
+| product (240) | 0.50 | 0.36 | **0.72** |
+| ok / no_expr / wrong_expr | 119/53/68 | 86/16/138 | 172/0/68 |
+| pick chat / raw | 0.82 / 0.98 | 0.98 / 0.98 | **1.00 / 1.00** |
+| agreement / accepted wrong | 0.84 / 1 | 1.00 / 1 | **1.00 / 0** |
+| anchor KL final | – | – | 0.042 |
+
+Per-shape (base → anchor): `tip_split` 0.38→0.50, `hours_min` 0.55→0.97, `tri_perim` 0.38→1.00,
+`money_split` 1.00→1.00, `pct_of_pct` 0.68→0.72, `disc_fee` 0.00→0.10. `avg3` stays 0.00.
+
+- **R0/R0b/R1/R2/R3 all pass.** This is the first arm to pass every gate while keeping product in the
+  preservation band (0.50 < 0.72 < 0.80).
+- **The anchor blocks the overwrite, not all change.** Against pure chat, every shape improves:
+  `pct_of_pct` 0.07→0.72, `money_split` 0.72→1.00, `tip_split` 0.00→0.50, `hours_min` 0.28→0.97. The
+  pick update's helpful redistribution (`tri_perim` 0.38→1.00, as in the pure arm) survives; the
+  damaging redistribution (`pct_of_pct`, `tip_split`, `money_split`) is blocked. The model stays
+  close to base on the anchor set (KL 0.042).
+- **P11 is partially falsified.** The anchor was expected to be strongest where the base is right
+  (`money_split`/`pct_of_pct` hold) and to keep `disc_fee` near 0.00. Money and pct hold and disc_fee
+  stays low (0.10), but `hours_min` (0.55→0.97) and `tri_perim` (0.38→1.00) improve well beyond base.
+  So the anchor does not freeze the greedy base output: it is a trust region around the base
+  *distribution*, and the base assigns non-trivial mass to correct completions it does not greedily
+  emit. That is label-free, but it is not information-free; the base distribution can carry
+  correct-answer mass. The `avg3` control (base 0.00) stays 0.00.
+- **What this establishes and what it does not.** A distribution anchor can bound the value-level
+  interference of selection training without product labels, and the combined model reaches product
+  0.72 / pick 1.00. It does not establish that selection training is intrinsically safe: the anchor
+  is an explicit auxiliary loss, and without it the pure arm still fails R1. It also does not
+  establish a rate: one λ, one seed, one draw.
 
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
@@ -289,8 +326,11 @@ reverse direction was then tested twice (`--reverse-pick`, raw and chat sites); 
 did not reproduce the 200-step endpoint byte-for-byte (P3 failed: 0.34 vs 0.36), so that curve is
 indicative of shape, not exact counts. Replay was then tested in three arms: the two full-mixture
 fractions pass R1 but are classified `taught` (product ≥0.80), and the held-out-shape arm fails R1
-(holdout 0.74→0.05), so replay is selective teaching, not preservation. See the reverse section
-above. The fresh block is the next deterministic block, not a random draw.
+(holdout 0.74→0.05), so replay is selective teaching, not preservation. A label-free base-distribution
+anchor then passed every gate (product 0.72, pick 1.00, anchor KL 0.042), bounding the interference
+without product labels; but it is one λ/seed/draw, and the base distribution can carry correct-answer
+mass, so label-free is not information-free. See the reverse section above. The fresh block is the
+next deterministic block, not a random draw.
 
 ## What it does not establish
 
@@ -340,4 +380,7 @@ python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick
     --reverse-pick-site chat --replay-frac 0.125 \
     --replay-shapes tip_split,tri_perim,disc_fee \
     --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-replay-holdout
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-distill 1.0 \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor
 ```
