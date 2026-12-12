@@ -337,6 +337,7 @@ window was defined before the runs as the λ with R0+R0b+R1 passing and product 
 | 0.5 | 174 | 0.725 | 0.041 | 23 / 39 / 40 / 40 / 28 / 4 |
 | 1.0 | 172 | 0.717 | 0.042 | 20 / 39 / 40 / 40 / 29 / 4 |
 | 2.0 | 174 | 0.725 | 0.044 | 23 / 39 / 40 / 40 / 28 / 4 |
+| 10.0 | 174 | 0.725 | 0.044 | 18 / 40 / 40 / 40 / 31 / 5 |
 
 All three pass R0/R0b/R1/R2/R3, pick chat/raw 1.00/1.00, agreement 1.00, 0 accepted wrong; `avg3`
 stays 0.00.
@@ -348,15 +349,22 @@ stays 0.00.
 - **The differences are noise, and for λ=0.5 vs 2.0 they are zero.** One SE on a 40-item cell is 3.2
   items; the only cells that move are `tip_split` 20↔23 and `pct_of_pct` 29↔28. λ=0.5 and λ=2.0 give
   identical per-shape counts.
-- **So λ is not a knob in this range.** 20× the weight buys nothing, which means the arm-4 result is
-  not a lucky tuning point, but it also means weight cannot be used to trade preservation against
-  teaching. Final KL does not even fall with weight (0.041/0.042/0.044), so the run is not sitting at
-  an anchor-minimising equilibrium. The honest reading is that the binding variable is *coverage*
-  (which shapes and prompts are anchored), not the penalty size — with the cosine schedule decaying
-  LR to ~0 by step 200 as a live alternative explanation (the model stops where the task phase put it,
-  and a late-stage anchor has no room to act). That alternative is pre-registered as the λ=10
-  diagnostic (P23: a 10× penalty must lower KL if weight is live); if it stays at 0.044, weight is not
-  the mechanism and the sweep axis is closed.
+- **λ=10 closes the sweep, but not as predicted.** P23 is falsified: KL stayed at 0.0436 (predicted
+  ≤0.03) and product at 0.725 (predicted ≤0.71). Across λ = 0.5/1/2/10 the aggregate is 174/172/174/174
+  of 240 and KL 0.041/0.042/0.044/0.044; per-shape cells reshuffle within about one SE
+  (`tip_split` 23→18, `pct_of_pct` 28→31 between λ=2 and λ=10) while the aggregate does not move.
+- **Why: the gradient clip is always active.** `--grad-log` (25-step mechanism probes, not product
+  baselines) prints the pre-clip LoRA gradient norm: 63–7111 at every logged step and every λ,
+  **including λ=0**. The probe's stated prediction ("|grad| < 1.0 at λ=0.5") is falsified in the
+  stronger direction — it is not that λ≥1 saturates the clip, it is that the *task alone* saturates it.
+- **So λ is not a strength dial in this implementation.** `clip_grad_norm_(lora_params, 1.0)` fires on
+  essentially every step, so the step length is fixed by the LR schedule and λ only tilts the direction.
+  Over 200 cosine-decayed steps the model travels a fixed distance for every λ tried, which is exactly
+  why 20× the penalty changes nothing. The anchor is satisfied in every arm (final KL 0.041–0.044);
+  what differs is where the unconstrained directions end up. This is a limitation of the control
+  surface, not a property of the anchor: making weight a real knob needs an unsaturated actuator (a
+  clip threshold well above the observed norm, ≥10⁴, with a proportionally smaller LR). That is
+  untested here and is recorded as such rather than assumed.
 
 **Shape-disjoint anchor (`compose-reverse-anchor-holdout-v1`): the anchor transfers across shapes, and
 the aggregate hides a cell collapse.** Anchor on `tip_split,tri_perim,disc_fee` (96 prompts, half the
@@ -389,12 +397,13 @@ R0/R0b/R1/R2/R3 pass; holdout 0.74→**0.79**; product 0.50→0.62; anchor KL 0.
   collapses. The per-shape values are in this artifact's product block; this run predates the
   `holdout_cells` field, which later arms record explicitly. A per-cell floor is the next
   pre-registered gate, not a retroactive one, so this arm's pre-registered gate set is unchanged.
-- **Coverage, not weight, is the live variable.** 192 anchor items over six shapes → product 0.72
-  with `tip_split` 0.50; 96 items over three → 0.62 with `tip_split` 0.17, even though `tip_split` is
-  anchored in both. λ from 0.5 to 2.0 changes nothing. The reading is that the anchor acts as a global
-  constraint on how far the LoRA can drift, set by the number of distinct anchored prompts, not by the
-  penalty's size. That is a hypothesis from one comparison (the two runs differ in both shape
-  composition and item count, so they are confounded), not a measured mechanism.
+- **Coverage is the only variable that has moved the outcome.** 192 anchor items over six shapes →
+  product 0.72 with `tip_split` 0.50; 96 items over three → 0.62 with `tip_split` 0.17, even though
+  `tip_split` is anchored in both. λ from 0.5 to 10 changes nothing, because the clip fixes the step
+  length (above), so weight cannot be the explanation. The reading is that the anchor sets a global
+  constraint on where the LoRA can drift, sized by the number of distinct anchored prompts. That is a
+  hypothesis from one comparison — the two runs differ in both shape composition and item count, so
+  they are confounded — not a measured mechanism.
 
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
