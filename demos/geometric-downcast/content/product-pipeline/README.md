@@ -437,6 +437,16 @@ holdout cell +0.00).
   threshold on one run. This is the same root cause as the disjointness correction: the prompt spaces
   are too small for per-shape point estimates to be stable.
 
+**What the anchor block cannot test on this benchmark.** The remaining mechanistic question — does the
+anchor protect because it covers the formalizer's own distribution, or because it slows *any* drift in
+the shared LoRA — needs an anchor set drawn from a different computation with the same surface form.
+It cannot be built here: `fb.FRESH` has seven families, six are the product shapes and `avg3` is the
+R2 control, leaving only `dozen`. At 30–51 prompts per family, a content-disjoint anchor would be a
+quarter the size of the 192-item set, confounding content with coverage — the same inventory limit
+that made prompt-disjointness impossible. Answering it needs new families (new templates), which is a
+data change, not a training change. The cross-model control (below) is the question that *is*
+constructible at this scale.
+
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
 Raw-site training collapses the format; chat-site training keeps the format and moves the values.
