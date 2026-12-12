@@ -3,7 +3,8 @@
 `llm/tools/frame_product_pipeline.py`. Artifact `product_qwen25-1.5b-instruct.json`; log
 `log_corrected.txt`. Composition probe: `--pick-probe`, artifacts `product_{mistral-7b-v02,
 qwen25-1.5b-instruct}.json`, `product_mistral-7b-v02_m1.json`,
-`product_mistral-7b-v02_m1confirm.json`; logs `log_compose_*.txt`.
+`product_mistral-7b-v02_m1confirm.json`, `product_mistral-7b-v02_reverse.json`; logs
+`log_compose_*.txt`.
 
 This integrates the measured pieces into the architecture the programme has been pointing at:
 
@@ -132,12 +133,61 @@ comparison is clean.
 
 D1–D6 all pass; P1–P3 confirmed.
 
+## Reverse arm — selection training damages formalization (`--reverse-pick`)
+
+Pre-registered in the module docstring before the run. The forward arm trained the formalization
+contract and probed selection; this trains **selection** and probes formalization. Training is the
+36 seen pick items (sums 30–63 × smallest/middle/largest), raw pick prompt + class token, with the
+M1 recipe (rank 8, α16, lr 5e-5, 200 steps, batch 8, seed 0). The product prompt never appears in
+training. The pick probe is enabled automatically because its pre-training cells are the
+arm-validity baseline.
+
+Gates: **R0** arm valid (trained pick chat_seen ≥0.97); **R1** product not damaged (≥ base −0.05);
+**R2** avg3 stays ≤0.40; **R3** labels reproduce by exact execution on the product sets. The
+product-teaching bound (0.80) is reported, not gated: selection training is not expected to teach
+formalization.
+
+| | base | trained | delta |
+|---|---:|---:|---:|
+| pick raw (44) | 0.98 | 0.95 | −0.02 |
+| pick chat (44) | 0.82 | **0.95** | **+0.14** |
+| pick seen chat | 0.89 | **1.00** | +0.11 |
+| pick synonym raw / chat | 0.88 / 0.50 | 0.75 / 0.75 | − / + |
+| pick agreement / accepted wrong | 0.84 / 1 | **1.00 / 2** | |
+| **product (240)** | **0.50** | **0.20** | **−0.30** |
+| product ok / no_expr / wrong_expr | 119 / 53 / 68 | 47 / 130 / 63 | |
+
+- **R0 passes: the arm is valid.** The training takes: chat_seen on the 36 training items goes
+  0.89→1.00, and raw stays 1.00. So R1 is not "nothing happened."
+- **R1 fails, by a wide margin: product 0.50→0.20.** Selection training damages formalization, and
+  the drop is **format-level**, not value-level: `no_expr` 53→130 while `wrong_expr` is roughly
+  flat (68→63). The model stops emitting `print(<expr>)` after math prompts and drifts toward
+  bare-prose answers, consistent with the pick format (a class word after a prose question)
+  dominating the update.
+- **It is redistribution, not uniform destruction.** `hours_min` improves 0.55→0.88
+  (`wrong_expr` 18→0); `money_split` falls 1.00→0.15 and `tip_split`/`tri_perim` fall to 0.00
+  (all `no_expr`).
+- **The pick gain and the product loss are the same event.** Chat pick rises 0.82→0.95 while raw
+  dips 0.98→0.95; agreement rises 0.84→1.00 because the chat realization is pulled onto the raw
+  one. That convergence is *not* correctness: the two realizations now agree on all 44 items and
+  are both wrong on two — `minimum` (S=36) and `maximum` (S=48) both read as `middle`, margins
+  1.75/4.12 and 2.19/5.12. This is a second, smaller instance of the M0 lesson: agreement 1.00
+  cannot certify a shared wrong read-out.
+
+**What the reverse does not establish.** One run, one recipe, one 36-item training set (≈44 epochs,
+training loss → 0.0000). The failure is pre-registered and real, but it is a property of *this*
+selection-training recipe, not a law that selection training always damages formalization. The
+reverse is not the inverse: the forward arm finds a valid formalizer that leaves selection intact
+(and improves chat selection), while the reverse finds a valid selection update that destroys the
+formalizer's format. The asymmetry is the result; a milder or mixed selection recipe is untested.
+
 **What this does not establish.** M1 is a single pre-registered repair chosen after M0 failed, not
 a hyperparameter grid; the S0 threshold did not move. Two blocks now agree (30–63, 102–135), but
 each is one run and one draw; the residual `maximum` is a stable word-level near-tie (n=2 sums), and
 the `highest` repair is n=2. Qwen's pick was at ceiling, so its survival is weak evidence. The
-reverse direction (pick training → product) is untested. The fresh block is the next deterministic
-block, not a random draw.
+reverse direction was then tested (`--reverse-pick`) and **failed R1**: product 0.50→0.20, mostly
+format-level; see the reverse section above. The fresh block is the next deterministic block, not a
+random draw.
 
 ## What it does not establish
 
@@ -170,4 +220,6 @@ python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --pick-probe \
     --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag m1
 python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --pick-probe --pick-confirm \
     --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag m1confirm
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse
 ```
