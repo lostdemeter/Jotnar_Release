@@ -387,10 +387,13 @@ R0/R0b/R1/R2/R3 pass; holdout 0.74→**0.79**; product 0.50→0.62; anchor KL 0.
   0.79. That is the answer to the overlap correction — arms 4–5 were confounded in *which prompts*
   they measured, not in whether the mechanism generalises. The base-distribution anchor is not
   prompt-local pinning.
-- **P22 is falsified.** Anchored shapes are not held near base: `tri_perim` goes to 1.00 (the helpful
-  redistribution survives the anchor, as at λ=1 on all shapes) and `tip_split` — **which is in the
-  anchor set** — falls 0.38→0.17. So "anchored" is neither necessary (holdout improves) nor
-  sufficient (tip degrades) for protection. The anchor constrains total drift, not per-shape outputs.
+- **P22 is falsified on seed 0, and the replication withdraws the reading.** Anchored shapes are not
+  held near base on this draw: `tri_perim` goes to 1.00 (the helpful redistribution survives the
+  anchor, as at λ=1 on all shapes) and `tip_split` — **which is in the anchor set** — falls
+  0.38→0.17. But seed 1 puts `tip_split` at 0.78 with the same data, anchor set and batch order, so
+  the drop is one draw of the LoRA init, not a stable property ("anchored ≠ protected" appears below
+  as a correction). What does hold is that the anchor constrains aggregate drift, not per-shape
+  output.
 - **The aggregate hides a cell collapse, again.** `pct_of_pct` drops 0.68→0.40 (27→16 ok, 11 items,
   >2 SE) inside a holdout aggregate that *rose* to 0.79 because `hours_min` went 0.55→0.97. This is
   the replay-holdout lesson recurring inside a passing gate: R1 as an aggregate can pass while a cell
@@ -404,6 +407,35 @@ R0/R0b/R1/R2/R3 pass; holdout 0.74→**0.79**; product 0.50→0.62; anchor KL 0.
   constraint on where the LoRA can drift, sized by the number of distinct anchored prompts. That is a
   hypothesis from one comparison — the two runs differ in both shape composition and item count, so
   they are confounded — not a measured mechanism.
+
+**Per-cell replication (`compose-reverse-anchor-holdout-seed1-v1`): the aggregate holds, the cells do
+not.** Same arm as above with seed 1 (different LoRA init, batch order still fixed at 7) plus an
+opt-in per-cell floor, `--cell-floor 0.10` (every holdout cell ≥ base − 0.10).
+
+| shape | role | base | seed 0 | seed 1 |
+|---|---|---:|---:|---:|
+| `tip_split` | anchored | 0.38 | 0.17 | **0.78** |
+| `tri_perim` | anchored | 0.38 | 1.00 | 1.00 |
+| `disc_fee` | anchored | 0.00 | 0.15 | 0.05 |
+| `hours_min` | holdout | 0.55 | 0.97 | 0.82 |
+| `money_split` | holdout | 1.00 | 1.00 | 1.00 |
+| `pct_of_pct` | holdout | 0.68 | 0.40 | **0.68** |
+
+Holdout 0.74→**0.83**, product 0.50→0.72, KL 0.026; R0/R0b/R1/R2/R3 **and R1c** all pass (worst
+holdout cell +0.00).
+
+- **P24/P25/P26 pass.** The aggregate replicates (0.79→0.83) and the `pct_of_pct` collapse does not
+  (0.68, exactly base). The seed-0 drop was not systematic.
+- **The replication also withdraws a claim made from seed 0.** `tip_split` fell to 0.17 on seed 0 and
+  rises to 0.78 on seed 1, with identical data, anchor set and batch order — only the LoRA init
+  differs. So "anchored shapes are not protected" is not a stable property; it was one draw. At 40
+  items per cell and 28–51 distinct prompts per family, per-shape point estimates are seed-dominated.
+- **Consequence for the gate, not only for the prose.** A per-cell floor of 0.10 passes here by luck:
+  the worst cell is +0.00, while seed 0 would have failed it by 0.18. With this much per-cell
+  variance, a single-seed per-cell gate has almost no power. The aggregate is what replicates and is
+  what can be gated; per-shape claims need multiple seeds (or larger prompt families), not a tighter
+  threshold on one run. This is the same root cause as the disjointness correction: the prompt spaces
+  are too small for per-shape point estimates to be stable.
 
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.

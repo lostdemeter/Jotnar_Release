@@ -1,0 +1,39 @@
+== product pipeline :: mistralai/Mistral-7B-Instruct-v0.2 :: 36 train :: held-out wording per shape ==
+   base:tip_split pipeline 0.38  direct 0.00  [ok 15 no_expr 21 wrong_expr 4]
+   base:hours_min pipeline 0.55  direct 0.72  [ok 22 no_expr 0 wrong_expr 18]
+   base:tri_perim pipeline 0.38  direct 0.07  [ok 15 no_expr 25 wrong_expr 0]
+   base:money_split pipeline 1.00  direct 0.20  [ok 40 no_expr 0 wrong_expr 0]
+   base:pct_of_pct pipeline 0.68  direct 0.12  [ok 27 no_expr 0 wrong_expr 13]
+   base:disc_fee pipeline 0.00  direct 0.03  [ok 0 no_expr 7 wrong_expr 33]
+   base:avg3  pipeline 0.00  direct 0.10  [ok 0 no_expr 40 wrong_expr 0]
+   base:PRODUCT pipeline 0.50 direct 0.19
+   base:UNSEEN  pipeline 0.00 direct 0.10
+   pick base      raw 0.98 chat 0.82 | agree 0.84 wrong 1 | upper auc raw 0.9333333333333333 chat 0.515625
+   anchor: 96 items / 1422 positions | lambda 1.0 T 2.0
+  step 200/200 loss 0.0000
+   anchor KL final: 0.0260 (mean per item)
+   trained:tip_split pipeline 0.78  direct 0.03  [ok 31 no_expr 1 wrong_expr 8]
+   trained:hours_min pipeline 0.82  direct 0.60  [ok 33 no_expr 1 wrong_expr 6]
+   trained:tri_perim pipeline 1.00  direct 0.55  [ok 40 no_expr 0 wrong_expr 0]
+   trained:money_split pipeline 1.00  direct 1.00  [ok 40 no_expr 0 wrong_expr 0]
+   trained:pct_of_pct pipeline 0.68  direct 0.07  [ok 27 no_expr 0 wrong_expr 13]
+   trained:disc_fee pipeline 0.05  direct 0.07  [ok 2 no_expr 0 wrong_expr 38]
+   trained:avg3 pipeline 0.00  direct 0.10  [ok 0 no_expr 34 wrong_expr 6]
+   trained:PRODUCT pipeline 0.72 direct 0.39
+   trained:UNSEEN  pipeline 0.00 direct 0.10
+   pick trained   raw 1.00 chat 1.00 | agree 1.00 wrong 0 | upper auc raw None chat None
+   anchor holdout cells: hours_min 0.55->0.82 | money_split 1.00->1.00 | pct_of_pct 0.68->0.68 | worst money_split +0.00
+   anchor class: preserved-holdout | product 0.50 -> 0.72 | KL 0.026 | holdout ['hours_min', 'money_split', 'pct_of_pct'] 0.74 -> 0.83 | anchored {'tip_split': [0.38, 0.78], 'tri_perim': [0.38, 1.0], 'disc_fee': [0.0, 0.05]}
+
+== gate ==
+   PASS  R0 pick chat_seen >= 0.97 (arm valid)
+   PASS  R0b pick raw_seen >= 0.95 (floor)
+   PASS  R1 product not damaged (>= base - 0.05)
+   PASS  R2 unseen stays a failure (control)
+   PASS  R3 labels reproduce by exact execution
+   PASS  R1c no holdout cell below base - 0.10
+   product pipeline 0.50 -> 0.72 | unseen 0.00 -> 0.00
+   anchor holdout ['hours_min', 'money_split', 'pct_of_pct']: 0.74 -> 0.83 (R1 reference)
+   pick delta raw -0.023 chat -0.182 | trained agreement 1.00 wrong 0
+   reverse site chat | pick seen raw 1.00 chat 1.00 (base raw 1.00 chat 0.89) | syn raw 1.00 chat 1.00
+wrote /home/mintsession2/frame-harvest/target/product-pipeline/product_mistral-7b-v02_reverse-anchor-holdout-seed1.json
