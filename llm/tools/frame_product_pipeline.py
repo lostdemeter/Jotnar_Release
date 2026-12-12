@@ -186,6 +186,35 @@ Predictions:
 
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
         --reverse-pick-site chat --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-chat
+
+--------------------------------------------------------------------------------------------------
+DOSE CURVE ON THE CHAT-SITE REVERSE ARM (--checkpoint-steps). PRE-REGISTERED BEFORE THE RUN.
+
+The raw-site and chat-site reverse arms both fail R1 at 36 items / 200 steps (loss -> 0). The sites
+change the failure channel (raw: format collapse; chat: value shift), not whether there is damage.
+This arm asks whether the common factor is the update size. It trains the chat-site selection
+contract once (same 36 items, bare class token, M1 recipe, seed 0) and evaluates the product
+pipeline and the pick probe at early checkpoints on the same run.
+
+Checkpoints: base (step 0), 25, 50, 100, and the endpoint 200. A "safe point" is a checkpoint s
+with: pick chat_seen(s) >= 0.97 (R0), pick raw_seen(s) >= 0.95 (R0b), and product(s) >= base - 0.05
+(R1). The endpoint gates R0/R0b/R1/R2/R3 are unchanged.
+
+Predictions:
+  P1  the failure channel shifts with dose: no_expr falls and wrong_expr rises as steps increase.
+  P1b aggregate product is not assumed monotone; per-shape redistribution can raise it (tri_perim
+      improved to 0.97 at the endpoint).
+  P2  there is a safe point: pick uptake crosses R0 before product crosses the R1 floor, so some
+      checkpoint satisfies R0/R0b/R1 simultaneously.
+  P3  the 200-step endpoint reproduces compose-reverse-chat-v1 exactly (same seed, deterministic
+      eval): product 0.36, no_expr 16, wrong_expr 138, pick chat 0.98.
+  Falsification: P2 fails -> damage precedes uptake at this data size; the common factor is the
+  36-item update and no dose at this recipe is safe, so the next fork is replay/coverage. P1 fails
+  (the channel split does not move monotonically) -> the damage is not a simple dose effect.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --checkpoint-steps 25,50,100 \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-chat-dose
 """
 from __future__ import annotations
 
@@ -384,6 +413,8 @@ def main() -> int:
                     help="train on the pick selection task and probe the product pipeline")
     ap.add_argument("--reverse-pick-site", choices=["raw", "chat"], default="raw",
                     help="prompt realization used to train the reverse arm (default raw)")
+    ap.add_argument("--checkpoint-steps", default="",
+                    help="comma-separated training steps at which to eval product+pick (dose curve)")
     ap.add_argument("--run-tag", default="",
                     help="suffix for the artifact name, e.g. m1, so arms do not overwrite each other")
     ap.add_argument("--device", default="cuda")
@@ -392,6 +423,8 @@ def main() -> int:
     if a.reverse_pick:
         # the reverse arm needs the pre-training pick cells as its arm-validity baseline (R0)
         a.pick_probe = True
+    cps = sorted({int(x) for x in a.checkpoint_steps.split(",") if x.strip()})
+    cps = [s for s in cps if 0 < s < a.steps]  # base (0) and endpoint (a.steps) are separate
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     name = fsd.REGISTRY.get(a.model, a.model)
 
@@ -487,33 +520,45 @@ def main() -> int:
                          "direct_ok": dval == v})
         return rows
 
-    def summarize(tag, rows):
+    def summarize(tag, rows, quiet=False):
         acc = np.mean([r["code_ok"] for r in rows])
         dacc = np.mean([r["direct_ok"] for r in rows])
         cls = {c: sum(1 for r in rows if r["cls"] == c) for c in ("ok", "no_expr", "wrong_expr")}
-        print(f"   {tag:<10} pipeline {acc:.2f}  direct {dacc:.2f}  "
-              f"[ok {cls['ok']} no_expr {cls['no_expr']} wrong_expr {cls['wrong_expr']}]", flush=True)
+        if not quiet:
+            print(f"   {tag:<10} pipeline {acc:.2f}  direct {dacc:.2f}  "
+                  f"[ok {cls['ok']} no_expr {cls['no_expr']} wrong_expr {cls['wrong_expr']}]",
+                  flush=True)
         return {"pipeline": float(acc), "direct": float(dacc), **{f"n_{k}": v for k, v in cls.items()}}
 
     # cache scored rows so each item is generated once per pass
     score_cached = {}
 
-    def eval_all_cached(tag):
+    def eval_all_cached(tag, quiet=False):
         per = {}
         for t in PRODUCT:
             score_cached[t] = score(sets[t])
-            per[t] = summarize(f"{tag}:{t}", score_cached[t])
+            per[t] = summarize(f"{tag}:{t}", score_cached[t], quiet)
         uns = {}
         for t in UNSEEN:
             score_cached[t] = score(unseen[t])
-            uns[t] = summarize(f"{tag}:{t}", score_cached[t])
+            uns[t] = summarize(f"{tag}:{t}", score_cached[t], quiet)
         allprod = [r for t in PRODUCT for r in score_cached[t]]
         alluns = [r for t in UNSEEN for r in score_cached[t]]
-        print(f"   {tag}:PRODUCT pipeline {np.mean([r['code_ok'] for r in allprod]):.2f} "
-              f"direct {np.mean([r['direct_ok'] for r in allprod]):.2f}", flush=True)
-        print(f"   {tag}:UNSEEN  pipeline {np.mean([r['code_ok'] for r in alluns]):.2f} "
-              f"direct {np.mean([r['direct_ok'] for r in alluns]):.2f}", flush=True)
+        if not quiet:
+            print(f"   {tag}:PRODUCT pipeline {np.mean([r['code_ok'] for r in allprod]):.2f} "
+                  f"direct {np.mean([r['direct_ok'] for r in allprod]):.2f}", flush=True)
+            print(f"   {tag}:UNSEEN  pipeline {np.mean([r['code_ok'] for r in alluns]):.2f} "
+                  f"direct {np.mean([r['direct_ok'] for r in alluns]):.2f}", flush=True)
         return per, uns, allprod, alluns
+
+    def aggregate_product(per):
+        agg = {k: sum(per[t][k] for t in PRODUCT) for k in ("n_ok", "n_no_expr", "n_wrong_expr")}
+        agg["pipeline"] = float(np.mean([per[t]["pipeline"] for t in PRODUCT]))
+        agg["direct"] = float(np.mean([per[t]["direct"] for t in PRODUCT]))
+        return agg
+
+    def pick_summary(p):
+        return {k: v for k, v in p.items() if k != "rows"} if p else None
 
     model.eval()
     print(f"== product pipeline :: {name} :: {len(train)} train :: held-out wording per shape ==",
@@ -532,6 +577,11 @@ def main() -> int:
         print(f"   pick base fresh raw {pick_base_fresh['acc_raw']:.2f} "
               f"chat {pick_base_fresh['acc_chat']:.2f} | agree {pick_base_fresh['coverage']:.2f} "
               f"wrong {pick_base_fresh['accepted_wrong']}", flush=True)
+
+    base_agg = aggregate_product(base_per)
+    dose = [{"step": 0, "product": base_per, "unseen": base_uns, **base_agg,
+             "unseen_pipeline": float(np.mean([base_uns[t]["pipeline"] for t in UNSEEN])),
+             "pick": pick_summary(pick_base)}]
 
     def encode(q, e):
         if a.reverse_pick:
@@ -570,6 +620,23 @@ def main() -> int:
         losses.append(float(loss))
         if step % 200 == 0:
             print(f"  step {step}/{a.steps} loss {np.mean(losses[-100:]):.4f}", flush=True)
+        if step in cps:
+            model.eval()
+            c_per, c_uns, _, _ = eval_all_cached(f"step{step}", quiet=True)
+            c_pick = probe_pick(model, tok, a.device) if a.pick_probe else None
+            ca = aggregate_product(c_per)
+            cu = float(np.mean([c_uns[t]["pipeline"] for t in UNSEEN]))
+            dose.append({"step": step, "product": c_per, "unseen": c_uns, **ca,
+                         "unseen_pipeline": cu, "pick": pick_summary(c_pick)})
+            line = (f"   dose step {step:3d} product {ca['pipeline']:.2f} "
+                    f"[ok {ca['n_ok']} no_expr {ca['n_no_expr']} "
+                    f"wrong_expr {ca['n_wrong_expr']}] unseen {cu:.2f}")
+            if c_pick:
+                line += (f" | pick raw {c_pick['acc_raw']:.2f} chat {c_pick['acc_chat']:.2f} "
+                         f"seen chat {c_pick['chat_seen']:.2f} | agree {c_pick['coverage']:.2f} "
+                         f"wrong {c_pick['accepted_wrong']}")
+            print(line, flush=True)
+            model.train()
 
     model.eval()
     tr_per, tr_uns, tr_prod, tr_uns_rows = eval_all_cached("trained")
@@ -596,6 +663,16 @@ def main() -> int:
     tpa, tda = overall(tr_prod)
     bua, _ = overall(base_uns_rows)
     tua, _ = overall(tr_uns_rows)
+
+    tr_agg = aggregate_product(tr_per)
+    dose.append({"step": a.steps, "product": tr_per, "unseen": tr_uns, **tr_agg,
+                 "unseen_pipeline": tua, "pick": pick_summary(pick_trained)})
+    dose_safe = [
+        d["step"] for d in dose
+        if d["pick"] is not None
+        and d["pick"]["chat_seen"] >= REVERSE_BOUND["pick_chat_seen_min"]
+        and d["pick"]["raw_seen"] >= REVERSE_BOUND["pick_raw_seen_min"]
+        and d["pipeline"] >= bpa - REVERSE_BOUND["product_drop_max"]]
 
     # execution lane: every label must reproduce from its reference expression by exact evaluation.
     # The reverse arm trains on selection, not expressions, so exactness applies to the product
@@ -677,6 +754,9 @@ def main() -> int:
               f"(base raw {pick_base['raw_seen']:.2f} chat {pick_base['chat_seen']:.2f}) | "
               f"syn raw {pick_trained['raw_syn']:.2f} chat {pick_trained['chat_syn']:.2f}",
               flush=True)
+    if cps:
+        print(f"   dose safe points (R0+R0b+R1): {dose_safe if dose_safe else 'none'}",
+              flush=True)
 
     res = {"model": name,
            "arm": (f"reverse-pick-{a.reverse_pick_site}" if a.reverse_pick else "forward"),
@@ -690,6 +770,11 @@ def main() -> int:
            "unseen_pipeline": {"base": bua, "trained": tua},
            "label_exact": label_exact, "checks": checks,
            "final_loss": float(np.mean(losses[-20:]))}
+    if cps or a.reverse_pick:
+        res["checkpoint_steps"] = cps
+        res["dose"] = dose
+    if a.reverse_pick:
+        res["dose_safe_points"] = dose_safe
     if pick_base and pick_trained:
         res["pick_probe"] = {"gate": REVERSE_BOUND if a.reverse_pick else PICK_GATE,
                              "base": pick_base, "trained": pick_trained, "drop": drops}
