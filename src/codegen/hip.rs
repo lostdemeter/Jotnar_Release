@@ -76,10 +76,25 @@ __global__ void k_gather(const float *t, const int64_t *ids, float *o, int64_t r
   }
 }
 __global__ void k_argmax(const float *x, int64_t *o, int64_t rows, int64_t w) {
-  for (int64_t r = blockIdx.x * blockDim.x + threadIdx.x; r < rows; r += blockDim.x * gridDim.x) {
-    int64_t best = 0; float bv = x[r * w];
-    for (int64_t j = 1; j < w; ++j) if (x[r * w + j] > bv) { bv = x[r * w + j]; best = j; }
-    o[r] = best;
+  __shared__ float shv[256];
+  __shared__ int64_t shi[256];
+  for (int64_t r = blockIdx.x; r < rows; r += gridDim.x) {
+    float bv = -3.402823466e+38f; int64_t bi = 0;
+    for (int64_t j = threadIdx.x; j < w; j += blockDim.x) {
+      float v = x[r * w + j];
+      if (v > bv) { bv = v; bi = j; }
+    }
+    shv[threadIdx.x] = bv; shi[threadIdx.x] = bi;
+    __syncthreads();
+    for (int s = blockDim.x >> 1; s > 0; s >>= 1) {
+      if (threadIdx.x < s && shv[threadIdx.x + s] > shv[threadIdx.x]) {
+        shv[threadIdx.x] = shv[threadIdx.x + s];
+        shi[threadIdx.x] = shi[threadIdx.x + s];
+      }
+      __syncthreads();
+    }
+    if (threadIdx.x == 0) o[r] = shi[0];
+    __syncthreads();
   }
 }
 __global__ void k_matmul(const float *a, const float *b, float *o, int64_t m, int64_t k, int64_t n) {
@@ -89,8 +104,14 @@ __global__ void k_matmul(const float *a, const float *b, float *o, int64_t m, in
     o[i] = acc;
   }
 }
-__global__ void k_bmm(const float *a, const float *b, float *o, int64_t B, int64_t m, int64_t k, int64_t n, int64_t bb) {
-  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < B * m * n; i += blockDim.x * gridDim.x) {
+__global__ void k_matmul_half_f(const __half *a, const __half *b, float *o, int64_t m, int64_t k, int64_t n) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < m * n; i += blockDim.x * gridDim.x) {
+    int64_t r = i / n, c = i % n; float acc = 0.0f;
+    for (int64_t t = 0; t < k; ++t) acc += __half2float(a[r * k + t]) * __half2float(b[t * n + c]);
+    o[i] = acc;
+  }
+}
+__global__ void k_bmm(const float *a, const float *b, float *o, int64_t B, int64_t m, int64_t k, int64_t n, int64_t bb) {  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < B * m * n; i += blockDim.x * gridDim.x) {
     int64_t bi = i / (m * n), rem = i % (m * n), r = rem / n, c = rem % n;
     int64_t bj = (bb == 1) ? 0 : bi;
     float acc = 0.0f;
@@ -110,11 +131,19 @@ __global__ void k_bmmv(const float *a, const float *b, float *o, int64_t B, int6
   }
 }
 __global__ void k_rmsnorm(const float *x, const float *w, float *o, int64_t rows, int64_t d, float eps) {
-  for (int64_t r = blockIdx.x * blockDim.x + threadIdx.x; r < rows; r += blockDim.x * gridDim.x) {
+  __shared__ float sh[256];
+  for (int64_t r = blockIdx.x; r < rows; r += gridDim.x) {
     float ss = 0.0f;
-    for (int64_t j = 0; j < d; ++j) ss += x[r * d + j] * x[r * d + j];
-    float rs = rsqrtf(ss / (float)d + eps);
-    for (int64_t j = 0; j < d; ++j) o[r * d + j] = x[r * d + j] * rs * w[j];
+    for (int64_t j = threadIdx.x; j < d; j += blockDim.x) ss += x[r * d + j] * x[r * d + j];
+    sh[threadIdx.x] = ss;
+    __syncthreads();
+    for (int s = blockDim.x >> 1; s > 0; s >>= 1) {
+      if (threadIdx.x < s) sh[threadIdx.x] += sh[threadIdx.x + s];
+      __syncthreads();
+    }
+    float rs = rsqrtf(sh[0] / (float)d + eps);
+    for (int64_t j = threadIdx.x; j < d; j += blockDim.x) o[r * d + j] = x[r * d + j] * rs * w[j];
+    __syncthreads();
   }
 }
 __global__ void k_layernorm(const float *x, const float *w, const float *b, float *o, int64_t rows, int64_t d, float eps) {
@@ -1255,6 +1284,27 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 };
                 return Ok(format!("{primary}\n{reduce}"));
             }
+            let naive_f16 = std::env::var("JOTNAR_HIP_F16")
+                .map(|v| v.eq_ignore_ascii_case("naive"))
+                .unwrap_or(false);
+            if naive_f16 {
+                // Correctness-first f16 matmul with an f32 accumulator. No
+                // hipBLAS/rocBLAS, so it runs on targets (gfx803) that have
+                // no rocBLAS kernels.
+                let ak = m * k;
+                let mn = m * n;
+                return Ok(format!(
+                    "  if (!ensure_half({ak})) return 7;\n  k_f32_to_half<<<{}, 256>>>({}, g_half, {ak});\n  CK(hipGetLastError());\n  k_matmul_half_f<<<{}, 256>>>(g_half, {}, {}, {}, {}, {});\n  CK(hipGetLastError()); CK(hipDeviceSynchronize());",
+                    grid_expr(&ak.to_string()),
+                    a(0),
+                    grid_expr(&mn.to_string()),
+                    a(1),
+                    o,
+                    m,
+                    k,
+                    n
+                ));
+            }
             let ak = m * k;
             if c.gemm_f16_out {
                 let mn = m * n;
@@ -1361,9 +1411,11 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                     .ok_or_else(|| Error::asm("HIP LAYERNORM needs CONFIG eps_ln"))?
             };
             if mn == "RMSNORM" {
-                Ok(one(
+                Ok(launch_s(
                     "k_rmsnorm",
-                    rows,
+                    &rows.to_string(),
+                    "256",
+                    "0",
                     &format!("{}, {}, {}, {}, {}, {:?}f", a(0), a(1), o, rows, d, eps),
                 ))
             } else {
