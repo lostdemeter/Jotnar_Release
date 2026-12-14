@@ -1910,6 +1910,19 @@ fn build_job(
     })
 }
 
+fn half_inputs(artifact: &Artifact) -> Vec<String> {
+    artifact
+        .config
+        .get("half_inputs")
+        .map(|s| {
+            s.split(',')
+                .filter(|x| !x.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn serve_stream_names(artifact: &Artifact, plural: &str, singular: &str) -> Vec<String> {
     artifact
         .config
@@ -2121,16 +2134,7 @@ fn session_open(
         }
     }
 
-    let half: Vec<String> = artifact
-        .config
-        .get("half_inputs")
-        .map(|s| {
-            s.split(',')
-                .filter(|x| !x.is_empty())
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default();
+    let half = half_inputs(&artifact);
 
     let hip_path = built.exe.with_extension("hip");
     let hip = fs::read_to_string(&hip_path)
@@ -2436,6 +2440,20 @@ fn run_impl(
         .get("listing")
         .and_then(|x| x.as_str())
         .ok_or("run body needs listing")?;
+    let given: HashMap<String, PathBuf> = match body.get("inputs") {
+        Some(value) => value
+            .as_object()
+            .ok_or("run inputs must be an object")?
+            .iter()
+            .map(|(name, path)| {
+                let path = path
+                    .as_str()
+                    .ok_or_else(|| format!("input {name:?} must be a path string"))?;
+                Ok((name.clone(), PathBuf::from(path)))
+            })
+            .collect::<Result<_, String>>()?,
+        None => HashMap::new(),
+    };
     let payload_id = header
         .get("payload_id")
         .or_else(|| body.get("payload_id"))
@@ -2458,14 +2476,12 @@ fn run_impl(
         let payload_json = body
             .get("payload")
             .ok_or("run body needs payload or payload_id")?;
-        // A prepare-only request may carry shapes without data: compilation
-        // needs kinds and shapes, and the caller stages the real files when it
-        // runs the artifact. Execution requests still require data.
-        let shape_only = prepare
-            && header
-                .get("shape_only")
-                .and_then(Json::as_bool)
-                .unwrap_or(false);
+        // A shapes-only payload compiles the artifact; execution then needs a
+        // path for every input (or a prepare-only request).
+        let shape_only = header
+            .get("shape_only")
+            .and_then(Json::as_bool)
+            .unwrap_or(false);
         let feeds = if shape_only {
             feeds_from_json_shapes(payload_json)
         } else {
@@ -2506,6 +2522,9 @@ fn run_impl(
     }
 
     if cfg.warm && allow_warm && artifact.warm_frame {
+        if !given.is_empty() {
+            return Err("path-bound inputs need warm=false or a serve session".to_string());
+        }
         let spec = warm::spec_from_artifact(&artifact, &exe, &key, cfg.target)?;
         let cache_key = spec.key.clone();
         let (worker, worker_started) = {
@@ -2597,11 +2616,32 @@ fn run_impl(
         );
     }
 
+    let half = half_inputs(&artifact);
     let mut argv = Vec::new();
     for name in &artifact.inputs {
+        if let Some(path) = given.get(name) {
+            let expected = stream_bytes(&artifact, name, &half)? as u64;
+            let meta = fs::metadata(path)
+                .map_err(|e| format!("input {name:?}: {}: {e}", path.display()))?;
+            if meta.len() != expected {
+                return Err(format!(
+                    "input {name:?}: {} is {} bytes, expected {}",
+                    path.display(),
+                    meta.len(),
+                    expected
+                ));
+            }
+            argv.push(path.clone());
+            continue;
+        }
         let value = feeds
             .get(name)
             .ok_or_else(|| format!("payload missing input {name:?}"))?;
+        if matches!(value, Value::Shape(..)) {
+            return Err(format!(
+                "input {name:?} needs a path when the payload is shapes-only"
+            ));
+        }
         let info = artifact
             .streams
             .get(name)

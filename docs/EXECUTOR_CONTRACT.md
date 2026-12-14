@@ -94,6 +94,24 @@ The GPU job table is bounded and evicts completed jobs first, never queued or
 running jobs. The executor still owns compilation, warm workers, caches, and
 batch frames; the controller does not compile or run listings.
 
+### Path-bound inputs
+
+A `run` body can bind inputs to files instead of embedding their values:
+
+```json
+{"listing": "...",
+ "payload": {"streams": {"L0_W": {"kind": "F", "shape": [1536, 2048]}, ...}},
+ "inputs": {"L0_W": "/models/L0_W.f16", ...}}
+```
+
+With `shape_only: true` on the header the request compiles from kinds and
+shapes. Each input with a path is passed to the compiled program directly,
+after its on-disk size is checked against the declared stream; inputs without a
+path must carry values. This composes with `residency`: the pager's `pg_add`
+receives the same paths. Path binding needs `warm: false`; the warm-frame
+worker feeds every input as frame data. In a shapes-only payload a missing path
+is an error, not a zero fill.
+
 ### Runner-side priority (D1b)
 
 `submit` accepts an optional `class`:
@@ -302,8 +320,8 @@ compile, schedule batches, or interpret the model.
 - Session frames are not scheduled by the priority gate, and a session does not
   consume a lease's `gpu_contexts`; the arena budget is the session admission
   unit.
-- Path-bound inputs exist for serve sessions. A one-shot `run` still writes
-  every input value to a temp file, which is wrong for multi-GB checkpoints.
+- Path-bound inputs are supported by `run` and serve sessions. The warm-frame
+  worker still needs values for every input.
 - Serve sessions carry F/I frames; T streams are rejected.
 - The native executor stages whole files in memory; the 64 MB RV32IM
   checkpoint fits, but there is no range-fetch or streaming transport yet.
