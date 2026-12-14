@@ -2728,6 +2728,309 @@ fn find_hipcc() -> std::path::PathBuf {
 }
 
 /// Build a .hip source with hipcc.
+const HIP_PAGE: &str = r##"
+#include <pthread.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#define PG_MAXS 8
+#define PG_MAXG 64
+#define PG_MAXE 512
+typedef struct { void **p; int fd; int64_t bytes; int group; } pg_ent;
+static pg_ent pg_tab[PG_MAXE];
+static int pg_n = 0;
+static int64_t pg_gbytes[PG_MAXG];
+static unsigned char *pg_slot[PG_MAXS];
+static int pg_slots = PG_SLOTS_INIT;
+static int pg_groups = 0;
+static void *pg_pin[2];
+static int pg_pin_busy[2];
+static int pg_pin_of[PG_MAXG];
+static int pg_pin_ready[PG_MAXG];
+static int pg_requested[PG_MAXG];
+static hipEvent_t pg_pin_free[2];
+static pthread_mutex_t pg_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t pg_cv = PTHREAD_COND_INITIALIZER;
+static int pg_req[PG_MAXG * 2];
+static int pg_req_n = 0;
+static int pg_stop = 0;
+static pthread_t pg_thread;
+
+static void *pg_worker(void *arg) {
+  (void)arg;
+  for (;;) {
+    int g;
+    pthread_mutex_lock(&pg_mu);
+    while (pg_req_n == 0 && !pg_stop) pthread_cond_wait(&pg_cv, &pg_mu);
+    if (pg_req_n == 0 && pg_stop) { pthread_mutex_unlock(&pg_mu); break; }
+    g = pg_req[0];
+    for (int i = 1; i < pg_req_n; ++i) pg_req[i - 1] = pg_req[i];
+    pg_req_n--;
+    while (pg_pin_busy[0] && pg_pin_busy[1]) pthread_cond_wait(&pg_cv, &pg_mu);
+    int buf = pg_pin_busy[0] ? 1 : 0;
+    pg_pin_busy[buf] = 1;
+    pthread_mutex_unlock(&pg_mu);
+    hipEventSynchronize(pg_pin_free[buf]);
+    int64_t off = 0;
+    for (int i = 0; i < pg_n; ++i)
+      if (pg_tab[i].group == g) {
+        ssize_t got = pread(pg_tab[i].fd, (char *)pg_pin[buf] + off,
+                            (size_t)pg_tab[i].bytes, 0);
+        if (got != (ssize_t)pg_tab[i].bytes) { off = -1; break; }
+        off += pg_tab[i].bytes;
+      }
+    if (off < 0) off = 0;
+    pthread_mutex_lock(&pg_mu);
+    pg_pin_of[g] = buf;
+    pg_pin_ready[g] = 1;
+    pthread_cond_broadcast(&pg_cv);
+    pthread_mutex_unlock(&pg_mu);
+  }
+  return 0;
+}
+
+static int pg_add(const char *path, void **p, int group) {
+  if (pg_n >= PG_MAXE || group < 0 || group >= PG_MAXG) return -1;
+  int fd = open(path, O_RDONLY);
+  if (fd < 0) return -1;
+  struct stat st;
+  if (fstat(fd, &st) != 0) { close(fd); return -1; }
+  pg_tab[pg_n].p = p; pg_tab[pg_n].fd = fd;
+  pg_tab[pg_n].bytes = (int64_t)st.st_size; pg_tab[pg_n].group = group;
+  pg_gbytes[group] += (int64_t)st.st_size;
+  pg_n++;
+  return 0;
+}
+
+static int pg_layout(void) {
+  int64_t mx = 0;
+  for (int g = 0; g < PG_MAXG; ++g)
+    if (pg_gbytes[g] > 0) {
+      if (g + 1 > pg_groups) pg_groups = g + 1;
+      if (pg_gbytes[g] > mx) mx = pg_gbytes[g];
+    }
+  if (pg_n == 0) return 0;
+  for (int s = 0; s < pg_slots; ++s)
+    if (hipMalloc((void **)&pg_slot[s], (size_t)mx) != hipSuccess) return -1;
+  for (int b = 0; b < 2; ++b) {
+    if (hipHostMalloc(&pg_pin[b], (size_t)mx, hipHostMallocDefault) != hipSuccess) return -1;
+    hipEventCreateWithFlags(&pg_pin_free[b], hipEventDisableTiming);
+    hipEventRecord(pg_pin_free[b], hipStreamPerThread);
+    hipEventSynchronize(pg_pin_free[b]);
+    pg_pin_busy[b] = 0;
+  }
+  int64_t off[PG_MAXG];
+  for (int g = 0; g < PG_MAXG; ++g) off[g] = 0;
+  for (int i = 0; i < pg_n; ++i) {
+    int g = pg_tab[i].group;
+    off[g] = (off[g] + 255) & ~((int64_t)255);
+    *(pg_tab[i].p) = (void *)(pg_slot[g % pg_slots] + off[g]);
+    off[g] += pg_tab[i].bytes;
+  }
+  pthread_create(&pg_thread, NULL, pg_worker, NULL);
+  return 0;
+}
+
+static void pg_prefetch(int g) {
+  pthread_mutex_lock(&pg_mu);
+  if (!pg_requested[g] && !pg_pin_ready[g]) {
+    pg_requested[g] = 1;
+    pg_req[pg_req_n++] = g;
+    pthread_cond_signal(&pg_cv);
+  }
+  pthread_mutex_unlock(&pg_mu);
+}
+
+static int pg_wait(int g) {
+  if (pg_n == 0) return 0;
+  for (int h = g; h <= g + 1 && h < pg_groups; ++h)
+    if (!pg_pin_ready[h]) pg_prefetch(h);
+  int buf;
+  pthread_mutex_lock(&pg_mu);
+  while (!pg_pin_ready[g]) pthread_cond_wait(&pg_cv, &pg_mu);
+  pg_pin_ready[g] = 0;
+  pg_requested[g] = 0;
+  buf = pg_pin_of[g];
+  pthread_mutex_unlock(&pg_mu);
+  int64_t off = 0;
+  for (int i = 0; i < pg_n; ++i)
+    if (pg_tab[i].group == g) {
+      hipMemcpyAsync(*(pg_tab[i].p), (char *)pg_pin[buf] + off,
+                     (size_t)pg_tab[i].bytes, hipMemcpyHostToDevice,
+                     hipStreamPerThread);
+      off += pg_tab[i].bytes;
+    }
+  hipEventRecord(pg_pin_free[buf], hipStreamPerThread);
+  pthread_mutex_lock(&pg_mu);
+  pg_pin_busy[buf] = 0;
+  pthread_cond_broadcast(&pg_cv);
+  pthread_mutex_unlock(&pg_mu);
+  return 0;
+}
+"##;
+
+fn page_group(name: &str, state: &HashSet<String>) -> Option<String> {
+    if state.contains(name) {
+        return None;
+    }
+    let us = name.find('_')?;
+    let prefix = &name[..us];
+    if prefix.is_empty() {
+        return None;
+    }
+    if !prefix.chars().next()?.is_ascii_alphabetic() {
+        return None;
+    }
+    if !prefix.chars().all(|c| c.is_ascii_alphabetic() || c.is_ascii_digit()) {
+        return None;
+    }
+    if !prefix.chars().any(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    Some(prefix.to_string())
+}
+
+fn load_name(line: &str) -> Option<String> {
+    let p = line.find("hipMalloc(&")? + "hipMalloc(&".len();
+    let name: String = line[p..]
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect();
+    if name.is_empty() {
+        None
+    } else {
+        Some(name)
+    }
+}
+
+fn groups_in(line: &str, gid: &HashMap<String, usize>) -> Vec<usize> {
+    let bytes = line.as_bytes();
+    let mut out = Vec::new();
+    for i in 0..bytes.len() {
+        if bytes[i] != b'_' {
+            continue;
+        }
+        let mut j = i;
+        while j > 0 && (bytes[j - 1].is_ascii_alphanumeric()) {
+            j -= 1;
+        }
+        if j == i {
+            continue;
+        }
+        let tok = &line[j..i];
+        if let Some(&g) = gid.get(tok) {
+            if !out.contains(&g) {
+                out.push(g);
+            }
+        }
+    }
+    out
+}
+
+fn page_transform(source: &str, slots: usize, resident: usize) -> String {
+    let lines: Vec<&str> = source.lines().collect();
+    let mut state: HashSet<String> = HashSet::new();
+    for l in &lines {
+        if let Some(pos) = l.find("k_kv_append") {
+            if let Some(p) = l[pos..].find(">>>(") {
+                let rest = &l[pos + p + 4..];
+                let name: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                if !name.is_empty() {
+                    state.insert(name);
+                }
+            }
+        }
+    }
+    let mut gid: HashMap<String, usize> = HashMap::new();
+    let mut paged: HashMap<String, usize> = HashMap::new();
+    let mut i = 0;
+    while i + 2 < lines.len() {
+        if lines[i].starts_with("  { FILE *f = fopen(argv[argi++]")
+            && lines[i + 2].contains("hipMalloc(&")
+        {
+            if let Some(name) = load_name(lines[i + 2]) {
+                if let Some(g) = page_group(&name, &state) {
+                    let next = gid.len();
+                    let id = *gid.entry(g).or_insert(next);
+                    if id >= resident {
+                        paged.insert(name, id);
+                    }
+                }
+            }
+            i += 3;
+        } else {
+            i += 1;
+        }
+    }
+    let mut out: Vec<String> = Vec::new();
+    let mut last_load: Option<usize> = None;
+    i = 0;
+    while i < lines.len() {
+        let l = lines[i];
+        if l.starts_with("  { FILE *f = fopen(argv[argi++]")
+            && i + 2 < lines.len()
+            && lines[i + 2].contains("hipMalloc(&")
+        {
+            if let Some(name) = load_name(lines[i + 2]) {
+                if let Some(&id) = paged.get(&name) {
+                    out.push(format!(
+                        "  if (pg_add(argv[argi++], (void **)&{}, {}) != 0) return 3;",
+                        name, id
+                    ));
+                    last_load = Some(out.len());
+                    i += 3;
+                    continue;
+                }
+            }
+        }
+        out.push(l.to_string());
+        i += 1;
+    }
+    if let Some(pos) = last_load {
+        out.insert(pos, "  if (pg_layout() != 0) return 3;".to_string());
+    }
+    let mut done: HashSet<usize> = HashSet::new();
+    let mut started = false;
+    let mut k = 0;
+    while k < out.len() {
+        if !started {
+            if out[k].contains("while (__ok)") {
+                started = true;
+            }
+            k += 1;
+            continue;
+        }
+        if out[k].contains("hipLaunchKernelGGL") {
+            let gs = groups_in(&out[k], &gid);
+            let mut inserts = Vec::new();
+            for g in gs {
+                if g >= resident && !done.contains(&g) {
+                    inserts.push(g);
+                    done.insert(g);
+                }
+            }
+            let n = inserts.len();
+            for (idx, g) in inserts.into_iter().enumerate() {
+                out.insert(
+                    k + idx,
+                    format!("  if (pg_wait({}) != 0) {{ __ok = 0; break; }}", g),
+                );
+            }
+            k += n;
+        }
+        k += 1;
+    }
+    let mut src = out.join("\n");
+    src.push('\n');
+    if let Some(pos) = src.rfind("int main(") {
+        src.insert_str(pos, &HIP_PAGE.replace("PG_SLOTS_INIT", &slots.to_string()));
+    }
+    src
+}
+
 pub fn build_hip(
     source: &str,
     workdir: &std::path::Path,
@@ -2736,7 +3039,25 @@ pub fn build_hip(
     std::fs::create_dir_all(workdir)?;
     let src = workdir.join(format!("{name}.hip"));
     let exe = workdir.join(name);
-    std::fs::write(&src, source)?;
+    let page_slots = std::env::var("JOTNAR_HIP_PAGE_SLOTS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(0);
+    let page_resident = std::env::var("JOTNAR_HIP_PAGE_RESIDENT")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(0);
+    let mut source = source.to_string();
+    if page_slots > 0 {
+        if source.contains("hipGraphLaunch") {
+            return Err(Error::asm(
+                "HIP paging requires CONFIG graph 0; the emitted host captures a graph"
+                    .to_string(),
+            ));
+        }
+        source = page_transform(&source, page_slots, page_resident);
+    }
+    std::fs::write(&src, &source)?;
     let hipcc = find_hipcc();
     if !hipcc.is_file() {
         return Err(Error::asm(format!(
@@ -2746,6 +3067,9 @@ pub fn build_hip(
     }
     let mut cmd = std::process::Command::new(&hipcc);
     cmd.args(["-O2", "-std=c++14", "-fgpu-default-stream=per-thread"]);
+    if page_slots > 0 {
+        cmd.arg("-pthread");
+    }
     // Auto-detection is the default. Set HIP_ARCH (e.g. gfx1100) to pin the
     // offload target when the machine has more than one visible GPU.
     if let Ok(arch) = std::env::var("HIP_ARCH") {
