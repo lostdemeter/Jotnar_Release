@@ -175,7 +175,8 @@ payload:
 
 ```text
 session-open  -> session-open-ok { session_id, inputs[], outputs[],
-                                   frame_bytes, out_bytes, executable, cache_hit }
+                                   frame_bytes, out_bytes, arena_bytes,
+                                   executable, cache_hit }
 session-frame -> session-frame-ok { session_id, frame_ms } + raw output bytes
 session-close -> session-closed  { session_id, closed_ms }
 ```
@@ -187,6 +188,10 @@ session-close -> session-closed  { session_id, closed_ms }
  "payload": {"streams": {"X": {"kind": "F", "shape": [1, 1536]}, ...}},
  "inputs": {"L0_WQKV": "/models/qwen/L0_WQKV.f16", ...}}
 ```
+
+The header may carry `residency` and `lease_id`. With `lease_id`, the session is
+refused if its weight arena exceeds the lease's declared `arena_bytes`; without
+one, it is still counted against the node ceiling (`capacity.arena_bytes`).
 
 - `payload` carries kinds and shapes only. It compiles the same artifact key as
   a shape-only `warm-prepare`; weight bytes never enter the request.
@@ -230,10 +235,13 @@ in every grant, list, and release reply. The node ceiling is advertised as
 (0 means undeclared); a request above the ceiling is refused with
 `bad-request` and does not consume a context.
 
-`arena_bytes` is admission, not an allocation bound: the runner records and
-checks the declared budget, but does not yet police the pager's actual
-allocation against a live lease. Enforcing that needs the pager to report its
-per-slot allocation at compile time.
+`arena_bytes` is enforced for serve sessions. A session's weight arena is
+computed from the artifact and the built pager layout: every non-serve input,
+with paged groups replaced by `slots` buffers sized at the largest paged group.
+The sum over live sessions is checked against `capacity.arena_bytes`, and a
+session opened with a `lease_id` is checked against that lease's `arena_bytes`.
+The open reply reports the estimate. One-shot `run` allocations are not
+accounted yet.
 
 ## Native/process runner
 
@@ -289,7 +297,8 @@ compile, schedule batches, or interpret the model.
   in this slice.
 - The pager pages only `IN` streams whose names carry a numeric prefix and an
   underscore (`L12_W`); unnamed or unnumbered weights stay resident.
-- A lease `arena_bytes` is admission-checked, not yet allocation-enforced.
+- Session weight arenas are enforced against the node ceiling and a bound
+  lease; one-shot `run` allocations are not accounted.
 - Path-bound inputs exist for serve sessions. A one-shot `run` still writes
   every input value to a temp file, which is wrong for multi-GB checkpoints.
 - Serve sessions carry F/I frames; T streams are rejected.

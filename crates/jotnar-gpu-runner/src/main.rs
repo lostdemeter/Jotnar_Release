@@ -58,7 +58,7 @@ struct Config {
     warm: bool,
     warm_idle: Option<Duration>,
     warm_cache: Arc<Mutex<warm::WarmCache>>,
-    sessions: Arc<Mutex<HashMap<String, Arc<Mutex<serve::ServeSession>>>>>,
+    sessions: Arc<Mutex<HashMap<String, Arc<serve::SessionSlot>>>>,
     session_seq: Arc<AtomicU64>,
     payload_cache: Arc<Mutex<PayloadCache>>,
     artifact_cache: Arc<Mutex<ArtifactCache>>,
@@ -1072,11 +1072,13 @@ fn send_health(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), St
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .len();
-    let sessions = cfg
-        .sessions
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .len();
+    let (sessions, session_arena) = {
+        let map = cfg.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        (
+            map.len(),
+            map.values().map(|s| s.arena_bytes).sum::<u64>(),
+        )
+    };
     let (queue, served_interactive) = cfg.gate.view();
     let arch = if cfg.target == Target::Hip {
         std::env::var("HIP_ARCH").unwrap_or_default()
@@ -1137,6 +1139,7 @@ fn send_health(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), St
                 "warm_workers": warm_workers,
                 "warm_artifacts": warm_workers,
                 "sessions": sessions,
+                "session_arena_bytes": session_arena,
                 "queued_interactive": queue.interactive,
                 "queued_serving": queue.serving,
                 "queued_batch": queue.batch,
@@ -1961,13 +1964,14 @@ const SESSION_IDLE: Duration = Duration::from_secs(600);
 
 /// Drop sessions that have been idle and are not in use. Returns them so the
 /// caller can release the children after the map lock is gone.
-fn sweep_sessions(cfg: &Config, now: Instant) -> Vec<Arc<Mutex<serve::ServeSession>>> {
+fn sweep_sessions(cfg: &Config, now: Instant) -> Vec<Arc<serve::SessionSlot>> {
     let mut map = cfg.sessions.lock().unwrap_or_else(|e| e.into_inner());
     let stale: Vec<String> = map
         .iter()
-        .filter(|(_, session)| {
-            Arc::strong_count(session) == 1
-                && session
+        .filter(|(_, slot)| {
+            Arc::strong_count(slot) == 1
+                && slot
+                    .session
                     .try_lock()
                     .map(|guard| now.saturating_duration_since(guard.last_used) >= SESSION_IDLE)
                     .unwrap_or(false)
@@ -1978,6 +1982,68 @@ fn sweep_sessions(cfg: &Config, now: Instant) -> Vec<Arc<Mutex<serve::ServeSessi
         .into_iter()
         .filter_map(|key| map.remove(&key))
         .collect()
+}
+
+/// Read the pager's slot count and paged entries back from the built host.
+fn paged_entries(hip: &str) -> (usize, Vec<(String, usize)>) {
+    let marker = "pg_add(argv[argi++], (void **)&";
+    let mut slots = 0usize;
+    let mut entries = Vec::new();
+    for line in hip.lines() {
+        if let Some(rest) = line.trim().strip_prefix("static int pg_slots = ") {
+            slots = rest.trim_end_matches(';').trim().parse().unwrap_or(0);
+        }
+        let Some(pos) = line.find(marker) else {
+            continue;
+        };
+        let rest = &line[pos + marker.len()..];
+        let name: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        if name.is_empty() {
+            continue;
+        }
+        let after = &rest[name.len()..];
+        let gid = after
+            .trim_start_matches(|c: char| c == ',' || c.is_whitespace())
+            .split(|c: char| c == ')' || c == ',')
+            .next()
+            .and_then(|x| x.trim().parse::<usize>().ok())
+            .unwrap_or(usize::MAX);
+        entries.push((name, gid));
+    }
+    (slots, entries)
+}
+
+/// Weight arena for one artifact: every non-serve input, with paged groups
+/// replaced by `slots` buffers sized at the largest paged group.
+fn weight_arena(
+    artifact: &Artifact,
+    half: &[String],
+    serve_in: &[String],
+    hip: &str,
+) -> Result<u64, String> {
+    let mut total = 0u64;
+    for name in &artifact.inputs {
+        if serve_in.iter().any(|s| s == name) {
+            continue;
+        }
+        total += stream_bytes(artifact, name, half)? as u64;
+    }
+    let (slots, entries) = paged_entries(hip);
+    if slots == 0 || entries.is_empty() {
+        return Ok(total);
+    }
+    let mut by_group: HashMap<usize, u64> = HashMap::new();
+    let mut paged = 0u64;
+    for (name, gid) in entries {
+        let bytes = stream_bytes(artifact, &name, half)? as u64;
+        *by_group.entry(gid).or_insert(0) += bytes;
+        paged += bytes;
+    }
+    let max_group = by_group.values().copied().max().unwrap_or(0);
+    Ok(total.saturating_sub(paged) + slots as u64 * max_group)
 }
 
 /// Open a serve session: compile (shape-only), bind every input to a path (or a
@@ -2065,6 +2131,34 @@ fn session_open(
                 .collect()
         })
         .unwrap_or_default();
+
+    let hip_path = built.exe.with_extension("hip");
+    let hip = fs::read_to_string(&hip_path)
+        .map_err(|e| format!("read {}: {e}", hip_path.display()))?;
+    let arena = weight_arena(&artifact, &half, &serve_in, &hip)?;
+
+    if let Some(lease_id) = header.get("lease_id").and_then(|x| x.as_str()) {
+        let now = now_ms() as u64;
+        let table = cfg.leases.lock().unwrap_or_else(|e| e.into_inner());
+        let lease = table
+            .list(now)
+            .into_iter()
+            .find(|l| l.id == lease_id)
+            .ok_or_else(|| format!("unknown or expired lease {lease_id:?}"))?;
+        if lease.target != cfg.target.as_str() {
+            return Err(format!(
+                "lease target {} does not match runner {}",
+                lease.target,
+                cfg.target.as_str()
+            ));
+        }
+        if lease.arena_bytes > 0 && arena > lease.arena_bytes {
+            return Err(format!(
+                "session arena {arena} exceeds lease arena {}",
+                lease.arena_bytes
+            ));
+        }
+    }
 
     let given: HashMap<String, PathBuf> = match body.get("inputs") {
         Some(value) => value
@@ -2157,9 +2251,23 @@ fn session_open(
         std::process::id(),
         cfg.session_seq.fetch_add(1, Ordering::Relaxed)
     );
+    let slot = Arc::new(serve::SessionSlot {
+        session: Mutex::new(session),
+        arena_bytes: arena,
+    });
+    let cap = {
+        let table = cfg.leases.lock().unwrap_or_else(|e| e.into_inner());
+        table.capacity().arena_bytes
+    };
     {
         let mut map = cfg.sessions.lock().unwrap_or_else(|e| e.into_inner());
-        map.insert(sid.clone(), Arc::new(Mutex::new(session)));
+        let used: u64 = map.values().map(|s| s.arena_bytes).sum();
+        if cap > 0 && used + arena > cap {
+            return Err(format!(
+                "session arena {arena} + live {used} exceeds node capacity {cap}"
+            ));
+        }
+        map.insert(sid.clone(), slot);
     }
     send(
         stream,
@@ -2175,6 +2283,7 @@ fn session_open(
             "outputs": descriptors,
             "frame_bytes": frame_bytes,
             "out_bytes": out_bytes,
+            "arena_bytes": arena,
             "compile_ms": built.compile_ms,
             "build_ms": built.build_ms,
             "cache_hit": built.cache_hit,
@@ -2204,7 +2313,7 @@ fn session_frame(
         return send_error(stream, id, "unknown-session", &format!("no session {sid:?}"));
     };
     let outcome = {
-        let mut session = entry.lock().unwrap_or_else(|e| e.into_inner());
+        let mut session = entry.session.lock().unwrap_or_else(|e| e.into_inner());
         session.frame(payload)
     };
     match outcome {
@@ -2251,7 +2360,7 @@ fn session_close(
         return send_error(stream, id, "unknown-session", &format!("no session {sid:?}"));
     };
     let closed_ms = {
-        let mut session = entry.lock().unwrap_or_else(|e| e.into_inner());
+        let mut session = entry.session.lock().unwrap_or_else(|e| e.into_inner());
         session.close()
     };
     drop(entry);
@@ -3297,6 +3406,45 @@ mod job_store_tests {
         assert_eq!(stream_bytes(&artifact, "POS", &half).unwrap(), 8);
         assert_eq!(stream_bytes(&artifact, "W", &[]).unwrap(), 8 * 4 * 4);
         assert!(stream_bytes(&artifact, "MISSING", &[]).is_err());
+    }
+
+    #[test]
+    fn weight_arena_replaces_paged_groups_with_slots() {
+        let names = [("L0_A", 100usize), ("L1_A", 200), ("L2_A", 300), ("H", 10)];
+        let mut streams = HashMap::new();
+        for (name, elems) in names {
+            streams.insert(
+                name.to_string(),
+                jotnar::codegen::infer::StreamInfo::f(vec![Some(elems)]),
+            );
+        }
+        let artifact = Artifact {
+            source: String::new(),
+            streams,
+            inputs: vec![
+                "L0_A".to_string(),
+                "L1_A".to_string(),
+                "L2_A".to_string(),
+                "H".to_string(),
+            ],
+            outputs: Vec::new(),
+            source_inputs: Vec::new(),
+            source_outputs: Vec::new(),
+            config: jotnar::ir::Config::new(),
+            n_argv: 5,
+            warm_frame: false,
+        };
+        let hip = concat!(
+            "static int pg_slots = 1;\n",
+            "  if (pg_add(argv[argi++], (void **)&L1_A, 1) != 0) return 3;\n",
+            "  if (pg_add(argv[argi++], (void **)&L2_A, 2) != 0) return 3;\n",
+        );
+        // 400 + 800 + 1200 + 40 total; paged 2000; resident 440; one 1200 slot.
+        assert_eq!(weight_arena(&artifact, &[], &[], hip).unwrap(), 1640);
+        assert_eq!(weight_arena(&artifact, &[], &[], "").unwrap(), 2440);
+        let half = vec!["L2_A".to_string()];
+        // L2 halves to 600: total 1840, paged 1400, resident 440, 800 slot.
+        assert_eq!(weight_arena(&artifact, &half, &[], hip).unwrap(), 1240);
     }
 
     #[test]

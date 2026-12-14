@@ -8,6 +8,7 @@
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 pub struct ServeSpec {
@@ -16,6 +17,13 @@ pub struct ServeSpec {
     pub argv: Vec<PathBuf>,
     pub frame_bytes: usize,
     pub out_bytes: usize,
+}
+
+/// A live session plus its immutable weight-arena estimate, so admission and
+/// health can read the budget without waiting for a frame in flight.
+pub struct SessionSlot {
+    pub session: Mutex<ServeSession>,
+    pub arena_bytes: u64,
 }
 
 pub struct ServeSession {
