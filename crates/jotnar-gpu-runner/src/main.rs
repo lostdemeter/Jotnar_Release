@@ -30,7 +30,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use jotnar::asm::AsmOptions;
 use jotnar::codegen::infer::CKind;
 use jotnar::codegen::{build_with_page, compile_program, Artifact, CompileOptions, Target};
-use jotnar::payload::{feeds_from_binary, feeds_from_json, value_to_json, Feeds};
+use jotnar::payload::{
+    feeds_from_binary, feeds_from_json, feeds_from_json_shapes, value_to_json, Feeds,
+};
 use jotnar::protocol::{decode_frame, encode_frame, PROTO_V, RUNTIME_VERSION};
 use jotnar::value::{array_from_vec, hash_bytes, Value};
 use mdns_sd::{ServiceDaemon, ServiceInfo};
@@ -1867,7 +1869,20 @@ fn run_impl(
         let payload_json = body
             .get("payload")
             .ok_or("run body needs payload or payload_id")?;
-        Arc::new(feeds_from_json(payload_json).map_err(|e| e.to_string())?)
+        // A prepare-only request may carry shapes without data: compilation
+        // needs kinds and shapes, and the caller stages the real files when it
+        // runs the artifact. Execution requests still require data.
+        let shape_only = prepare
+            && header
+                .get("shape_only")
+                .and_then(Json::as_bool)
+                .unwrap_or(false);
+        let feeds = if shape_only {
+            feeds_from_json_shapes(payload_json)
+        } else {
+            feeds_from_json(payload_json)
+        };
+        Arc::new(feeds.map_err(|e| e.to_string())?)
     };
     let use_fp16 = body
         .get("use_fp16")
@@ -1943,7 +1958,7 @@ fn run_impl(
             "worker_reused": false,
             "cache_hit": cache_hit,
         });
-        return send_prepare(stream, id, cfg, &artifact, timing);
+        return send_prepare(stream, id, cfg, &artifact, &exe, timing);
     }
 
     if cfg.warm && allow_warm && artifact.warm_frame {
@@ -1982,7 +1997,7 @@ fn run_impl(
                 "worker_reused": !worker_started,
                 "cache_hit": cache_hit,
             });
-            return send_prepare(stream, id, cfg, &artifact, timing);
+            return send_prepare(stream, id, cfg, &artifact, &exe, timing);
         }
         let mut outputs = Vec::with_capacity(frames);
         let mut frame_ms = Vec::with_capacity(frames);
@@ -2180,6 +2195,7 @@ fn send_prepare(
     id: &Json,
     cfg: &Config,
     artifact: &Artifact,
+    exe: &std::path::Path,
     timing: Json,
 ) -> Result<(), String> {
     let field = |k: &str| timing.get(k).cloned().unwrap_or(Json::Null);
@@ -2191,6 +2207,7 @@ fn send_prepare(
         "target": cfg.target.as_str(),
         "runtime_version": RUNTIME_VERSION,
         "outputs": artifact.outputs,
+        "executable": exe.display().to_string(),
         "warm": field("warm"),
         "worker_start_ms": field("worker_start_ms"),
         "warmup_ms": field("warmup_ms"),

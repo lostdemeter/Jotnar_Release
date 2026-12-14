@@ -151,6 +151,18 @@ inputs, including across `run-batch` frames where slots are reused.
 `slots` is a planning input, not a measured VRAM promise. Declare the lease
 `arena_bytes` to match what the plan needs.
 
+`warm-prepare` accepts `shape_only: true`: the body may carry stream kinds and
+shapes without data, the runner compiles and caches the artifact, and the reply
+names the `executable` path. This lets a controller pin a page plan without
+moving weights; the caller stages the files when it runs the artifact.
+
+Measured shape of the trade (Qwen2.5-1.5B, RX 580 4 GB, 22 of 28 layer groups
+resident): when the six streamed groups fit the slots (6), decode matches the
+resident artifact at ~21 ms/token. With fewer slots each token reloads the
+groups that lost their slot, and decode lands at ~109-113 ms/token for 4-6
+reloads and ~59 ms for 2. The cost is the streamed bytes per token, not the
+slot count as such.
+
 ## Leases
 
 A runner is the capacity authority for its node and can hand out capacity
