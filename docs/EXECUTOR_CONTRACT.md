@@ -299,6 +299,9 @@ compile, schedule batches, or interpret the model.
   underscore (`L12_W`); unnamed or unnumbered weights stay resident.
 - Session weight arenas are enforced against the node ceiling and a bound
   lease; one-shot `run` allocations are not accounted.
+- Session frames are not scheduled by the priority gate, and a session does not
+  consume a lease's `gpu_contexts`; the arena budget is the session admission
+  unit.
 - Path-bound inputs exist for serve sessions. A one-shot `run` still writes
   every input value to a temp file, which is wrong for multi-GB checkpoints.
 - Serve sessions carry F/I frames; T streams are rejected.

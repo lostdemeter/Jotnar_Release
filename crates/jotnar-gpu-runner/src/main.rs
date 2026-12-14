@@ -2244,31 +2244,34 @@ fn session_open(
         frame_bytes,
         out_bytes,
     };
-    let session = serve::ServeSession::start(spec, dir)
-        .map_err(|e| format!("session start: {e}"))?;
+    let cap = {
+        let table = cfg.leases.lock().unwrap_or_else(|e| e.into_inner());
+        table.capacity().arena_bytes
+    };
     let sid = format!(
         "s-{}-{}",
         std::process::id(),
         cfg.session_seq.fetch_add(1, Ordering::Relaxed)
     );
-    let slot = Arc::new(serve::SessionSlot {
-        session: Mutex::new(session),
-        arena_bytes: arena,
-    });
-    let cap = {
-        let table = cfg.leases.lock().unwrap_or_else(|e| e.into_inner());
-        table.capacity().arena_bytes
-    };
-    {
-        let mut map = cfg.sessions.lock().unwrap_or_else(|e| e.into_inner());
-        let used: u64 = map.values().map(|s| s.arena_bytes).sum();
-        if cap > 0 && used + arena > cap {
-            return Err(format!(
-                "session arena {arena} + live {used} exceeds node capacity {cap}"
-            ));
-        }
-        map.insert(sid.clone(), slot);
+    // Admit and start under one map lock so a refused session never allocates
+    // VRAM, and two opens cannot both pass the same budget check.
+    let mut map = cfg.sessions.lock().unwrap_or_else(|e| e.into_inner());
+    let used: u64 = map.values().map(|s| s.arena_bytes).sum();
+    if cap > 0 && used + arena > cap {
+        return Err(format!(
+            "session arena {arena} + live {used} exceeds node capacity {cap}"
+        ));
     }
+    let session = serve::ServeSession::start(spec, dir)
+        .map_err(|e| format!("session start: {e}"))?;
+    map.insert(
+        sid.clone(),
+        Arc::new(serve::SessionSlot {
+            session: Mutex::new(session),
+            arena_bytes: arena,
+        }),
+    );
+    drop(map);
     send(
         stream,
         &json!({
