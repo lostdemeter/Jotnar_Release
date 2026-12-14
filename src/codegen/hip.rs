@@ -2741,6 +2741,7 @@ static pg_ent pg_tab[PG_MAXE];
 static int pg_n = 0;
 static int64_t pg_gbytes[PG_MAXG];
 static unsigned char *pg_slot[PG_MAXS];
+static int pg_slot_group[PG_MAXS];
 static int pg_slots = PG_SLOTS_INIT;
 static int pg_groups = 0;
 static void *pg_pin[2];
@@ -2748,6 +2749,7 @@ static int pg_pin_busy[2];
 static int pg_pin_of[PG_MAXG];
 static int pg_pin_ready[PG_MAXG];
 static int pg_requested[PG_MAXG];
+static int pg_err[PG_MAXG];
 static hipEvent_t pg_pin_free[2];
 static pthread_mutex_t pg_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t pg_cv = PTHREAD_COND_INITIALIZER;
@@ -2779,8 +2781,8 @@ static void *pg_worker(void *arg) {
         if (got != (ssize_t)pg_tab[i].bytes) { off = -1; break; }
         off += pg_tab[i].bytes;
       }
-    if (off < 0) off = 0;
     pthread_mutex_lock(&pg_mu);
+    if (off < 0) pg_err[g] = 1;
     pg_pin_of[g] = buf;
     pg_pin_ready[g] = 1;
     pthread_cond_broadcast(&pg_cv);
@@ -2810,10 +2812,12 @@ static int pg_layout(void) {
       if (pg_gbytes[g] > mx) mx = pg_gbytes[g];
     }
   if (pg_n == 0) return 0;
-  for (int s = 0; s < pg_slots; ++s)
-    if (hipMalloc((void **)&pg_slot[s], (size_t)mx) != hipSuccess) return -1;
+  for (int s = 0; s < pg_slots; ++s) {
+    if (hipMalloc((void **)&pg_slot[s], (size_t)(mx + 4096)) != hipSuccess) return -1;
+    pg_slot_group[s] = -1;
+  }
   for (int b = 0; b < 2; ++b) {
-    if (hipHostMalloc(&pg_pin[b], (size_t)mx, hipHostMallocDefault) != hipSuccess) return -1;
+    if (hipHostMalloc(&pg_pin[b], (size_t)(mx + 4096), hipHostMallocDefault) != hipSuccess) return -1;
     hipEventCreateWithFlags(&pg_pin_free[b], hipEventDisableTiming);
     hipEventRecord(pg_pin_free[b], hipStreamPerThread);
     hipEventSynchronize(pg_pin_free[b]);
@@ -2843,6 +2847,8 @@ static void pg_prefetch(int g) {
 
 static int pg_wait(int g) {
   if (pg_n == 0) return 0;
+  int slot = g % pg_slots;
+  if (pg_slot_group[slot] == g) return 0;
   for (int h = g; h <= g + 1 && h < pg_groups; ++h)
     if (!pg_pin_ready[h]) pg_prefetch(h);
   int buf;
@@ -2851,7 +2857,9 @@ static int pg_wait(int g) {
   pg_pin_ready[g] = 0;
   pg_requested[g] = 0;
   buf = pg_pin_of[g];
+  int err = pg_err[g];
   pthread_mutex_unlock(&pg_mu);
+  if (err) return -1;
   int64_t off = 0;
   for (int i = 0; i < pg_n; ++i)
     if (pg_tab[i].group == g) {
@@ -2861,6 +2869,7 @@ static int pg_wait(int g) {
       off += pg_tab[i].bytes;
     }
   hipEventRecord(pg_pin_free[buf], hipStreamPerThread);
+  pg_slot_group[slot] = g;
   pthread_mutex_lock(&pg_mu);
   pg_pin_busy[buf] = 0;
   pthread_cond_broadcast(&pg_cv);
@@ -2992,32 +3001,17 @@ fn page_transform(source: &str, slots: usize, resident: usize) -> String {
     if let Some(pos) = last_load {
         out.insert(pos, "  if (pg_layout() != 0) return 3;".to_string());
     }
-    let mut done: HashSet<usize> = HashSet::new();
-    let mut started = false;
+    // Wait before every launch that reads a paged group. pg_wait is cheap when
+    // the group already occupies its slot (slot ownership is tracked in the
+    // prelude), so a repeat pass over layers costs a compare, not a reload.
     let mut k = 0;
     while k < out.len() {
-        if !started {
-            if out[k].contains("while (__ok)") {
-                started = true;
-            }
-            k += 1;
-            continue;
-        }
         if out[k].contains("hipLaunchKernelGGL") {
             let gs = groups_in(&out[k], &gid);
-            let mut inserts = Vec::new();
-            for g in gs {
-                if g >= resident && !done.contains(&g) {
-                    inserts.push(g);
-                    done.insert(g);
-                }
-            }
+            let inserts: Vec<usize> = gs.into_iter().filter(|g| *g >= resident).collect();
             let n = inserts.len();
             for (idx, g) in inserts.into_iter().enumerate() {
-                out.insert(
-                    k + idx,
-                    format!("  if (pg_wait({}) != 0) {{ __ok = 0; break; }}", g),
-                );
+                out.insert(k + idx, format!("  if (pg_wait({}) != 0) return 3;", g));
             }
             k += n;
         }
@@ -3035,18 +3029,24 @@ pub fn build_hip(
     source: &str,
     workdir: &std::path::Path,
     name: &str,
+    page: Option<(usize, usize)>,
 ) -> Result<std::path::PathBuf> {
     std::fs::create_dir_all(workdir)?;
     let src = workdir.join(format!("{name}.hip"));
     let exe = workdir.join(name);
-    let page_slots = std::env::var("JOTNAR_HIP_PAGE_SLOTS")
-        .ok()
-        .and_then(|v| v.parse::<usize>().ok())
-        .unwrap_or(0);
-    let page_resident = std::env::var("JOTNAR_HIP_PAGE_RESIDENT")
-        .ok()
-        .and_then(|v| v.parse::<usize>().ok())
-        .unwrap_or(0);
+    let (page_slots, page_resident) = match page {
+        Some((s, r)) => (s, r),
+        None => (
+            std::env::var("JOTNAR_HIP_PAGE_SLOTS")
+                .ok()
+                .and_then(|v| v.parse::<usize>().ok())
+                .unwrap_or(0),
+            std::env::var("JOTNAR_HIP_PAGE_RESIDENT")
+                .ok()
+                .and_then(|v| v.parse::<usize>().ok())
+                .unwrap_or(0),
+        ),
+    };
     let mut source = source.to_string();
     if page_slots > 0 {
         if source.contains("hipGraphLaunch") {
@@ -3091,4 +3091,45 @@ pub fn build_hip(
         )));
     }
     Ok(exe)
+}
+
+#[cfg(test)]
+mod page_tests {
+    const SRC: &str = r#"int main(int argc, char **argv) {
+  bool __serve = argc >= 2 && strcmp(argv[1], "--serve") == 0;
+  int argi = __serve ? 2 : 1;
+  { FILE *f = fopen(argv[argi++], "rb"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
+    h_L0_W = (float*)malloc(_fb); if (fread(h_L0_W,1,_fb,f)!=(size_t)_fb) return 2; fclose(f);
+    CK(hipMalloc(&L0_W, _fb)); CK(hipMemcpy(L0_W, h_L0_W, _fb, hipMemcpyHostToDevice)); }
+  { FILE *f = fopen(argv[argi++], "rb"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
+    h_L1_W = (float*)malloc(_fb); if (fread(h_L1_W,1,_fb,f)!=(size_t)_fb) return 2; fclose(f);
+    CK(hipMalloc(&L1_W, _fb)); CK(hipMemcpy(L1_W, h_L1_W, _fb, hipMemcpyHostToDevice)); }
+  hipLaunchKernelGGL(k_matmul, dim3(1), dim3(256), 0, 0, X, L0_W, Y, 1, 8, 8);
+  hipLaunchKernelGGL(k_matmul, dim3(1), dim3(256), 0, 0, Y, L1_W, OUT, 1, 8, 8);
+  return 0;
+}
+"#;
+
+    #[test]
+    fn inserts_wait_before_paged_launch() {
+        let out = super::page_transform(SRC, 2, 1);
+        assert!(
+            out.contains("if (pg_wait(1) != 0) return 3;"),
+            "no wait call inserted:\n{out}"
+        );
+        assert!(
+            out.find("if (pg_wait(1)").unwrap() > out.find("pg_layout()").unwrap(),
+            "wait must follow the layout"
+        );
+        assert_eq!(out.matches("if (pg_wait(").count(), 1);
+        assert_eq!(out.matches("pg_add(argv").count(), 1);
+    }
+
+    #[test]
+    fn resident_groups_are_not_paged() {
+        let out = super::page_transform(SRC, 2, 2);
+        assert!(!out.contains("pg_add(argv"), "nothing paged at full residency");
+        assert!(!out.contains("if (pg_wait("), "no waits at full residency");
+    }
+
 }

@@ -660,11 +660,22 @@ fn lattice_from_vec(shape: &[usize], v: Vec<f64>) -> Result<crate::value::Triple
 
 /// Compile emitted source to an executable.
 pub fn build(source: &str, workdir: &Path, name: &str, target: Target) -> Result<PathBuf> {
+    build_with_page(source, workdir, name, target, None)
+}
+
+/// Build, optionally with a HIP residency plan (slots, resident groups).
+pub fn build_with_page(
+    source: &str,
+    workdir: &Path,
+    name: &str,
+    target: Target,
+    page: Option<(usize, usize)>,
+) -> Result<PathBuf> {
     if target == Target::Cuda {
         return cuda::build_cu(source, workdir, name);
     }
     if target == Target::Hip {
-        return hip::build_hip(source, workdir, name);
+        return hip::build_hip(source, workdir, name, page);
     }
     if target == Target::Rust || target == Target::RustStep {
         return build_rust(source, workdir, name);

@@ -29,7 +29,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use jotnar::asm::AsmOptions;
 use jotnar::codegen::infer::CKind;
-use jotnar::codegen::{build, compile_program, Artifact, CompileOptions, Target};
+use jotnar::codegen::{build_with_page, compile_program, Artifact, CompileOptions, Target};
 use jotnar::payload::{feeds_from_binary, feeds_from_json, value_to_json, Feeds};
 use jotnar::protocol::{decode_frame, encode_frame, PROTO_V, RUNTIME_VERSION};
 use jotnar::value::{array_from_vec, hash_bytes, Value};
@@ -447,7 +447,8 @@ fn usage() -> &'static str {
                          [--max-frame BYTES] [--cache-dir DIR] [--mdns]\n\
                          [--queue-limit N] [--batch-quantum N]\n\
                          [--gpu-contexts N] [--cpu-slots N]\n\
-                         [--lease-max-ms N] [--lease-state FILE]\n\
+                         [--arena-bytes N] [--lease-max-ms N]\n\
+                         [--lease-state FILE]\n\
      \n\
      The runner compiles and runs Jotnar listings on the local GPU host. Set\n\
      HIPCC / HIP_ARCH for HIP, or NVCC / CUDA_ARCH for CUDA.\n\
@@ -499,6 +500,7 @@ fn real_main() -> Result<(), String> {
     let mut batch_quantum = 8u64;
     let mut gpu_contexts = 1u64;
     let mut cpu_slots = 0u64;
+    let mut arena_bytes = 0u64;
     let mut lease_max_ms = lease::DEFAULT_MAX_LIFETIME_MS;
     let mut lease_state: Option<PathBuf> = None;
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -603,6 +605,14 @@ fn real_main() -> Result<(), String> {
                     .parse()
                     .map_err(|e| format!("bad --cpu-slots: {e}"))?;
             }
+            "--arena-bytes" => {
+                i += 1;
+                arena_bytes = args
+                    .get(i)
+                    .ok_or("--arena-bytes needs a value")?
+                    .parse()
+                    .map_err(|e| format!("bad --arena-bytes: {e}"))?;
+            }
             "--lease-max-ms" => {
                 i += 1;
                 lease_max_ms = args
@@ -638,7 +648,15 @@ fn real_main() -> Result<(), String> {
     if lease_max_ms == 0 {
         return Err("--lease-max-ms must be greater than zero".to_string());
     }
-    let capacity = lease::Capacity::new(gpu_contexts, cpu_slots, lease_max_ms);
+    let mut capacity = lease::Capacity::new(gpu_contexts, cpu_slots, lease_max_ms);
+    capacity.arena_bytes = if arena_bytes > 0 {
+        arena_bytes
+    } else {
+        std::env::var("JOTNAR_ARENA_BYTES")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(0)
+    };
     let lease_path = lease_state.unwrap_or_else(|| cache_dir.join("leases.json"));
     let lease_table =
         lease::LeaseTable::new(target.as_str().to_string(), capacity, Some(lease_path));
@@ -1050,6 +1068,7 @@ fn send_health(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), St
                 "schema": lease::CAPACITY_SCHEMA,
                 "gpu_contexts": cap.gpu_contexts,
                 "cpu_slots": cap.cpu_slots,
+                "arena_bytes": cap.arena_bytes,
                 "workers": 1,
                 "queue": cfg.gate.limit,
                 "max_frame": cfg.max_frame,
@@ -1128,6 +1147,7 @@ fn parse_lease_request(header: &Json) -> Result<lease::LeaseRequest, lease::Leas
         reservation,
         gpu_contexts: header.get("gpu_contexts").and_then(Json::as_u64),
         cpu_slots: header.get("cpu_slots").and_then(Json::as_u64),
+        arena_bytes: header.get("arena_bytes").and_then(Json::as_u64),
         deadline_ms: header.get("deadline_ms").and_then(Json::as_u64),
         lifetime_ms: header.get("lifetime_ms").and_then(Json::as_u64),
     })
@@ -1140,6 +1160,7 @@ fn lease_capacity_json(table: &lease::LeaseTable, now: u64) -> Json {
         "schema": lease::CAPACITY_SCHEMA,
         "gpu_contexts": cap.gpu_contexts,
         "cpu_slots": cap.cpu_slots,
+        "arena_bytes": cap.arena_bytes,
         "reserved_contexts": acc.reserved_contexts,
         "available_contexts": acc.available_contexts,
         "reserved_cpu_slots": acc.reserved_cpu_slots,
@@ -1852,13 +1873,26 @@ fn run_impl(
         .get("use_fp16")
         .and_then(|x| x.as_bool())
         .unwrap_or(false);
+    // Optional HIP residency plan: {"slots": N, "resident": K}. Slots are VRAM
+    // weight buffers; resident is the leading group count that stays loaded.
+    let page = header
+        .get("residency")
+        .or_else(|| header.get("page"))
+        .and_then(|p| {
+            let slots = p.get("slots")?.as_u64()? as usize;
+            let resident = p
+                .get("resident")
+                .and_then(|x| x.as_u64())
+                .unwrap_or(0) as usize;
+            Some((slots, resident))
+        });
     let opts = CompileOptions {
         target: cfg.target,
         outputs: outputs.clone(),
         asm: AsmOptions::new("."),
         use_fp16,
     };
-    let artifact_key = artifact_key(listing, &outputs, &feeds, use_fp16, cfg.target);
+    let artifact_key = artifact_key(listing, &outputs, &feeds, use_fp16, cfg.target, page);
     let cached_art = {
         let mut cache = cfg.artifact_cache.lock().unwrap_or_else(|e| e.into_inner());
         cache.get(&artifact_key)
@@ -1880,7 +1914,7 @@ fn run_impl(
         .prefix("jotnar-gpu-runner-")
         .tempdir()
         .map_err(|e| format!("tempdir: {e}"))?;
-    let key = cache_key(&artifact.source, cfg.target, use_fp16);
+    let key = cache_key(&artifact.source, cfg.target, use_fp16, page);
     let cache = cfg.cache_dir.join(&key);
     let exe = cache.join("job");
     let t_build = Instant::now();
@@ -1890,7 +1924,7 @@ fn run_impl(
         if !exe.is_file() {
             fs::create_dir_all(&cache)
                 .map_err(|e| format!("cache dir {}: {e}", cache.display()))?;
-            build(&artifact.source, &cache, "job", cfg.target)
+            build_with_page(&artifact.source, &cache, "job", cfg.target, page)
                 .map_err(|e| format!("build: {e}"))?;
         } else {
             cache_hit = true;
@@ -2095,6 +2129,7 @@ fn artifact_key(
     feeds: &Feeds,
     use_fp16: bool,
     target: Target,
+    page: Option<(usize, usize)>,
 ) -> String {
     let mut key = format!(
         "{:016x}|{}|{}",
@@ -2106,24 +2141,37 @@ fn artifact_key(
         key.push('|');
         key.push_str(o);
     }
+    if let Some((s, r)) = page {
+        key.push_str(&format!("|page:{}:{}", s, r));
+    }
     for (name, value) in feeds {
         key.push_str(&format!("|{}:{:?}:{:?}", name, value.kind(), value.shape()));
     }
     key
 }
 
-fn cache_key(source: &str, target: Target, use_fp16: bool) -> String {
+fn cache_key(
+    source: &str,
+    target: Target,
+    use_fp16: bool,
+    page: Option<(usize, usize)>,
+) -> String {
     let arch = if target == Target::Hip {
         std::env::var("HIP_ARCH").unwrap_or_default()
     } else {
         std::env::var("CUDA_ARCH").unwrap_or_default()
     };
+    let page_tag = match page {
+        Some((s, r)) => format!("page-{s}-{r}"),
+        None => "page-none".to_string(),
+    };
     format!(
-        "{:016x}-{}-{}-{}",
+        "{:016x}-{}-{}-{}-{}",
         jotnar::value::hash_bytes(source.as_bytes()),
         target.as_str(),
         arch,
-        if use_fp16 { 1 } else { 0 }
+        if use_fp16 { 1 } else { 0 },
+        page_tag
     )
 }
 

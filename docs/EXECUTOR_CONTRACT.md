@@ -122,6 +122,61 @@ timeout is not retried; a reset session still gets the one submit retry.
 driver. The async endpoint is the stable executor face for `jotnar-net` and the
 future workload controller.
 
+### HIP residency plan
+
+A HIP `run`, `run-batch`, or `submit` header may carry a residency plan:
+
+```json
+{"type": "run", "target": "hip", "residency": {"slots": 2, "resident": 22}}
+```
+
+`resident` is the number of leading weight groups loaded into VRAM up front;
+the remaining groups are streamed through `slots` reusable buffers. A weight
+group is an `IN` stream named `<prefix><n>_<suffix>` (for example `L0_W`); the
+prefix is the group and consecutive numbers are paged in order.
+
+The compiler emits the staging prelude and a `pg_wait` before every kernel
+that reads a paged group. A group that already occupies its slot costs one
+compare, so a repeat pass over the layers does not reload it; a group whose
+slot was reused must be read back from the weight file. Slot memory is
+`max(group bytes) + 4 KiB` per slot.
+
+Paging requires `CONFIG graph 0`; a listing that emits `hipGraphLaunch` is
+refused at compile time. A paged artifact is keyed separately from the
+resident artifact (`page-<slots>-<resident>` in the cache key), so both
+artifacts can coexist and be compared. The plan changes placement, not the
+program: paged and resident runs produce the same outputs for the same
+inputs, including across `run-batch` frames where slots are reused.
+
+`slots` is a planning input, not a measured VRAM promise. Declare the lease
+`arena_bytes` to match what the plan needs.
+
+## Leases
+
+A runner is the capacity authority for its node and can hand out capacity
+before work arrives:
+
+```text
+lease-request -> lease-granted { lease_id, owner, reservation,
+                                 gpu_contexts, cpu_slots, arena_bytes,
+                                 expires_ms, capacity }
+lease-renew   -> lease-renewed { lease_id, expires_ms, capacity }
+lease-release -> lease-released { lease_id, capacity }
+lease-list    -> lease-list-ok  { leases[], capacity, summary }
+```
+
+`gpu_contexts` is the execution-slot admission unit. `arena_bytes` is the
+weight-arena budget the holder intends to use, declared per lease and echoed
+in every grant, list, and release reply. The node ceiling is advertised as
+`capacity.arena_bytes`, set by `--arena-bytes N` or `JOTNAR_ARENA_BYTES`
+(0 means undeclared); a request above the ceiling is refused with
+`bad-request` and does not consume a context.
+
+`arena_bytes` is admission, not an allocation bound: the runner records and
+checks the declared budget, but does not yet police the pager's actual
+allocation against a live lease. Enforcing that needs the pager to report its
+per-slot allocation at compile time.
+
 ## Native/process runner
 
 `jotnar-native-runner` is the third executor. It is model-blind and generic:
@@ -172,6 +227,11 @@ compile, schedule batches, or interpret the model.
 - GPU async results are inline; there is no chunked result store yet.
 - GPU cancellation is best-effort for running jobs.
 - The GPU executor supports one frame or a run-batch frame count per job.
+- Residency paging is HIP-only and needs `CONFIG graph 0`; CUDA has no pager
+  in this slice.
+- The pager pages only `IN` streams whose names carry a numeric prefix and an
+  underscore (`L12_W`); unnamed or unnumbered weights stay resident.
+- A lease `arena_bytes` is admission-checked, not yet allocation-enforced.
 - The native executor stages whole files in memory; the 64 MB RV32IM
   checkpoint fits, but there is no range-fetch or streaming transport yet.
 - CPU stored-result chunk fetching remains in the CPU scheduler path.
