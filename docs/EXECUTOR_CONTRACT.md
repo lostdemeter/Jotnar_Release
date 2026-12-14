@@ -38,6 +38,10 @@ fn cancel(&self, job_id: &str) -> Result<Json, (String, String)>;
 fn telemetry(&self) -> Result<Json, (String, String)>;
 ```
 
+A listing that declares `CONFIG serve_inputs`/`serve_outputs` additionally
+exposes a synchronous session family (`session-open`, `session-frame`,
+`session-close`), described under the GPU runner.
+
 ## Binary payloads
 
 A streaming controller can avoid JSON expansion by setting
@@ -163,6 +167,48 @@ groups that lost their slot, and decode lands at ~109-113 ms/token for 4-6
 reloads and ~59 ms for 2. The cost is the streamed bytes per token, not the
 slot count as such.
 
+### Serve sessions
+
+A listing with `CONFIG serve_inputs` and `serve_outputs` can stay alive across
+requests. This is the execution path for checkpoints that must not travel in a
+payload:
+
+```text
+session-open  -> session-open-ok { session_id, inputs[], outputs[],
+                                   frame_bytes, out_bytes, executable, cache_hit }
+session-frame -> session-frame-ok { session_id, frame_ms } + raw output bytes
+session-close -> session-closed  { session_id, closed_ms }
+```
+
+`session-open` body:
+
+```json
+{"listing": "...",
+ "payload": {"streams": {"X": {"kind": "F", "shape": [1, 1536]}, ...}},
+ "inputs": {"L0_WQKV": "/models/qwen/L0_WQKV.f16", ...}}
+```
+
+- `payload` carries kinds and shapes only. It compiles the same artifact key as
+  a shape-only `warm-prepare`; weight bytes never enter the request.
+- `inputs` binds declared inputs to files on the runner host. Serve inputs may
+  be omitted; they get a zero filler that the first frame overwrites. Every
+  other input needs a path, and its size must match the declared stream.
+- The runner starts the compiled host with `--serve` and those paths, and keeps
+  it running. Weights are read once at startup.
+
+`session-frame` body is the raw concatenation of the serve inputs in listing
+order, little-endian; the reply payload is the raw serve outputs. The sizes come
+from `frame_bytes`/`out_bytes` in the open reply. One frame is one request, so a
+controller can feed a sampled token into the next frame and keep the model's KV
+state in the live process.
+
+Sessions are synchronous and single-user; they are outside the async job queue.
+A node keeps up to four, and idle sessions are closed after ten minutes.
+`health.activity.sessions` reports the live count. The runner does not interpret
+the frame: it is the listing's declared serve I/O. Binding a path trusts the
+authenticated controller with the runner's filesystem, the same trust that
+already applies to listings and leases.
+
 ## Leases
 
 A runner is the capacity authority for its node and can hand out capacity
@@ -244,6 +290,9 @@ compile, schedule batches, or interpret the model.
 - The pager pages only `IN` streams whose names carry a numeric prefix and an
   underscore (`L12_W`); unnamed or unnumbered weights stay resident.
 - A lease `arena_bytes` is admission-checked, not yet allocation-enforced.
+- Path-bound inputs exist for serve sessions. A one-shot `run` still writes
+  every input value to a temp file, which is wrong for multi-GB checkpoints.
+- Serve sessions carry F/I frames; T streams are rejected.
 - The native executor stages whole files in memory; the 64 MB RV32IM
   checkpoint fits, but there is no range-fetch or streaming transport yet.
 - CPU stored-result chunk fetching remains in the CPU scheduler path.
