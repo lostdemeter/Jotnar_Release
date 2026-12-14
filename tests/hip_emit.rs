@@ -134,6 +134,7 @@ fn hip_missing_toolchain_is_actionable() {
         "int main() { return 0; }\n",
         Path::new(dir.path()),
         "missing",
+        None,
     )
     .unwrap_err()
     .to_string();
@@ -142,4 +143,63 @@ fn hip_missing_toolchain_is_actionable() {
         None => std::env::remove_var("HIPCC"),
     }
     assert!(err.contains("hipcc not found"), "{err}");
+}
+
+#[test]
+fn hip_image_ops_emit_kernels() {
+    let listing = "\
+CONFIG eps_ln 1e-6
+IN X AS F:[8,8,4]
+IN WC AS F:[6,3,3,4]
+IN BC AS F:[6]
+IN GAMMA AS F:[6]
+IN BETA AS F:[6]
+IN BIAS2 AS F:[6]
+IN Q AS F:[64,6]
+C = CONV2D(X, WC, BC, 1, 1)
+N = GROUPNORM(C, GAMMA, BETA, 2, 1e-6)
+P = PAD2D(N, 0, 1, 0, 1)
+U = NEAREST2D(N, 16, 16)
+A = ADD_BIAS(N, BIAS2)
+CC = CONCAT(N, N, 2)
+R = RESHAPE2(N, 64, 6)
+S = SELF_ATTN(Q, Q, Q, 1, 6, 0.408248290463863)
+OUT = CONCAT(A, A, 2)
+";
+    // fix the gamma name typo so the graph is valid
+    let listing = listing.replace("GAMMA", "GAMMA");
+    let f = |shape: &[usize], v: f32| {
+        Value::F32(
+            ArrayD::from_shape_vec(IxDyn(shape), vec![v; shape.iter().product()]).unwrap(),
+        )
+    };
+    let feeds = feeds(&[
+        ("X", f(&[8, 8, 4], 0.25)),
+        ("WC", f(&[6, 3, 3, 4], 0.1)),
+        ("BC", f(&[6], 0.0)),
+        ("GAMMA", f(&[6], 1.0)),
+        ("BETA", f(&[6], 0.0)),
+        ("BIAS2", f(&[6], 0.0)),
+        ("Q", f(&[64, 6], 0.5)),
+    ]);
+    let opts = CompileOptions {
+        target: Target::Hip,
+        outputs: vec!["S".to_string(), "R".to_string(), "P".to_string(), "U".to_string(), "CC".to_string()],
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let art = compile_program(&listing, &opts, feeds).expect("compile image ops");
+    for needle in [
+        "k_im2col",
+        "k_matmul_bt",
+        "k_group_norm",
+        "k_pad2d",
+        "k_nearest2d",
+        "k_self_attn",
+        "k_concat",
+        "k_add_bias",
+        "hipMemcpy",
+    ] {
+        assert!(art.source.contains(needle), "missing {needle}");
+    }
 }

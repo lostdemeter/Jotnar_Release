@@ -810,10 +810,10 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
             "ADD_BIAS" => {
                 let av = get(&streams, a(0))?;
                 let bv = get(&streams, a(1))?;
-                if av.kind != CKind::F || av.shape.len() != 2 {
-                    return Err(Error::asm(format!("{where_}: ADD_BIAS A must be 2D F")));
+                if av.kind != CKind::F || !(av.shape.len() == 2 || av.shape.len() == 3) {
+                    return Err(Error::asm(format!("{where_}: ADD_BIAS A must be 2D F or HWC")));
                 }
-                let w = av.shape[1];
+                let w = av.shape.last().copied().flatten();
                 if bv.kind != CKind::F || (bv.shape != vec![Some(1), w] && bv.shape != vec![w]) {
                     return Err(Error::asm(format!(
                         "{where_}: ADD_BIAS B {:?} does not match width {w:?}",
@@ -1763,6 +1763,70 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                     return Err(Error::asm(format!("{where_}: SELECT rank mismatch")));
                 }
                 streams.insert(o, x.clone());
+            }
+            "GROUPNORM" => {
+                let x = get(&streams, a(0))?;
+                let wv = get(&streams, a(1))?;
+                let bv = get(&streams, a(2))?;
+                if x.kind != CKind::F || x.shape.len() != 3 {
+                    return Err(Error::asm(format!("{where_}: GROUPNORM needs HWC F")));
+                }
+                let (Some(_h), Some(_w), Some(c)) = (x.shape[0], x.shape[1], x.shape[2]) else {
+                    return Err(Error::unimplemented(format!(
+                        "{where_}: GROUPNORM needs static HWC"
+                    )));
+                };
+                if wv.kind != CKind::F || wv.shape != vec![Some(c)]
+                    || bv.kind != CKind::F || bv.shape != vec![Some(c)]
+                {
+                    return Err(Error::asm(format!(
+                        "{where_}: GROUPNORM gamma/beta must be [{c}]"
+                    )));
+                }
+                let groups = int_lit(a(3), &format!("{where_} GROUPNORM groups"))?;
+                if groups <= 0 || (c as i64) % groups != 0 {
+                    return Err(Error::asm(format!(
+                        "{where_}: GROUPNORM groups must divide channels"
+                    )));
+                }
+                a(4)
+                    .parse::<f64>()
+                    .map_err(|_| Error::asm(format!("{where_}: GROUPNORM bad eps")))?;
+                streams.insert(o, x.clone());
+            }
+            "PAD2D" => {
+                let x = get(&streams, a(0))?;
+                if x.kind != CKind::F || x.shape.len() != 3 {
+                    return Err(Error::asm(format!("{where_}: PAD2D needs HWC F")));
+                }
+                let (Some(h), Some(w), Some(c)) = (x.shape[0], x.shape[1], x.shape[2]) else {
+                    return Err(Error::unimplemented(format!("{where_}: PAD2D needs static HWC")));
+                };
+                let pt = int_lit(a(1), &format!("{where_} PAD2D pt"))? as usize;
+                let pb = int_lit(a(2), &format!("{where_} PAD2D pb"))? as usize;
+                let pl = int_lit(a(3), &format!("{where_} PAD2D pl"))? as usize;
+                let pr = int_lit(a(4), &format!("{where_} PAD2D pr"))? as usize;
+                streams.insert(
+                    o,
+                    StreamInfo::f(vec![Some(h + pt + pb), Some(w + pl + pr), Some(c)]),
+                );
+            }
+            "NEAREST2D" => {
+                let x = get(&streams, a(0))?;
+                if x.kind != CKind::F || x.shape.len() != 3 {
+                    return Err(Error::asm(format!("{where_}: NEAREST2D needs HWC F")));
+                }
+                let (Some(_h), Some(_w), Some(c)) = (x.shape[0], x.shape[1], x.shape[2]) else {
+                    return Err(Error::unimplemented(format!(
+                        "{where_}: NEAREST2D needs static HWC"
+                    )));
+                };
+                let ho = int_lit(a(1), &format!("{where_} NEAREST2D ho"))? as usize;
+                let wo = int_lit(a(2), &format!("{where_} NEAREST2D wo"))? as usize;
+                if ho == 0 || wo == 0 {
+                    return Err(Error::asm(format!("{where_}: NEAREST2D bad size")));
+                }
+                streams.insert(o, StreamInfo::f(vec![Some(ho), Some(wo), Some(c)]));
             }
             "TSHIFT" | "SOFTMAX_WIDE" => {
                 let x = get(&streams, a(0))?;

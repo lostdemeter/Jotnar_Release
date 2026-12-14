@@ -39,11 +39,20 @@ static __half *g_half = 0;
 static __half *g_gemm_half = 0;
 static int64_t g_half_cap = 0;
 static float *g_gemv_part = 0;
+static float *g_col = 0;
+static size_t g_col_n = 0;
 static float *g_layer_ws = 0;
 static int g_layer_grid = 0;
 static hipGraph_t g_graph = 0;
 static hipGraphExec_t g_exec = 0;
 static int g_graph_ready = 0;
+static int ensure_col(size_t n) {
+  if (n <= g_col_n) return 1;
+  if (g_col) { hipFree(g_col); g_col = 0; g_col_n = 0; }
+  if (hipMalloc((void **)&g_col, n * sizeof(float)) != hipSuccess) return 0;
+  g_col_n = n;
+  return 1;
+}
 static int ensure_half(int64_t n) {
   if (n <= g_half_cap) return 1;
   if (g_half) { hipFree(g_half); g_half = 0; g_half_cap = 0; }
@@ -103,6 +112,25 @@ __global__ void k_matmul(const float *a, const float *b, float *o, int64_t m, in
     for (int64_t t = 0; t < k; ++t) acc += a[r * k + t] * b[t * n + c];
     o[i] = acc;
   }
+}
+__global__ void k_matmul_bt(const float *a, const float *b, float *o,
+                            int64_t M, int64_t K, int64_t N) {
+  __shared__ float As[16][16];
+  __shared__ float Bs[16][16];
+  int64_t row = (int64_t)blockIdx.y * 16 + threadIdx.y;
+  int64_t col = (int64_t)blockIdx.x * 16 + threadIdx.x;
+  int64_t arow = (int64_t)blockIdx.y * 16 + threadIdx.y;
+  int64_t brow = (int64_t)blockIdx.x * 16 + threadIdx.y;
+  float acc = 0.0f;
+  for (int64_t t0 = 0; t0 < K; t0 += 16) {
+    int64_t ta = t0 + threadIdx.x;
+    As[threadIdx.y][threadIdx.x] = (arow < M && ta < K) ? a[arow * K + ta] : 0.0f;
+    Bs[threadIdx.y][threadIdx.x] = (brow < N && ta < K) ? b[brow * K + ta] : 0.0f;
+    __syncthreads();
+    for (int t = 0; t < 16; ++t) acc += As[threadIdx.y][t] * Bs[threadIdx.x][t];
+    __syncthreads();
+  }
+  if (row < M && col < N) o[row * N + col] = acc;
 }
 __global__ void k_matmul_half_f(const __half *a, const __half *b, float *o, int64_t m, int64_t k, int64_t n) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < m * n; i += blockDim.x * gridDim.x) {
@@ -566,6 +594,117 @@ __global__ void k_half_to_float(const __half *a, float *o, int64_t n) {
 __global__ void k_add_bias(const float *a, const float *b, float *o, int64_t rows, int64_t w) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < rows * w; i += blockDim.x * gridDim.x)
     o[i] = a[i] + b[i % w];
+}
+__global__ void k_im2col(const float *x, float *col, int64_t h, int64_t w, int64_t cin,
+                         int64_t kh, int64_t kw, int64_t ho, int64_t wo,
+                         int64_t stride, int64_t pad) {
+  int64_t K = kh * kw * cin;
+  int64_t total = ho * wo * K;
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < total; i += blockDim.x * gridDim.x) {
+    int64_t ci = i % cin, t = i / cin;
+    int64_t kx = t % kw, t2 = t / kw;
+    int64_t ky = t2 % kh, p = t2 / kh;
+    int64_t oy = p / wo, ox = p % wo;
+    int64_t iy = oy * stride + ky - pad;
+    int64_t ix = ox * stride + kx - pad;
+    col[i] = (iy >= 0 && iy < h && ix >= 0 && ix < w)
+           ? x[(iy * w + ix) * cin + ci] : 0.0f;
+  }
+}
+__device__ float k_block_sum(float *s, float v) {
+  s[threadIdx.x] = v;
+  __syncthreads();
+  for (int i = blockDim.x >> 1; i > 0; i >>= 1) {
+    if (threadIdx.x < i) s[threadIdx.x] += s[threadIdx.x + i];
+    __syncthreads();
+  }
+  return s[0];
+}
+__device__ float k_block_max(float *s, float v) {
+  s[threadIdx.x] = v;
+  __syncthreads();
+  for (int i = blockDim.x >> 1; i > 0; i >>= 1) {
+    if (threadIdx.x < i && s[threadIdx.x + i] > s[threadIdx.x]) s[threadIdx.x] = s[threadIdx.x + i];
+    __syncthreads();
+  }
+  return s[0];
+}
+__global__ void k_group_norm(const float *x, const float *w, const float *b, float *o,
+                             int64_t h, int64_t wd, int64_t c, int64_t groups, float eps) {
+  __shared__ float red[256];
+  int64_t cg = c / groups;
+  int64_t n = h * wd * cg;
+  int64_t g = blockIdx.x;
+  float sum = 0.0f;
+  for (int64_t i = threadIdx.x; i < n; i += blockDim.x) {
+    int64_t ci = i % cg, t = i / cg, xx = t % wd, yy = t / wd;
+    sum += x[(yy * wd + xx) * c + g * cg + ci];
+  }
+  float mean = k_block_sum(red, sum) / (float)n;
+  __syncthreads();
+  float var = 0.0f;
+  for (int64_t i = threadIdx.x; i < n; i += blockDim.x) {
+    int64_t ci = i % cg, t = i / cg, xx = t % wd, yy = t / wd;
+    float d = x[(yy * wd + xx) * c + g * cg + ci] - mean;
+    var += d * d;
+  }
+  float rs = rsqrtf(k_block_sum(red, var) / (float)n + eps);
+  __syncthreads();
+  for (int64_t i = threadIdx.x; i < n; i += blockDim.x) {
+    int64_t ci = i % cg, t = i / cg, xx = t % wd, yy = t / wd;
+    int64_t cc = g * cg + ci;
+    o[(yy * wd + xx) * c + cc] = (x[(yy * wd + xx) * c + cc] - mean) * rs * w[cc] + b[cc];
+  }
+}
+__global__ void k_pad2d(const float *x, float *o, int64_t h, int64_t w, int64_t c,
+                        int64_t pt, int64_t pl, int64_t ho, int64_t wo) {
+  int64_t n = ho * wo * c;
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) {
+    int64_t cc = i % c, t = i / c, ox = t % wo, oy = t / wo;
+    int64_t iy = oy - pt, ix = ox - pl;
+    o[i] = (iy >= 0 && iy < h && ix >= 0 && ix < w) ? x[(iy * w + ix) * c + cc] : 0.0f;
+  }
+}
+__global__ void k_nearest2d(const float *x, float *o, int64_t h, int64_t w, int64_t c,
+                            int64_t ho, int64_t wo) {
+  int64_t n = ho * wo * c;
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) {
+    int64_t cc = i % c, t = i / c, ox = t % wo, oy = t / wo;
+    int64_t iy = oy * h / ho, ix = ox * w / wo;
+    o[i] = x[(iy * w + ix) * c + cc];
+  }
+}
+__global__ void k_self_attn(const float *q, const float *k, const float *v, float *o,
+                            int64_t rows, int64_t nh, int64_t dh, int64_t S, float scale) {
+  extern __shared__ float sc[];
+  __shared__ float red[256];
+  int64_t row = blockIdx.x, h = blockIdx.y;
+  int64_t C = nh * dh, hb = h * dh;
+  const float *qr = q + row * C + hb;
+  float mx = -3.402823466e+38f;
+  for (int64_t t = threadIdx.x; t < S; t += blockDim.x) {
+    const float *kr = k + t * C + hb;
+    float s = 0.0f;
+    for (int64_t d = 0; d < dh; ++d) s += qr[d] * kr[d];
+    s *= scale;
+    sc[t] = s;
+    if (s > mx) mx = s;
+  }
+  mx = k_block_max(red, mx);
+  __syncthreads();
+  float sum = 0.0f;
+  for (int64_t t = threadIdx.x; t < S; t += blockDim.x) {
+    float e = expf(sc[t] - mx);
+    sc[t] = e;
+    sum += e;
+  }
+  sum = k_block_sum(red, sum);
+  __syncthreads();
+  for (int64_t d = threadIdx.x; d < dh; d += blockDim.x) {
+    float acc = 0.0f;
+    for (int64_t t = 0; t < S; ++t) acc += sc[t] * v[t * C + hb + d];
+    o[row * C + hb + d] = acc / sum;
+  }
 }
 __global__ void k_kv_append(float *cache, const float *row, const int64_t *lenp, int64_t width) {
   int64_t r = lenp[0];
@@ -1162,6 +1301,14 @@ impl C {
             .flatten()
             .ok_or_else(|| Error::unimplemented(format!("HIP: dynamic width in {n}")))
     }
+    /// Rows after flattening leading dims: H*W for HWC, rows for 2D.
+    fn flat_rows(&self, n: &str) -> Result<usize> {
+        let elems = self
+            .s(n)?
+            .elems()
+            .ok_or_else(|| Error::unimplemented(format!("HIP: dynamic shape in {n}")))?;
+        Ok(elems / self.w(n)?)
+    }
 }
 
 pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<String> {
@@ -1172,7 +1319,7 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
     };
     match mn {
         "ADD_BIAS" => {
-            let rows = c.rows(a(0))?;
+            let rows = c.flat_rows(a(0))?;
             let w = c.w(a(0))?;
             Ok(one(
                 "k_add_bias",
@@ -1435,6 +1582,33 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 ))
             }
         }
+        "GROUPNORM" => {
+            let sh = c.s(a(0))?.shape.clone();
+            if sh.len() != 3 {
+                return Err(Error::unimplemented("HIP GROUPNORM needs HWC"));
+            }
+            let (Some(h), Some(w), Some(cch)) = (sh[0], sh[1], sh[2]) else {
+                return Err(Error::unimplemented("HIP GROUPNORM: dynamic shape"));
+            };
+            let groups = a(3)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP GROUPNORM: bad groups"))?;
+            let eps = a(4)
+                .parse::<f64>()
+                .map_err(|_| Error::asm("HIP GROUPNORM: bad eps"))?;
+            if groups <= 0 || (cch as i64) % groups != 0 {
+                return Err(Error::asm("HIP GROUPNORM: groups must divide channels"));
+            }
+            Ok(launch(
+                "k_group_norm",
+                &groups.to_string(),
+                "256",
+                &format!(
+                    "{}, {}, {}, {}, {}, {}, {}, {}, {:?}f",
+                    a(0), a(1), a(2), o, h, w, cch, groups, eps
+                ),
+            ))
+        }
         "TSHIFT" => {
             let rows = c.rows(o)?;
             let d = c.w(a(0))?;
@@ -1513,6 +1687,13 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 &format!("{}, {}, {}, {}", a(0), o, r, w),
             ))
         }
+        "RESHAPE2" | "RESHAPE3" => {
+            let n = c.n(o)?;
+            Ok(format!(
+                "  hipMemcpy({}, {}, (size_t){} * sizeof(float), hipMemcpyDeviceToDevice);\n  CK(hipGetLastError());\n  CK(hipDeviceSynchronize());",
+                o, a(0), n
+            ))
+        }
         "SLICE" => {
             let sh = c.s(a(0))?.shape.clone();
             let ax = a(1)
@@ -1542,7 +1723,7 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
         "CONCAT" => {
             let wa = c.w(a(0))?;
             let wb = c.w(a(1))?;
-            let rows = c.rows(a(0))?;
+            let rows = c.flat_rows(a(0))?;
             let axis = a(2)
                 .parse::<i64>()
                 .map_err(|_| Error::asm("HIP CONCAT: bad axis literal"))?;
@@ -1609,6 +1790,66 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 &format!("{}, {}, {}, {}, {}, {}, {}", a(0), a(1), o, h, w, kh, kw),
             ))
         }
+        "CONV2D" => {
+            let xsh = c.s(a(0))?.shape.clone();
+            let wsh = c.s(a(1))?.shape.clone();
+            if xsh.len() != 3 || wsh.len() != 4 {
+                return Err(Error::unimplemented("HIP CONV2D needs HWC + 4D weight"));
+            }
+            let (Some(h), Some(w), Some(cin)) = (xsh[0], xsh[1], xsh[2]) else {
+                return Err(Error::unimplemented("HIP CONV2D: dynamic input shape"));
+            };
+            let (Some(cout), Some(kh), Some(kw), Some(wcin)) =
+                (wsh[0], wsh[1], wsh[2], wsh[3])
+            else {
+                return Err(Error::unimplemented("HIP CONV2D: dynamic weight shape"));
+            };
+            if wcin != cin {
+                return Err(Error::asm("HIP CONV2D: channel mismatch"));
+            }
+            let stride = a(3)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP CONV2D: bad stride literal"))?;
+            let pad = a(4)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP CONV2D: bad pad literal"))?;
+            if stride <= 0 || pad < 0 {
+                return Err(Error::asm("HIP CONV2D: bad stride/pad"));
+            }
+            let ho = ((h as i64 + 2 * pad - kh as i64) / stride + 1) as usize;
+            let wo = ((w as i64 + 2 * pad - kw as i64) / stride + 1) as usize;
+            if ho == 0 || wo == 0 {
+                return Err(Error::asm("HIP CONV2D: empty output"));
+            }
+            let p = ho * wo;
+            let k = kh * kw * cin;
+            let n = p * cout;
+            let im2col = launch(
+                "k_im2col",
+                &grid_expr(&(p * k).to_string()),
+                "256",
+                &format!(
+                    "{}, g_col, {}, {}, {}, {}, {}, {}, {}, {}, {}",
+                    a(0), h, w, cin, kh, kw, ho, wo, stride, pad
+                ),
+            );
+            let bias = launch(
+                "k_add_bias",
+                &grid_expr(&n.to_string()),
+                "256",
+                &format!("{}, {}, {}, {}, {}", o, a(2), o, p, cout),
+            );
+            let gemm = launch(
+                "k_matmul_bt",
+                &format!("(({}+15)/16), (({}+15)/16)", cout, p),
+                "16, 16",
+                &format!("g_col, {}, {}, {}, {}, {}", a(1), o, p, k, cout),
+            );
+            Ok(format!(
+                "  if (!ensure_col({})) return 4;\n{}\n{}\n{}",
+                p * k, im2col, gemm, bias
+            ))
+        }
         "INTERP" => {
             let sh = c.s(a(0))?.shape.clone();
             let sy = a(1)
@@ -1636,6 +1877,51 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                     h as f64 / ho as f64,
                     w as f64 / wo as f64
                 ),
+            ))
+        }
+        "PAD2D" => {
+            let sh = c.s(a(0))?.shape.clone();
+            if sh.len() != 3 {
+                return Err(Error::unimplemented("HIP PAD2D needs HWC"));
+            }
+            let (Some(h), Some(w), Some(cch)) = (sh[0], sh[1], sh[2]) else {
+                return Err(Error::unimplemented("HIP PAD2D: dynamic shape"));
+            };
+            let pt = a(1).parse::<usize>().map_err(|_| Error::asm("HIP PAD2D pt"))?;
+            let pb = a(2).parse::<usize>().map_err(|_| Error::asm("HIP PAD2D pb"))?;
+            let pl = a(3).parse::<usize>().map_err(|_| Error::asm("HIP PAD2D pl"))?;
+            let pr = a(4).parse::<usize>().map_err(|_| Error::asm("HIP PAD2D pr"))?;
+            let ho = h + pt + pb;
+            let wo = w + pl + pr;
+            Ok(launch(
+                "k_pad2d",
+                &grid_expr(&(ho * wo * cch).to_string()),
+                "256",
+                &format!(
+                    "{}, {}, {}, {}, {}, {}, {}, {}, {}",
+                    a(0), o, h, w, cch, pt, pl, ho, wo
+                ),
+            ))
+        }
+        "NEAREST2D" => {
+            let sh = c.s(a(0))?.shape.clone();
+            if sh.len() != 3 {
+                return Err(Error::unimplemented("HIP NEAREST2D needs HWC"));
+            }
+            let (Some(h), Some(w), Some(cch)) = (sh[0], sh[1], sh[2]) else {
+                return Err(Error::unimplemented("HIP NEAREST2D: dynamic shape"));
+            };
+            let ho = a(1)
+                .parse::<usize>()
+                .map_err(|_| Error::asm("HIP NEAREST2D ho"))?;
+            let wo = a(2)
+                .parse::<usize>()
+                .map_err(|_| Error::asm("HIP NEAREST2D wo"))?;
+            Ok(launch(
+                "k_nearest2d",
+                &grid_expr(&(ho * wo * cch).to_string()),
+                "256",
+                &format!("{}, {}, {}, {}, {}, {}, {}", a(0), o, h, w, cch, ho, wo),
             ))
         }
         "F2I" => {
@@ -1825,6 +2111,37 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 &format!(
                     "{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {:?}f",
                     qr, kf, vf, mask, o, rows, nh, nkv, dh, sv, neg
+                ),
+            ))
+        }
+        "SELF_ATTN" => {
+            let sh = c.s(a(0))?.shape.clone();
+            if sh.len() != 2 {
+                return Err(Error::unimplemented("HIP SELF_ATTN needs 2D Q"));
+            }
+            let (Some(rows), Some(width)) = (sh[0], sh[1]) else {
+                return Err(Error::unimplemented("HIP SELF_ATTN: dynamic shape"));
+            };
+            let nh = a(3)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP SELF_ATTN nh"))?;
+            let dh = a(4)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP SELF_ATTN dh"))?;
+            let scale = a(5)
+                .parse::<f64>()
+                .map_err(|_| Error::asm("HIP SELF_ATTN scale"))?;
+            if nh <= 0 || dh <= 0 || width != (nh * dh) as usize || !scale.is_finite() {
+                return Err(Error::asm("HIP SELF_ATTN: bad geometry"));
+            }
+            Ok(launch_s(
+                "k_self_attn",
+                &format!("{}, {}", rows, nh),
+                "256",
+                &format!("{} * sizeof(float)", rows),
+                &format!(
+                    "{}, {}, {}, {}, {}, {}, {}, {}, {:?}f",
+                    a(0), a(1), a(2), o, rows, nh, dh, rows, scale
                 ),
             ))
         }
