@@ -597,13 +597,15 @@ __global__ void k_add_bias(const float *a, const float *b, float *o, int64_t row
 }
 __global__ void k_im2col(const float *x, float *col, int64_t h, int64_t w, int64_t cin,
                          int64_t kh, int64_t kw, int64_t ho, int64_t wo,
-                         int64_t stride, int64_t pad) {
+                         int64_t stride, int64_t pad, int64_t p0, int64_t rows) {
   int64_t K = kh * kw * cin;
-  int64_t total = ho * wo * K;
+  int64_t total = rows * K;
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < total; i += blockDim.x * gridDim.x) {
-    int64_t ci = i % cin, t = i / cin;
-    int64_t kx = t % kw, t2 = t / kw;
-    int64_t ky = t2 % kh, p = t2 / kh;
+    int64_t lp = i / K, t = i % K;
+    int64_t ci = t % cin; t /= cin;
+    int64_t kx = t % kw; t /= kw;
+    int64_t ky = t % kh;
+    int64_t p = p0 + lp;
     int64_t oy = p / wo, ox = p % wo;
     int64_t iy = oy * stride + ky - pad;
     int64_t ix = ox * stride + kx - pad;
@@ -1824,14 +1826,17 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             let p = ho * wo;
             let k = kh * kw * cin;
             let n = p * cout;
-            let im2col = launch(
-                "k_im2col",
-                &grid_expr(&(p * k).to_string()),
-                "256",
-                &format!(
-                    "{}, g_col, {}, {}, {}, {}, {}, {}, {}, {}, {}",
-                    a(0), h, w, cin, kh, kw, ho, wo, stride, pad
-                ),
+            // Tile the im2col so g_col stays bounded (64 MiB of f32) even at
+            // 512/1024 output. Each tile is a contiguous row range of C.
+            let cap = 16_777_216usize;
+            let tile = ((cap / k) / 16 * 16).max(16).min(p);
+            let im2col = format!(
+                "    hipLaunchKernelGGL(k_im2col, dim3((((_rows) * {} + 255) / 256 > 65535 ? 65535 : ((_rows) * {} + 255) / 256)), dim3(256), 0, 0, {}, g_col, {}, {}, {}, {}, {}, {}, {}, {}, {}, _p0, _rows);\n    CK(hipGetLastError());",
+                k, k, a(0), h, w, cin, kh, kw, ho, wo, stride, pad
+            );
+            let gemm = format!(
+                "    hipLaunchKernelGGL(k_matmul_bt, dim3((({}+15)/16), ((_rows+15)/16)), dim3(16, 16), 0, 0, g_col, {}, {} + _p0 * {}, _rows, {}, {});\n    CK(hipGetLastError());",
+                cout, a(1), o, cout, k, cout
             );
             let bias = launch(
                 "k_add_bias",
@@ -1839,15 +1844,9 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 "256",
                 &format!("{}, {}, {}, {}, {}", o, a(2), o, p, cout),
             );
-            let gemm = launch(
-                "k_matmul_bt",
-                &format!("(({}+15)/16), (({}+15)/16)", cout, p),
-                "16, 16",
-                &format!("g_col, {}, {}, {}, {}, {}", a(1), o, p, k, cout),
-            );
             Ok(format!(
-                "  if (!ensure_col({})) return 4;\n{}\n{}\n{}",
-                p * k, im2col, gemm, bias
+                "  if (!ensure_col({})) return 4;\n  for (int64_t _p0 = 0; _p0 < {}; _p0 += {}) {{\n    int64_t _rows = ({} - _p0 < {}) ? ({} - _p0) : {};\n{}\n{}\n  }}\n  CK(hipDeviceSynchronize());\n{}",
+                tile * k, p, tile, p, tile, p, tile, im2col, gemm, bias
             ))
         }
         "INTERP" => {
