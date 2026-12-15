@@ -910,7 +910,7 @@ __global__ void k_qwen_attn_flash(const float *q, const float *k, const float *v
     for (int i = 0; i < 4; ++i) s += qv[i] * kt[lane + 32 * i];
     for (int off = 16; off > 0; off >>= 1)
       s += __shfl_down_sync(0xffffffffu, s, off);
-    s = __shfl_sync(0xffffffffffffffffULL, s, 0) + mask[r * S + t];
+    s = __shfl_sync(0xffffffffffffffffULL, s, 0) + (mask ? mask[r * S + t] : 0.0f);
     float mn = fmaxf(m, s);
     float alpha = expf(m - mn);
     float e = expf(s - mn);
@@ -2467,7 +2467,12 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             ))
         }
         "QWEN_ATTN" => {
-            let (q, k, v, mask) = (a(0), a(1), a(2), a(3));
+            let mask = if a(3) == "0" {
+                "((const float *)0)"
+            } else {
+                a(3)
+            };
+            let (q, k, v) = (a(0), a(1), a(2));
             let nh = a(4)
                 .parse::<i64>()
                 .map_err(|_| Error::asm("HIP QWEN_ATTN nh"))?;
@@ -2483,28 +2488,36 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             if nh <= 0 || nkv <= 0 || dh <= 0 || sv <= 0 || nh % nkv != 0 {
                 return Err(Error::asm("HIP QWEN_ATTN: bad nh/nkv/dh/S"));
             }
+            let masked = a(3) != "0";
             let qsh = c.s(q)?.shape.clone();
             let ksh = c.s(k)?.shape.clone();
             let vsh = c.s(v)?.shape.clone();
-            let msh = c.s(mask)?.shape.clone();
+            let msh = if masked { Some(c.s(mask)?.shape.clone()) } else { None };
             let (Some(rows), Some(qw)) = (
                 qsh.first().copied().flatten(),
                 qsh.get(1).copied().flatten(),
             ) else {
                 return Err(Error::unimplemented("HIP QWEN_ATTN: dynamic Q shape"));
             };
-            if qsh.len() != 2 || ksh.len() != 2 || vsh.len() != 2 || msh.len() != 2 {
-                return Err(Error::unimplemented("HIP QWEN_ATTN needs 2D Q/K/V/MASK"));
+            if qsh.len() != 2 || ksh.len() != 2 || vsh.len() != 2 {
+                return Err(Error::unimplemented("HIP QWEN_ATTN needs 2D Q/K/V"));
             }
             if rows != sv as usize
                 || qw != (nh * dh) as usize
                 || ksh[0] != Some(sv as usize)
                 || ksh[1] != Some((nkv * dh) as usize)
                 || vsh != ksh
-                || msh[0] != Some(sv as usize)
-                || msh[1] != Some(sv as usize)
             {
                 return Err(Error::asm("HIP QWEN_ATTN: shape mismatch"));
+            }
+            if let Some(m) = &msh {
+                if m.len() != 2 || m[0] != Some(sv as usize) || m[1] != Some(sv as usize) {
+                    return Err(Error::asm("HIP QWEN_ATTN: mask shape mismatch"));
+                }
+            } else if dh != 128 {
+                return Err(Error::unimplemented(
+                    "HIP QWEN_ATTN: null mask needs the dh=128 flash kernel",
+                ));
             }
             if dh == 128 {
                 let grid = format!("(({} + 7) / 8) * {}", rows, nh);

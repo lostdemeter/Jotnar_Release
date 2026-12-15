@@ -882,20 +882,25 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                 let q = get(&streams, a(0))?;
                 let k = get(&streams, a(1))?;
                 let v = get(&streams, a(2))?;
-                let m = get(&streams, a(3))?;
-                if q.shape.len() != 2
-                    || k.shape.len() != 2
-                    || v.shape.len() != 2
-                    || m.shape.len() != 2
-                {
+                let masked = streams.contains_key(a(3));
+                if q.shape.len() != 2 || k.shape.len() != 2 || v.shape.len() != 2 {
                     return Err(Error::asm(format!("{where_}: QWEN_ATTN needs 2D streams")));
                 }
-                if q.shape[0] != k.shape[0]
-                    || q.shape[0] != v.shape[0]
-                    || q.shape[0] != m.shape[0]
-                    || m.shape[1] != m.shape[0]
-                {
+                if q.shape[0] != k.shape[0] || q.shape[0] != v.shape[0] {
                     return Err(Error::asm(format!("{where_}: QWEN_ATTN shape mismatch")));
+                }
+                if masked {
+                    let m = get(&streams, a(3))?;
+                    if m.shape.len() != 2
+                        || q.shape[0] != m.shape[0]
+                        || m.shape[1] != m.shape[0]
+                    {
+                        return Err(Error::asm(format!("{where_}: QWEN_ATTN mask mismatch")));
+                    }
+                } else if a(3) != "0" {
+                    return Err(Error::asm(format!(
+                        "{where_}: QWEN_ATTN mask must be a stream or 0"
+                    )));
                 }
                 streams.insert(o, StreamInfo::f(q.shape.clone()));
             }
