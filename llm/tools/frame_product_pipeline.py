@@ -476,6 +476,41 @@ new data and no code change.
     python llm/tools/frame_product_pipeline.py --model qwen25-1.5b-instruct --reverse-pick \
         --reverse-pick-site chat --rank 8 --alpha 16 --lr 5e-5 --steps 200 \
         --run-tag reverse-qwen-chat
+
+Arm 11 (within-model error-pressure isolator, --reverse-pick-filter site-ok). The Qwen control
+(arm 10) falsified P28: on a model already at 1.00 pick the same 36-item update left product
+0.63 -> 0.63, so the registered reading was "damage needs error pressure". But that compared two
+models, so error pressure is confounded with model identity/size. This isolates it inside Mistral.
+
+Pool: the 32 of the 36 seen pick items the base already answers correctly at the chat site. The
+4 excluded are `largest` at S = 45, 48, 51, 60 (chat margins 0.38, 0.06, 0.00, 0.38). Same chat
+site, same M1 recipe (rank 8, alpha 16, lr 5e-5, 200 steps), seed 0; nothing else changes.
+
+Gate set, stated before the run because the pool deliberately removes the errors and so the old
+R0 (chat_seen >= 0.97, uptake) cannot apply. R0 is reported, not gated. Arm validity is:
+  R0f  pick at the training site does not collapse: chat_seen >= base chat_seen - 0.05 (0.839)
+  R0p  the trained pool stays learned: chat accuracy on the 32 kept items >= 0.97
+  R0b  pick raw_seen >= 0.95 (floor, unchanged)
+  R1   product not damaged: >= base product - 0.05 (primary test, unchanged threshold)
+  R2   unseen stays a failure (control); R3 labels reproduce by exact execution.
+No threshold is moved: 0.05, 0.95 and the R2/R3 gates are the arm 1-10 values.
+
+  P30  R1 passes: training on the near-zero-error subset leaves product undamaged (>= 0.45).
+       Error pressure scales interference: with the 4 error items withheld the update should not
+       reproduce the 0.50 -> 0.36 chat-site damage.
+       Falsification: R1 fails -> the update direction alone damages Mistral; the Qwen
+       difference was model identity/size, not error pressure. "Damage requires error pressure"
+       is withdrawn as stated.
+  P31  The kept 32 have lower mean task CE at step 0 than the full 36 (both recorded). Correct
+       argmax is not zero loss; this checks the isolation actually removed loss pressure.
+  P32  The excluded 4 remain wrong (trained chat_seen < 0.97, expected ~0.889): the filter
+       removed the errors and training the correct items did not teach them.
+       Falsification: chat_seen >= 0.97 -> the kept pool generalized to the excluded items; the
+       "error-free pool" condition was not held and P30 is confounded.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --reverse-pick-filter site-ok \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-pick-ok32
 """
 from __future__ import annotations
 
@@ -674,6 +709,10 @@ def main() -> int:
                     help="train on the pick selection task and probe the product pipeline")
     ap.add_argument("--reverse-pick-site", choices=["raw", "chat"], default="raw",
                     help="prompt realization used to train the reverse arm (default raw)")
+    ap.add_argument("--reverse-pick-filter", choices=["all", "site-ok"], default="all",
+                    help="reverse arm only: restrict the 36-item pick pool to items the base "
+                         "already answers correctly at --reverse-pick-site (site-ok; "
+                         "error-pressure isolator). Default all (unchanged).")
     ap.add_argument("--checkpoint-steps", default="",
                     help="comma-separated training steps at which to eval product+pick (dose curve)")
     ap.add_argument("--replay-frac", type=float, default=0.0,
@@ -711,6 +750,8 @@ def main() -> int:
     if a.reverse_pick:
         # the reverse arm needs the pre-training pick cells as its arm-validity baseline (R0)
         a.pick_probe = True
+    if a.reverse_pick_filter != "all" and not a.reverse_pick:
+        ap.error("--reverse-pick-filter requires --reverse-pick")
     replay_shapes = ([s.strip() for s in a.replay_shapes.split(",") if s.strip()]
                      if a.replay_shapes else list(PRODUCT))
     if a.replay_shapes:
@@ -903,6 +944,16 @@ def main() -> int:
               f"| agree {pick_base['coverage']:.2f} wrong {pick_base['accepted_wrong']} "
               f"| upper auc raw {pick_base['upper_auc_raw']} chat {pick_base['upper_auc_chat']}",
               flush=True)
+    if a.reverse_pick and a.reverse_pick_filter != "all":
+        # Error-pressure isolator: keep only items the base already gets right at the training
+        # site. The probe was just run on the frozen base, so this filter is deterministic.
+        site = "chat" if a.reverse_pick_site == "chat" else "raw"
+        keep = {(r["S"], r["w"]) for r in pick_base["rows"]
+                if not r["syn"] and r[site]["ok"]}
+        n_before = len(pick_train)
+        pick_train = [t for t in pick_train if (t[0], t[1]) in keep]
+        print(f"   pick filter: {a.reverse_pick_filter} at {site} -> "
+              f"{len(pick_train)}/{n_before} items", flush=True)
     pick_base_fresh = (probe_pick(model, tok, a.device, PICK_FRESH_SUMS)
                        if a.pick_probe and a.pick_confirm else None)
     if pick_base_fresh:
@@ -953,6 +1004,27 @@ def main() -> int:
         c = tok(f"{e})\n", add_special_tokens=False)["input_ids"]
         return (p + c)[: a.max_len], ([-100] * len(p) + c)[: a.max_len]
 
+    pool_ce = None
+    if a.reverse_pick and a.reverse_pick_filter != "all":
+        # P31 diagnostic: mean task CE of the kept pool vs the full 36-item pool at step 0.
+        with torch.no_grad():
+            def pool_ce_val(items):
+                enc = [encode(q, e, "pick") for q, e, _ in items]
+                Lm = max(len(x[0]) for x in enc)
+                ids = torch.tensor([x[0] + [tok.pad_token_id] * (Lm - len(x[0])) for x in enc],
+                                   device=a.device)
+                lab = torch.tensor([x[1] + [-100] * (Lm - len(x[1])) for x in enc],
+                                   device=a.device)
+                att = (ids != tok.pad_token_id).long()
+                return float(model(input_ids=ids, attention_mask=att, labels=lab).loss)
+            full_pool = [(S, w, S // 3 + PICK_OFF[w]) for S in PICK_SUMS for w in PICK_LABELS]
+            ce_kept = pool_ce_val(pick_train)
+            ce_full = pool_ce_val(full_pool)
+            pool_ce = {"kept": ce_kept, "full": ce_full,
+                       "n_kept": len(pick_train), "n_full": len(full_pool)}
+            print(f"   pool CE: kept {len(pick_train)} items {ce_kept:.4f} | "
+                  f"full {len(full_pool)} items {ce_full:.4f}", flush=True)
+
     opt = torch.optim.AdamW(lora_params, lr=a.lr)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(1, a.steps))
     model.train()
@@ -970,7 +1042,8 @@ def main() -> int:
                     out.append(("pick",) + pick_train[rng.randrange(len(pick_train))])
             return out
         kind = "pick" if a.reverse_pick else "prod"
-        return [(kind,) + train[rng.randrange(len(train))] for _ in range(a.batch)]
+        pool = pick_train if a.reverse_pick else train
+        return [(kind,) + pool[rng.randrange(len(pool))] for _ in range(a.batch)]
 
     losses = []
     n_prod_slots = 0
@@ -1136,18 +1209,44 @@ def main() -> int:
     if a.reverse_pick:
         # R0-R3. The product-teaching bound is reported, not gated: selection training is not
         # expected to teach formalization.
-        checks = {
-            "R0 pick chat_seen >= 0.97 (arm valid)": (
-                pick_trained is not None and
-                pick_trained["chat_seen"] >= REVERSE_BOUND["pick_chat_seen_min"]),
-            "R0b pick raw_seen >= 0.95 (floor)": (
-                pick_trained is not None and
-                pick_trained["raw_seen"] >= REVERSE_BOUND["pick_raw_seen_min"]),
-            "R1 product not damaged (>= base - 0.05)": (
-                tpa_h >= bpa_h - REVERSE_BOUND["product_drop_max"]),
-            "R2 unseen stays a failure (control)": tua <= BOUND["pipeline_unseen_max"],
-            "R3 labels reproduce by exact execution": label_exact,
-        }
+        if a.reverse_pick_filter != "all":
+            # Error-pressure isolator (arm 11). The pool excludes the items the base gets wrong
+            # at the training site, so the old R0 (uptake on all 36) is reported, not gated.
+            # Arm validity is the floor + pool-retention pair; R1 is the pre-registered test.
+            pick_site = "chat" if a.reverse_pick_site == "chat" else "raw"
+            pool_keys = {(t[0], t[1]) for t in pick_train}
+            pool_rows = [r for r in pick_trained["rows"]
+                         if not r["syn"] and (r["S"], r["w"]) in pool_keys]
+            pool_ok = (float(np.mean([r[pick_site]["ok"] for r in pool_rows]))
+                       if pool_rows else 0.0)
+            checks = {
+                f"R0f pick {pick_site}_seen does not collapse (>= base - 0.05)": (
+                    pick_trained[f"{pick_site}_seen"] >=
+                    pick_base[f"{pick_site}_seen"] - 0.05),
+                "R0p trained pool stays learned (>= 0.97)": pool_ok >= 0.97,
+                "R0b pick raw_seen >= 0.95 (floor)": (
+                    pick_trained["raw_seen"] >= REVERSE_BOUND["pick_raw_seen_min"]),
+                "R1 product not damaged (>= base - 0.05)": (
+                    tpa_h >= bpa_h - REVERSE_BOUND["product_drop_max"]),
+                "R2 unseen stays a failure (control)": tua <= BOUND["pipeline_unseen_max"],
+                "R3 labels reproduce by exact execution": label_exact,
+            }
+            print(f"   isolator pool: {len(pool_rows)} kept, trained accuracy {pool_ok:.3f} | "
+                  f"R0 ungated (uptake on all 36): chat_seen {pick_trained['chat_seen']:.3f}",
+                  flush=True)
+        else:
+            checks = {
+                "R0 pick chat_seen >= 0.97 (arm valid)": (
+                    pick_trained is not None and
+                    pick_trained["chat_seen"] >= REVERSE_BOUND["pick_chat_seen_min"]),
+                "R0b pick raw_seen >= 0.95 (floor)": (
+                    pick_trained is not None and
+                    pick_trained["raw_seen"] >= REVERSE_BOUND["pick_raw_seen_min"]),
+                "R1 product not damaged (>= base - 0.05)": (
+                    tpa_h >= bpa_h - REVERSE_BOUND["product_drop_max"]),
+                "R2 unseen stays a failure (control)": tua <= BOUND["pipeline_unseen_max"],
+                "R3 labels reproduce by exact execution": label_exact,
+            }
         if a.cell_floor > 0 and holdout_cells:
             # Opt-in per-cell floor. An aggregate can rise while a cell collapses (arm 7:
             # pct_of_pct 0.68 -> 0.40 behind hours_min 0.55 -> 0.97), so this gates the worst cell.
@@ -1269,7 +1368,10 @@ def main() -> int:
     res = {"model": name,
            "arm": (f"reverse-pick-{a.reverse_pick_site}" if a.reverse_pick else "forward"),
            "reverse_site": a.reverse_pick_site if a.reverse_pick else None,
-           "n_train": len(train), "steps": a.steps, "train_seed": a.train_seed,
+           "reverse_pick_filter": (a.reverse_pick_filter if a.reverse_pick else None),
+           "pool_ce": pool_ce,
+           "n_train": (len(pick_train) if a.reverse_pick else len(train)),
+           "steps": a.steps, "train_seed": a.train_seed,
            "rank": a.rank, "alpha": a.alpha, "lr": a.lr, "run_tag": a.run_tag,
            "bound": BOUND, "base": {"product": base_per, "unseen": base_uns,
                                     "pipeline": bpa, "direct": bda},
