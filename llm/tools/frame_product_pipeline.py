@@ -542,6 +542,37 @@ Report the seed 0,1,2 range per pool; no threshold is moved. New runs:
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
         --reverse-pick-site chat --reverse-pick-filter site-ok --seed 2 \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-pick-ok32-seed2
+
+Arm 13 (drift-damage curve along the reverse update direction, --lora-scale-sweep + --anchor-kl-diag).
+Arm 12 showed the chat-site reverse damage is robust but its magnitude (product 0.008-0.358) and
+failure channel move with the draw, not with the pool. This asks a different question: at fixed
+trained direction, is damage a function of drift magnitude? The chat-site 36-item reverse arm is
+trained with no anchor loss (lambda 0); the anchor prompts are cached only to measure KL (no labels,
+no gradient). At the endpoint the LoRA output is scaled by s and product, pick and anchor KL are
+measured. s = 0 is the frozen base (base eval), s = 1 the trained endpoint. Scaling the LoRA output
+is a trust-region budget around the base in that fixed direction, not a retraining path.
+
+Diagnostic, not a new gate: EXIT still reflects the pre-registered reverse-arm gates (R1 is expected
+to fail), and the scale curve is not used for gating.
+
+  P36  Anchor KL increases monotonically with s (0 at s=0, endpoint KL at s=1).
+  P37  A safe point exists at 0 < s < 1: product >= base - 0.05 AND pick chat_seen >= 0.97 AND
+       pick raw_seen >= 0.95. Such a point means the direction contains a usable drift budget;
+       its absence means damage precedes selection along this direction.
+       Falsification: no safe scale in either seed -> this direction cannot be budgeted; a metric
+       test must use a different direction or an online constraint.
+  P38  Product is non-increasing in s (damage monotone in drift magnitude). Falsification: product
+       rises above base at some intermediate s, or is non-monotone by > 0.05 -> damage is not a
+       simple function of drift along this direction.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-kl-diag \
+        --lora-scale-sweep 0.05,0.1,0.2,0.35,0.5,0.75 \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --seed 0 --run-tag reverse-scale-seed0
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-kl-diag \
+        --lora-scale-sweep 0.05,0.1,0.2,0.35,0.5,0.75 \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --seed 1 --run-tag reverse-scale-seed1
 """
 from __future__ import annotations
 
@@ -755,6 +786,13 @@ def main() -> int:
     ap.add_argument("--anchor-distill", type=float, default=0.0,
                     help="reverse arm only: weight of a KL anchor to the frozen base's completion "
                          "distribution on product prompts (0 = off; uses no product labels)")
+    ap.add_argument("--anchor-kl-diag", action="store_true",
+                    help="cache the base completion distribution and report anchor KL even when the "
+                         "anchor is not trained on (diagnostic; no effect on the loss)")
+    ap.add_argument("--lora-scale-sweep", default="",
+                    help="diagnostic: comma-separated multipliers on the trained LoRA output; "
+                         "evaluate product/pick/anchor KL at each after training (empty = off). "
+                         "Not a gate; short-run scale curves are not product baselines")
     ap.add_argument("--anchor-shapes", default="",
                     help="comma-separated PRODUCT shapes in the distillation anchor set (default: all)")
     ap.add_argument("--anchor-items", type=int, default=32,
@@ -827,6 +865,7 @@ def main() -> int:
         def __init__(self, base, r, alpha):
             super().__init__()
             self.base, self.scale = base, alpha / r
+            self.mult = 1.0  # diagnostic: scales the LoRA output along a trained direction
             dev = base.weight.device
             self.lora_A = nn.Parameter(torch.zeros(base.in_features, r, dtype=torch.float32, device=dev))
             self.lora_B = nn.Parameter(torch.zeros(r, base.out_features, dtype=torch.float32, device=dev))
@@ -834,11 +873,14 @@ def main() -> int:
 
         def forward(self, x):
             y = self.base(x)
-            return y + ((x.float() @ self.lora_A @ self.lora_B) * self.scale).to(y.dtype)
+            return y + ((x.float() @ self.lora_A @ self.lora_B) * (self.scale * self.mult)).to(y.dtype)
 
+    lora_mods = []
     for layer in model.model.layers:
         for nm in ("q_proj", "k_proj", "v_proj", "o_proj"):
-            setattr(layer.self_attn, nm, LoRA(getattr(layer.self_attn, nm), a.rank, a.alpha))
+            m = LoRA(getattr(layer.self_attn, nm), a.rank, a.alpha)
+            setattr(layer.self_attn, nm, m)
+            lora_mods.append(m)
     for p in model.parameters():
         p.requires_grad = False
     lora_params = [p for nm, p in model.named_parameters() if "lora_" in nm]
@@ -861,7 +903,7 @@ def main() -> int:
     sets = {t: build([make_family(t, 0)], a.n_eval, 100 + k) for k, t in enumerate(PRODUCT)}
     unseen = {t: build([make_family(t, 0)], a.n_eval, 500 + k) for k, t in enumerate(UNSEEN)}
     anchor_items = []
-    if a.anchor_distill > 0:
+    if a.anchor_distill > 0 or a.anchor_kl_diag:
         # Disjoint draw (seed 900+k) from the same wording-0 families as the eval, so the anchor
         # prompts are not the eval items. The targets are the base model's completion logits,
         # not the labels: no product answer is used.
@@ -993,7 +1035,7 @@ def main() -> int:
               f"wrong {pick_base_fresh['accepted_wrong']}", flush=True)
 
     anchor_cache = []
-    if a.anchor_distill > 0:
+    if a.anchor_distill > 0 or a.anchor_kl_diag:
         # Cache the base model's completion distribution. The LoRA is zero at this point, so the
         # wrapped model equals the frozen base. Only the positions that predict the completion
         # tokens are kept; the targets are distributions, not the answer labels.
@@ -1011,6 +1053,20 @@ def main() -> int:
         npos = sum(x["n"] for x in anchor_cache)
         print(f"   anchor: {len(anchor_cache)} items / {npos} positions | "
               f"lambda {a.anchor_distill} T {a.anchor_temp}", flush=True)
+
+    def anchor_kl_now():
+        model.eval()
+        with torch.no_grad():
+            tot = 0.0
+            for it in anchor_cache:
+                a_ids = torch.tensor([it["ids"]], device=a.device)
+                lo = model(input_ids=a_ids).logits[0, it["start"]:it["start"] + it["n"]].float()
+                base = it["base"].to(a.device).float()
+                tot += float(torch.nn.functional.kl_div(
+                    torch.log_softmax(lo / a.anchor_temp, dim=-1),
+                    torch.softmax(base / a.anchor_temp, dim=-1),
+                    reduction="batchmean") * (a.anchor_temp ** 2))
+        return tot / len(anchor_cache)
 
     base_agg = aggregate_product(base_per)
     dose = [{"step": 0, "product": base_per, "unseen": base_uns, **base_agg,
@@ -1145,18 +1201,7 @@ def main() -> int:
 
     anchor_kl_final = None
     if anchor_cache:
-        model.eval()
-        with torch.no_grad():
-            tot = 0.0
-            for it in anchor_cache:
-                a_ids = torch.tensor([it["ids"]], device=a.device)
-                lo = model(input_ids=a_ids).logits[0, it["start"]:it["start"] + it["n"]].float()
-                base = it["base"].to(a.device).float()
-                tot += float(torch.nn.functional.kl_div(
-                    torch.log_softmax(lo / a.anchor_temp, dim=-1),
-                    torch.softmax(base / a.anchor_temp, dim=-1),
-                    reduction="batchmean") * (a.anchor_temp ** 2))
-            anchor_kl_final = tot / len(anchor_cache)
+        anchor_kl_final = anchor_kl_now()
         print(f"   anchor KL final: {anchor_kl_final:.4f} (mean per item)", flush=True)
 
     model.eval()
@@ -1175,6 +1220,33 @@ def main() -> int:
               f"chat {pick_trained_fresh['acc_chat']:.2f} | agree "
               f"{pick_trained_fresh['coverage']:.2f} wrong {pick_trained_fresh['accepted_wrong']} "
               f"| upper auc chat {pick_trained_fresh['upper_auc_chat']}", flush=True)
+
+    scale_sweep = []
+    if a.lora_scale_sweep:
+        scales = [float(x) for x in a.lora_scale_sweep.split(",") if x.strip()]
+        print(f"   lora scale sweep: {scales}", flush=True)
+        for s in scales:
+            for m in lora_mods:
+                m.mult = s
+            sp_per, sp_uns, _, _ = eval_all_cached(f"ls{s:g}", quiet=True)
+            sp_agg = aggregate_product(sp_per)
+            sp_pick = probe_pick(model, tok, a.device) if a.pick_probe else None
+            sp_kl = anchor_kl_now() if anchor_cache else None
+            scale_sweep.append({"scale": s, "product": sp_per, "unseen": sp_uns, **sp_agg,
+                                "unseen_pipeline": float(np.mean(
+                                    [sp_uns[t]["pipeline"] for t in UNSEEN])),
+                                "pick": pick_summary(sp_pick), "anchor_kl": sp_kl})
+            line = (f"   scale {s:5.3f} product {sp_agg['pipeline']:.3f} "
+                    f"[ok {sp_agg['n_ok']} no_expr {sp_agg['n_no_expr']} "
+                    f"wrong {sp_agg['n_wrong_expr']}]")
+            if sp_kl is not None:
+                line += f" KL {sp_kl:.4f}"
+            if sp_pick:
+                line += (f" | pick chat_seen {sp_pick['chat_seen']:.3f} "
+                         f"raw_seen {sp_pick['raw_seen']:.3f} agree {sp_pick['coverage']:.2f}")
+            print(line, flush=True)
+        for m in lora_mods:
+            m.mult = 1.0
 
     def overall(rows):
         acc = float(np.mean([r["code_ok"] for r in rows]))
@@ -1411,6 +1483,9 @@ def main() -> int:
            "unseen_pipeline": {"base": bua, "trained": tua},
            "label_exact": label_exact, "checks": checks,
            "final_loss": float(np.mean(losses[-20:])),
+           "lora_scale_sweep": scale_sweep or None,
+           "anchor_kl_diag": a.anchor_kl_diag,
+           "anchor_kl_final": anchor_kl_final,
            "replay": ({"frac": a.replay_frac, "n_prod_slots": n_prod_slots,
                        "n_prod_pool": len(prod_train), "class": replay_class,
                        "replay_shapes": replay_shapes if a.replay_shapes else None,
