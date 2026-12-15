@@ -148,6 +148,23 @@ __global__ void k_matmul_t(const float *a, const float *b, float *o,
   }
   if (row < M && col < N) o[row * N + col] = acc;
 }
+__global__ void k_matmul_hw(const float *a, const __half *b, float *o,
+                            int64_t M, int64_t K, int64_t N) {
+  __shared__ float As[16][16];
+  __shared__ float Bs[16][16];
+  int64_t row = (int64_t)blockIdx.y * 16 + threadIdx.y;
+  int64_t col = (int64_t)blockIdx.x * 16 + threadIdx.x;
+  float acc = 0.0f;
+  for (int64_t t0 = 0; t0 < K; t0 += 16) {
+    As[threadIdx.y][threadIdx.x] = (row < M && t0 + threadIdx.x < K) ? a[row * K + t0 + threadIdx.x] : 0.0f;
+    int64_t kk = t0 + threadIdx.y;
+    Bs[threadIdx.y][threadIdx.x] = (col < N && kk < K) ? __half2float(b[kk * N + col]) : 0.0f;
+    __syncthreads();
+    for (int t = 0; t < 16; ++t) acc += As[threadIdx.y][t] * Bs[t][threadIdx.x];
+    __syncthreads();
+  }
+  if (row < M && col < N) o[row * N + col] = acc;
+}
 __global__ void k_rope_table(const float *x, const float *cs, const float *sn, float *o,
                              int64_t rows, int64_t nh, int64_t dh) {
   int64_t total = rows * nh * dh;
@@ -1525,8 +1542,13 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             let bsh = c.s(a(1))?.shape.clone();
             if ash.len() == 2 {
                 let (m, k, n) = (ash[0].unwrap(), ash[1].unwrap(), bsh[1].unwrap());
+                let kernel = if c.half.contains(a(1)) {
+                    "k_matmul_hw"
+                } else {
+                    "k_matmul_t"
+                };
                 Ok(format!(
-                    "  hipLaunchKernelGGL(k_matmul_t, dim3((({n}+15)/16), (({m}+15)/16)), dim3(16, 16), 0, 0, {}, {}, {}, {}, {}, {});\n  CK(hipGetLastError()); CK(hipDeviceSynchronize());",
+                    "  hipLaunchKernelGGL({kernel}, dim3((({n}+15)/16), (({m}+15)/16)), dim3(16, 16), 0, 0, {}, {}, {}, {}, {}, {});\n  CK(hipGetLastError()); CK(hipDeviceSynchronize());",
                     a(0), a(1), o, m, k, n
                 ))
             } else {
