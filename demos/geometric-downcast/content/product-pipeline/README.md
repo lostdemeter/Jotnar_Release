@@ -514,6 +514,33 @@ and 0 `wrong_expr` — a format collapse, unlike the 36-item chat arm's value-le
   Those are two single runs, so pool composition and draw cannot be separated; no threshold was
   moved.
 
+**Seed replication (`compose-reverse-seeds-v1`): the pool contrast was a draw, and the endpoint is
+seed-dominated.** Both pools were repeated at `--seed` 1 and 2 (chat site, same data, M1 recipe).
+`--seed` changes the LoRA init only: batch RNG (seed 7), `--train-seed` 11 and the eval sets are
+fixed, and base product is 119/240 in all six runs. P33 passes (both new full-36 seeds fail R1).
+P34 is **falsified**: at seed 1 kept-32 is 26/240 (0.108) vs full-36 12/240 (0.050) — the reverse of
+seed 0; seed 2 orders the other way again (6 vs 62). P35 passes: kept-32 still closes the four
+withheld `largest` items (`chat_seen` 1.000 on both seeds).
+
+| seed | full 36 ok/240 | kept 32 ok/240 | full `no_expr`/`wrong` | kept `no_expr`/`wrong` |
+|---|---:|---:|---:|---:|
+| 0 | 86 (0.358) | 2 (0.008) | 16 / 138 | 238 / 0 |
+| 1 | 12 (0.050) | 26 (0.108) | 209 / 19 | 155 / 59 |
+| 2 | 62 (0.258) | 6 (0.025) | 54 / 124 | 185 / 49 |
+
+- **All six reverse arms fail R1**, so "the chat-site reverse update damages the product" is robust
+  across seeds. The magnitude and the channel are not: product spans 0.008–0.358, and the failure
+  channel flips between format collapse (`no_expr` 209–238) and value errors (`wrong_expr` 124–138)
+  across seeds.
+- **Pool composition is not an effect here.** Kept-32 was not systematically worse — seed 1 reverses
+  the ordering. Arm 11's 0.36 vs 0.01 was one draw; the P30/P32 reading is unchanged: there is no
+  clean error-pressure test.
+- **The `avg3` unseen control is also unstable.** It goes 0.125 / 0.000 / 0.725 across seeds, so R2
+  fails on seed 2. "Unseen stays a failure" cannot be assumed stable at this scale; it is one shape,
+  and it is evidently learnable incidentally by this update.
+- No threshold moved. Three draws per pool make the qualitative verdict stable (damage), but no
+  endpoint comparison at this scale is an effect size; comparisons need distributions, not one run.
+
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
 Raw-site training collapses the format; chat-site training keeps the format and moves the values.
@@ -549,7 +576,11 @@ prediction that the update damages regardless of error pressure; it is one model
 identity confounded against error pressure. A within-model isolator then restricted Mistral's pool to
 the 32/36 items already correct at the chat site: product collapsed 0.50→0.01 (R1 fail), the step-0
 CE fell 0.355→0.228 (P31 pass), but the withheld 4 became correct too (P32 falsified, `chat_seen`
-1.000), so the isolator was confounded by its own pre-registered criterion and P30 is falsified. See
+1.000), so the isolator was confounded by its own pre-registered criterion and P30 is falsified. A
+seed replication of both pools (three draws per pool: seed 0 plus seeds 1–2) then falsified the pool
+ordering (P34: kept-32 0.108 > full-36 0.050 at seed 1) while all six arms failed R1; product spans
+0.008–0.358, the failure channel flips, and the `avg3` unseen control spans 0.00–0.725 (R2 fails at
+seed 2). The reverse verdict is robust; no endpoint comparison is. See
 the reverse section above. The fresh block is the next
 deterministic block, not a random draw.
 
@@ -617,4 +648,16 @@ python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick
 python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
     --reverse-pick-site chat --reverse-pick-filter site-ok \
     --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-pick-ok32
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --seed 1 \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-chat-seed1
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --seed 2 \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-chat-seed2
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --reverse-pick-filter site-ok --seed 1 \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-pick-ok32-seed1
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --reverse-pick-filter site-ok --seed 2 \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-pick-ok32-seed2
 ```
