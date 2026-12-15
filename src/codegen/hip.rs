@@ -760,6 +760,36 @@ __global__ void k_nearest2d(const float *x, float *o, int64_t h, int64_t w, int6
     o[i] = x[(iy * w + ix) * c + cc];
   }
 }
+__global__ void k_self_attn_w(const float *q, const float *k, const float *v, float *o,
+                             int64_t rows, int64_t nh, int64_t dh, float scale) {
+  int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
+  int64_t idx = (int64_t)blockIdx.x * 8 + warp;
+  int64_t head = idx % nh, row = idx / nh;
+  if (row >= rows) return;
+  int64_t C = nh * dh, hb = head * dh;
+  int vd = (int)(dh >> 5);
+  float qv[32], ov[32];
+  for (int i = 0; i < vd; ++i) {
+    qv[i] = q[row * C + hb + lane + 32 * i];
+    ov[i] = 0.0f;
+  }
+  float m = -3.402823466e+38f, l = 0.0f;
+  for (int64_t t = 0; t < rows; ++t) {
+    const float *kt = k + t * C + hb;
+    const float *vt = v + t * C + hb;
+    float s = 0.0f;
+    for (int i = 0; i < vd; ++i) s += qv[i] * kt[lane + 32 * i];
+    for (int off = 16; off > 0; off >>= 1) s += __shfl_down_sync(0xffffffffu, s, off);
+    s = __shfl_sync(0xffffffffffffffffULL, s, 0) * scale;
+    float mn = fmaxf(m, s);
+    float alpha = expf(m - mn), e = expf(s - mn);
+    l = l * alpha + e;
+    for (int i = 0; i < vd; ++i) ov[i] = ov[i] * alpha + e * vt[lane + 32 * i];
+    m = mn;
+  }
+  float inv = 1.0f / l;
+  for (int i = 0; i < vd; ++i) o[row * C + hb + lane + 32 * i] = ov[i] * inv;
+}
 __global__ void k_self_attn(const float *q, const float *k, const float *v, float *o,
                             int64_t rows, int64_t nh, int64_t dh, int64_t S, float scale) {
   extern __shared__ float sc[];
@@ -2289,6 +2319,17 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 .map_err(|_| Error::asm("HIP SELF_ATTN scale"))?;
             if nh <= 0 || dh <= 0 || width != (nh * dh) as usize || !scale.is_finite() {
                 return Err(Error::asm("HIP SELF_ATTN: bad geometry"));
+            }
+            if dh % 32 == 0 {
+                return Ok(launch(
+                    "k_self_attn_w",
+                    &format!("({} * {} + 7) / 8", rows, nh),
+                    "256",
+                    &format!(
+                        "{}, {}, {}, {}, {}, {}, {}, {:?}f",
+                        a(0), a(1), a(2), o, rows, nh, dh, scale
+                    ),
+                ));
             }
             Ok(launch_s(
                 "k_self_attn",
