@@ -726,6 +726,21 @@ fn build_registry() -> Registry {
         sig(&["*", "I:SCALAR", "I:SCALAR"], &["*"]),
         Some(op_nearest2d),
     );
+    add(
+        "ROPE_TABLE",
+        5,
+        1,
+        sig(&["*", "*", "*", "I:SCALAR", "I:SCALAR"], &["*"]),
+        Some(op_rope_table),
+    );
+    add(
+        "ADALN",
+        3,
+        1,
+        sig(&["*", "*", "*"], &["*"]),
+        Some(op_adaln),
+    );
+    add("SCALE", 2, 1, sig(&["*", "*"], &["*"]), Some(op_scale));
 
     // --- byte-index family ---
     add(

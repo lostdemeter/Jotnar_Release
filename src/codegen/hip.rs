@@ -132,6 +132,46 @@ __global__ void k_matmul_bt(const float *a, const float *b, float *o,
   }
   if (row < M && col < N) o[row * N + col] = acc;
 }
+__global__ void k_matmul_t(const float *a, const float *b, float *o,
+                           int64_t M, int64_t K, int64_t N) {
+  __shared__ float As[16][16];
+  __shared__ float Bs[16][16];
+  int64_t row = (int64_t)blockIdx.y * 16 + threadIdx.y;
+  int64_t col = (int64_t)blockIdx.x * 16 + threadIdx.x;
+  float acc = 0.0f;
+  for (int64_t t0 = 0; t0 < K; t0 += 16) {
+    As[threadIdx.y][threadIdx.x] = (row < M && t0 + threadIdx.x < K) ? a[row * K + t0 + threadIdx.x] : 0.0f;
+    Bs[threadIdx.y][threadIdx.x] = (col < N && t0 + threadIdx.y < K) ? b[(t0 + threadIdx.y) * N + col] : 0.0f;
+    __syncthreads();
+    for (int t = 0; t < 16; ++t) acc += As[threadIdx.y][t] * Bs[t][threadIdx.x];
+    __syncthreads();
+  }
+  if (row < M && col < N) o[row * N + col] = acc;
+}
+__global__ void k_rope_table(const float *x, const float *cs, const float *sn, float *o,
+                             int64_t rows, int64_t nh, int64_t dh) {
+  int64_t total = rows * nh * dh;
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < total; i += blockDim.x * gridDim.x) {
+    int64_t d = i % dh, t = i / dh;
+    int64_t h = t % nh, s = t / nh;
+    int64_t base = s * (nh * dh) + h * dh;
+    float c = cs[s * dh + d], q = sn[s * dh + d];
+    float x0 = x[base + (d & ~1)], x1 = x[base + (d | 1)];
+    o[base + d] = (d & 1) ? (x0 * q + x1 * c) : (x0 * c - x1 * q);
+  }
+}
+__global__ void k_adaln(const float *x, const float *scale, const float *shift, float *o,
+                        int64_t n, int64_t c) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) {
+    int64_t j = i % c;
+    o[i] = x[i] * (1.0f + scale[j]) + shift[j];
+  }
+}
+__global__ void k_scale(const float *x, const float *g, float *o, int64_t n, int64_t c, int64_t glen) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) {
+    o[i] = x[i] * g[(glen == 1) ? 0 : (i % c)];
+  }
+}
 __global__ void k_matmul_half_f(const __half *a, const __half *b, float *o, int64_t m, int64_t k, int64_t n) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < m * n; i += blockDim.x * gridDim.x) {
     int64_t r = i / n, c = i % n; float acc = 0.0f;
@@ -1485,10 +1525,9 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             let bsh = c.s(a(1))?.shape.clone();
             if ash.len() == 2 {
                 let (m, k, n) = (ash[0].unwrap(), ash[1].unwrap(), bsh[1].unwrap());
-                Ok(one(
-                    "k_matmul",
-                    m * n,
-                    &format!("{}, {}, {}, {}, {}, {}", a(0), a(1), o, m, k, n),
+                Ok(format!(
+                    "  hipLaunchKernelGGL(k_matmul_t, dim3((({n}+15)/16), (({m}+15)/16)), dim3(16, 16), 0, 0, {}, {}, {}, {}, {}, {});\n  CK(hipGetLastError()); CK(hipDeviceSynchronize());",
+                    a(0), a(1), o, m, k, n
                 ))
             } else {
                 let (b, m, k, n) = (
@@ -1667,6 +1706,75 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                     high,
                     orig
                 ),
+            ))
+        }
+        "ROPE_TABLE" => {
+            let sh = c.s(a(0))?.shape.clone();
+            if sh.len() != 2 {
+                return Err(Error::asm("HIP ROPE_TABLE needs 2D x"));
+            }
+            let (Some(rows), Some(width)) = (sh[0], sh[1]) else {
+                return Err(Error::unimplemented("HIP ROPE_TABLE: dynamic x"));
+            };
+            let nh = a(3)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP ROPE_TABLE nh"))?;
+            let dh = a(4)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP ROPE_TABLE dh"))?;
+            if nh <= 0 || dh <= 0 || dh % 2 != 0 || width != (nh * dh) as usize {
+                return Err(Error::asm("HIP ROPE_TABLE: bad geometry"));
+            }
+            if c.s(a(1))?.shape != vec![Some(rows), Some(dh as usize)]
+                || c.s(a(2))?.shape != vec![Some(rows), Some(dh as usize)]
+            {
+                return Err(Error::asm("HIP ROPE_TABLE: cos/sin must be [S,dh]"));
+            }
+            Ok(one(
+                "k_rope_table",
+                rows * (nh * dh) as usize,
+                &format!("{}, {}, {}, {}, {}, {}, {}", a(0), a(1), a(2), o, rows, nh, dh),
+            ))
+        }
+        "ADALN" => {
+            let sh = c.s(a(0))?.shape.clone();
+            if sh.len() != 2 && sh.len() != 3 {
+                return Err(Error::asm("HIP ADALN needs 2D or HWC x"));
+            }
+            let cd = sh.last().copied().flatten();
+            let Some(cd) = cd else {
+                return Err(Error::unimplemented("HIP ADALN: dynamic width"));
+            };
+            for v in 1..3 {
+                let vsh = c.s(a(v))?.shape.clone();
+                if c.n(a(v))? != cd || (vsh.len() > 2) {
+                    return Err(Error::asm("HIP ADALN: vector width mismatch"));
+                }
+            }
+            let n = c.n(o)?;
+            Ok(one(
+                "k_adaln",
+                n,
+                &format!("{}, {}, {}, {}, {}, {}", a(0), a(1), a(2), o, n, cd),
+            ))
+        }
+        "SCALE" => {
+            let sh = c.s(a(0))?.shape.clone();
+            if sh.len() != 2 && sh.len() != 3 {
+                return Err(Error::asm("HIP SCALE needs 2D or HWC x"));
+            }
+            let Some(cd) = sh.last().copied().flatten() else {
+                return Err(Error::unimplemented("HIP SCALE: dynamic width"));
+            };
+            let glen = c.n(a(1))?;
+            if glen != 1 && glen != cd {
+                return Err(Error::asm("HIP SCALE: gate must be scalar or C"));
+            }
+            let n = c.n(o)?;
+            Ok(one(
+                "k_scale",
+                n,
+                &format!("{}, {}, {}, {}, {}, {}", a(0), a(1), o, n, cd, glen),
             ))
         }
         "SWIGLU" => {

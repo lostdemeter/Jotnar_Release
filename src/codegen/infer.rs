@@ -1670,6 +1670,76 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                 }
                 streams.insert(o, StreamInfo::f(vec![x.shape[0], Some((nh * dh) as usize)]));
             }
+            "ROPE_TABLE" => {
+                let x = get(&streams, a(0))?;
+                let cs = get(&streams, a(1))?;
+                let sn = get(&streams, a(2))?;
+                if x.kind != CKind::F || cs.kind != CKind::F || sn.kind != CKind::F
+                    || x.shape.len() != 2
+                {
+                    return Err(Error::asm(format!(
+                        "{where_}: ROPE_TABLE needs 2D F x/cos/sin"
+                    )));
+                }
+                let nh = int_lit(a(3), &format!("{where_} ROPE_TABLE nh"))?;
+                let dh = int_lit(a(4), &format!("{where_} ROPE_TABLE dh"))?;
+                if nh <= 0 || dh <= 0 || dh % 2 != 0 {
+                    return Err(Error::asm(format!("{where_}: ROPE_TABLE bad nh/dh")));
+                }
+                if x.shape[1].is_some() && x.shape[1].unwrap() as i64 != nh * dh {
+                    return Err(Error::asm(format!(
+                        "{where_}: ROPE_TABLE width != nh*dh"
+                    )));
+                }
+                let want = vec![x.shape[0], Some(dh as usize)];
+                if cs.shape != want || sn.shape != want {
+                    return Err(Error::asm(format!(
+                        "{where_}: ROPE_TABLE cos/sin must be [S,dh]"
+                    )));
+                }
+                streams.insert(o, x.clone());
+            }
+            "ADALN" => {
+                let x = get(&streams, a(0))?;
+                if x.kind != CKind::F || !(x.shape.len() == 2 || x.shape.len() == 3) {
+                    return Err(Error::asm(format!("{where_}: ADALN needs 2D F or HWC")));
+                }
+                let Some(c) = x.shape.last().copied().flatten() else {
+                    return Err(Error::unimplemented(format!("{where_}: ADALN dynamic width")));
+                };
+                for v in 1..3 {
+                    let sv = get(&streams, a(v))?;
+                    let ok = sv.kind == CKind::F
+                        && (sv.shape == vec![Some(c)]
+                            || sv.shape == vec![Some(1), Some(c)]
+                            || sv.shape == vec![Some(1)]);
+                    if !ok {
+                        return Err(Error::asm(format!(
+                            "{where_}: ADALN vector must be [C] or [1,C]"
+                        )));
+                    }
+                }
+                streams.insert(o, x.clone());
+            }
+            "SCALE" => {
+                let x = get(&streams, a(0))?;
+                if x.kind != CKind::F || !(x.shape.len() == 2 || x.shape.len() == 3) {
+                    return Err(Error::asm(format!("{where_}: SCALE needs 2D F or HWC")));
+                }
+                let Some(c) = x.shape.last().copied().flatten() else {
+                    return Err(Error::unimplemented(format!("{where_}: SCALE dynamic width")));
+                };
+                let g = get(&streams, a(1))?;
+                let glen = g.elems().ok_or_else(|| {
+                    Error::unimplemented(format!("{where_}: SCALE dynamic gate"))
+                })?;
+                if g.kind != CKind::F || (glen != 1 && glen != c) {
+                    return Err(Error::asm(format!(
+                        "{where_}: SCALE gate must be scalar or [C]"
+                    )));
+                }
+                streams.insert(o, x.clone());
+            }
             "SWIGLU" => {
                 let x = get(&streams, a(0))?;
                 let inter = int_lit(a(1), &format!("{where_} inter"))?;

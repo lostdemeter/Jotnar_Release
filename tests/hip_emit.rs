@@ -203,3 +203,47 @@ OUT = CONCAT(A, A, 2)
         assert!(art.source.contains(needle), "missing {needle}");
     }
 }
+
+#[test]
+fn hip_dit_ops_emit() {
+    let listing = "\
+IN X AS F:[8,256]
+IN A AS F:[8,32]
+IN B AS F:[32,256]
+IN COS AS F:[8,128]
+IN SIN AS F:[8,128]
+IN SC AS F:[1,256]
+IN SH AS F:[1,256]
+IN G AS F:[1,256]
+MM = MATMUL(A, B)
+R = ROPE_TABLE(X, COS, SIN, 2, 128)
+N = ADALN(X, SC, SH)
+S = SCALE(N, G)
+OUT = ADD(MM, S)
+";
+    let f = |shape: &[usize], v: f32| {
+        Value::F32(
+            ArrayD::from_shape_vec(IxDyn(shape), vec![v; shape.iter().product()]).unwrap(),
+        )
+    };
+    let feeds = feeds(&[
+        ("X", f(&[8, 256], 0.1)),
+        ("A", f(&[8, 32], 0.1)),
+        ("B", f(&[32, 256], 0.1)),
+        ("COS", f(&[8, 128], 1.0)),
+        ("SIN", f(&[8, 128], 0.0)),
+        ("SC", f(&[1, 256], 0.0)),
+        ("SH", f(&[1, 256], 0.0)),
+        ("G", f(&[1, 256], 1.0)),
+    ]);
+    let opts = CompileOptions {
+        target: Target::Hip,
+        outputs: vec!["OUT".to_string()],
+        asm: AsmOptions::new("."),
+        use_fp16: false,
+    };
+    let art = compile_program(&listing, &opts, feeds).expect("compile dit ops");
+    for needle in ["k_matmul_t", "k_rope_table", "k_adaln", "k_scale"] {
+        assert!(art.source.contains(needle), "missing {needle}");
+    }
+}
