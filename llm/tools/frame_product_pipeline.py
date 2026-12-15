@@ -573,6 +573,35 @@ to fail), and the scale curve is not used for gating.
         --reverse-pick-site chat --anchor-kl-diag \
         --lora-scale-sweep 0.05,0.1,0.2,0.35,0.5,0.75 \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --seed 1 --run-tag reverse-scale-seed1
+
+Arm 14 (fixed step-size scaling to reach the safe window, --lr). Arm 13 showed the trained direction
+contains a safe window at 5-10% of the endpoint magnitude, with pick chat_seen already 1.000 at
+s=0.05. This arm tests whether a training run at a proportionally smaller LR lands there: same
+chat-site 36-item reverse arm, M1 rank/alpha/steps (rank 8, alpha 16, 200 steps), lr 5e-6 (0.1x) and
+1e-6 (0.02x), seeds 0 and 1, with the anchor KL diagnostic (no anchor loss). If yes, the M1 damage is
+a step-size/overshoot artifact; if no, the lower-LR trajectory differs and an online budget is
+needed.
+
+  P39  lr 5e-6: pick chat_seen >= 0.97 in both seeds (selection learned at 10% step).
+  P40  lr 5e-6: product >= base - 0.05 in both seeds, and anchor KL <= 0.05.
+  P41  lr 1e-6: pick chat_seen < 0.97 (selection not learned at 2% step).
+       Falsification: it learns -> the safe window is wider than the 5% post-hoc scale suggested.
+
+Report the lr 5e-6 / 1e-6 endpoints and KL; no threshold moved. These are ordinary arms, not
+diagnostics: R1 is gated at the pre-registered 0.05 drop.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-kl-diag --lr 5e-6 --seed 0 \
+        --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr5e6-seed0
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-kl-diag --lr 5e-6 --seed 1 \
+        --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr5e6-seed1
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-kl-diag --lr 1e-6 --seed 0 \
+        --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr1e6-seed0
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-kl-diag --lr 1e-6 --seed 1 \
+        --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr1e6-seed1
 """
 from __future__ import annotations
 
