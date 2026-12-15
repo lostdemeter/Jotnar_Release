@@ -602,6 +602,39 @@ diagnostics: R1 is gated at the pre-registered 0.05 drop.
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
         --reverse-pick-site chat --anchor-kl-diag --lr 1e-6 --seed 1 \
         --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr1e6-seed1
+
+Arm 15 (step-size dose-response, --lr 1e-5/2e-5/3e-5). Arm 14 established a safe window and product
+improvement at lr 1e-6/5e-6; 5e-5 collapses. This maps the middle: same chat-site 36-item reverse
+arm, M1 rank/alpha/steps, seeds 0 and 1, lr 1e-5, 2e-5, 3e-5, anchor KL diagnostic only.
+
+  P42  pick chat_seen >= 0.97 at all three LRs in both seeds: selection saturates below the damage
+       threshold. Falsification: any arm < 0.97.
+  P43  final anchor KL increases with lr across the measured points (1e-6, 5e-6, 1e-5, 2e-5, 3e-5,
+       5e-5) by seed medians. Falsification: a non-monotone step larger than the seed spread.
+  P44  Product is non-monotone: at 1e-5 product >= base + 0.05 in both seeds, and at 3e-5 product is
+       below the 5e-6 mean (0.5815) in both seeds. The peak then lies between 5e-6 and 3e-5.
+       Falsification: no LR exceeds base + 0.05, or 3e-5 does not decline from 5e-6.
+
+Report the lr curve; no threshold moved. Ordinary arms, R1 gated at 0.05.
+
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-kl-diag --lr 1e-5 --seed 0 \
+        --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr1e5-seed0
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-kl-diag --lr 1e-5 --seed 1 \
+        --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr1e5-seed1
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-kl-diag --lr 2e-5 --seed 0 \
+        --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr2e5-seed0
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-kl-diag --lr 2e-5 --seed 1 \
+        --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr2e5-seed1
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-kl-diag --lr 3e-5 --seed 0 \
+        --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr3e5-seed0
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --anchor-kl-diag --lr 3e-5 --seed 1 \
+        --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr3e5-seed1
 """
 from __future__ import annotations
 
