@@ -210,6 +210,33 @@ scheduler, or a two-physical-node benchmark.
 Read [`node-os/README.md`](node-os/README.md) and
 [`node-os/CLAIM_BOUNDARY.md`](node-os/CLAIM_BOUNDARY.md).
 
+### Longboat
+
+An OpenAI-compatible endpoint (`/v1/chat/completions`) in front of a chat model
+and the Jotnar MCP gate. The model plans; the gate decides; every response
+carries a `jotnar` object whose verdict is computed from the gate's `ok` fields
+and never from the model's prose. Three lanes: `@passthrough` (always
+`unverified`), `@agent` (model calls gate tools), and `@exact` (caller supplies
+the listing and payload; gate failure is HTTP 422). Includes a canary doctor
+with measured model profiles, and gate packs that verify external payload
+hashes and install only signed packs.
+
+```sh
+cd showcase/longboat
+./scripts/check.sh
+python -m longboat.server --backend ollama --ollama-model qwen4:35b-a3b \
+  --mcp ~/longboat/bin/jotnar-mcp-v2 --root ~/longboat/jotnar-root --port 8099
+```
+
+Shows: numerical claims can be routed to a gate through an ordinary OpenAI
+client; the verdict is derived from tool results; 50 unit tests pass and the
+concurrency loadtest observed 8/8 exact requests (12.5 s at 2 workers, 6.5 s
+at 4 workers) and 4/4 agent requests at 4 workers.
+Does not show: weight conversion, streaming deltas, native token-lane serving,
+or competence beyond the three protocol canaries. See
+[`longboat/README.md`](longboat/README.md) and
+[`longboat/docs/ARCHITECTURE.md`](longboat/docs/ARCHITECTURE.md).
+
 ## Companion showcases
 
 These are application-level showcases from companion repositories. They are

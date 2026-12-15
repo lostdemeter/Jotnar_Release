@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+
+      - name: check
+        run: ./scripts/check.sh
+
+      - name: console scripts exist
+        run: |
+          longboat-serve --help > /dev/null
+          longboat-doctor --help > /dev/null
+          longboat --help > /dev/null

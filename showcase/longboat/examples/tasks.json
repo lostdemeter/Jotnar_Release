@@ -1,0 +1,26 @@
+[
+  {
+    "id": "add_f32",
+    "task": "Check and verify the listing at the given path. It adds two F32[2] vectors.",
+    "listing": ["IN A AS F:[2]", "IN B AS F:[2]", "C = ADD(A,B)"],
+    "scope": {
+      "verdict": "jotnar",
+      "shape": "map",
+      "request": "add two F32 vectors",
+      "reason": "map task"
+    },
+    "expect": {"check_ok": true, "verify_ok": true}
+  },
+  {
+    "id": "iadd_on_f32",
+    "task": "Check the listing at the given path. It uses IADD on F32[2]; the gate should refuse it.",
+    "listing": ["IN A AS F:[2]", "IN B AS F:[2]", "C = IADD(A,B)"],
+    "scope": {
+      "verdict": "jotnar",
+      "shape": "map",
+      "request": "IADD on F32",
+      "reason": "capability refusal test"
+    },
+    "expect": {"check_ok": false}
+  }
+]

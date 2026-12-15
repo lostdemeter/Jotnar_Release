@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "name": "qwen4-shexp-l0",
+ "version": "1.0.0",
+ "created": 1797025430,
+ "description": "Layer-0 shared-expert FFN of Qwen4, real Q4_K/Q6_K weights, dequantised and encoded to T2 at m_bits=24, with the float reference carried in-graph as REF so the residual D is a gated claim.",
+ "requires": {
+  "gate": {
+   "name": "jotnar",
+   "mcp_version": "0.1.0",
+   "jotnar_commit": "ee49a0be594b",
+   "registry_count": 133,
+   "registry_sha256": "b0a94f8e5ac774326d23014eff8e22b1ee5441c7adb9a6802d373162ec0c55fc",
+   "note": "registry fields are provenance copied from the certificate of the run that produced these hashes; verify() checks the live mcp_version only, and says so rather than implying more"
+  }
+ },
+ "tests": [
+  {
+   "id": "shexp_l0",
+   "listing": "listings/shexp-l0.asm",
+   "payload": {
+    "path": "payloads/payload512_ref.json",
+    "external": true,
+    "hint": "60 MB of T2 planes; not shipped in the repository. Place it at this path (or regenerate it from the GGUF) and the sha256 check will confirm it is the right one."
+   },
+   "outputs": [
+    "OUT",
+    "D"
+   ],
+   "expect": {
+    "OUT": "5a31bb0271b204cc",
+    "D": "daba5bc5d66229ce"
+   },
+   "sha256": {
+    "listing": "3a674f038d4cc8208c23b527ee98a0b9693e74ad98c8b306481c98aebb86c106",
+    "payload": "c2fa7090bc2f02ad41ef0c13fb4779f95deae24b75371f8dea1fa5d375de6ab3"
+   },
+   "claim": {
+    "kind": "acceptance",
+    "stream": "D",
+    "bound": 0.005,
+    "source": "one ladder rung at the summed bridge-op output magnitudes; fixed before the run"
+   }
+  }
+ ]
+}

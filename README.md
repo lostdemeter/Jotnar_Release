@@ -202,6 +202,7 @@ These are not additional numbered language exhibits:
 | application | the claim |
 |---|---|
 | [JotnarOS node OS](showcase/node-os/) | bootable Linux node; model-blind async jobs; emitted system modules; multi-node scheduling |
+| [Longboat](showcase/longboat/) | OpenAI-compatible endpoint routes numerical claims to the Jotnar gate; verdicts derived from gate output |
 
 ## Qwen2-7B as a Jotnar graph
 
