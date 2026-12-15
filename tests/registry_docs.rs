@@ -111,7 +111,7 @@ fn mnemonic_count_is_documented() {
     );
     let book = read("manual/book.toml");
     assert!(
-        book.contains("One hundred and thirty-three mnemonics, six families"),
+        book.contains("One hundred and thirty-nine mnemonics, six families"),
         "manual book deck must state 126 mnemonics and six families"
     );
     let mcp_readme = read("crates/jotnar-mcp/README.md");
@@ -196,13 +196,13 @@ fn mnemonic_count_is_documented() {
         .find(|l| l.starts_with("Pages:"))
         .and_then(|l| l.split_whitespace().last())
         .unwrap_or("");
-    assert_eq!(pages, "105", "PDF page count must match the documented 105");
+    assert_eq!(pages, "106", "PDF page count must match the documented 106");
     assert!(
-        readme.contains("105 pages"),
+        readme.contains("106 pages"),
         "README page count must match the generated PDF"
     );
     assert!(
-        manual_readme.contains("105 pages"),
+        manual_readme.contains("106 pages"),
         "manual README page count must match the generated PDF"
     );
 }

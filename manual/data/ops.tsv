@@ -131,3 +131,9 @@ MATMUL_F16	2	1	*, * -> *	linalg	2D matrix multiply with an fp16-listed weight (C
 QWEN_ATTN	8	1	*, *, *, *, *, *, *, * -> *	linalg	Fused Qwen2 attention block (eight operands, one output).
 QWEN_ATTN_KV	9	1	*, *, *, *, *, *, *, *, * -> *	linalg	Fused Qwen2 attention with an explicit KV cache.
 QWEN_LAYER	12	1	*, *, *, *, *, *, *, *, *, *, *, * -> *	linalg	Fused Qwen2 transformer layer (twelve operands, one output).
+GROUPNORM	5	1	*, *, *, I:SCALAR, F:SCALAR -> *	image	Group normalization over HWC with per-channel affine.
+PAD2D	5	1	*, I:SCALAR, I:SCALAR, I:SCALAR, I:SCALAR -> *	image	Zero-pad an HWC image top/bottom/left/right.
+NEAREST2D	3	1	*, I:SCALAR, I:SCALAR -> *	image	Nearest-neighbour resize of an HWC image to an explicit size.
+ROPE_TABLE	5	1	*, *, *, I:SCALAR, I:SCALAR -> *	linalg	Apply rotary position embedding from cos/sin tables.
+ADALN	3	1	*, *, * -> *	linalg	Adaptive layer norm: x * (1 + scale) + shift.
+SCALE	2	1	*, * -> *	linalg	Multiply by a scalar or per-channel gate.
