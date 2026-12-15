@@ -576,6 +576,37 @@ the selection update, and small drift can improve the formalizer.
   is an online constraint, not another λ.
 - No threshold moved; the sweep is diagnostic and `EXIT` still reflects the arm's pre-registered R1.
 
+**Fixed step-size test (`compose-reverse-lr-v1`): the safe window is reachable by training, and
+selection needs only 2% of the M1 step.** Same chat-site 36-item reverse arm, M1 rank/alpha/steps,
+but lr 5e-6 (0.1×) and 1e-6 (0.02×), seeds 0 and 1, anchor KL diagnostic only. All four arms pass
+every gate (`EXIT=0`), including R1; pick `chat_seen` is **1.000** in all four (raw 1.000, 0 accepted
+wrong).
+
+| lr | seed | product | Δ vs base | KL | pick `chat_seen` | gates |
+|---|---:|---:|---:|---:|---:|---|
+| 1e-6 (0.02×) | 0 | 0.529 (127/240) | +0.033 | 0.0082 | 1.000 | all pass |
+| 1e-6 | 1 | 0.533 (128/240) | +0.037 | 0.0086 | 1.000 | all pass |
+| 5e-6 (0.1×) | 0 | 0.592 (142/240) | +0.096 | 0.0555 | 1.000 | all pass |
+| 5e-6 | 1 | 0.571 (137/240) | +0.075 | 0.0622 | 1.000 | all pass |
+| 5e-5 (M1, arms 12–13) | 0/1 | 0.050–0.358 | −0.14 to −0.45 | 1.64–1.99 | 1.000 | R1 fail |
+
+- **P39 passes.** Selection is fully learned at 0.1× the M1 LR in both seeds.
+- **P40 is partially falsified.** The product condition passes (0.592/0.571 ≥ base−0.05), but the
+  pre-registered KL bound does not: 0.0555/0.0622 > 0.05. A safe endpoint can sit slightly above the
+  post-hoc window's KL; KL is not a sharp boundary.
+- **P41 is falsified.** At 1e-6 (2% of M1) selection is still learned (`chat_seen` 1.000), so the safe
+  window is wider than the 5% post-hoc scale suggested.
+- **The damage is overshoot, not a task conflict.** The same data, prompt site, rank and steps that
+  collapse the product at 5e-5 improve it above base at 1e-6–5e-6: +0.033/+0.037 at 2%, +0.075/+0.096
+  at 10%. "Selection training damages the formalizer" is false as a general statement; it holds only
+  outside the drift budget.
+- **Product is non-monotone in KL.** It rises to an interior optimum (at least 0.592 at KL 0.055,
+  seed 0) and collapses at KL 1.6–2.0. KL is a budget coordinate, not a sufficient statistic for
+  interference.
+- Caveats: two seeds, one model, 200 steps at every LR (so 44 epochs; low-LR loss is ~3e-7/4e-6, not
+  0), and the improvement is on held-out wordings of the same families, not new capability. No
+  threshold moved.
+
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
 Raw-site training collapses the format; chat-site training keeps the format and moves the values.
@@ -586,7 +617,9 @@ closed the "smaller update" question for this recipe: uptake and damage co-occur
 checkpoint from 25 to 200 is safe. Replay (above) was then tested: the full mixture reaches both
 tasks but is teaching, and the held-out split shows unreplayed shapes still collapse at the value
 level. Neither a smaller dose nor shape replay isolates preservation; the next fork is an explicit
-anchor (distillation) that does not use product labels.
+anchor (distillation) that does not use product labels. That verdict is for the M1 step size; the
+lr block above shows the same data and prompt site are safe at 1e-6–5e-6, so the failure is a
+step-size boundary, not a conflict between selection and formalization.
 
 **What this does not establish.** M1 is a single pre-registered repair chosen after M0 failed, not
 a hyperparameter grid; the S0 threshold did not move. Two blocks now agree (30–63, 102–135), but
@@ -619,7 +652,12 @@ seed 2). The reverse verdict is robust; no endpoint comparison is. A drift–dam
 endpoint direction then found a safe window at `s=0.05–0.5` (pick `chat_seen` 1.000 at `s=0.05`,
 product at/above base; P37 passed), with anchor KL monotone in `s` (P36 passed) and product rising
 above base at `s=0.1–0.2` before collapsing (P38 falsified); endpoint KL 1.6–2.0 vs the anchor
-arms' 0.04. That is a post-hoc path, not yet a training result. See
+arms' 0.04. That is a post-hoc path, not yet a training result. A fixed step-size test then showed
+the window is reachable by training: lr 1e-6 and 5e-6 both learn pick (`chat_seen` 1.000) and
+improve product to 0.529–0.592 vs base 0.496 with all gates passing, while the same recipe at 5e-5
+collapses to 0.050–0.358. P40's KL bound was falsified slightly (0.055–0.062 safe), and P41 was
+falsified (a 2% step still learns), so the window is wider than the post-hoc scale and KL is not a
+sharp boundary. See
 the reverse section above. The fresh block is the next
 deterministic block, not a random draw.
 
@@ -707,4 +745,16 @@ python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick
     --reverse-pick-site chat --anchor-kl-diag \
     --lora-scale-sweep 0.05,0.1,0.2,0.35,0.5,0.75 \
     --rank 8 --alpha 16 --lr 5e-5 --steps 200 --seed 1 --run-tag reverse-scale-seed1
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag --lr 5e-6 --seed 0 \
+    --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr5e6-seed0
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag --lr 5e-6 --seed 1 \
+    --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr5e6-seed1
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag --lr 1e-6 --seed 0 \
+    --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr1e6-seed0
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag --lr 1e-6 --seed 1 \
+    --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr1e6-seed1
 ```
