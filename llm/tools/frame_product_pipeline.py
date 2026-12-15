@@ -511,6 +511,37 @@ No threshold is moved: 0.05, 0.95 and the R2/R3 gates are the arm 1-10 values.
     python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
         --reverse-pick-site chat --reverse-pick-filter site-ok \
         --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-pick-ok32
+
+Arm 12 (seed replication of the chat-site pool contrast, --seed). Arm 11 (kept-32 pool) collapsed
+product 0.496 -> 0.008 on seed 0, while the full-36 chat arm gave 0.496 -> 0.358 on seed 0. Both
+are one draw, and the anchor-holdout replication showed that per-shape endpoints at this scale can
+be seed-dominated (`tip_split` 0.17 <-> 0.78 on LoRA init alone). This arm repeats both pools at
+--seed 1 and 2: same data, chat site, M1 recipe (rank 8, alpha 16, lr 5e-5, 200 steps); `--seed`
+changes the LoRA init, while the batch RNG (seed 7), `--train-seed` 11 and the eval sets stay
+fixed. Seed 0 is the already-recorded pair (reverse-chat 0.358; reverse-pick-ok32 0.008).
+
+Predictions, stated before the runs:
+  P33  Both new full-36 seeds fail R1 (product < base - 0.05 = 0.446): the 0.50 -> 0.36 damage
+       reproduces under LoRA init changes.
+  P34  The pool ordering reproduces: at seed 1 and seed 2, kept-32 product < full-36 product
+       (as at seed 0: 0.008 < 0.358). Falsification: the ordering flips in either seed -> pool
+       composition is not separable from draw at this scale.
+  P35  Kept-32 still closes the four withheld `largest` items: chat_seen >= 0.97 on seed 1 and
+       seed 2 (P32 replicates; the pre-registered confound persists).
+
+Report the seed 0,1,2 range per pool; no threshold is moved. New runs:
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --seed 1 --rank 8 --alpha 16 --lr 5e-5 --steps 200 \
+        --run-tag reverse-chat-seed1
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --seed 2 --rank 8 --alpha 16 --lr 5e-5 --steps 200 \
+        --run-tag reverse-chat-seed2
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --reverse-pick-filter site-ok --seed 1 \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-pick-ok32-seed1
+    python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+        --reverse-pick-site chat --reverse-pick-filter site-ok --seed 2 \
+        --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-pick-ok32-seed2
 """
 from __future__ import annotations
 
