@@ -1,0 +1,49 @@
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights: 100%|██████████| 291/291 [00:00<00:00, 8137.38it/s]
+== product pipeline :: mistralai/Mistral-7B-Instruct-v0.2 :: 36 train :: held-out wording per shape ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/mistral/modeling_mistral.py:311: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded @ position_ids_expanded).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+   base:tip_split pipeline 0.38  direct 0.00  [ok 15 no_expr 21 wrong_expr 4]
+   base:hours_min pipeline 0.55  direct 0.72  [ok 22 no_expr 0 wrong_expr 18]
+   base:tri_perim pipeline 0.38  direct 0.07  [ok 15 no_expr 25 wrong_expr 0]
+   base:money_split pipeline 1.00  direct 0.20  [ok 40 no_expr 0 wrong_expr 0]
+   base:pct_of_pct pipeline 0.68  direct 0.12  [ok 27 no_expr 0 wrong_expr 13]
+   base:disc_fee pipeline 0.00  direct 0.03  [ok 0 no_expr 7 wrong_expr 33]
+   base:avg3  pipeline 0.00  direct 0.10  [ok 0 no_expr 40 wrong_expr 0]
+   base:PRODUCT pipeline 0.50 direct 0.19
+   base:UNSEEN  pipeline 0.00 direct 0.10
+   pick base      raw 0.98 chat 0.82 | agree 0.84 wrong 1 | upper auc raw 0.9333333333333333 chat 0.515625
+   anchor: 192 items / 2659 positions | lambda 0.0 T 2.0
+  step 200/200 loss 0.0000
+   anchor KL final: 1.9932 (mean per item)
+   trained:tip_split pipeline 0.00  direct 0.00  [ok 0 no_expr 0 wrong_expr 40]
+   trained:hours_min pipeline 0.35  direct 0.00  [ok 14 no_expr 4 wrong_expr 22]
+   trained:tri_perim pipeline 0.85  direct 0.00  [ok 34 no_expr 4 wrong_expr 2]
+   trained:money_split pipeline 0.70  direct 0.00  [ok 28 no_expr 0 wrong_expr 12]
+   trained:pct_of_pct pipeline 0.07  direct 0.07  [ok 3 no_expr 13 wrong_expr 24]
+   trained:disc_fee pipeline 0.00  direct 0.00  [ok 0 no_expr 40 wrong_expr 0]
+   trained:avg3 pipeline 0.17  direct 0.10  [ok 7 no_expr 26 wrong_expr 7]
+   trained:PRODUCT pipeline 0.33 direct 0.01
+   trained:UNSEEN  pipeline 0.17 direct 0.10
+   pick trained   raw 0.98 chat 0.98 | agree 1.00 wrong 1 | upper auc raw None chat None
+   lora scale sweep: [0.05, 0.1, 0.2, 0.35, 0.5, 0.75]
+   scale 0.050 product 0.517 [ok 124 no_expr 44 wrong 72] KL 0.0100 | pick chat_seen 1.000 raw_seen 1.000 agree 1.00
+   scale 0.100 product 0.533 [ok 128 no_expr 47 wrong 65] KL 0.0385 | pick chat_seen 1.000 raw_seen 1.000 agree 1.00
+   scale 0.200 product 0.525 [ok 126 no_expr 30 wrong 84] KL 0.1454 | pick chat_seen 1.000 raw_seen 1.000 agree 1.00
+   scale 0.350 product 0.504 [ok 121 no_expr 22 wrong 97] KL 0.4277 | pick chat_seen 1.000 raw_seen 1.000 agree 1.00
+   scale 0.500 product 0.467 [ok 112 no_expr 11 wrong 117] KL 0.8048 | pick chat_seen 1.000 raw_seen 1.000 agree 1.00
+   scale 0.750 product 0.346 [ok 83 no_expr 45 wrong 112] KL 1.4626 | pick chat_seen 1.000 raw_seen 1.000 agree 1.00
+
+== gate ==
+   PASS  R0 pick chat_seen >= 0.97 (arm valid)
+   PASS  R0b pick raw_seen >= 0.95 (floor)
+   FAIL  R1 product not damaged (>= base - 0.05)
+   PASS  R2 unseen stays a failure (control)
+   PASS  R3 labels reproduce by exact execution
+   product pipeline 0.50 -> 0.33 | unseen 0.00 -> 0.17
+   pick delta raw +0.000 chat -0.159 | trained agreement 1.00 wrong 1
+   reverse site chat | pick seen raw 1.00 chat 1.00 (base raw 1.00 chat 0.89) | syn raw 0.88 chat 0.88
+wrote /home/mintsession2/frame-harvest/target/product-pipeline/product_mistral-7b-v02_reverse-scale-seed0.json

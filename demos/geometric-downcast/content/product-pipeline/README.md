@@ -541,6 +541,41 @@ withheld `largest` items (`chat_seen` 1.000 on both seeds).
 - No threshold moved. Three draws per pool make the qualitative verdict stable (damage), but no
   endpoint comparison at this scale is an effect size; comparisons need distributions, not one run.
 
+**Drift–damage curve (`compose-reverse-scale-v1`): the direction contains a safe window, and
+selection is learned at 5% of the update.** Arm 13 trains the chat-site 36-item reverse arm with
+λ=0, caches the base completion distribution (no labels, no gradient), then scales the trained LoRA
+output by `s` and evaluates. `s=0` is the frozen base, `s=1` the endpoint; the sweep is a budget
+around base in the fixed direction, not a retraining path. The endpoints are new draws (0.329 /
+0.133 vs 0.358 / 0.050 in arm 12; same recipe, GPU nondeterminism).
+
+| `s` | seed 0 product | seed 0 KL | seed 1 product | seed 1 KL |
+|---|---:|---:|---:|---:|
+| 0 (base) | 0.496 | 0 | 0.496 | 0 |
+| 0.05 | 0.517 | 0.010 | 0.521 | 0.006 |
+| 0.10 | 0.533 | 0.039 | 0.542 | 0.019 |
+| 0.20 | 0.525 | 0.145 | 0.554 | 0.073 |
+| 0.35 | 0.504 | 0.428 | 0.546 | 0.215 |
+| 0.50 | 0.467 | 0.805 | 0.454 | 0.436 |
+| 0.75 | 0.346 | 1.463 | 0.200 | 0.944 |
+| 1.00 | 0.329 | 1.993 | 0.133 | 1.636 |
+
+Pick `chat_seen` is **1.000 at every scale ≥0.05** (raw 1.000, agreement 1.00, accepted wrong 0 at
+the safe scales), so selection is fully learned by a 20× smaller update than the endpoint. Anchor KL
+is monotone in `s` (**P36 passes**). **P37 passes:** at `s=0.05` both seeds have product ≥
+base−0.05 and pick `chat_seen` ≥0.97; the safe window extends to `s=0.5` (0.467 and 0.454, the
+second only 0.008 above the bound). **P38 is falsified:** product is not non-increasing — it rises
+above base at intermediate scales (seed 0 +0.037 at 0.1; seed 1 +0.058 at 0.2) before falling. So
+damage is a magnitude/overshoot phenomenon along this direction, not an inevitable consequence of
+the selection update, and small drift can improve the formalizer.
+
+- Endpoint KL is 1.99 / 1.64, ~40× the anchor arms' 0.04; the safe window sits at KL ≤0.04, exactly
+  where the anchor arms operate. The anchor's KL budget was in the right range; the scalar λ was not
+  what set it.
+- This does not establish that a training run can stay in the window — the sweep is a post-hoc path.
+  It says the direction contains one, so an online budget/trust region has a target. The next test
+  is an online constraint, not another λ.
+- No threshold moved; the sweep is diagnostic and `EXIT` still reflects the arm's pre-registered R1.
+
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
 Raw-site training collapses the format; chat-site training keeps the format and moves the values.
@@ -580,7 +615,11 @@ CE fell 0.355→0.228 (P31 pass), but the withheld 4 became correct too (P32 fal
 seed replication of both pools (three draws per pool: seed 0 plus seeds 1–2) then falsified the pool
 ordering (P34: kept-32 0.108 > full-36 0.050 at seed 1) while all six arms failed R1; product spans
 0.008–0.358, the failure channel flips, and the `avg3` unseen control spans 0.00–0.725 (R2 fails at
-seed 2). The reverse verdict is robust; no endpoint comparison is. See
+seed 2). The reverse verdict is robust; no endpoint comparison is. A drift–damage sweep along the
+endpoint direction then found a safe window at `s=0.05–0.5` (pick `chat_seen` 1.000 at `s=0.05`,
+product at/above base; P37 passed), with anchor KL monotone in `s` (P36 passed) and product rising
+above base at `s=0.1–0.2` before collapsing (P38 falsified); endpoint KL 1.6–2.0 vs the anchor
+arms' 0.04. That is a post-hoc path, not yet a training result. See
 the reverse section above. The fresh block is the next
 deterministic block, not a random draw.
 
@@ -660,4 +699,12 @@ python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick
 python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
     --reverse-pick-site chat --reverse-pick-filter site-ok --seed 2 \
     --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-pick-ok32-seed2
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag \
+    --lora-scale-sweep 0.05,0.1,0.2,0.35,0.5,0.75 \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --seed 0 --run-tag reverse-scale-seed0
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag \
+    --lora-scale-sweep 0.05,0.1,0.2,0.35,0.5,0.75 \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --seed 1 --run-tag reverse-scale-seed1
 ```
