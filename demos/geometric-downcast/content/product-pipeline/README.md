@@ -486,6 +486,34 @@ wrong; `avg3` stays 0.00.
   Mistral on only the items it already gets right at the chat site. Until that runs, "damage requires
   error pressure" is the registered reading of one model pair, not a mechanism.
 
+**Within-model isolator (`compose-reverse-pick-ok32`): R1 fails harder, and the manipulation check
+fails too.** Mistral, chat site, same M1 recipe and seed 0, but the pick pool is restricted to the
+32/36 seen items the base already answers correctly at the chat site (`--reverse-pick-filter
+site-ok`; the 4 excluded are `largest` at S=45/48/51/60). Step-0 task CE falls 0.355 (36 items) →
+0.228 (32), so **P31 passes** — the kept pool carries less loss pressure, but not none. Product
+**0.50→0.01** (119→2 of 240): five shapes go to 0 ok/40 and `hours_min` to 2/40, with 238 `no_expr`
+and 0 `wrong_expr` — a format collapse, unlike the 36-item chat arm's value-level shift
+(0.50→0.36). R1 **FAILS** (`EXIT=1`); R0f/R0p/R0b, R2 and R3 pass.
+
+| shape | base ok/40 | trained ok/40 |
+|---|---:|---:|
+| `tip_split` | 15 | 0 |
+| `hours_min` | 22 | 2 |
+| `tri_perim` | 15 | 0 |
+| `money_split` | 40 | 0 |
+| `pct_of_pct` | 27 | 0 |
+| `disc_fee` | 0 | 0 |
+
+- **P30 is falsified** (R1 did not pass) and **P32 is falsified**: the four withheld `largest` items
+  are answered correctly after training (`chat_seen` 1.000, margins 17.4–17.8). The pre-registered
+  falsifier says that outcome confounds the isolator, so this run is not clean evidence for or
+  against "damage requires error pressure": loss pressure was reduced but not zero (CE 0.23), and
+  the withheld errors were closed anyway. What it does show is that training only on items the base
+  already answered correctly still collapsed the product; and that the endpoint is catastrophically
+  sensitive to a 4-item change in the pool (36-item chat pool 0.50→0.36 vs kept-32 pool 0.50→0.01).
+  Those are two single runs, so pool composition and draw cannot be separated; no threshold was
+  moved.
+
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
 Raw-site training collapses the format; chat-site training keeps the format and moves the values.
@@ -518,7 +546,11 @@ passing aggregate (`pct_of_pct` 0.68→0.40), and the λ sweep showed the penalt
 20×. A cross-model control on Qwen — a nearly redundant update, since its pick is already 1.00 — then
 held aggregate product at 0.63→0.63 while the cells and the failure channel moved, falsifying the
 prediction that the update damages regardless of error pressure; it is one model pair, with model
-identity confounded against error pressure. See the reverse section above. The fresh block is the next
+identity confounded against error pressure. A within-model isolator then restricted Mistral's pool to
+the 32/36 items already correct at the chat site: product collapsed 0.50→0.01 (R1 fail), the step-0
+CE fell 0.355→0.228 (P31 pass), but the withheld 4 became correct too (P32 falsified, `chat_seen`
+1.000), so the isolator was confounded by its own pre-registered criterion and P30 is falsified. See
+the reverse section above. The fresh block is the next
 deterministic block, not a random draw.
 
 ## What it does not establish
@@ -582,4 +614,7 @@ python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick
     --reverse-pick-site chat --anchor-distill 1.0 \
     --anchor-shapes tip_split,tri_perim,disc_fee \
     --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-anchor-holdout
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --reverse-pick-filter site-ok \
+    --rank 8 --alpha 16 --lr 5e-5 --steps 200 --run-tag reverse-pick-ok32
 ```
