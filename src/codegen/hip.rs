@@ -134,36 +134,63 @@ __global__ void k_matmul_bt(const float *a, const float *b, float *o,
 }
 __global__ void k_matmul_t(const float *a, const float *b, float *o,
                            int64_t M, int64_t K, int64_t N) {
-  __shared__ float As[16][16];
-  __shared__ float Bs[16][16];
-  int64_t row = (int64_t)blockIdx.y * 16 + threadIdx.y;
-  int64_t col = (int64_t)blockIdx.x * 16 + threadIdx.x;
-  float acc = 0.0f;
-  for (int64_t t0 = 0; t0 < K; t0 += 16) {
-    As[threadIdx.y][threadIdx.x] = (row < M && t0 + threadIdx.x < K) ? a[row * K + t0 + threadIdx.x] : 0.0f;
-    Bs[threadIdx.y][threadIdx.x] = (col < N && t0 + threadIdx.y < K) ? b[(t0 + threadIdx.y) * N + col] : 0.0f;
+  __shared__ float As[32][32];
+  __shared__ float Bs[32][32];
+  int tx = threadIdx.x, ty = threadIdx.y;
+  int64_t r0 = (int64_t)blockIdx.y * 32 + ty, r1 = r0 + 16;
+  int64_t c0 = (int64_t)blockIdx.x * 32 + tx, c1 = c0 + 16;
+  float a00 = 0, a01 = 0, a10 = 0, a11 = 0;
+  for (int64_t k0 = 0; k0 < K; k0 += 32) {
+    As[ty][tx] = (r0 < M && k0 + tx < K) ? a[r0 * K + k0 + tx] : 0.0f;
+    As[ty][tx + 16] = (r0 < M && k0 + 16 + tx < K) ? a[r0 * K + k0 + 16 + tx] : 0.0f;
+    As[ty + 16][tx] = (r1 < M && k0 + tx < K) ? a[r1 * K + k0 + tx] : 0.0f;
+    As[ty + 16][tx + 16] = (r1 < M && k0 + 16 + tx < K) ? a[r1 * K + k0 + 16 + tx] : 0.0f;
+    Bs[ty][tx] = (k0 + ty < K && c0 < N) ? b[(k0 + ty) * N + c0] : 0.0f;
+    Bs[ty][tx + 16] = (k0 + ty < K && c1 < N) ? b[(k0 + ty) * N + c1] : 0.0f;
+    Bs[ty + 16][tx] = (k0 + 16 + ty < K && c0 < N) ? b[(k0 + 16 + ty) * N + c0] : 0.0f;
+    Bs[ty + 16][tx + 16] = (k0 + 16 + ty < K && c1 < N) ? b[(k0 + 16 + ty) * N + c1] : 0.0f;
     __syncthreads();
-    for (int t = 0; t < 16; ++t) acc += As[threadIdx.y][t] * Bs[t][threadIdx.x];
+    for (int kk = 0; kk < 32; ++kk) {
+      float x0 = As[ty][kk], x1 = As[ty + 16][kk];
+      float y0 = Bs[kk][tx], y1 = Bs[kk][tx + 16];
+      a00 += x0 * y0; a01 += x0 * y1; a10 += x1 * y0; a11 += x1 * y1;
+    }
     __syncthreads();
   }
-  if (row < M && col < N) o[row * N + col] = acc;
+  if (r0 < M && c0 < N) o[r0 * N + c0] = a00;
+  if (r0 < M && c1 < N) o[r0 * N + c1] = a01;
+  if (r1 < M && c0 < N) o[r1 * N + c0] = a10;
+  if (r1 < M && c1 < N) o[r1 * N + c1] = a11;
 }
 __global__ void k_matmul_hw(const float *a, const __half *b, float *o,
                             int64_t M, int64_t K, int64_t N) {
-  __shared__ float As[16][16];
-  __shared__ float Bs[16][16];
-  int64_t row = (int64_t)blockIdx.y * 16 + threadIdx.y;
-  int64_t col = (int64_t)blockIdx.x * 16 + threadIdx.x;
-  float acc = 0.0f;
-  for (int64_t t0 = 0; t0 < K; t0 += 16) {
-    As[threadIdx.y][threadIdx.x] = (row < M && t0 + threadIdx.x < K) ? a[row * K + t0 + threadIdx.x] : 0.0f;
-    int64_t kk = t0 + threadIdx.y;
-    Bs[threadIdx.y][threadIdx.x] = (col < N && kk < K) ? __half2float(b[kk * N + col]) : 0.0f;
+  __shared__ float As[32][32];
+  __shared__ float Bs[32][32];
+  int tx = threadIdx.x, ty = threadIdx.y;
+  int64_t r0 = (int64_t)blockIdx.y * 32 + ty, r1 = r0 + 16;
+  int64_t c0 = (int64_t)blockIdx.x * 32 + tx, c1 = c0 + 16;
+  float a00 = 0, a01 = 0, a10 = 0, a11 = 0;
+  for (int64_t k0 = 0; k0 < K; k0 += 32) {
+    As[ty][tx] = (r0 < M && k0 + tx < K) ? a[r0 * K + k0 + tx] : 0.0f;
+    As[ty][tx + 16] = (r0 < M && k0 + 16 + tx < K) ? a[r0 * K + k0 + 16 + tx] : 0.0f;
+    As[ty + 16][tx] = (r1 < M && k0 + tx < K) ? a[r1 * K + k0 + tx] : 0.0f;
+    As[ty + 16][tx + 16] = (r1 < M && k0 + 16 + tx < K) ? a[r1 * K + k0 + 16 + tx] : 0.0f;
+    Bs[ty][tx] = (k0 + ty < K && c0 < N) ? __half2float(b[(k0 + ty) * N + c0]) : 0.0f;
+    Bs[ty][tx + 16] = (k0 + ty < K && c1 < N) ? __half2float(b[(k0 + ty) * N + c1]) : 0.0f;
+    Bs[ty + 16][tx] = (k0 + 16 + ty < K && c0 < N) ? __half2float(b[(k0 + 16 + ty) * N + c0]) : 0.0f;
+    Bs[ty + 16][tx + 16] = (k0 + 16 + ty < K && c1 < N) ? __half2float(b[(k0 + 16 + ty) * N + c1]) : 0.0f;
     __syncthreads();
-    for (int t = 0; t < 16; ++t) acc += As[threadIdx.y][t] * Bs[t][threadIdx.x];
+    for (int kk = 0; kk < 32; ++kk) {
+      float x0 = As[ty][kk], x1 = As[ty + 16][kk];
+      float y0 = Bs[kk][tx], y1 = Bs[kk][tx + 16];
+      a00 += x0 * y0; a01 += x0 * y1; a10 += x1 * y0; a11 += x1 * y1;
+    }
     __syncthreads();
   }
-  if (row < M && col < N) o[row * N + col] = acc;
+  if (r0 < M && c0 < N) o[r0 * N + c0] = a00;
+  if (r0 < M && c1 < N) o[r0 * N + c1] = a01;
+  if (r1 < M && c0 < N) o[r1 * N + c0] = a10;
+  if (r1 < M && c1 < N) o[r1 * N + c1] = a11;
 }
 __global__ void k_rope_table(const float *x, const float *cs, const float *sn, float *o,
                              int64_t rows, int64_t nh, int64_t dh) {
@@ -1548,7 +1575,7 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                     "k_matmul_t"
                 };
                 Ok(format!(
-                    "  hipLaunchKernelGGL({kernel}, dim3((({n}+15)/16), (({m}+15)/16)), dim3(16, 16), 0, 0, {}, {}, {}, {}, {}, {});\n  CK(hipGetLastError()); CK(hipDeviceSynchronize());",
+                    "  hipLaunchKernelGGL({kernel}, dim3((({n}+31)/32), (({m}+31)/32)), dim3(16, 16), 0, 0, {}, {}, {}, {}, {}, {});\n  CK(hipGetLastError()); CK(hipDeviceSynchronize());",
                     a(0), a(1), o, m, k, n
                 ))
             } else {
