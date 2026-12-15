@@ -339,6 +339,187 @@ pub fn op_conv2d(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
     Ok(vec![Value::F64(from_flat(&[ho, wo, cout], out)?)])
 }
 
+pub fn op_group_norm(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
+    let x = arg_f64_array(args, 0, "GROUPNORM")?;
+    let gamma = arg_f64_array(args, 1, "GROUPNORM")?;
+    let beta = arg_f64_array(args, 2, "GROUPNORM")?;
+    let groups = arg_i64(args, 3, "GROUPNORM", "groups")?;
+    let eps = arg_f64(args, 4, "GROUPNORM", "eps")?;
+    if groups <= 0 || !eps.is_finite() {
+        return Err(Error::runtime("GROUPNORM: bad groups/eps"));
+    }
+    let sh = x.shape();
+    if sh.len() != 3 {
+        return Err(Error::runtime(format!(
+            "GROUPNORM: expected HWC, got {sh:?}"
+        )));
+    }
+    let (h, w, c) = (sh[0], sh[1], sh[2]);
+    let groups = groups as usize;
+    if c % groups != 0 || gamma.len() != c || beta.len() != c {
+        return Err(Error::runtime("GROUPNORM: channel/group mismatch"));
+    }
+    let cg = c / groups;
+    let xf = flat(&x);
+    let gf = flat(&gamma);
+    let bf = flat(&beta);
+    let mut out = vec![0f64; h * w * c];
+    let n = h * w * cg;
+    for g in 0..groups {
+        let mut sum = 0.0f64;
+        for y in 0..h {
+            for xx in 0..w {
+                for ci in 0..cg {
+                    sum += xf[(y * w + xx) * c + g * cg + ci];
+                }
+            }
+        }
+        let mean = sum / n as f64;
+        let mut var = 0.0f64;
+        for y in 0..h {
+            for xx in 0..w {
+                for ci in 0..cg {
+                    let d = xf[(y * w + xx) * c + g * cg + ci] - mean;
+                    var += d * d;
+                }
+            }
+        }
+        let rs = 1.0 / (var / n as f64 + eps).sqrt();
+        for y in 0..h {
+            for xx in 0..w {
+                for ci in 0..cg {
+                    let cc = g * cg + ci;
+                    out[(y * w + xx) * c + cc] =
+                        (xf[(y * w + xx) * c + cc] - mean) * rs * gf[cc] + bf[cc];
+                }
+            }
+        }
+    }
+    Ok(vec![Value::F64(from_flat(&[h, w, c], out)?)])
+}
+
+pub fn op_pad2d(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
+    let x = arg_f64_array(args, 0, "PAD2D")?;
+    let pt = arg_i64(args, 1, "PAD2D", "pt")? as usize;
+    let pb = arg_i64(args, 2, "PAD2D", "pb")? as usize;
+    let pl = arg_i64(args, 3, "PAD2D", "pl")? as usize;
+    let pr = arg_i64(args, 4, "PAD2D", "pr")? as usize;
+    let sh = x.shape();
+    if sh.len() != 3 {
+        return Err(Error::runtime(format!("PAD2D: expected HWC, got {sh:?}")));
+    }
+    let (h, w, c) = (sh[0], sh[1], sh[2]);
+    let (ho, wo) = (h + pt + pb, w + pl + pr);
+    let xf = flat(&x);
+    let mut out = vec![0f64; ho * wo * c];
+    for y in 0..h {
+        for xx in 0..w {
+            for cc in 0..c {
+                out[((y + pt) * wo + xx + pl) * c + cc] = xf[(y * w + xx) * c + cc];
+            }
+        }
+    }
+    Ok(vec![Value::F64(from_flat(&[ho, wo, c], out)?)])
+}
+
+pub fn op_nearest2d(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
+    let x = arg_f64_array(args, 0, "NEAREST2D")?;
+    let ho = arg_i64(args, 1, "NEAREST2D", "ho")?;
+    let wo = arg_i64(args, 2, "NEAREST2D", "wo")?;
+    if ho <= 0 || wo <= 0 {
+        return Err(Error::runtime("NEAREST2D: bad size"));
+    }
+    let (ho, wo) = (ho as usize, wo as usize);
+    let sh = x.shape();
+    if sh.len() != 3 {
+        return Err(Error::runtime(format!(
+            "NEAREST2D: expected HWC, got {sh:?}"
+        )));
+    }
+    let (h, w, c) = (sh[0], sh[1], sh[2]);
+    let xf = flat(&x);
+    let mut out = vec![0f64; ho * wo * c];
+    for oy in 0..ho {
+        let iy = oy * h / ho;
+        for ox in 0..wo {
+            let ix = ox * w / wo;
+            for cc in 0..c {
+                out[(oy * wo + ox) * c + cc] = xf[(iy * w + ix) * c + cc];
+            }
+        }
+    }
+    Ok(vec![Value::F64(from_flat(&[ho, wo, c], out)?)])
+}
+
+pub fn op_rope_table(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
+    let x = arg_f64_array(args, 0, "ROPE_TABLE")?;
+    let cs = arg_f64_array(args, 1, "ROPE_TABLE")?;
+    let sn = arg_f64_array(args, 2, "ROPE_TABLE")?;
+    let nh = arg_i64(args, 3, "ROPE_TABLE", "nh")? as usize;
+    let dh = arg_i64(args, 4, "ROPE_TABLE", "dh")? as usize;
+    let sh = x.shape();
+    if sh.len() != 2 || nh == 0 || dh % 2 != 0 {
+        return Err(Error::runtime("ROPE_TABLE: bad shape/nh/dh"));
+    }
+    let (rows, width) = (sh[0], sh[1]);
+    if width != nh * dh || cs.shape() != [rows, dh] || sn.shape() != [rows, dh] {
+        return Err(Error::runtime("ROPE_TABLE: cos/sin shape mismatch"));
+    }
+    let xf = flat(&x);
+    let cf = flat(&cs);
+    let sf = flat(&sn);
+    let mut out = vec![0f64; rows * width];
+    for s in 0..rows {
+        for h in 0..nh {
+            let base = s * width + h * dh;
+            for d in 0..dh {
+                let even = base + (d & !1);
+                let x0 = xf[even];
+                let x1 = xf[even + 1];
+                let c = cf[s * dh + d];
+                let q = sf[s * dh + d];
+                out[base + d] = if d & 1 == 1 { x0 * q + x1 * c } else { x0 * c - x1 * q };
+            }
+        }
+    }
+    Ok(vec![Value::F64(from_flat(&[rows, width], out)?)])
+}
+
+pub fn op_adaln(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
+    let x = arg_f64_array(args, 0, "ADALN")?;
+    let scale = arg_f64_array(args, 1, "ADALN")?;
+    let shift = arg_f64_array(args, 2, "ADALN")?;
+    let c = *x.shape().last().ok_or_else(|| Error::runtime("ADALN: empty"))?;
+    if scale.len() != c || shift.len() != c {
+        return Err(Error::runtime("ADALN: vector width mismatch"));
+    }
+    let xf = flat(&x);
+    let sf = flat(&scale);
+    let shf = flat(&shift);
+    let mut out = vec![0f64; xf.len()];
+    for (i, v) in xf.iter().enumerate() {
+        let j = i % c;
+        out[i] = v * (1.0 + sf[j]) + shf[j];
+    }
+    Ok(vec![Value::F64(from_flat(x.shape(), out)?)])
+}
+
+pub fn op_scale(args: &[Arg], _: &Config) -> Result<Vec<Value>> {
+    let x = arg_f64_array(args, 0, "SCALE")?;
+    let g = arg_f64_array(args, 1, "SCALE")?;
+    let c = *x.shape().last().ok_or_else(|| Error::runtime("SCALE: empty"))?;
+    if g.len() != 1 && g.len() != c {
+        return Err(Error::runtime("SCALE: gate width mismatch"));
+    }
+    let xf = flat(&x);
+    let gf = flat(&g);
+    let mut out = vec![0f64; xf.len()];
+    for (i, v) in xf.iter().enumerate() {
+        out[i] = v * if gf.len() == 1 { gf[0] } else { gf[i % c] };
+    }
+    Ok(vec![Value::F64(from_flat(x.shape(), out)?)])
+}
+
 pub fn op_conv2d_relu(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
     let mut out = op_conv2d(args, config)?;
     if let Some(Value::F64(a)) = out.first_mut() {

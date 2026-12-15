@@ -53,6 +53,8 @@ pub struct Capacity {
     pub gpu_contexts: u64,
     pub cpu_slots: u64,
     pub max_lifetime_ms: u64,
+    /// Weight-arena budget in bytes that a lease may declare (0 = undeclared).
+    pub arena_bytes: u64,
 }
 
 impl Capacity {
@@ -61,6 +63,7 @@ impl Capacity {
             gpu_contexts: gpu_contexts.max(1),
             cpu_slots,
             max_lifetime_ms: max_lifetime_ms.max(1),
+            arena_bytes: 0,
         }
     }
 }
@@ -73,6 +76,7 @@ pub struct Lease {
     pub reservation: Reservation,
     pub gpu_contexts: u64,
     pub cpu_slots: u64,
+    pub arena_bytes: u64,
     pub deadline_ms: Option<u64>,
     pub granted_ms: u64,
     pub renewed_ms: u64,
@@ -89,6 +93,7 @@ impl Lease {
             "reservation": self.reservation.as_str(),
             "gpu_contexts": self.gpu_contexts,
             "cpu_slots": self.cpu_slots,
+            "arena_bytes": self.arena_bytes,
             "deadline_ms": self.deadline_ms,
             "granted_ms": self.granted_ms,
             "renewed_ms": self.renewed_ms,
@@ -107,6 +112,7 @@ impl Lease {
                 .and_then(Json::as_u64)
                 .unwrap_or(0),
             cpu_slots: value.get("cpu_slots").and_then(Json::as_u64).unwrap_or(0),
+            arena_bytes: value.get("arena_bytes").and_then(Json::as_u64).unwrap_or(0),
             deadline_ms: value.get("deadline_ms").and_then(Json::as_u64),
             granted_ms: value.get("granted_ms").and_then(Json::as_u64).unwrap_or(0),
             renewed_ms: value.get("renewed_ms").and_then(Json::as_u64).unwrap_or(0),
@@ -122,6 +128,7 @@ pub struct LeaseRequest {
     pub reservation: Reservation,
     pub gpu_contexts: Option<u64>,
     pub cpu_slots: Option<u64>,
+    pub arena_bytes: Option<u64>,
     pub deadline_ms: Option<u64>,
     pub lifetime_ms: Option<u64>,
 }
@@ -281,6 +288,14 @@ impl LeaseTable {
                 });
             }
         }
+        if let Some(a) = req.arena_bytes {
+            if self.capacity.arena_bytes > 0 && a > self.capacity.arena_bytes {
+                return Err(LeaseError::BadRequest(format!(
+                    "arena_bytes {a} exceeds node capacity {}",
+                    self.capacity.arena_bytes
+                )));
+            }
+        }
         let lifetime = self.lifetime_ms(req.lifetime_ms)?;
         self.sweep(now);
         let live: Vec<Lease> = self.list(now);
@@ -351,6 +366,7 @@ impl LeaseTable {
             reservation: req.reservation,
             gpu_contexts: gpu,
             cpu_slots: cpu,
+            arena_bytes: req.arena_bytes.unwrap_or(0),
             deadline_ms: req.deadline_ms,
             granted_ms: now,
             renewed_ms: now,
@@ -650,6 +666,7 @@ mod tests {
             reservation: Reservation::Shared,
             gpu_contexts: Some(gpu),
             cpu_slots: Some(cpu),
+            arena_bytes: None,
             deadline_ms: None,
             lifetime_ms: Some(60_000),
         }
@@ -662,6 +679,7 @@ mod tests {
             reservation: Reservation::Exclusive,
             gpu_contexts: Some(1),
             cpu_slots: Some(0),
+            arena_bytes: None,
             deadline_ms: None,
             lifetime_ms: Some(60_000),
         }
@@ -819,6 +837,34 @@ mod tests {
             table.request(zero, NOW),
             Err(LeaseError::BadRequest(_))
         ));
+    }
+
+    #[test]
+    fn arena_budget_is_admission_checked_and_persisted() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut cap = Capacity::new(1, 0, DEFAULT_MAX_LIFETIME_MS);
+        cap.arena_bytes = 1_500_000_000;
+        let mut table = LeaseTable::new("hip".to_string(), cap, Some(dir.path().join("leases.json")));
+        let now = now_ms();
+
+        let mut over = shared("planner", 1, 0);
+        over.arena_bytes = Some(2_000_000_000);
+        match table.request(over, now) {
+            Err(LeaseError::BadRequest(msg)) => {
+                assert!(msg.contains("2000000000"), "{msg}");
+                assert!(msg.contains("1500000000"), "{msg}");
+            }
+            other => panic!("expected bad-request, got {other:?}"),
+        }
+
+        let mut fits = shared("planner", 1, 0);
+        fits.arena_bytes = Some(1_000_000_000);
+        let lease = table.request(fits, now).unwrap();
+        assert_eq!(lease.arena_bytes, 1_000_000_000);
+        assert_eq!(lease.to_json()["arena_bytes"], 1_000_000_000);
+
+        let loaded = new_table(Some(dir.path()), 1, 0);
+        assert_eq!(loaded.list(now)[0].arena_bytes, 1_000_000_000);
     }
 
     #[test]

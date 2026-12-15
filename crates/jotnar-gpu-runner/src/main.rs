@@ -22,21 +22,24 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use jotnar::asm::AsmOptions;
 use jotnar::codegen::infer::CKind;
-use jotnar::codegen::{build, compile_program, Artifact, CompileOptions, Target};
-use jotnar::payload::{feeds_from_binary, feeds_from_json, value_to_json, Feeds};
+use jotnar::codegen::{build_with_page, compile_program, Artifact, CompileOptions, Target};
+use jotnar::payload::{
+    feeds_from_binary, feeds_from_json, feeds_from_json_shapes, value_to_json, Feeds,
+};
 use jotnar::protocol::{decode_frame, encode_frame, PROTO_V, RUNTIME_VERSION};
 use jotnar::value::{array_from_vec, hash_bytes, Value};
 use mdns_sd::{ServiceDaemon, ServiceInfo};
 use serde_json::{json, Value as Json};
 
 mod lease;
+mod serve;
 mod warm;
 
 const DEFAULT_BIND: &str = "127.0.0.1:9997";
@@ -55,6 +58,8 @@ struct Config {
     warm: bool,
     warm_idle: Option<Duration>,
     warm_cache: Arc<Mutex<warm::WarmCache>>,
+    sessions: Arc<Mutex<HashMap<String, Arc<serve::SessionSlot>>>>,
+    session_seq: Arc<AtomicU64>,
     payload_cache: Arc<Mutex<PayloadCache>>,
     artifact_cache: Arc<Mutex<ArtifactCache>>,
     jobs: Arc<Mutex<JobStore>>,
@@ -447,7 +452,8 @@ fn usage() -> &'static str {
                          [--max-frame BYTES] [--cache-dir DIR] [--mdns]\n\
                          [--queue-limit N] [--batch-quantum N]\n\
                          [--gpu-contexts N] [--cpu-slots N]\n\
-                         [--lease-max-ms N] [--lease-state FILE]\n\
+                         [--arena-bytes N] [--lease-max-ms N]\n\
+                         [--lease-state FILE]\n\
      \n\
      The runner compiles and runs Jotnar listings on the local GPU host. Set\n\
      HIPCC / HIP_ARCH for HIP, or NVCC / CUDA_ARCH for CUDA.\n\
@@ -499,6 +505,7 @@ fn real_main() -> Result<(), String> {
     let mut batch_quantum = 8u64;
     let mut gpu_contexts = 1u64;
     let mut cpu_slots = 0u64;
+    let mut arena_bytes = 0u64;
     let mut lease_max_ms = lease::DEFAULT_MAX_LIFETIME_MS;
     let mut lease_state: Option<PathBuf> = None;
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -603,6 +610,14 @@ fn real_main() -> Result<(), String> {
                     .parse()
                     .map_err(|e| format!("bad --cpu-slots: {e}"))?;
             }
+            "--arena-bytes" => {
+                i += 1;
+                arena_bytes = args
+                    .get(i)
+                    .ok_or("--arena-bytes needs a value")?
+                    .parse()
+                    .map_err(|e| format!("bad --arena-bytes: {e}"))?;
+            }
             "--lease-max-ms" => {
                 i += 1;
                 lease_max_ms = args
@@ -638,7 +653,15 @@ fn real_main() -> Result<(), String> {
     if lease_max_ms == 0 {
         return Err("--lease-max-ms must be greater than zero".to_string());
     }
-    let capacity = lease::Capacity::new(gpu_contexts, cpu_slots, lease_max_ms);
+    let mut capacity = lease::Capacity::new(gpu_contexts, cpu_slots, lease_max_ms);
+    capacity.arena_bytes = if arena_bytes > 0 {
+        arena_bytes
+    } else {
+        std::env::var("JOTNAR_ARENA_BYTES")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(0)
+    };
     let lease_path = lease_state.unwrap_or_else(|| cache_dir.join("leases.json"));
     let lease_table =
         lease::LeaseTable::new(target.as_str().to_string(), capacity, Some(lease_path));
@@ -654,6 +677,8 @@ fn real_main() -> Result<(), String> {
         warm,
         warm_idle: (warm_idle_ms > 0).then(|| Duration::from_millis(warm_idle_ms)),
         warm_cache: Arc::new(Mutex::new(warm::WarmCache::new(warm_cache_workers))),
+        sessions: Arc::new(Mutex::new(HashMap::new())),
+        session_seq: Arc::new(AtomicU64::new(1)),
         payload_cache: Arc::new(Mutex::new(PayloadCache::new(payload_cache_bytes.max(1)))),
         artifact_cache: Arc::new(Mutex::new(ArtifactCache::new(artifact_cache_entries))),
         jobs: Arc::new(Mutex::new(JobStore::new(RETAIN_JOBS))),
@@ -976,6 +1001,24 @@ fn handle_one(stream: &mut TcpStream, cfg: &Config) -> Result<(), String> {
             }
             Ok(())
         }
+        "session-open" => {
+            if let Err(e) = session_open(stream, cfg, &id, &header, payload) {
+                send_error(stream, &id, "session-open-failed", &e)?;
+            }
+            Ok(())
+        }
+        "session-frame" => {
+            if let Err(e) = session_frame(stream, cfg, &id, &header, payload) {
+                send_error(stream, &id, "session-frame-failed", &e)?;
+            }
+            Ok(())
+        }
+        "session-close" => {
+            if let Err(e) = session_close(stream, cfg, &id, &header) {
+                send_error(stream, &id, "session-close-failed", &e)?;
+            }
+            Ok(())
+        }
         other => send_error(
             stream,
             &id,
@@ -1029,6 +1072,13 @@ fn send_health(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), St
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .len();
+    let (sessions, session_arena) = {
+        let map = cfg.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        (
+            map.len(),
+            map.values().map(|s| s.arena_bytes).sum::<u64>(),
+        )
+    };
     let (queue, served_interactive) = cfg.gate.view();
     let arch = if cfg.target == Target::Hip {
         std::env::var("HIP_ARCH").unwrap_or_default()
@@ -1050,6 +1100,7 @@ fn send_health(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), St
                 "schema": lease::CAPACITY_SCHEMA,
                 "gpu_contexts": cap.gpu_contexts,
                 "cpu_slots": cap.cpu_slots,
+                "arena_bytes": cap.arena_bytes,
                 "workers": 1,
                 "queue": cfg.gate.limit,
                 "max_frame": cfg.max_frame,
@@ -1087,6 +1138,8 @@ fn send_health(stream: &mut TcpStream, cfg: &Config, id: &Json) -> Result<(), St
                 "retained": retained,
                 "warm_workers": warm_workers,
                 "warm_artifacts": warm_workers,
+                "sessions": sessions,
+                "session_arena_bytes": session_arena,
                 "queued_interactive": queue.interactive,
                 "queued_serving": queue.serving,
                 "queued_batch": queue.batch,
@@ -1128,6 +1181,7 @@ fn parse_lease_request(header: &Json) -> Result<lease::LeaseRequest, lease::Leas
         reservation,
         gpu_contexts: header.get("gpu_contexts").and_then(Json::as_u64),
         cpu_slots: header.get("cpu_slots").and_then(Json::as_u64),
+        arena_bytes: header.get("arena_bytes").and_then(Json::as_u64),
         deadline_ms: header.get("deadline_ms").and_then(Json::as_u64),
         lifetime_ms: header.get("lifetime_ms").and_then(Json::as_u64),
     })
@@ -1140,6 +1194,7 @@ fn lease_capacity_json(table: &lease::LeaseTable, now: u64) -> Json {
         "schema": lease::CAPACITY_SCHEMA,
         "gpu_contexts": cap.gpu_contexts,
         "cpu_slots": cap.cpu_slots,
+        "arena_bytes": cap.arena_bytes,
         "reserved_contexts": acc.reserved_contexts,
         "available_contexts": acc.available_contexts,
         "reserved_cpu_slots": acc.reserved_cpu_slots,
@@ -1769,6 +1824,567 @@ fn warm_prepare(
     run_impl(stream, cfg, id, header, payload, 1, false, true, warmup)
 }
 
+
+/// Optional HIP residency plan: {"slots": N, "resident": K}.
+fn parse_page(header: &Json) -> Option<(usize, usize)> {
+    header
+        .get("residency")
+        .or_else(|| header.get("page"))
+        .and_then(|p| {
+            let slots = p.get("slots")?.as_u64()? as usize;
+            let resident = p
+                .get("resident")
+                .and_then(|x| x.as_u64())
+                .unwrap_or(0) as usize;
+            Some((slots, resident))
+        })
+}
+
+struct BuildJob {
+    artifact: Arc<Artifact>,
+    exe: PathBuf,
+    key: String,
+    compile_ms: u128,
+    build_ms: u128,
+    cache_hit: bool,
+}
+
+/// Compile a listing and build its executable, sharing the artifact and build
+/// caches with `run`. `feeds` supplies kinds and shapes for the artifact key;
+/// execution decides what bytes or paths each input gets.
+fn build_job(
+    cfg: &Config,
+    listing: &str,
+    feeds: &Feeds,
+    outputs: &[String],
+    use_fp16: bool,
+    page: Option<(usize, usize)>,
+) -> Result<BuildJob, String> {
+    let opts = CompileOptions {
+        target: cfg.target,
+        outputs: outputs.to_vec(),
+        asm: AsmOptions::new("."),
+        use_fp16,
+    };
+    let artifact_key = artifact_key(listing, outputs, feeds, use_fp16, cfg.target, page);
+    let cached_art = {
+        let mut cache = cfg.artifact_cache.lock().unwrap_or_else(|e| e.into_inner());
+        cache.get(&artifact_key)
+    };
+    let (artifact, compile_ms) = if let Some(artifact) = cached_art {
+        (artifact, 0)
+    } else {
+        let t0 = Instant::now();
+        let artifact = Arc::new(
+            compile_program(listing, &opts, feeds.clone())
+                .map_err(|e| format!("compile: {e}"))?,
+        );
+        let compile_ms = t0.elapsed().as_millis();
+        let mut cache = cfg.artifact_cache.lock().unwrap_or_else(|e| e.into_inner());
+        cache.put(artifact_key, artifact.clone());
+        (artifact, compile_ms)
+    };
+    let key = cache_key(&artifact.source, cfg.target, use_fp16, page);
+    let cache = cfg.cache_dir.join(&key);
+    let exe = cache.join("job");
+    let t_build = Instant::now();
+    let mut cache_hit = exe.is_file();
+    if !cache_hit {
+        let _guard = cfg.build_lock.lock().unwrap_or_else(|e| e.into_inner());
+        if !exe.is_file() {
+            fs::create_dir_all(&cache)
+                .map_err(|e| format!("cache dir {}: {e}", cache.display()))?;
+            build_with_page(&artifact.source, &cache, "job", cfg.target, page)
+                .map_err(|e| format!("build: {e}"))?;
+        } else {
+            cache_hit = true;
+        }
+    }
+    Ok(BuildJob {
+        artifact,
+        exe,
+        key,
+        compile_ms,
+        build_ms: t_build.elapsed().as_millis(),
+        cache_hit,
+    })
+}
+
+fn half_inputs(artifact: &Artifact) -> Vec<String> {
+    artifact
+        .config
+        .get("half_inputs")
+        .map(|s| {
+            s.split(',')
+                .filter(|x| !x.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn serve_stream_names(artifact: &Artifact, plural: &str, singular: &str) -> Vec<String> {
+    artifact
+        .config
+        .get(plural)
+        .or_else(|| artifact.config.get(singular))
+        .map(|s| {
+            s.split(',')
+                .map(str::trim)
+                .filter(|x| !x.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn stream_bytes(artifact: &Artifact, name: &str, half: &[String]) -> Result<usize, String> {
+    let info = artifact
+        .streams
+        .get(name)
+        .ok_or_else(|| format!("no stream info for {name:?}"))?;
+    let mut elems = 1usize;
+    for dim in &info.shape {
+        let d = dim.ok_or_else(|| format!("stream {name:?} needs a static shape"))?;
+        elems = elems
+            .checked_mul(d)
+            .ok_or_else(|| format!("stream {name:?} shape overflows"))?;
+    }
+    let width = match info.kind {
+        CKind::F => {
+            if half.iter().any(|h| h == name) {
+                2
+            } else {
+                4
+            }
+        }
+        CKind::I => 8,
+        CKind::T => return Err(format!("serve sessions do not support T stream {name:?}")),
+    };
+    Ok(elems * width)
+}
+
+fn kind_label(kind: CKind) -> &'static str {
+    match kind {
+        CKind::F => "F32",
+        CKind::I => "I64",
+        CKind::T => "T",
+    }
+}
+
+const MAX_SESSIONS: usize = 4;
+const SESSION_IDLE: Duration = Duration::from_secs(600);
+
+/// Drop sessions that have been idle and are not in use. Returns them so the
+/// caller can release the children after the map lock is gone.
+fn sweep_sessions(cfg: &Config, now: Instant) -> Vec<Arc<serve::SessionSlot>> {
+    let mut map = cfg.sessions.lock().unwrap_or_else(|e| e.into_inner());
+    let stale: Vec<String> = map
+        .iter()
+        .filter(|(_, slot)| {
+            Arc::strong_count(slot) == 1
+                && slot
+                    .session
+                    .try_lock()
+                    .map(|guard| now.saturating_duration_since(guard.last_used) >= SESSION_IDLE)
+                    .unwrap_or(false)
+        })
+        .map(|(key, _)| key.clone())
+        .collect();
+    stale
+        .into_iter()
+        .filter_map(|key| map.remove(&key))
+        .collect()
+}
+
+/// Read the pager's slot count and paged entries back from the built host.
+fn paged_entries(hip: &str) -> (usize, Vec<(String, usize)>) {
+    let marker = "pg_add(argv[argi++], (void **)&";
+    let mut slots = 0usize;
+    let mut entries = Vec::new();
+    for line in hip.lines() {
+        if let Some(rest) = line.trim().strip_prefix("static int pg_slots = ") {
+            slots = rest.trim_end_matches(';').trim().parse().unwrap_or(0);
+        }
+        let Some(pos) = line.find(marker) else {
+            continue;
+        };
+        let rest = &line[pos + marker.len()..];
+        let name: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        if name.is_empty() {
+            continue;
+        }
+        let after = &rest[name.len()..];
+        let gid = after
+            .trim_start_matches(|c: char| c == ',' || c.is_whitespace())
+            .split(|c: char| c == ')' || c == ',')
+            .next()
+            .and_then(|x| x.trim().parse::<usize>().ok())
+            .unwrap_or(usize::MAX);
+        entries.push((name, gid));
+    }
+    (slots, entries)
+}
+
+/// Weight arena for one artifact: every non-serve input, with paged groups
+/// replaced by `slots` buffers sized at the largest paged group.
+fn weight_arena(
+    artifact: &Artifact,
+    half: &[String],
+    serve_in: &[String],
+    hip: &str,
+) -> Result<u64, String> {
+    let mut total = 0u64;
+    for name in &artifact.inputs {
+        if serve_in.iter().any(|s| s == name) {
+            continue;
+        }
+        total += stream_bytes(artifact, name, half)? as u64;
+    }
+    let (slots, entries) = paged_entries(hip);
+    if slots == 0 || entries.is_empty() {
+        return Ok(total);
+    }
+    let mut by_group: HashMap<usize, u64> = HashMap::new();
+    let mut paged = 0u64;
+    for (name, gid) in entries {
+        let bytes = stream_bytes(artifact, &name, half)? as u64;
+        *by_group.entry(gid).or_insert(0) += bytes;
+        paged += bytes;
+    }
+    let max_group = by_group.values().copied().max().unwrap_or(0);
+    Ok(total.saturating_sub(paged) + slots as u64 * max_group)
+}
+
+/// Open a serve session: compile (shape-only), bind every input to a path (or a
+/// zero filler), and keep the process alive for per-frame requests.
+///
+/// Body: `{"listing": "...", "payload": {"streams": {kind, shape}},
+///         "inputs": {"NAME": "/path/to/file", ...}, "use_fp16": false}`
+/// Header: `outputs` must equal the listing's `serve_outputs`.
+fn session_open(
+    stream: &mut TcpStream,
+    cfg: &Config,
+    id: &Json,
+    header: &Json,
+    payload: &[u8],
+) -> Result<(), String> {
+    drop(sweep_sessions(cfg, Instant::now()));
+    {
+        let map = cfg.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        if map.len() >= MAX_SESSIONS {
+            return Err(format!("node already has {MAX_SESSIONS} live sessions"));
+        }
+    }
+
+    let body = body_head(payload, false)?;
+    let listing = body
+        .get("listing")
+        .and_then(|x| x.as_str())
+        .ok_or("session-open body needs listing")?;
+    let output_names: Vec<String> = header
+        .get("outputs")
+        .and_then(|x| x.as_array())
+        .ok_or("session-open needs outputs[]")?
+        .iter()
+        .map(|x| {
+            x.as_str()
+                .map(|s| s.to_string())
+                .ok_or("outputs must be strings")
+        })
+        .collect::<Result<_, _>>()?;
+    if output_names.is_empty() {
+        return Err("session-open needs at least one output".to_string());
+    }
+    let shapes = body
+        .get("payload")
+        .ok_or("session-open body needs payload shapes")?;
+    let feeds = feeds_from_json_shapes(shapes).map_err(|e| e.to_string())?;
+    let use_fp16 = body
+        .get("use_fp16")
+        .and_then(|x| x.as_bool())
+        .unwrap_or(false);
+    let page = parse_page(header);
+    let built = build_job(
+        cfg,
+        listing,
+        &feeds,
+        &output_names,
+        use_fp16,
+        page,
+    )?;
+    let artifact = built.artifact;
+
+    let serve_in = serve_stream_names(&artifact, "serve_inputs", "serve_input");
+    let serve_out = serve_stream_names(&artifact, "serve_outputs", "serve_output");
+    if serve_in.is_empty() || serve_out.is_empty() {
+        return Err("listing has no serve_inputs/serve_outputs".to_string());
+    }
+    if output_names != serve_out {
+        return Err(format!(
+            "outputs {output_names:?} do not match serve_outputs {serve_out:?}"
+        ));
+    }
+    for name in &serve_in {
+        if !artifact.inputs.contains(name) {
+            return Err(format!("serve input {name:?} is not a declared input"));
+        }
+    }
+
+    let half = half_inputs(&artifact);
+
+    let hip_path = built.exe.with_extension("hip");
+    let hip = fs::read_to_string(&hip_path)
+        .map_err(|e| format!("read {}: {e}", hip_path.display()))?;
+    let arena = weight_arena(&artifact, &half, &serve_in, &hip)?;
+
+    if let Some(lease_id) = header.get("lease_id").and_then(|x| x.as_str()) {
+        let now = now_ms() as u64;
+        let table = cfg.leases.lock().unwrap_or_else(|e| e.into_inner());
+        let lease = table
+            .list(now)
+            .into_iter()
+            .find(|l| l.id == lease_id)
+            .ok_or_else(|| format!("unknown or expired lease {lease_id:?}"))?;
+        if lease.target != cfg.target.as_str() {
+            return Err(format!(
+                "lease target {} does not match runner {}",
+                lease.target,
+                cfg.target.as_str()
+            ));
+        }
+        if lease.arena_bytes > 0 && arena > lease.arena_bytes {
+            return Err(format!(
+                "session arena {arena} exceeds lease arena {}",
+                lease.arena_bytes
+            ));
+        }
+    }
+
+    let given: HashMap<String, PathBuf> = match body.get("inputs") {
+        Some(value) => value
+            .as_object()
+            .ok_or("session inputs must be an object")?
+            .iter()
+            .map(|(name, path)| {
+                let path = path
+                    .as_str()
+                    .ok_or_else(|| format!("input {name:?} must be a path string"))?;
+                let path = PathBuf::from(path);
+                if !path.is_file() {
+                    return Err(format!("input {name:?}: {} is not a file", path.display()));
+                }
+                Ok((name.clone(), path))
+            })
+            .collect::<Result<_, String>>()?,
+        None => HashMap::new(),
+    };
+
+    let dir = tempfile::Builder::new()
+        .prefix("jotnar-serve-")
+        .tempdir()
+        .map_err(|e| format!("session tempdir: {e}"))?;
+    let mut argv = Vec::with_capacity(artifact.inputs.len());
+    for name in &artifact.inputs {
+        let expected = stream_bytes(&artifact, name, &half)?;
+        if let Some(path) = given.get(name) {
+            let meta = fs::metadata(path)
+                .map_err(|e| format!("input {name:?}: {}: {e}", path.display()))?;
+            if meta.len() != expected as u64 {
+                return Err(format!(
+                    "input {name:?}: {} is {} bytes, expected {}",
+                    path.display(),
+                    meta.len(),
+                    expected
+                ));
+            }
+            argv.push(path.clone());
+        } else if serve_in.contains(name) {
+            // The serve loop overwrites these before the first computation;
+            // a zero filler only satisfies the startup file read.
+            let path = dir.path().join(format!("in_{name}.bin"));
+            let file = fs::File::create(&path)
+                .map_err(|e| format!("create {}: {e}", path.display()))?;
+            file.set_len(expected as u64)
+                .map_err(|e| format!("size {}: {e}", path.display()))?;
+            argv.push(path);
+        } else {
+            return Err(format!("input {name:?} needs a path"));
+        }
+    }
+
+    let mut frame_bytes = 0usize;
+    for name in &serve_in {
+        frame_bytes += stream_bytes(&artifact, name, &half)?;
+    }
+    let mut out_bytes = 0usize;
+    let mut descriptors = Vec::with_capacity(serve_out.len());
+    for name in &serve_out {
+        let bytes = stream_bytes(&artifact, name, &half)?;
+        out_bytes += bytes;
+        let info = artifact
+            .streams
+            .get(name)
+            .ok_or_else(|| format!("no stream info for {name:?}"))?;
+        let label = if info.kind == CKind::F && half.iter().any(|h| h == name) {
+            "F16"
+        } else {
+            kind_label(info.kind)
+        };
+        descriptors.push(json!({
+            "name": name,
+            "kind": label,
+            "shape": info.shape,
+            "bytes": bytes,
+        }));
+    }
+
+    let spec = serve::ServeSpec {
+        exe: built.exe.clone(),
+        argv,
+        frame_bytes,
+        out_bytes,
+    };
+    let cap = {
+        let table = cfg.leases.lock().unwrap_or_else(|e| e.into_inner());
+        table.capacity().arena_bytes
+    };
+    let sid = format!(
+        "s-{}-{}",
+        std::process::id(),
+        cfg.session_seq.fetch_add(1, Ordering::Relaxed)
+    );
+    // Admit and start under one map lock so a refused session never allocates
+    // VRAM, and two opens cannot both pass the same budget check.
+    let mut map = cfg.sessions.lock().unwrap_or_else(|e| e.into_inner());
+    let used: u64 = map.values().map(|s| s.arena_bytes).sum();
+    if cap > 0 && used + arena > cap {
+        return Err(format!(
+            "session arena {arena} + live {used} exceeds node capacity {cap}"
+        ));
+    }
+    let session = serve::ServeSession::start(spec, dir)
+        .map_err(|e| format!("session start: {e}"))?;
+    map.insert(
+        sid.clone(),
+        Arc::new(serve::SessionSlot {
+            session: Mutex::new(session),
+            arena_bytes: arena,
+        }),
+    );
+    drop(map);
+    send(
+        stream,
+        &json!({
+            "v": PROTO_V,
+            "id": id,
+            "type": "session-open-ok",
+            "ok": true,
+            "session_id": sid,
+            "target": cfg.target.as_str(),
+            "runtime_version": RUNTIME_VERSION,
+            "inputs": serve_in,
+            "outputs": descriptors,
+            "frame_bytes": frame_bytes,
+            "out_bytes": out_bytes,
+            "arena_bytes": arena,
+            "compile_ms": built.compile_ms,
+            "build_ms": built.build_ms,
+            "cache_hit": built.cache_hit,
+            "executable": built.exe.display().to_string(),
+        }),
+        &[],
+    )
+}
+
+/// Exchange one raw frame with a live session. Body = frame bytes; reply payload
+/// = the declared serve outputs in order.
+fn session_frame(
+    stream: &mut TcpStream,
+    cfg: &Config,
+    id: &Json,
+    header: &Json,
+    payload: &[u8],
+) -> Result<(), String> {
+    let Some(sid) = header.get("session_id").and_then(|x| x.as_str()) else {
+        return send_error(stream, id, "bad-request", "session-frame needs session_id");
+    };
+    let entry = {
+        let map = cfg.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        map.get(sid).cloned()
+    };
+    let Some(entry) = entry else {
+        return send_error(stream, id, "unknown-session", &format!("no session {sid:?}"));
+    };
+    let outcome = {
+        let mut session = entry.session.lock().unwrap_or_else(|e| e.into_inner());
+        session.frame(payload)
+    };
+    match outcome {
+        Ok((out, frame_ms)) => send(
+            stream,
+            &json!({
+                "v": PROTO_V,
+                "id": id,
+                "type": "session-frame-ok",
+                "ok": true,
+                "session_id": sid,
+                "frame_ms": frame_ms,
+                "in_bytes": payload.len(),
+                "out_bytes": out.len(),
+            }),
+            &out,
+        ),
+        Err(e) => {
+            drop(entry);
+            let removed = {
+                let mut map = cfg.sessions.lock().unwrap_or_else(|e| e.into_inner());
+                map.remove(sid)
+            };
+            drop(removed);
+            send_error(stream, id, "session-frame-failed", &e)
+        }
+    }
+}
+
+fn session_close(
+    stream: &mut TcpStream,
+    cfg: &Config,
+    id: &Json,
+    header: &Json,
+) -> Result<(), String> {
+    let Some(sid) = header.get("session_id").and_then(|x| x.as_str()) else {
+        return send_error(stream, id, "bad-request", "session-close needs session_id");
+    };
+    let removed = {
+        let mut map = cfg.sessions.lock().unwrap_or_else(|e| e.into_inner());
+        map.remove(sid)
+    };
+    let Some(entry) = removed else {
+        return send_error(stream, id, "unknown-session", &format!("no session {sid:?}"));
+    };
+    let closed_ms = {
+        let mut session = entry.session.lock().unwrap_or_else(|e| e.into_inner());
+        session.close()
+    };
+    drop(entry);
+    send(
+        stream,
+        &json!({
+            "v": PROTO_V,
+            "id": id,
+            "type": "session-closed",
+            "ok": true,
+            "session_id": sid,
+            "closed_ms": closed_ms,
+        }),
+        &[],
+    )
+}
+
 fn run_impl(
     stream: &mut TcpStream,
     cfg: &Config,
@@ -1824,6 +2440,20 @@ fn run_impl(
         .get("listing")
         .and_then(|x| x.as_str())
         .ok_or("run body needs listing")?;
+    let given: HashMap<String, PathBuf> = match body.get("inputs") {
+        Some(value) => value
+            .as_object()
+            .ok_or("run inputs must be an object")?
+            .iter()
+            .map(|(name, path)| {
+                let path = path
+                    .as_str()
+                    .ok_or_else(|| format!("input {name:?} must be a path string"))?;
+                Ok((name.clone(), PathBuf::from(path)))
+            })
+            .collect::<Result<_, String>>()?,
+        None => HashMap::new(),
+    };
     let payload_id = header
         .get("payload_id")
         .or_else(|| body.get("payload_id"))
@@ -1846,57 +2476,36 @@ fn run_impl(
         let payload_json = body
             .get("payload")
             .ok_or("run body needs payload or payload_id")?;
-        Arc::new(feeds_from_json(payload_json).map_err(|e| e.to_string())?)
+        // A shapes-only payload compiles the artifact; execution then needs a
+        // path for every input (or a prepare-only request).
+        let shape_only = header
+            .get("shape_only")
+            .and_then(Json::as_bool)
+            .unwrap_or(false);
+        let feeds = if shape_only {
+            feeds_from_json_shapes(payload_json)
+        } else {
+            feeds_from_json(payload_json)
+        };
+        Arc::new(feeds.map_err(|e| e.to_string())?)
     };
     let use_fp16 = body
         .get("use_fp16")
         .and_then(|x| x.as_bool())
         .unwrap_or(false);
-    let opts = CompileOptions {
-        target: cfg.target,
-        outputs: outputs.clone(),
-        asm: AsmOptions::new("."),
-        use_fp16,
-    };
-    let artifact_key = artifact_key(listing, &outputs, &feeds, use_fp16, cfg.target);
-    let cached_art = {
-        let mut cache = cfg.artifact_cache.lock().unwrap_or_else(|e| e.into_inner());
-        cache.get(&artifact_key)
-    };
-    let (artifact, compile_ms) = if let Some(artifact) = cached_art {
-        (artifact, 0)
-    } else {
-        let t0 = Instant::now();
-        let artifact = Arc::new(
-            compile_program(listing, &opts, (*feeds).clone())
-                .map_err(|e| format!("compile: {e}"))?,
-        );
-        let compile_ms = t0.elapsed().as_millis();
-        let mut cache = cfg.artifact_cache.lock().unwrap_or_else(|e| e.into_inner());
-        cache.put(artifact_key, artifact.clone());
-        (artifact, compile_ms)
-    };
+    let page = parse_page(header);
+    let BuildJob {
+        artifact,
+        exe,
+        key,
+        compile_ms,
+        build_ms,
+        cache_hit,
+    } = build_job(cfg, listing, feeds.as_ref(), &outputs, use_fp16, page)?;
     let dir = tempfile::Builder::new()
         .prefix("jotnar-gpu-runner-")
         .tempdir()
         .map_err(|e| format!("tempdir: {e}"))?;
-    let key = cache_key(&artifact.source, cfg.target, use_fp16);
-    let cache = cfg.cache_dir.join(&key);
-    let exe = cache.join("job");
-    let t_build = Instant::now();
-    let mut cache_hit = exe.is_file();
-    if !cache_hit {
-        let _guard = cfg.build_lock.lock().unwrap_or_else(|e| e.into_inner());
-        if !exe.is_file() {
-            fs::create_dir_all(&cache)
-                .map_err(|e| format!("cache dir {}: {e}", cache.display()))?;
-            build(&artifact.source, &cache, "job", cfg.target)
-                .map_err(|e| format!("build: {e}"))?;
-        } else {
-            cache_hit = true;
-        }
-    }
-    let build_ms = t_build.elapsed().as_millis();
 
     if prepare && !(cfg.warm && allow_warm && artifact.warm_frame) {
         let timing = json!({
@@ -1909,10 +2518,13 @@ fn run_impl(
             "worker_reused": false,
             "cache_hit": cache_hit,
         });
-        return send_prepare(stream, id, cfg, &artifact, timing);
+        return send_prepare(stream, id, cfg, &artifact, &exe, timing);
     }
 
     if cfg.warm && allow_warm && artifact.warm_frame {
+        if !given.is_empty() {
+            return Err("path-bound inputs need warm=false or a serve session".to_string());
+        }
         let spec = warm::spec_from_artifact(&artifact, &exe, &key, cfg.target)?;
         let cache_key = spec.key.clone();
         let (worker, worker_started) = {
@@ -1948,7 +2560,7 @@ fn run_impl(
                 "worker_reused": !worker_started,
                 "cache_hit": cache_hit,
             });
-            return send_prepare(stream, id, cfg, &artifact, timing);
+            return send_prepare(stream, id, cfg, &artifact, &exe, timing);
         }
         let mut outputs = Vec::with_capacity(frames);
         let mut frame_ms = Vec::with_capacity(frames);
@@ -2004,11 +2616,32 @@ fn run_impl(
         );
     }
 
+    let half = half_inputs(&artifact);
     let mut argv = Vec::new();
     for name in &artifact.inputs {
+        if let Some(path) = given.get(name) {
+            let expected = stream_bytes(&artifact, name, &half)? as u64;
+            let meta = fs::metadata(path)
+                .map_err(|e| format!("input {name:?}: {}: {e}", path.display()))?;
+            if meta.len() != expected {
+                return Err(format!(
+                    "input {name:?}: {} is {} bytes, expected {}",
+                    path.display(),
+                    meta.len(),
+                    expected
+                ));
+            }
+            argv.push(path.clone());
+            continue;
+        }
         let value = feeds
             .get(name)
             .ok_or_else(|| format!("payload missing input {name:?}"))?;
+        if matches!(value, Value::Shape(..)) {
+            return Err(format!(
+                "input {name:?} needs a path when the payload is shapes-only"
+            ));
+        }
         let info = artifact
             .streams
             .get(name)
@@ -2095,6 +2728,7 @@ fn artifact_key(
     feeds: &Feeds,
     use_fp16: bool,
     target: Target,
+    page: Option<(usize, usize)>,
 ) -> String {
     let mut key = format!(
         "{:016x}|{}|{}",
@@ -2106,24 +2740,37 @@ fn artifact_key(
         key.push('|');
         key.push_str(o);
     }
+    if let Some((s, r)) = page {
+        key.push_str(&format!("|page:{}:{}", s, r));
+    }
     for (name, value) in feeds {
         key.push_str(&format!("|{}:{:?}:{:?}", name, value.kind(), value.shape()));
     }
     key
 }
 
-fn cache_key(source: &str, target: Target, use_fp16: bool) -> String {
+fn cache_key(
+    source: &str,
+    target: Target,
+    use_fp16: bool,
+    page: Option<(usize, usize)>,
+) -> String {
     let arch = if target == Target::Hip {
         std::env::var("HIP_ARCH").unwrap_or_default()
     } else {
         std::env::var("CUDA_ARCH").unwrap_or_default()
     };
+    let page_tag = match page {
+        Some((s, r)) => format!("page-{s}-{r}"),
+        None => "page-none".to_string(),
+    };
     format!(
-        "{:016x}-{}-{}-{}",
+        "{:016x}-{}-{}-{}-{}",
         jotnar::value::hash_bytes(source.as_bytes()),
         target.as_str(),
         arch,
-        if use_fp16 { 1 } else { 0 }
+        if use_fp16 { 1 } else { 0 },
+        page_tag
     )
 }
 
@@ -2132,6 +2779,7 @@ fn send_prepare(
     id: &Json,
     cfg: &Config,
     artifact: &Artifact,
+    exe: &std::path::Path,
     timing: Json,
 ) -> Result<(), String> {
     let field = |k: &str| timing.get(k).cloned().unwrap_or(Json::Null);
@@ -2143,6 +2791,7 @@ fn send_prepare(
         "target": cfg.target.as_str(),
         "runtime_version": RUNTIME_VERSION,
         "outputs": artifact.outputs,
+        "executable": exe.display().to_string(),
         "warm": field("warm"),
         "worker_start_ms": field("worker_start_ms"),
         "warmup_ms": field("warmup_ms"),
@@ -2764,6 +3413,99 @@ mod job_store_tests {
         assert_eq!(order, ["first", "second", "third"]);
     }
 
+    fn session_artifact() -> Artifact {
+        let mut streams = HashMap::new();
+        streams.insert(
+            "W".to_string(),
+            jotnar::codegen::infer::StreamInfo::f(vec![Some(8), Some(4)]),
+        );
+        streams.insert(
+            "X".to_string(),
+            jotnar::codegen::infer::StreamInfo::f(vec![Some(1), Some(3)]),
+        );
+        streams.insert(
+            "POS".to_string(),
+            jotnar::codegen::infer::StreamInfo::i(vec![Some(1)]),
+        );
+        Artifact {
+            source: String::new(),
+            streams,
+            inputs: vec!["X".to_string(), "W".to_string(), "POS".to_string()],
+            outputs: Vec::new(),
+            source_inputs: Vec::new(),
+            source_outputs: Vec::new(),
+            config: jotnar::ir::Config::new(),
+            n_argv: 4,
+            warm_frame: false,
+        }
+    }
+
+    #[test]
+    fn session_stream_sizes_respect_half_inputs() {
+        let artifact = session_artifact();
+        let half = vec!["W".to_string()];
+        assert_eq!(stream_bytes(&artifact, "W", &half).unwrap(), 8 * 4 * 2);
+        assert_eq!(stream_bytes(&artifact, "X", &half).unwrap(), 3 * 4);
+        assert_eq!(stream_bytes(&artifact, "POS", &half).unwrap(), 8);
+        assert_eq!(stream_bytes(&artifact, "W", &[]).unwrap(), 8 * 4 * 4);
+        assert!(stream_bytes(&artifact, "MISSING", &[]).is_err());
+    }
+
+    #[test]
+    fn weight_arena_replaces_paged_groups_with_slots() {
+        let names = [("L0_A", 100usize), ("L1_A", 200), ("L2_A", 300), ("H", 10)];
+        let mut streams = HashMap::new();
+        for (name, elems) in names {
+            streams.insert(
+                name.to_string(),
+                jotnar::codegen::infer::StreamInfo::f(vec![Some(elems)]),
+            );
+        }
+        let artifact = Artifact {
+            source: String::new(),
+            streams,
+            inputs: vec![
+                "L0_A".to_string(),
+                "L1_A".to_string(),
+                "L2_A".to_string(),
+                "H".to_string(),
+            ],
+            outputs: Vec::new(),
+            source_inputs: Vec::new(),
+            source_outputs: Vec::new(),
+            config: jotnar::ir::Config::new(),
+            n_argv: 5,
+            warm_frame: false,
+        };
+        let hip = concat!(
+            "static int pg_slots = 1;\n",
+            "  if (pg_add(argv[argi++], (void **)&L1_A, 1) != 0) return 3;\n",
+            "  if (pg_add(argv[argi++], (void **)&L2_A, 2) != 0) return 3;\n",
+        );
+        // 400 + 800 + 1200 + 40 total; paged 2000; resident 440; one 1200 slot.
+        assert_eq!(weight_arena(&artifact, &[], &[], hip).unwrap(), 1640);
+        assert_eq!(weight_arena(&artifact, &[], &[], "").unwrap(), 2440);
+        let half = vec!["L2_A".to_string()];
+        // L2 halves to 600: total 1840, paged 1400, resident 440, 800 slot.
+        assert_eq!(weight_arena(&artifact, &half, &[], hip).unwrap(), 1240);
+    }
+
+    #[test]
+    fn serve_names_read_both_config_spellings() {
+        let mut artifact = session_artifact();
+        artifact.config.insert("serve_inputs", "X, POS ,LEN");
+        assert_eq!(
+            serve_stream_names(&artifact, "serve_inputs", "serve_input"),
+            ["X", "POS", "LEN"]
+        );
+        let mut single = session_artifact();
+        single.config.insert("serve_output", "TOK");
+        assert_eq!(
+            serve_stream_names(&single, "serve_outputs", "serve_output"),
+            ["TOK"]
+        );
+    }
+
     #[test]
     fn normalize_class_keeps_old_headers_and_adds_serving() {
         assert_eq!(normalize_class(Some("batch")), "batch");
@@ -2806,6 +3548,8 @@ mod async_job_tests {
             warm: false,
             warm_idle: None,
             warm_cache: Arc::new(Mutex::new(warm::WarmCache::new(1))),
+            sessions: Arc::new(Mutex::new(HashMap::new())),
+            session_seq: Arc::new(AtomicU64::new(1)),
             payload_cache: Arc::new(Mutex::new(PayloadCache::new(1024))),
             artifact_cache: Arc::new(Mutex::new(ArtifactCache::new(2))),
             jobs: Arc::new(Mutex::new(JobStore::new(4))),

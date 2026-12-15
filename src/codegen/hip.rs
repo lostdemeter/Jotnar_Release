@@ -39,11 +39,20 @@ static __half *g_half = 0;
 static __half *g_gemm_half = 0;
 static int64_t g_half_cap = 0;
 static float *g_gemv_part = 0;
+static float *g_col = 0;
+static size_t g_col_n = 0;
 static float *g_layer_ws = 0;
 static int g_layer_grid = 0;
 static hipGraph_t g_graph = 0;
 static hipGraphExec_t g_exec = 0;
 static int g_graph_ready = 0;
+static int ensure_col(size_t n) {
+  if (n <= g_col_n) return 1;
+  if (g_col) { hipFree(g_col); g_col = 0; g_col_n = 0; }
+  if (hipMalloc((void **)&g_col, n * sizeof(float)) != hipSuccess) return 0;
+  g_col_n = n;
+  return 1;
+}
 static int ensure_half(int64_t n) {
   if (n <= g_half_cap) return 1;
   if (g_half) { hipFree(g_half); g_half = 0; g_half_cap = 0; }
@@ -76,10 +85,25 @@ __global__ void k_gather(const float *t, const int64_t *ids, float *o, int64_t r
   }
 }
 __global__ void k_argmax(const float *x, int64_t *o, int64_t rows, int64_t w) {
-  for (int64_t r = blockIdx.x * blockDim.x + threadIdx.x; r < rows; r += blockDim.x * gridDim.x) {
-    int64_t best = 0; float bv = x[r * w];
-    for (int64_t j = 1; j < w; ++j) if (x[r * w + j] > bv) { bv = x[r * w + j]; best = j; }
-    o[r] = best;
+  __shared__ float shv[256];
+  __shared__ int64_t shi[256];
+  for (int64_t r = blockIdx.x; r < rows; r += gridDim.x) {
+    float bv = -3.402823466e+38f; int64_t bi = 0;
+    for (int64_t j = threadIdx.x; j < w; j += blockDim.x) {
+      float v = x[r * w + j];
+      if (v > bv) { bv = v; bi = j; }
+    }
+    shv[threadIdx.x] = bv; shi[threadIdx.x] = bi;
+    __syncthreads();
+    for (int s = blockDim.x >> 1; s > 0; s >>= 1) {
+      if (threadIdx.x < s && shv[threadIdx.x + s] > shv[threadIdx.x]) {
+        shv[threadIdx.x] = shv[threadIdx.x + s];
+        shi[threadIdx.x] = shi[threadIdx.x + s];
+      }
+      __syncthreads();
+    }
+    if (threadIdx.x == 0) o[r] = shi[0];
+    __syncthreads();
   }
 }
 __global__ void k_matmul(const float *a, const float *b, float *o, int64_t m, int64_t k, int64_t n) {
@@ -89,8 +113,117 @@ __global__ void k_matmul(const float *a, const float *b, float *o, int64_t m, in
     o[i] = acc;
   }
 }
-__global__ void k_bmm(const float *a, const float *b, float *o, int64_t B, int64_t m, int64_t k, int64_t n, int64_t bb) {
-  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < B * m * n; i += blockDim.x * gridDim.x) {
+__global__ void k_matmul_bt(const float *a, const float *b, float *o,
+                            int64_t M, int64_t K, int64_t N) {
+  __shared__ float As[16][16];
+  __shared__ float Bs[16][16];
+  int64_t row = (int64_t)blockIdx.y * 16 + threadIdx.y;
+  int64_t col = (int64_t)blockIdx.x * 16 + threadIdx.x;
+  int64_t arow = (int64_t)blockIdx.y * 16 + threadIdx.y;
+  int64_t brow = (int64_t)blockIdx.x * 16 + threadIdx.y;
+  float acc = 0.0f;
+  for (int64_t t0 = 0; t0 < K; t0 += 16) {
+    int64_t ta = t0 + threadIdx.x;
+    As[threadIdx.y][threadIdx.x] = (arow < M && ta < K) ? a[arow * K + ta] : 0.0f;
+    Bs[threadIdx.y][threadIdx.x] = (brow < N && ta < K) ? b[brow * K + ta] : 0.0f;
+    __syncthreads();
+    for (int t = 0; t < 16; ++t) acc += As[threadIdx.y][t] * Bs[threadIdx.x][t];
+    __syncthreads();
+  }
+  if (row < M && col < N) o[row * N + col] = acc;
+}
+__global__ void k_matmul_t(const float *a, const float *b, float *o,
+                           int64_t M, int64_t K, int64_t N) {
+  __shared__ float As[32][32];
+  __shared__ float Bs[32][32];
+  int tx = threadIdx.x, ty = threadIdx.y;
+  int64_t r0 = (int64_t)blockIdx.y * 32 + ty, r1 = r0 + 16;
+  int64_t c0 = (int64_t)blockIdx.x * 32 + tx, c1 = c0 + 16;
+  float a00 = 0, a01 = 0, a10 = 0, a11 = 0;
+  for (int64_t k0 = 0; k0 < K; k0 += 32) {
+    As[ty][tx] = (r0 < M && k0 + tx < K) ? a[r0 * K + k0 + tx] : 0.0f;
+    As[ty][tx + 16] = (r0 < M && k0 + 16 + tx < K) ? a[r0 * K + k0 + 16 + tx] : 0.0f;
+    As[ty + 16][tx] = (r1 < M && k0 + tx < K) ? a[r1 * K + k0 + tx] : 0.0f;
+    As[ty + 16][tx + 16] = (r1 < M && k0 + 16 + tx < K) ? a[r1 * K + k0 + 16 + tx] : 0.0f;
+    Bs[ty][tx] = (k0 + ty < K && c0 < N) ? b[(k0 + ty) * N + c0] : 0.0f;
+    Bs[ty][tx + 16] = (k0 + ty < K && c1 < N) ? b[(k0 + ty) * N + c1] : 0.0f;
+    Bs[ty + 16][tx] = (k0 + 16 + ty < K && c0 < N) ? b[(k0 + 16 + ty) * N + c0] : 0.0f;
+    Bs[ty + 16][tx + 16] = (k0 + 16 + ty < K && c1 < N) ? b[(k0 + 16 + ty) * N + c1] : 0.0f;
+    __syncthreads();
+    for (int kk = 0; kk < 32; ++kk) {
+      float x0 = As[ty][kk], x1 = As[ty + 16][kk];
+      float y0 = Bs[kk][tx], y1 = Bs[kk][tx + 16];
+      a00 += x0 * y0; a01 += x0 * y1; a10 += x1 * y0; a11 += x1 * y1;
+    }
+    __syncthreads();
+  }
+  if (r0 < M && c0 < N) o[r0 * N + c0] = a00;
+  if (r0 < M && c1 < N) o[r0 * N + c1] = a01;
+  if (r1 < M && c0 < N) o[r1 * N + c0] = a10;
+  if (r1 < M && c1 < N) o[r1 * N + c1] = a11;
+}
+__global__ void k_matmul_hw(const float *a, const __half *b, float *o,
+                            int64_t M, int64_t K, int64_t N) {
+  __shared__ float As[32][32];
+  __shared__ float Bs[32][32];
+  int tx = threadIdx.x, ty = threadIdx.y;
+  int64_t r0 = (int64_t)blockIdx.y * 32 + ty, r1 = r0 + 16;
+  int64_t c0 = (int64_t)blockIdx.x * 32 + tx, c1 = c0 + 16;
+  float a00 = 0, a01 = 0, a10 = 0, a11 = 0;
+  for (int64_t k0 = 0; k0 < K; k0 += 32) {
+    As[ty][tx] = (r0 < M && k0 + tx < K) ? a[r0 * K + k0 + tx] : 0.0f;
+    As[ty][tx + 16] = (r0 < M && k0 + 16 + tx < K) ? a[r0 * K + k0 + 16 + tx] : 0.0f;
+    As[ty + 16][tx] = (r1 < M && k0 + tx < K) ? a[r1 * K + k0 + tx] : 0.0f;
+    As[ty + 16][tx + 16] = (r1 < M && k0 + 16 + tx < K) ? a[r1 * K + k0 + 16 + tx] : 0.0f;
+    Bs[ty][tx] = (k0 + ty < K && c0 < N) ? __half2float(b[(k0 + ty) * N + c0]) : 0.0f;
+    Bs[ty][tx + 16] = (k0 + ty < K && c1 < N) ? __half2float(b[(k0 + ty) * N + c1]) : 0.0f;
+    Bs[ty + 16][tx] = (k0 + 16 + ty < K && c0 < N) ? __half2float(b[(k0 + 16 + ty) * N + c0]) : 0.0f;
+    Bs[ty + 16][tx + 16] = (k0 + 16 + ty < K && c1 < N) ? __half2float(b[(k0 + 16 + ty) * N + c1]) : 0.0f;
+    __syncthreads();
+    for (int kk = 0; kk < 32; ++kk) {
+      float x0 = As[ty][kk], x1 = As[ty + 16][kk];
+      float y0 = Bs[kk][tx], y1 = Bs[kk][tx + 16];
+      a00 += x0 * y0; a01 += x0 * y1; a10 += x1 * y0; a11 += x1 * y1;
+    }
+    __syncthreads();
+  }
+  if (r0 < M && c0 < N) o[r0 * N + c0] = a00;
+  if (r0 < M && c1 < N) o[r0 * N + c1] = a01;
+  if (r1 < M && c0 < N) o[r1 * N + c0] = a10;
+  if (r1 < M && c1 < N) o[r1 * N + c1] = a11;
+}
+__global__ void k_rope_table(const float *x, const float *cs, const float *sn, float *o,
+                             int64_t rows, int64_t nh, int64_t dh) {
+  int64_t total = rows * nh * dh;
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < total; i += blockDim.x * gridDim.x) {
+    int64_t d = i % dh, t = i / dh;
+    int64_t h = t % nh, s = t / nh;
+    int64_t base = s * (nh * dh) + h * dh;
+    float c = cs[s * dh + d], q = sn[s * dh + d];
+    float x0 = x[base + (d & ~1)], x1 = x[base + (d | 1)];
+    o[base + d] = (d & 1) ? (x0 * q + x1 * c) : (x0 * c - x1 * q);
+  }
+}
+__global__ void k_adaln(const float *x, const float *scale, const float *shift, float *o,
+                        int64_t n, int64_t c) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) {
+    int64_t j = i % c;
+    o[i] = x[i] * (1.0f + scale[j]) + shift[j];
+  }
+}
+__global__ void k_scale(const float *x, const float *g, float *o, int64_t n, int64_t c, int64_t glen) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) {
+    o[i] = x[i] * g[(glen == 1) ? 0 : (i % c)];
+  }
+}
+__global__ void k_matmul_half_f(const __half *a, const __half *b, float *o, int64_t m, int64_t k, int64_t n) {
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < m * n; i += blockDim.x * gridDim.x) {
+    int64_t r = i / n, c = i % n; float acc = 0.0f;
+    for (int64_t t = 0; t < k; ++t) acc += __half2float(a[r * k + t]) * __half2float(b[t * n + c]);
+    o[i] = acc;
+  }
+}
+__global__ void k_bmm(const float *a, const float *b, float *o, int64_t B, int64_t m, int64_t k, int64_t n, int64_t bb) {  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < B * m * n; i += blockDim.x * gridDim.x) {
     int64_t bi = i / (m * n), rem = i % (m * n), r = rem / n, c = rem % n;
     int64_t bj = (bb == 1) ? 0 : bi;
     float acc = 0.0f;
@@ -110,11 +243,19 @@ __global__ void k_bmmv(const float *a, const float *b, float *o, int64_t B, int6
   }
 }
 __global__ void k_rmsnorm(const float *x, const float *w, float *o, int64_t rows, int64_t d, float eps) {
-  for (int64_t r = blockIdx.x * blockDim.x + threadIdx.x; r < rows; r += blockDim.x * gridDim.x) {
+  __shared__ float sh[256];
+  for (int64_t r = blockIdx.x; r < rows; r += gridDim.x) {
     float ss = 0.0f;
-    for (int64_t j = 0; j < d; ++j) ss += x[r * d + j] * x[r * d + j];
-    float rs = rsqrtf(ss / (float)d + eps);
-    for (int64_t j = 0; j < d; ++j) o[r * d + j] = x[r * d + j] * rs * w[j];
+    for (int64_t j = threadIdx.x; j < d; j += blockDim.x) ss += x[r * d + j] * x[r * d + j];
+    sh[threadIdx.x] = ss;
+    __syncthreads();
+    for (int s = blockDim.x >> 1; s > 0; s >>= 1) {
+      if (threadIdx.x < s) sh[threadIdx.x] += sh[threadIdx.x + s];
+      __syncthreads();
+    }
+    float rs = rsqrtf(sh[0] / (float)d + eps);
+    for (int64_t j = threadIdx.x; j < d; j += blockDim.x) o[r * d + j] = x[r * d + j] * rs * w[j];
+    __syncthreads();
   }
 }
 __global__ void k_layernorm(const float *x, const float *w, const float *b, float *o, int64_t rows, int64_t d, float eps) {
@@ -154,10 +295,20 @@ __global__ void k_rotary(const float *x, const int64_t *pos, float *o, int64_t r
     o[r * d + 2 * h + 1] = x0 * s + x1 * c;
   }
 }
-__global__ void k_rope(const float *x, const int64_t *pos, float *o, int64_t rows, int64_t nh, int64_t dh, float base) {
+__global__ void k_rope(const float *x, const int64_t *pos, float *o, int64_t rows, int64_t nh, int64_t dh, float base, int64_t scaling, float factor, float low, float high, float orig) {
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < rows * nh * (dh / 2); i += blockDim.x * gridDim.x) {
     int64_t r = i / (nh * (dh / 2)), rem = i % (nh * (dh / 2)), h = rem / (dh / 2), p = rem % (dh / 2);
-    float ang = (float)pos[r] * powf(base, -2.0f * (float)p / (float)dh);
+    float inv = powf(base, -2.0f * (float)p / (float)dh);
+    if (scaling == 1) {
+      float wavelen = 6.283185307179586f / inv;
+      float low_w = orig / low, high_w = orig / high;
+      if (wavelen > low_w) { inv = inv / factor; }
+      else if (wavelen >= high_w) {
+        float smooth = (orig / wavelen - low) / (high - low);
+        inv = (1.0f - smooth) * inv / factor + smooth * inv;
+      }
+    }
+    float ang = (float)pos[r] * inv;
     float sn = sinf(ang), cs = cosf(ang);
     int64_t i0 = r * nh * dh + h * dh + 2 * p, i1 = i0 + 1;
     float a = x[i0], b = x[i1];
@@ -528,6 +679,149 @@ __global__ void k_add_bias(const float *a, const float *b, float *o, int64_t row
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < rows * w; i += blockDim.x * gridDim.x)
     o[i] = a[i] + b[i % w];
 }
+__global__ void k_im2col(const float *x, float *col, int64_t h, int64_t w, int64_t cin,
+                         int64_t kh, int64_t kw, int64_t ho, int64_t wo,
+                         int64_t stride, int64_t pad, int64_t p0, int64_t rows) {
+  int64_t K = kh * kw * cin;
+  int64_t total = rows * K;
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < total; i += blockDim.x * gridDim.x) {
+    int64_t lp = i / K, t = i % K;
+    int64_t ci = t % cin; t /= cin;
+    int64_t kx = t % kw; t /= kw;
+    int64_t ky = t % kh;
+    int64_t p = p0 + lp;
+    int64_t oy = p / wo, ox = p % wo;
+    int64_t iy = oy * stride + ky - pad;
+    int64_t ix = ox * stride + kx - pad;
+    col[i] = (iy >= 0 && iy < h && ix >= 0 && ix < w)
+           ? x[(iy * w + ix) * cin + ci] : 0.0f;
+  }
+}
+__device__ float k_block_sum(float *s, float v) {
+  s[threadIdx.x] = v;
+  __syncthreads();
+  for (int i = blockDim.x >> 1; i > 0; i >>= 1) {
+    if (threadIdx.x < i) s[threadIdx.x] += s[threadIdx.x + i];
+    __syncthreads();
+  }
+  return s[0];
+}
+__device__ float k_block_max(float *s, float v) {
+  s[threadIdx.x] = v;
+  __syncthreads();
+  for (int i = blockDim.x >> 1; i > 0; i >>= 1) {
+    if (threadIdx.x < i && s[threadIdx.x + i] > s[threadIdx.x]) s[threadIdx.x] = s[threadIdx.x + i];
+    __syncthreads();
+  }
+  return s[0];
+}
+__global__ void k_group_norm(const float *x, const float *w, const float *b, float *o,
+                             int64_t h, int64_t wd, int64_t c, int64_t groups, float eps) {
+  __shared__ float red[256];
+  int64_t cg = c / groups;
+  int64_t n = h * wd * cg;
+  int64_t g = blockIdx.x;
+  float sum = 0.0f;
+  for (int64_t i = threadIdx.x; i < n; i += blockDim.x) {
+    int64_t ci = i % cg, t = i / cg, xx = t % wd, yy = t / wd;
+    sum += x[(yy * wd + xx) * c + g * cg + ci];
+  }
+  float mean = k_block_sum(red, sum) / (float)n;
+  __syncthreads();
+  float var = 0.0f;
+  for (int64_t i = threadIdx.x; i < n; i += blockDim.x) {
+    int64_t ci = i % cg, t = i / cg, xx = t % wd, yy = t / wd;
+    float d = x[(yy * wd + xx) * c + g * cg + ci] - mean;
+    var += d * d;
+  }
+  float rs = rsqrtf(k_block_sum(red, var) / (float)n + eps);
+  __syncthreads();
+  for (int64_t i = threadIdx.x; i < n; i += blockDim.x) {
+    int64_t ci = i % cg, t = i / cg, xx = t % wd, yy = t / wd;
+    int64_t cc = g * cg + ci;
+    o[(yy * wd + xx) * c + cc] = (x[(yy * wd + xx) * c + cc] - mean) * rs * w[cc] + b[cc];
+  }
+}
+__global__ void k_pad2d(const float *x, float *o, int64_t h, int64_t w, int64_t c,
+                        int64_t pt, int64_t pl, int64_t ho, int64_t wo) {
+  int64_t n = ho * wo * c;
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) {
+    int64_t cc = i % c, t = i / c, ox = t % wo, oy = t / wo;
+    int64_t iy = oy - pt, ix = ox - pl;
+    o[i] = (iy >= 0 && iy < h && ix >= 0 && ix < w) ? x[(iy * w + ix) * c + cc] : 0.0f;
+  }
+}
+__global__ void k_nearest2d(const float *x, float *o, int64_t h, int64_t w, int64_t c,
+                            int64_t ho, int64_t wo) {
+  int64_t n = ho * wo * c;
+  for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += blockDim.x * gridDim.x) {
+    int64_t cc = i % c, t = i / c, ox = t % wo, oy = t / wo;
+    int64_t iy = oy * h / ho, ix = ox * w / wo;
+    o[i] = x[(iy * w + ix) * c + cc];
+  }
+}
+__global__ void k_self_attn_w(const float *q, const float *k, const float *v, float *o,
+                             int64_t rows, int64_t nh, int64_t dh, float scale) {
+  int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
+  int64_t idx = (int64_t)blockIdx.x * 8 + warp;
+  int64_t head = idx % nh, row = idx / nh;
+  if (row >= rows) return;
+  int64_t C = nh * dh, hb = head * dh;
+  int vd = (int)(dh >> 5);
+  float qv[32], ov[32];
+  for (int i = 0; i < vd; ++i) {
+    qv[i] = q[row * C + hb + lane + 32 * i];
+    ov[i] = 0.0f;
+  }
+  float m = -3.402823466e+38f, l = 0.0f;
+  for (int64_t t = 0; t < rows; ++t) {
+    const float *kt = k + t * C + hb;
+    const float *vt = v + t * C + hb;
+    float s = 0.0f;
+    for (int i = 0; i < vd; ++i) s += qv[i] * kt[lane + 32 * i];
+    for (int off = 16; off > 0; off >>= 1) s += __shfl_down_sync(0xffffffffu, s, off);
+    s = __shfl_sync(0xffffffffffffffffULL, s, 0) * scale;
+    float mn = fmaxf(m, s);
+    float alpha = expf(m - mn), e = expf(s - mn);
+    l = l * alpha + e;
+    for (int i = 0; i < vd; ++i) ov[i] = ov[i] * alpha + e * vt[lane + 32 * i];
+    m = mn;
+  }
+  float inv = 1.0f / l;
+  for (int i = 0; i < vd; ++i) o[row * C + hb + lane + 32 * i] = ov[i] * inv;
+}
+__global__ void k_self_attn(const float *q, const float *k, const float *v, float *o,
+                            int64_t rows, int64_t nh, int64_t dh, int64_t S, float scale) {
+  extern __shared__ float sc[];
+  __shared__ float red[256];
+  int64_t row = blockIdx.x, h = blockIdx.y;
+  int64_t C = nh * dh, hb = h * dh;
+  const float *qr = q + row * C + hb;
+  float mx = -3.402823466e+38f;
+  for (int64_t t = threadIdx.x; t < S; t += blockDim.x) {
+    const float *kr = k + t * C + hb;
+    float s = 0.0f;
+    for (int64_t d = 0; d < dh; ++d) s += qr[d] * kr[d];
+    s *= scale;
+    sc[t] = s;
+    if (s > mx) mx = s;
+  }
+  mx = k_block_max(red, mx);
+  __syncthreads();
+  float sum = 0.0f;
+  for (int64_t t = threadIdx.x; t < S; t += blockDim.x) {
+    float e = expf(sc[t] - mx);
+    sc[t] = e;
+    sum += e;
+  }
+  sum = k_block_sum(red, sum);
+  __syncthreads();
+  for (int64_t d = threadIdx.x; d < dh; d += blockDim.x) {
+    float acc = 0.0f;
+    for (int64_t t = 0; t < S; ++t) acc += sc[t] * v[t * C + hb + d];
+    o[row * C + hb + d] = acc / sum;
+  }
+}
 __global__ void k_kv_append(float *cache, const float *row, const int64_t *lenp, int64_t width) {
   int64_t r = lenp[0];
   for (int64_t i = blockIdx.x * blockDim.x + threadIdx.x; i < width; i += blockDim.x * gridDim.x)
@@ -616,7 +910,7 @@ __global__ void k_qwen_attn_flash(const float *q, const float *k, const float *v
     for (int i = 0; i < 4; ++i) s += qv[i] * kt[lane + 32 * i];
     for (int off = 16; off > 0; off >>= 1)
       s += __shfl_down_sync(0xffffffffu, s, off);
-    s = __shfl_sync(0xffffffffffffffffULL, s, 0) + mask[r * S + t];
+    s = __shfl_sync(0xffffffffffffffffULL, s, 0) + (mask ? mask[r * S + t] : 0.0f);
     float mn = fmaxf(m, s);
     float alpha = expf(m - mn);
     float e = expf(s - mn);
@@ -1123,6 +1417,14 @@ impl C {
             .flatten()
             .ok_or_else(|| Error::unimplemented(format!("HIP: dynamic width in {n}")))
     }
+    /// Rows after flattening leading dims: H*W for HWC, rows for 2D.
+    fn flat_rows(&self, n: &str) -> Result<usize> {
+        let elems = self
+            .s(n)?
+            .elems()
+            .ok_or_else(|| Error::unimplemented(format!("HIP: dynamic shape in {n}")))?;
+        Ok(elems / self.w(n)?)
+    }
 }
 
 pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<String> {
@@ -1133,7 +1435,7 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
     };
     match mn {
         "ADD_BIAS" => {
-            let rows = c.rows(a(0))?;
+            let rows = c.flat_rows(a(0))?;
             let w = c.w(a(0))?;
             Ok(one(
                 "k_add_bias",
@@ -1245,6 +1547,27 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 };
                 return Ok(format!("{primary}\n{reduce}"));
             }
+            let naive_f16 = std::env::var("JOTNAR_HIP_F16")
+                .map(|v| v.eq_ignore_ascii_case("naive"))
+                .unwrap_or(false);
+            if naive_f16 {
+                // Correctness-first f16 matmul with an f32 accumulator. No
+                // hipBLAS/rocBLAS, so it runs on targets (gfx803) that have
+                // no rocBLAS kernels.
+                let ak = m * k;
+                let mn = m * n;
+                return Ok(format!(
+                    "  if (!ensure_half({ak})) return 7;\n  k_f32_to_half<<<{}, 256>>>({}, g_half, {ak});\n  CK(hipGetLastError());\n  k_matmul_half_f<<<{}, 256>>>(g_half, {}, {}, {}, {}, {});\n  CK(hipGetLastError()); CK(hipDeviceSynchronize());",
+                    grid_expr(&ak.to_string()),
+                    a(0),
+                    grid_expr(&mn.to_string()),
+                    a(1),
+                    o,
+                    m,
+                    k,
+                    n
+                ));
+            }
             let ak = m * k;
             if c.gemm_f16_out {
                 let mn = m * n;
@@ -1276,10 +1599,14 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             let bsh = c.s(a(1))?.shape.clone();
             if ash.len() == 2 {
                 let (m, k, n) = (ash[0].unwrap(), ash[1].unwrap(), bsh[1].unwrap());
-                Ok(one(
-                    "k_matmul",
-                    m * n,
-                    &format!("{}, {}, {}, {}, {}, {}", a(0), a(1), o, m, k, n),
+                let kernel = if c.half.contains(a(1)) {
+                    "k_matmul_hw"
+                } else {
+                    "k_matmul_t"
+                };
+                Ok(format!(
+                    "  hipLaunchKernelGGL({kernel}, dim3((({n}+31)/32), (({m}+31)/32)), dim3(16, 16), 0, 0, {}, {}, {}, {}, {}, {});\n  CK(hipGetLastError()); CK(hipDeviceSynchronize());",
+                    a(0), a(1), o, m, k, n
                 ))
             } else {
                 let (b, m, k, n) = (
@@ -1351,9 +1678,11 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                     .ok_or_else(|| Error::asm("HIP LAYERNORM needs CONFIG eps_ln"))?
             };
             if mn == "RMSNORM" {
-                Ok(one(
+                Ok(launch_s(
                     "k_rmsnorm",
-                    rows,
+                    &rows.to_string(),
+                    "256",
+                    "0",
                     &format!("{}, {}, {}, {}, {}, {:?}f", a(0), a(1), o, rows, d, eps),
                 ))
             } else {
@@ -1372,6 +1701,33 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                     ),
                 ))
             }
+        }
+        "GROUPNORM" => {
+            let sh = c.s(a(0))?.shape.clone();
+            if sh.len() != 3 {
+                return Err(Error::unimplemented("HIP GROUPNORM needs HWC"));
+            }
+            let (Some(h), Some(w), Some(cch)) = (sh[0], sh[1], sh[2]) else {
+                return Err(Error::unimplemented("HIP GROUPNORM: dynamic shape"));
+            };
+            let groups = a(3)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP GROUPNORM: bad groups"))?;
+            let eps = a(4)
+                .parse::<f64>()
+                .map_err(|_| Error::asm("HIP GROUPNORM: bad eps"))?;
+            if groups <= 0 || (cch as i64) % groups != 0 {
+                return Err(Error::asm("HIP GROUPNORM: groups must divide channels"));
+            }
+            Ok(launch(
+                "k_group_norm",
+                &groups.to_string(),
+                "256",
+                &format!(
+                    "{}, {}, {}, {}, {}, {}, {}, {}, {:?}f",
+                    a(0), a(1), a(2), o, h, w, cch, groups, eps
+                ),
+            ))
         }
         "TSHIFT" => {
             let rows = c.rows(o)?;
@@ -1406,19 +1762,98 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             let nh = a(2).parse::<i64>().map_err(|_| Error::asm("HIP ROPE nh"))?;
             let dh = a(3).parse::<i64>().map_err(|_| Error::asm("HIP ROPE dh"))?;
             let base = c.config.get_f64_or("rope_base", 10000.0);
+            let scaling = c.config.get_i64_or("rope_scaling", 0);
+            let factor = c.config.get_f64_or("rope_factor", 1.0);
+            let low = c.config.get_f64_or("rope_low", 1.0);
+            let high = c.config.get_f64_or("rope_high", 4.0);
+            let orig = c.config.get_f64_or("rope_orig", 0.0);
             Ok(one(
                 "k_rope",
                 rows * nh as usize * (dh / 2) as usize,
                 &format!(
-                    "{}, {}, {}, {}, {}, {}, {:?}f",
+                    "{}, {}, {}, {}, {}, {}, {:?}f, {}, {:?}f, {:?}f, {:?}f, {:?}f",
                     a(0),
                     a(1),
                     o,
                     rows,
                     nh,
                     dh,
-                    base
+                    base,
+                    scaling,
+                    factor,
+                    low,
+                    high,
+                    orig
                 ),
+            ))
+        }
+        "ROPE_TABLE" => {
+            let sh = c.s(a(0))?.shape.clone();
+            if sh.len() != 2 {
+                return Err(Error::asm("HIP ROPE_TABLE needs 2D x"));
+            }
+            let (Some(rows), Some(width)) = (sh[0], sh[1]) else {
+                return Err(Error::unimplemented("HIP ROPE_TABLE: dynamic x"));
+            };
+            let nh = a(3)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP ROPE_TABLE nh"))?;
+            let dh = a(4)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP ROPE_TABLE dh"))?;
+            if nh <= 0 || dh <= 0 || dh % 2 != 0 || width != (nh * dh) as usize {
+                return Err(Error::asm("HIP ROPE_TABLE: bad geometry"));
+            }
+            if c.s(a(1))?.shape != vec![Some(rows), Some(dh as usize)]
+                || c.s(a(2))?.shape != vec![Some(rows), Some(dh as usize)]
+            {
+                return Err(Error::asm("HIP ROPE_TABLE: cos/sin must be [S,dh]"));
+            }
+            Ok(one(
+                "k_rope_table",
+                rows * (nh * dh) as usize,
+                &format!("{}, {}, {}, {}, {}, {}, {}", a(0), a(1), a(2), o, rows, nh, dh),
+            ))
+        }
+        "ADALN" => {
+            let sh = c.s(a(0))?.shape.clone();
+            if sh.len() != 2 && sh.len() != 3 {
+                return Err(Error::asm("HIP ADALN needs 2D or HWC x"));
+            }
+            let cd = sh.last().copied().flatten();
+            let Some(cd) = cd else {
+                return Err(Error::unimplemented("HIP ADALN: dynamic width"));
+            };
+            for v in 1..3 {
+                let vsh = c.s(a(v))?.shape.clone();
+                if c.n(a(v))? != cd || (vsh.len() > 2) {
+                    return Err(Error::asm("HIP ADALN: vector width mismatch"));
+                }
+            }
+            let n = c.n(o)?;
+            Ok(one(
+                "k_adaln",
+                n,
+                &format!("{}, {}, {}, {}, {}, {}", a(0), a(1), a(2), o, n, cd),
+            ))
+        }
+        "SCALE" => {
+            let sh = c.s(a(0))?.shape.clone();
+            if sh.len() != 2 && sh.len() != 3 {
+                return Err(Error::asm("HIP SCALE needs 2D or HWC x"));
+            }
+            let Some(cd) = sh.last().copied().flatten() else {
+                return Err(Error::unimplemented("HIP SCALE: dynamic width"));
+            };
+            let glen = c.n(a(1))?;
+            if glen != 1 && glen != cd {
+                return Err(Error::asm("HIP SCALE: gate must be scalar or C"));
+            }
+            let n = c.n(o)?;
+            Ok(one(
+                "k_scale",
+                n,
+                &format!("{}, {}, {}, {}, {}, {}", a(0), a(1), o, n, cd, glen),
             ))
         }
         "SWIGLU" => {
@@ -1439,6 +1874,13 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 "k_transpose",
                 r * w,
                 &format!("{}, {}, {}, {}", a(0), o, r, w),
+            ))
+        }
+        "RESHAPE2" | "RESHAPE3" => {
+            let n = c.n(o)?;
+            Ok(format!(
+                "  hipMemcpy({}, {}, (size_t){} * sizeof(float), hipMemcpyDeviceToDevice);\n  CK(hipGetLastError());\n  CK(hipDeviceSynchronize());",
+                o, a(0), n
             ))
         }
         "SLICE" => {
@@ -1470,7 +1912,7 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
         "CONCAT" => {
             let wa = c.w(a(0))?;
             let wb = c.w(a(1))?;
-            let rows = c.rows(a(0))?;
+            let rows = c.flat_rows(a(0))?;
             let axis = a(2)
                 .parse::<i64>()
                 .map_err(|_| Error::asm("HIP CONCAT: bad axis literal"))?;
@@ -1537,6 +1979,63 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 &format!("{}, {}, {}, {}, {}, {}, {}", a(0), a(1), o, h, w, kh, kw),
             ))
         }
+        "CONV2D" => {
+            let xsh = c.s(a(0))?.shape.clone();
+            let wsh = c.s(a(1))?.shape.clone();
+            if xsh.len() != 3 || wsh.len() != 4 {
+                return Err(Error::unimplemented("HIP CONV2D needs HWC + 4D weight"));
+            }
+            let (Some(h), Some(w), Some(cin)) = (xsh[0], xsh[1], xsh[2]) else {
+                return Err(Error::unimplemented("HIP CONV2D: dynamic input shape"));
+            };
+            let (Some(cout), Some(kh), Some(kw), Some(wcin)) =
+                (wsh[0], wsh[1], wsh[2], wsh[3])
+            else {
+                return Err(Error::unimplemented("HIP CONV2D: dynamic weight shape"));
+            };
+            if wcin != cin {
+                return Err(Error::asm("HIP CONV2D: channel mismatch"));
+            }
+            let stride = a(3)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP CONV2D: bad stride literal"))?;
+            let pad = a(4)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP CONV2D: bad pad literal"))?;
+            if stride <= 0 || pad < 0 {
+                return Err(Error::asm("HIP CONV2D: bad stride/pad"));
+            }
+            let ho = ((h as i64 + 2 * pad - kh as i64) / stride + 1) as usize;
+            let wo = ((w as i64 + 2 * pad - kw as i64) / stride + 1) as usize;
+            if ho == 0 || wo == 0 {
+                return Err(Error::asm("HIP CONV2D: empty output"));
+            }
+            let p = ho * wo;
+            let k = kh * kw * cin;
+            let n = p * cout;
+            // Tile the im2col so g_col stays bounded (64 MiB of f32) even at
+            // 512/1024 output. Each tile is a contiguous row range of C.
+            let cap = 16_777_216usize;
+            let tile = ((cap / k) / 16 * 16).max(16).min(p);
+            let im2col = format!(
+                "    hipLaunchKernelGGL(k_im2col, dim3((((_rows) * {} + 255) / 256 > 65535 ? 65535 : ((_rows) * {} + 255) / 256)), dim3(256), 0, 0, {}, g_col, {}, {}, {}, {}, {}, {}, {}, {}, {}, _p0, _rows);\n    CK(hipGetLastError());",
+                k, k, a(0), h, w, cin, kh, kw, ho, wo, stride, pad
+            );
+            let gemm = format!(
+                "    hipLaunchKernelGGL(k_matmul_bt, dim3((({}+15)/16), ((_rows+15)/16)), dim3(16, 16), 0, 0, g_col, {}, {} + _p0 * {}, _rows, {}, {});\n    CK(hipGetLastError());",
+                cout, a(1), o, cout, k, cout
+            );
+            let bias = launch(
+                "k_add_bias",
+                &grid_expr(&n.to_string()),
+                "256",
+                &format!("{}, {}, {}, {}, {}", o, a(2), o, p, cout),
+            );
+            Ok(format!(
+                "  if (!ensure_col({})) return 4;\n  for (int64_t _p0 = 0; _p0 < {}; _p0 += {}) {{\n    int64_t _rows = ({} - _p0 < {}) ? ({} - _p0) : {};\n{}\n{}\n  }}\n  CK(hipDeviceSynchronize());\n{}",
+                tile * k, p, tile, p, tile, p, tile, im2col, gemm, bias
+            ))
+        }
         "INTERP" => {
             let sh = c.s(a(0))?.shape.clone();
             let sy = a(1)
@@ -1564,6 +2063,51 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                     h as f64 / ho as f64,
                     w as f64 / wo as f64
                 ),
+            ))
+        }
+        "PAD2D" => {
+            let sh = c.s(a(0))?.shape.clone();
+            if sh.len() != 3 {
+                return Err(Error::unimplemented("HIP PAD2D needs HWC"));
+            }
+            let (Some(h), Some(w), Some(cch)) = (sh[0], sh[1], sh[2]) else {
+                return Err(Error::unimplemented("HIP PAD2D: dynamic shape"));
+            };
+            let pt = a(1).parse::<usize>().map_err(|_| Error::asm("HIP PAD2D pt"))?;
+            let pb = a(2).parse::<usize>().map_err(|_| Error::asm("HIP PAD2D pb"))?;
+            let pl = a(3).parse::<usize>().map_err(|_| Error::asm("HIP PAD2D pl"))?;
+            let pr = a(4).parse::<usize>().map_err(|_| Error::asm("HIP PAD2D pr"))?;
+            let ho = h + pt + pb;
+            let wo = w + pl + pr;
+            Ok(launch(
+                "k_pad2d",
+                &grid_expr(&(ho * wo * cch).to_string()),
+                "256",
+                &format!(
+                    "{}, {}, {}, {}, {}, {}, {}, {}, {}",
+                    a(0), o, h, w, cch, pt, pl, ho, wo
+                ),
+            ))
+        }
+        "NEAREST2D" => {
+            let sh = c.s(a(0))?.shape.clone();
+            if sh.len() != 3 {
+                return Err(Error::unimplemented("HIP NEAREST2D needs HWC"));
+            }
+            let (Some(h), Some(w), Some(cch)) = (sh[0], sh[1], sh[2]) else {
+                return Err(Error::unimplemented("HIP NEAREST2D: dynamic shape"));
+            };
+            let ho = a(1)
+                .parse::<usize>()
+                .map_err(|_| Error::asm("HIP NEAREST2D ho"))?;
+            let wo = a(2)
+                .parse::<usize>()
+                .map_err(|_| Error::asm("HIP NEAREST2D wo"))?;
+            Ok(launch(
+                "k_nearest2d",
+                &grid_expr(&(ho * wo * cch).to_string()),
+                "256",
+                &format!("{}, {}, {}, {}, {}, {}, {}", a(0), o, h, w, cch, ho, wo),
             ))
         }
         "F2I" => {
@@ -1756,6 +2300,48 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
                 ),
             ))
         }
+        "SELF_ATTN" => {
+            let sh = c.s(a(0))?.shape.clone();
+            if sh.len() != 2 {
+                return Err(Error::unimplemented("HIP SELF_ATTN needs 2D Q"));
+            }
+            let (Some(rows), Some(width)) = (sh[0], sh[1]) else {
+                return Err(Error::unimplemented("HIP SELF_ATTN: dynamic shape"));
+            };
+            let nh = a(3)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP SELF_ATTN nh"))?;
+            let dh = a(4)
+                .parse::<i64>()
+                .map_err(|_| Error::asm("HIP SELF_ATTN dh"))?;
+            let scale = a(5)
+                .parse::<f64>()
+                .map_err(|_| Error::asm("HIP SELF_ATTN scale"))?;
+            if nh <= 0 || dh <= 0 || width != (nh * dh) as usize || !scale.is_finite() {
+                return Err(Error::asm("HIP SELF_ATTN: bad geometry"));
+            }
+            if dh % 32 == 0 {
+                return Ok(launch(
+                    "k_self_attn_w",
+                    &format!("({} * {} + 7) / 8", rows, nh),
+                    "256",
+                    &format!(
+                        "{}, {}, {}, {}, {}, {}, {}, {:?}f",
+                        a(0), a(1), a(2), o, rows, nh, dh, scale
+                    ),
+                ));
+            }
+            Ok(launch_s(
+                "k_self_attn",
+                &format!("{}, {}", rows, nh),
+                "256",
+                &format!("{} * sizeof(float)", rows),
+                &format!(
+                    "{}, {}, {}, {}, {}, {}, {}, {}, {:?}f",
+                    a(0), a(1), a(2), o, rows, nh, dh, rows, scale
+                ),
+            ))
+        }
         "KV_APPEND" => {
             let (cache, row, lenp) = (a(0), a(1), a(2));
             let csh = c.s(cache)?.shape.clone();
@@ -1881,7 +2467,12 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             ))
         }
         "QWEN_ATTN" => {
-            let (q, k, v, mask) = (a(0), a(1), a(2), a(3));
+            let mask = if a(3) == "0" {
+                "((const float *)0)"
+            } else {
+                a(3)
+            };
+            let (q, k, v) = (a(0), a(1), a(2));
             let nh = a(4)
                 .parse::<i64>()
                 .map_err(|_| Error::asm("HIP QWEN_ATTN nh"))?;
@@ -1897,28 +2488,36 @@ pub fn pattern(mn: &str, outs: &[String], args: &[String], c: &C) -> Result<Stri
             if nh <= 0 || nkv <= 0 || dh <= 0 || sv <= 0 || nh % nkv != 0 {
                 return Err(Error::asm("HIP QWEN_ATTN: bad nh/nkv/dh/S"));
             }
+            let masked = a(3) != "0";
             let qsh = c.s(q)?.shape.clone();
             let ksh = c.s(k)?.shape.clone();
             let vsh = c.s(v)?.shape.clone();
-            let msh = c.s(mask)?.shape.clone();
+            let msh = if masked { Some(c.s(mask)?.shape.clone()) } else { None };
             let (Some(rows), Some(qw)) = (
                 qsh.first().copied().flatten(),
                 qsh.get(1).copied().flatten(),
             ) else {
                 return Err(Error::unimplemented("HIP QWEN_ATTN: dynamic Q shape"));
             };
-            if qsh.len() != 2 || ksh.len() != 2 || vsh.len() != 2 || msh.len() != 2 {
-                return Err(Error::unimplemented("HIP QWEN_ATTN needs 2D Q/K/V/MASK"));
+            if qsh.len() != 2 || ksh.len() != 2 || vsh.len() != 2 {
+                return Err(Error::unimplemented("HIP QWEN_ATTN needs 2D Q/K/V"));
             }
             if rows != sv as usize
                 || qw != (nh * dh) as usize
                 || ksh[0] != Some(sv as usize)
                 || ksh[1] != Some((nkv * dh) as usize)
                 || vsh != ksh
-                || msh[0] != Some(sv as usize)
-                || msh[1] != Some(sv as usize)
             {
                 return Err(Error::asm("HIP QWEN_ATTN: shape mismatch"));
+            }
+            if let Some(m) = &msh {
+                if m.len() != 2 || m[0] != Some(sv as usize) || m[1] != Some(sv as usize) {
+                    return Err(Error::asm("HIP QWEN_ATTN: mask shape mismatch"));
+                }
+            } else if dh != 128 {
+                return Err(Error::unimplemented(
+                    "HIP QWEN_ATTN: null mask needs the dh=128 flash kernel",
+                ));
             }
             if dh == 128 {
                 let grid = format!("(({} + 7) / 8) * {}", rows, nh);
@@ -2656,15 +3255,336 @@ fn find_hipcc() -> std::path::PathBuf {
 }
 
 /// Build a .hip source with hipcc.
+const HIP_PAGE: &str = r##"
+#include <pthread.h>
+#include <sys/stat.h>
+#include <fcntl.h>
+#include <unistd.h>
+#define PG_MAXS 8
+#define PG_MAXG 64
+#define PG_MAXE 512
+typedef struct { void **p; int fd; int64_t bytes; int group; } pg_ent;
+static pg_ent pg_tab[PG_MAXE];
+static int pg_n = 0;
+static int64_t pg_gbytes[PG_MAXG];
+static unsigned char *pg_slot[PG_MAXS];
+static int pg_slot_group[PG_MAXS];
+static int pg_slots = PG_SLOTS_INIT;
+static int pg_groups = 0;
+static void *pg_pin[2];
+static int pg_pin_busy[2];
+static int pg_pin_of[PG_MAXG];
+static int pg_pin_ready[PG_MAXG];
+static int pg_requested[PG_MAXG];
+static int pg_err[PG_MAXG];
+static hipEvent_t pg_pin_free[2];
+static pthread_mutex_t pg_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t pg_cv = PTHREAD_COND_INITIALIZER;
+static int pg_req[PG_MAXG * 2];
+static int pg_req_n = 0;
+static int pg_stop = 0;
+static pthread_t pg_thread;
+
+static void *pg_worker(void *arg) {
+  (void)arg;
+  for (;;) {
+    int g;
+    pthread_mutex_lock(&pg_mu);
+    while (pg_req_n == 0 && !pg_stop) pthread_cond_wait(&pg_cv, &pg_mu);
+    if (pg_req_n == 0 && pg_stop) { pthread_mutex_unlock(&pg_mu); break; }
+    g = pg_req[0];
+    for (int i = 1; i < pg_req_n; ++i) pg_req[i - 1] = pg_req[i];
+    pg_req_n--;
+    while (pg_pin_busy[0] && pg_pin_busy[1]) pthread_cond_wait(&pg_cv, &pg_mu);
+    int buf = pg_pin_busy[0] ? 1 : 0;
+    pg_pin_busy[buf] = 1;
+    pthread_mutex_unlock(&pg_mu);
+    hipEventSynchronize(pg_pin_free[buf]);
+    int64_t off = 0;
+    for (int i = 0; i < pg_n; ++i)
+      if (pg_tab[i].group == g) {
+        ssize_t got = pread(pg_tab[i].fd, (char *)pg_pin[buf] + off,
+                            (size_t)pg_tab[i].bytes, 0);
+        if (got != (ssize_t)pg_tab[i].bytes) { off = -1; break; }
+        off += pg_tab[i].bytes;
+      }
+    pthread_mutex_lock(&pg_mu);
+    if (off < 0) pg_err[g] = 1;
+    pg_pin_of[g] = buf;
+    pg_pin_ready[g] = 1;
+    pthread_cond_broadcast(&pg_cv);
+    pthread_mutex_unlock(&pg_mu);
+  }
+  return 0;
+}
+
+static int pg_add(const char *path, void **p, int group) {
+  if (pg_n >= PG_MAXE || group < 0 || group >= PG_MAXG) return -1;
+  int fd = open(path, O_RDONLY);
+  if (fd < 0) return -1;
+  struct stat st;
+  if (fstat(fd, &st) != 0) { close(fd); return -1; }
+  pg_tab[pg_n].p = p; pg_tab[pg_n].fd = fd;
+  pg_tab[pg_n].bytes = (int64_t)st.st_size; pg_tab[pg_n].group = group;
+  pg_gbytes[group] += (int64_t)st.st_size;
+  pg_n++;
+  return 0;
+}
+
+static int pg_layout(void) {
+  int64_t mx = 0;
+  for (int g = 0; g < PG_MAXG; ++g)
+    if (pg_gbytes[g] > 0) {
+      if (g + 1 > pg_groups) pg_groups = g + 1;
+      if (pg_gbytes[g] > mx) mx = pg_gbytes[g];
+    }
+  if (pg_n == 0) return 0;
+  for (int s = 0; s < pg_slots; ++s) {
+    if (hipMalloc((void **)&pg_slot[s], (size_t)(mx + 4096)) != hipSuccess) return -1;
+    pg_slot_group[s] = -1;
+  }
+  for (int b = 0; b < 2; ++b) {
+    if (hipHostMalloc(&pg_pin[b], (size_t)(mx + 4096), hipHostMallocDefault) != hipSuccess) return -1;
+    hipEventCreateWithFlags(&pg_pin_free[b], hipEventDisableTiming);
+    hipEventRecord(pg_pin_free[b], hipStreamPerThread);
+    hipEventSynchronize(pg_pin_free[b]);
+    pg_pin_busy[b] = 0;
+  }
+  int64_t off[PG_MAXG];
+  for (int g = 0; g < PG_MAXG; ++g) off[g] = 0;
+  for (int i = 0; i < pg_n; ++i) {
+    int g = pg_tab[i].group;
+    off[g] = (off[g] + 255) & ~((int64_t)255);
+    *(pg_tab[i].p) = (void *)(pg_slot[g % pg_slots] + off[g]);
+    off[g] += pg_tab[i].bytes;
+  }
+  pthread_create(&pg_thread, NULL, pg_worker, NULL);
+  return 0;
+}
+
+static void pg_prefetch(int g) {
+  pthread_mutex_lock(&pg_mu);
+  if (!pg_requested[g] && !pg_pin_ready[g]) {
+    pg_requested[g] = 1;
+    pg_req[pg_req_n++] = g;
+    pthread_cond_signal(&pg_cv);
+  }
+  pthread_mutex_unlock(&pg_mu);
+}
+
+static int pg_wait(int g) {
+  if (pg_n == 0) return 0;
+  int slot = g % pg_slots;
+  if (pg_slot_group[slot] == g) return 0;
+  for (int h = g; h <= g + 1 && h < pg_groups; ++h)
+    if (!pg_pin_ready[h]) pg_prefetch(h);
+  int buf;
+  pthread_mutex_lock(&pg_mu);
+  while (!pg_pin_ready[g]) pthread_cond_wait(&pg_cv, &pg_mu);
+  pg_pin_ready[g] = 0;
+  pg_requested[g] = 0;
+  buf = pg_pin_of[g];
+  int err = pg_err[g];
+  pthread_mutex_unlock(&pg_mu);
+  if (err) return -1;
+  int64_t off = 0;
+  for (int i = 0; i < pg_n; ++i)
+    if (pg_tab[i].group == g) {
+      hipMemcpyAsync(*(pg_tab[i].p), (char *)pg_pin[buf] + off,
+                     (size_t)pg_tab[i].bytes, hipMemcpyHostToDevice,
+                     hipStreamPerThread);
+      off += pg_tab[i].bytes;
+    }
+  hipEventRecord(pg_pin_free[buf], hipStreamPerThread);
+  pg_slot_group[slot] = g;
+  pthread_mutex_lock(&pg_mu);
+  pg_pin_busy[buf] = 0;
+  pthread_cond_broadcast(&pg_cv);
+  pthread_mutex_unlock(&pg_mu);
+  return 0;
+}
+"##;
+
+fn page_group(name: &str, state: &HashSet<String>) -> Option<String> {
+    if state.contains(name) {
+        return None;
+    }
+    let us = name.find('_')?;
+    let prefix = &name[..us];
+    if prefix.is_empty() {
+        return None;
+    }
+    if !prefix.chars().next()?.is_ascii_alphabetic() {
+        return None;
+    }
+    if !prefix.chars().all(|c| c.is_ascii_alphabetic() || c.is_ascii_digit()) {
+        return None;
+    }
+    if !prefix.chars().any(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    Some(prefix.to_string())
+}
+
+fn load_name(line: &str) -> Option<String> {
+    let p = line.find("hipMalloc(&")? + "hipMalloc(&".len();
+    let name: String = line[p..]
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .collect();
+    if name.is_empty() {
+        None
+    } else {
+        Some(name)
+    }
+}
+
+fn groups_in(line: &str, gid: &HashMap<String, usize>) -> Vec<usize> {
+    let bytes = line.as_bytes();
+    let mut out = Vec::new();
+    for i in 0..bytes.len() {
+        if bytes[i] != b'_' {
+            continue;
+        }
+        let mut j = i;
+        while j > 0 && (bytes[j - 1].is_ascii_alphanumeric()) {
+            j -= 1;
+        }
+        if j == i {
+            continue;
+        }
+        let tok = &line[j..i];
+        if let Some(&g) = gid.get(tok) {
+            if !out.contains(&g) {
+                out.push(g);
+            }
+        }
+    }
+    out
+}
+
+fn page_transform(source: &str, slots: usize, resident: usize) -> String {
+    let lines: Vec<&str> = source.lines().collect();
+    let mut state: HashSet<String> = HashSet::new();
+    for l in &lines {
+        if let Some(pos) = l.find("k_kv_append") {
+            if let Some(p) = l[pos..].find(">>>(") {
+                let rest = &l[pos + p + 4..];
+                let name: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                if !name.is_empty() {
+                    state.insert(name);
+                }
+            }
+        }
+    }
+    let mut gid: HashMap<String, usize> = HashMap::new();
+    let mut paged: HashMap<String, usize> = HashMap::new();
+    let mut i = 0;
+    while i + 2 < lines.len() {
+        if lines[i].starts_with("  { FILE *f = fopen(argv[argi++]")
+            && lines[i + 2].contains("hipMalloc(&")
+        {
+            if let Some(name) = load_name(lines[i + 2]) {
+                if let Some(g) = page_group(&name, &state) {
+                    let next = gid.len();
+                    let id = *gid.entry(g).or_insert(next);
+                    if id >= resident {
+                        paged.insert(name, id);
+                    }
+                }
+            }
+            i += 3;
+        } else {
+            i += 1;
+        }
+    }
+    let mut out: Vec<String> = Vec::new();
+    let mut last_load: Option<usize> = None;
+    i = 0;
+    while i < lines.len() {
+        let l = lines[i];
+        if l.starts_with("  { FILE *f = fopen(argv[argi++]")
+            && i + 2 < lines.len()
+            && lines[i + 2].contains("hipMalloc(&")
+        {
+            if let Some(name) = load_name(lines[i + 2]) {
+                if let Some(&id) = paged.get(&name) {
+                    out.push(format!(
+                        "  if (pg_add(argv[argi++], (void **)&{}, {}) != 0) return 3;",
+                        name, id
+                    ));
+                    last_load = Some(out.len());
+                    i += 3;
+                    continue;
+                }
+            }
+        }
+        out.push(l.to_string());
+        i += 1;
+    }
+    if let Some(pos) = last_load {
+        out.insert(pos, "  if (pg_layout() != 0) return 3;".to_string());
+    }
+    // Wait before every launch that reads a paged group. pg_wait is cheap when
+    // the group already occupies its slot (slot ownership is tracked in the
+    // prelude), so a repeat pass over layers costs a compare, not a reload.
+    let mut k = 0;
+    while k < out.len() {
+        if out[k].contains("hipLaunchKernelGGL") {
+            let gs = groups_in(&out[k], &gid);
+            let inserts: Vec<usize> = gs.into_iter().filter(|g| *g >= resident).collect();
+            let n = inserts.len();
+            for (idx, g) in inserts.into_iter().enumerate() {
+                out.insert(k + idx, format!("  if (pg_wait({}) != 0) return 3;", g));
+            }
+            k += n;
+        }
+        k += 1;
+    }
+    let mut src = out.join("\n");
+    src.push('\n');
+    if let Some(pos) = src.rfind("int main(") {
+        src.insert_str(pos, &HIP_PAGE.replace("PG_SLOTS_INIT", &slots.to_string()));
+    }
+    src
+}
+
 pub fn build_hip(
     source: &str,
     workdir: &std::path::Path,
     name: &str,
+    page: Option<(usize, usize)>,
 ) -> Result<std::path::PathBuf> {
     std::fs::create_dir_all(workdir)?;
     let src = workdir.join(format!("{name}.hip"));
     let exe = workdir.join(name);
-    std::fs::write(&src, source)?;
+    let (page_slots, page_resident) = match page {
+        Some((s, r)) => (s, r),
+        None => (
+            std::env::var("JOTNAR_HIP_PAGE_SLOTS")
+                .ok()
+                .and_then(|v| v.parse::<usize>().ok())
+                .unwrap_or(0),
+            std::env::var("JOTNAR_HIP_PAGE_RESIDENT")
+                .ok()
+                .and_then(|v| v.parse::<usize>().ok())
+                .unwrap_or(0),
+        ),
+    };
+    let mut source = source.to_string();
+    if page_slots > 0 {
+        if source.contains("hipGraphLaunch") {
+            return Err(Error::asm(
+                "HIP paging requires CONFIG graph 0; the emitted host captures a graph"
+                    .to_string(),
+            ));
+        }
+        source = page_transform(&source, page_slots, page_resident);
+    }
+    std::fs::write(&src, &source)?;
     let hipcc = find_hipcc();
     if !hipcc.is_file() {
         return Err(Error::asm(format!(
@@ -2674,6 +3594,9 @@ pub fn build_hip(
     }
     let mut cmd = std::process::Command::new(&hipcc);
     cmd.args(["-O2", "-std=c++14", "-fgpu-default-stream=per-thread"]);
+    if page_slots > 0 {
+        cmd.arg("-pthread");
+    }
     // Auto-detection is the default. Set HIP_ARCH (e.g. gfx1100) to pin the
     // offload target when the machine has more than one visible GPU.
     if let Ok(arch) = std::env::var("HIP_ARCH") {
@@ -2695,4 +3618,45 @@ pub fn build_hip(
         )));
     }
     Ok(exe)
+}
+
+#[cfg(test)]
+mod page_tests {
+    const SRC: &str = r#"int main(int argc, char **argv) {
+  bool __serve = argc >= 2 && strcmp(argv[1], "--serve") == 0;
+  int argi = __serve ? 2 : 1;
+  { FILE *f = fopen(argv[argi++], "rb"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
+    h_L0_W = (float*)malloc(_fb); if (fread(h_L0_W,1,_fb,f)!=(size_t)_fb) return 2; fclose(f);
+    CK(hipMalloc(&L0_W, _fb)); CK(hipMemcpy(L0_W, h_L0_W, _fb, hipMemcpyHostToDevice)); }
+  { FILE *f = fopen(argv[argi++], "rb"); if (!f) return 1; fseek(f,0,SEEK_END); long _fb=ftell(f); fseek(f,0,SEEK_SET);
+    h_L1_W = (float*)malloc(_fb); if (fread(h_L1_W,1,_fb,f)!=(size_t)_fb) return 2; fclose(f);
+    CK(hipMalloc(&L1_W, _fb)); CK(hipMemcpy(L1_W, h_L1_W, _fb, hipMemcpyHostToDevice)); }
+  hipLaunchKernelGGL(k_matmul, dim3(1), dim3(256), 0, 0, X, L0_W, Y, 1, 8, 8);
+  hipLaunchKernelGGL(k_matmul, dim3(1), dim3(256), 0, 0, Y, L1_W, OUT, 1, 8, 8);
+  return 0;
+}
+"#;
+
+    #[test]
+    fn inserts_wait_before_paged_launch() {
+        let out = super::page_transform(SRC, 2, 1);
+        assert!(
+            out.contains("if (pg_wait(1) != 0) return 3;"),
+            "no wait call inserted:\n{out}"
+        );
+        assert!(
+            out.find("if (pg_wait(1)").unwrap() > out.find("pg_layout()").unwrap(),
+            "wait must follow the layout"
+        );
+        assert_eq!(out.matches("if (pg_wait(").count(), 1);
+        assert_eq!(out.matches("pg_add(argv").count(), 1);
+    }
+
+    #[test]
+    fn resident_groups_are_not_paged() {
+        let out = super::page_transform(SRC, 2, 2);
+        assert!(!out.contains("pg_add(argv"), "nothing paged at full residency");
+        assert!(!out.contains("if (pg_wait("), "no waits at full residency");
+    }
+
 }

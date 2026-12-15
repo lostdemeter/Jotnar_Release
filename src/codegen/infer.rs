@@ -810,10 +810,10 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
             "ADD_BIAS" => {
                 let av = get(&streams, a(0))?;
                 let bv = get(&streams, a(1))?;
-                if av.kind != CKind::F || av.shape.len() != 2 {
-                    return Err(Error::asm(format!("{where_}: ADD_BIAS A must be 2D F")));
+                if av.kind != CKind::F || !(av.shape.len() == 2 || av.shape.len() == 3) {
+                    return Err(Error::asm(format!("{where_}: ADD_BIAS A must be 2D F or HWC")));
                 }
-                let w = av.shape[1];
+                let w = av.shape.last().copied().flatten();
                 if bv.kind != CKind::F || (bv.shape != vec![Some(1), w] && bv.shape != vec![w]) {
                     return Err(Error::asm(format!(
                         "{where_}: ADD_BIAS B {:?} does not match width {w:?}",
@@ -882,20 +882,25 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                 let q = get(&streams, a(0))?;
                 let k = get(&streams, a(1))?;
                 let v = get(&streams, a(2))?;
-                let m = get(&streams, a(3))?;
-                if q.shape.len() != 2
-                    || k.shape.len() != 2
-                    || v.shape.len() != 2
-                    || m.shape.len() != 2
-                {
+                let masked = streams.contains_key(a(3));
+                if q.shape.len() != 2 || k.shape.len() != 2 || v.shape.len() != 2 {
                     return Err(Error::asm(format!("{where_}: QWEN_ATTN needs 2D streams")));
                 }
-                if q.shape[0] != k.shape[0]
-                    || q.shape[0] != v.shape[0]
-                    || q.shape[0] != m.shape[0]
-                    || m.shape[1] != m.shape[0]
-                {
+                if q.shape[0] != k.shape[0] || q.shape[0] != v.shape[0] {
                     return Err(Error::asm(format!("{where_}: QWEN_ATTN shape mismatch")));
+                }
+                if masked {
+                    let m = get(&streams, a(3))?;
+                    if m.shape.len() != 2
+                        || q.shape[0] != m.shape[0]
+                        || m.shape[1] != m.shape[0]
+                    {
+                        return Err(Error::asm(format!("{where_}: QWEN_ATTN mask mismatch")));
+                    }
+                } else if a(3) != "0" {
+                    return Err(Error::asm(format!(
+                        "{where_}: QWEN_ATTN mask must be a stream or 0"
+                    )));
                 }
                 streams.insert(o, StreamInfo::f(q.shape.clone()));
             }
@@ -1670,6 +1675,76 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                 }
                 streams.insert(o, StreamInfo::f(vec![x.shape[0], Some((nh * dh) as usize)]));
             }
+            "ROPE_TABLE" => {
+                let x = get(&streams, a(0))?;
+                let cs = get(&streams, a(1))?;
+                let sn = get(&streams, a(2))?;
+                if x.kind != CKind::F || cs.kind != CKind::F || sn.kind != CKind::F
+                    || x.shape.len() != 2
+                {
+                    return Err(Error::asm(format!(
+                        "{where_}: ROPE_TABLE needs 2D F x/cos/sin"
+                    )));
+                }
+                let nh = int_lit(a(3), &format!("{where_} ROPE_TABLE nh"))?;
+                let dh = int_lit(a(4), &format!("{where_} ROPE_TABLE dh"))?;
+                if nh <= 0 || dh <= 0 || dh % 2 != 0 {
+                    return Err(Error::asm(format!("{where_}: ROPE_TABLE bad nh/dh")));
+                }
+                if x.shape[1].is_some() && x.shape[1].unwrap() as i64 != nh * dh {
+                    return Err(Error::asm(format!(
+                        "{where_}: ROPE_TABLE width != nh*dh"
+                    )));
+                }
+                let want = vec![x.shape[0], Some(dh as usize)];
+                if cs.shape != want || sn.shape != want {
+                    return Err(Error::asm(format!(
+                        "{where_}: ROPE_TABLE cos/sin must be [S,dh]"
+                    )));
+                }
+                streams.insert(o, x.clone());
+            }
+            "ADALN" => {
+                let x = get(&streams, a(0))?;
+                if x.kind != CKind::F || !(x.shape.len() == 2 || x.shape.len() == 3) {
+                    return Err(Error::asm(format!("{where_}: ADALN needs 2D F or HWC")));
+                }
+                let Some(c) = x.shape.last().copied().flatten() else {
+                    return Err(Error::unimplemented(format!("{where_}: ADALN dynamic width")));
+                };
+                for v in 1..3 {
+                    let sv = get(&streams, a(v))?;
+                    let ok = sv.kind == CKind::F
+                        && (sv.shape == vec![Some(c)]
+                            || sv.shape == vec![Some(1), Some(c)]
+                            || sv.shape == vec![Some(1)]);
+                    if !ok {
+                        return Err(Error::asm(format!(
+                            "{where_}: ADALN vector must be [C] or [1,C]"
+                        )));
+                    }
+                }
+                streams.insert(o, x.clone());
+            }
+            "SCALE" => {
+                let x = get(&streams, a(0))?;
+                if x.kind != CKind::F || !(x.shape.len() == 2 || x.shape.len() == 3) {
+                    return Err(Error::asm(format!("{where_}: SCALE needs 2D F or HWC")));
+                }
+                let Some(c) = x.shape.last().copied().flatten() else {
+                    return Err(Error::unimplemented(format!("{where_}: SCALE dynamic width")));
+                };
+                let g = get(&streams, a(1))?;
+                let glen = g.elems().ok_or_else(|| {
+                    Error::unimplemented(format!("{where_}: SCALE dynamic gate"))
+                })?;
+                if g.kind != CKind::F || (glen != 1 && glen != c) {
+                    return Err(Error::asm(format!(
+                        "{where_}: SCALE gate must be scalar or [C]"
+                    )));
+                }
+                streams.insert(o, x.clone());
+            }
             "SWIGLU" => {
                 let x = get(&streams, a(0))?;
                 let inter = int_lit(a(1), &format!("{where_} inter"))?;
@@ -1763,6 +1838,70 @@ pub fn infer_shapes(bound: &BoundProgram, sample: &Feeds) -> Result<HashMap<Stri
                     return Err(Error::asm(format!("{where_}: SELECT rank mismatch")));
                 }
                 streams.insert(o, x.clone());
+            }
+            "GROUPNORM" => {
+                let x = get(&streams, a(0))?;
+                let wv = get(&streams, a(1))?;
+                let bv = get(&streams, a(2))?;
+                if x.kind != CKind::F || x.shape.len() != 3 {
+                    return Err(Error::asm(format!("{where_}: GROUPNORM needs HWC F")));
+                }
+                let (Some(_h), Some(_w), Some(c)) = (x.shape[0], x.shape[1], x.shape[2]) else {
+                    return Err(Error::unimplemented(format!(
+                        "{where_}: GROUPNORM needs static HWC"
+                    )));
+                };
+                if wv.kind != CKind::F || wv.shape != vec![Some(c)]
+                    || bv.kind != CKind::F || bv.shape != vec![Some(c)]
+                {
+                    return Err(Error::asm(format!(
+                        "{where_}: GROUPNORM gamma/beta must be [{c}]"
+                    )));
+                }
+                let groups = int_lit(a(3), &format!("{where_} GROUPNORM groups"))?;
+                if groups <= 0 || (c as i64) % groups != 0 {
+                    return Err(Error::asm(format!(
+                        "{where_}: GROUPNORM groups must divide channels"
+                    )));
+                }
+                a(4)
+                    .parse::<f64>()
+                    .map_err(|_| Error::asm(format!("{where_}: GROUPNORM bad eps")))?;
+                streams.insert(o, x.clone());
+            }
+            "PAD2D" => {
+                let x = get(&streams, a(0))?;
+                if x.kind != CKind::F || x.shape.len() != 3 {
+                    return Err(Error::asm(format!("{where_}: PAD2D needs HWC F")));
+                }
+                let (Some(h), Some(w), Some(c)) = (x.shape[0], x.shape[1], x.shape[2]) else {
+                    return Err(Error::unimplemented(format!("{where_}: PAD2D needs static HWC")));
+                };
+                let pt = int_lit(a(1), &format!("{where_} PAD2D pt"))? as usize;
+                let pb = int_lit(a(2), &format!("{where_} PAD2D pb"))? as usize;
+                let pl = int_lit(a(3), &format!("{where_} PAD2D pl"))? as usize;
+                let pr = int_lit(a(4), &format!("{where_} PAD2D pr"))? as usize;
+                streams.insert(
+                    o,
+                    StreamInfo::f(vec![Some(h + pt + pb), Some(w + pl + pr), Some(c)]),
+                );
+            }
+            "NEAREST2D" => {
+                let x = get(&streams, a(0))?;
+                if x.kind != CKind::F || x.shape.len() != 3 {
+                    return Err(Error::asm(format!("{where_}: NEAREST2D needs HWC F")));
+                }
+                let (Some(_h), Some(_w), Some(c)) = (x.shape[0], x.shape[1], x.shape[2]) else {
+                    return Err(Error::unimplemented(format!(
+                        "{where_}: NEAREST2D needs static HWC"
+                    )));
+                };
+                let ho = int_lit(a(1), &format!("{where_} NEAREST2D ho"))? as usize;
+                let wo = int_lit(a(2), &format!("{where_} NEAREST2D wo"))? as usize;
+                if ho == 0 || wo == 0 {
+                    return Err(Error::asm(format!("{where_}: NEAREST2D bad size")));
+                }
+                streams.insert(o, StreamInfo::f(vec![Some(ho), Some(wo), Some(c)]));
             }
             "TSHIFT" | "SOFTMAX_WIDE" => {
                 let x = get(&streams, a(0))?;

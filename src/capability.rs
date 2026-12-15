@@ -592,6 +592,7 @@ const L_T2_ADD: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN A\nIN B\nO = ADD(A,
 const L_T2_SUB: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN A\nIN B\nO = SUB(A, B)\n";
 const L_T2_MUL: &str = "CONFIG t2 24\nIN A\nIN B\nO = MUL(A, B)\n";
 const L_T2_SQUARE: &str = "CONFIG t2 24\nIN A\nO = SQUARE(A)\n";
+const L_T2_SILU: &str = "CONFIG t2 24\nIN A\nO = SILU(A)\n";
 const L_T2_MATMUL: &str = "CONFIG t2 24\nCONFIG bridge_f 24\nIN A\nIN B\nO = MATMUL(A, B)\n";
 const L_T2_RMSNORM: &str =
     "CONFIG t2 24\nCONFIG bridge_f 24\nCONFIG eps_ln 1e-6\nIN X\nIN W\nO = RMSNORM(X, W)\n";
@@ -917,6 +918,16 @@ pub static WITNESSES: &[Witness] = &[
     Witness {
         id: "t2_vulkan_square",
         listing: L_T2_SQUARE,
+        outputs: &["O"],
+        body: Body::Emits {
+            build: t2_unary_build,
+            target: "vulkan",
+            must_contain: &["N_SHADER"],
+        },
+    },
+    Witness {
+        id: "t2_vulkan_silu",
+        listing: L_T2_SILU,
         outputs: &["O"],
         body: Body::Emits {
             build: t2_unary_build,
@@ -1683,6 +1694,7 @@ pub fn slice_cells() -> Vec<Cell> {
     for (op, id) in [
         ("MUL", "t2_vulkan_mul"),
         ("SQUARE", "t2_vulkan_square"),
+        ("SILU", "t2_vulkan_silu"),
         ("ADD", "t2_vulkan_add"),
         ("SUB", "t2_vulkan_sub"),
         ("MATMUL", "t2_vulkan_matmul"),

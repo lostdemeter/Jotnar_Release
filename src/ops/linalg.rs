@@ -775,13 +775,58 @@ pub fn op_scan(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
 // RoPE
 // ---------------------------------------------------------------------------
 
-fn rope_tables(max_pos: usize, dim: usize, base: f64) -> (ArrayD<f64>, ArrayD<f64>) {
+/// Per-pair inverse frequencies for `dim`, honoring `CONFIG rope_scaling`.
+///
+/// `rope_scaling 1` selects the Llama-3 low/high-frequency rescaling. With
+/// `inv[i] = base^(-2i/dim)` and `wavelen = 2*pi/inv`:
+///
+///   wavelen > orig/low    -> inv / factor
+///   wavelen < orig/high   -> inv
+///   otherwise             -> smooth blend between the two
+///
+/// Every other value (and an absent key) is the plain RoPE table.
+fn rope_inv_freq(dim: usize, base: f64, config: &Config) -> Vec<f64> {
     let half = dim / 2;
+    let mut inv: Vec<f64> = (0..half)
+        .map(|i| base.powf(-2.0 * i as f64 / dim as f64))
+        .collect();
+    if config.get_i64_or("rope_scaling", 0) != 1 {
+        return inv;
+    }
+    let factor = config.get_f64_or("rope_factor", 1.0);
+    let low = config.get_f64_or("rope_low", 1.0);
+    let high = config.get_f64_or("rope_high", 4.0);
+    let orig = config.get_f64_or("rope_orig", 0.0);
+    if factor <= 0.0 || orig <= 0.0 || high <= low {
+        return inv;
+    }
+    let low_w = orig / low;
+    let high_w = orig / high;
+    let two_pi = std::f64::consts::TAU;
+    for f in inv.iter_mut() {
+        let wavelen = two_pi / *f;
+        if wavelen > low_w {
+            *f /= factor;
+        } else if wavelen >= high_w {
+            let smooth = (orig / wavelen - low) / (high - low);
+            *f = (1.0 - smooth) * *f / factor + smooth * *f;
+        }
+    }
+    inv
+}
+
+fn rope_tables(
+    max_pos: usize,
+    dim: usize,
+    base: f64,
+    config: &Config,
+) -> (ArrayD<f64>, ArrayD<f64>) {
+    let half = dim / 2;
+    let inv = rope_inv_freq(dim, base, config);
     let mut cos = vec![0f64; max_pos * half];
     let mut sin = vec![0f64; max_pos * half];
     for p in 0..max_pos {
-        for i in 0..half {
-            let theta = base.powf(-2.0 * i as f64 / dim as f64);
+        for (i, theta) in inv.iter().enumerate() {
             let ang = p as f64 * theta;
             cos[p * half + i] = ang.cos();
             sin[p * half + i] = ang.sin();
@@ -861,7 +906,7 @@ pub fn op_rotary(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
     }
     let pmax = pos_v.iter().copied().max().unwrap_or(0) + 1;
     let base = config.get_f64_or("rope_base", 10000.0);
-    let (cos_t, sin_t) = rope_tables(pmax.max(0) as usize, d, base);
+    let (cos_t, sin_t) = rope_tables(pmax.max(0) as usize, d, base, config);
     let pid = flat(&pos_v);
     let half = d / 2;
     // Build broadcast cos/sin of shape x.shape() by indexing pos over the
@@ -981,9 +1026,7 @@ pub fn op_rope(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
         )));
     }
     let base = config.get_f64_or("rope_base", 10000.0);
-    let th: Vec<f64> = (0..dh / 2)
-        .map(|i| base.powf(-2.0 * i as f64 / dh as f64))
-        .collect();
+    let th = rope_inv_freq(dh, base, config);
     let af = flat(&a);
     let mut out = vec![0f64; af.len()];
     let rows = a.shape()[0];
@@ -2475,6 +2518,70 @@ pub fn op_bmmv(args: &[Arg], config: &Config) -> Result<Vec<Value>> {
         from_flat(&[bb * m, n], flat(&out.e))?,
         from_flat(&[bb * m, n], flat(&out.z))?,
     )?)])
+}
+
+#[cfg(test)]
+mod rope_scaling_tests {
+    use super::*;
+
+    fn cfg() -> Config {
+        let mut c = Config::new();
+        c.insert("rope_base", "500000");
+        c.insert("rope_scaling", "1");
+        c.insert("rope_factor", "8");
+        c.insert("rope_low", "1");
+        c.insert("rope_high", "4");
+        c.insert("rope_orig", "8192");
+        c
+    }
+
+    /// The three llama3 regimes: high frequency unchanged, low frequency
+    /// divided by the factor, and the smooth blend in between.
+    #[test]
+    fn llama3_inv_freq_matches_hf() {
+        let (base, dim) = (500_000.0f64, 128usize);
+        let plain: Vec<f64> = (0..dim / 2)
+            .map(|i| base.powf(-2.0 * i as f64 / dim as f64))
+            .collect();
+        let got = rope_inv_freq(dim, base, &cfg());
+        assert_eq!(got.len(), plain.len());
+        let (factor, low, high, orig) = (8.0, 1.0, 4.0, 8192.0);
+        let (low_w, high_w) = (orig / low, orig / high);
+        let (mut saw_plain, mut saw_divided, mut saw_smooth) = (false, false, false);
+        for (i, f) in plain.iter().enumerate() {
+            let wavelen = std::f64::consts::TAU / f;
+            let want = if wavelen > low_w {
+                saw_divided = true;
+                f / factor
+            } else if wavelen >= high_w {
+                saw_smooth = true;
+                let s = (orig / wavelen - low) / (high - low);
+                (1.0 - s) * (f / factor) + s * f
+            } else {
+                saw_plain = true;
+                *f
+            };
+            assert!(
+                (got[i] - want).abs() < 1e-12 * want.abs().max(1e-30),
+                "pair {i}: got {} want {}",
+                got[i],
+                want
+            );
+        }
+        assert!(saw_plain && saw_divided && saw_smooth, "all 3 regimes");
+    }
+
+    /// An absent `rope_scaling` key is the plain table, bit for bit.
+    #[test]
+    fn absent_scaling_is_plain() {
+        let (base, dim) = (10_000.0f64, 64usize);
+        let plain: Vec<f64> = (0..dim / 2)
+            .map(|i| base.powf(-2.0 * i as f64 / dim as f64))
+            .collect();
+        let mut c = Config::new();
+        c.insert("rope_base", "10000");
+        assert_eq!(rope_inv_freq(dim, base, &c), plain);
+    }
 }
 
 #[cfg(test)]
