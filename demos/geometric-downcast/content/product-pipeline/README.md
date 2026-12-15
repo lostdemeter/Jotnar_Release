@@ -611,6 +611,47 @@ wrong).
   cell drops materially. The update is a selective formalizer improvement on two shapes, not a
   general capability lift.
 
+**Step-size dose-response (`compose-reverse-lrdose-v1`): selection saturates, KL is monotone, and
+the damage cliff is between 2e-5 and 3e-5.** Arm 15 filled the middle of the curve — same chat-site
+36-item reverse arm, M1 rank/alpha/steps, seeds 0 and 1, lr 1e-5 / 2e-5 / 3e-5, anchor KL
+diagnostic only. All six arms learn selection completely (`chat_seen` 1.000, raw 1.000, 0 accepted
+wrong). 1e-5 and 2e-5 pass every gate; 3e-5 fails R1 in both seeds.
+
+| lr | ×M1 | seed 0 | seed 1 | KL 0 / 1 | gates |
+|---|---:|---:|---:|---:|---|
+| 1e-6 | 0.02 | 0.529 | 0.533 | 0.008 / 0.009 | pass |
+| 5e-6 | 0.10 | 0.592 | 0.571 | 0.056 / 0.062 | pass |
+| 1e-5 | 0.20 | **0.604** | 0.571 | 0.115 / 0.163 | pass |
+| 2e-5 | 0.40 | 0.571 | 0.571 | 0.299 / 0.322 | pass |
+| 3e-5 | 0.60 | 0.142 | 0.246 | 0.700 / 0.625 | R1 fail |
+| 5e-5 | 1.00 | 0.329 | 0.133 | 1.993 / 1.636 | R1 fail |
+
+Base is 0.496 (119/240) in every run. The 5e-5 row is arm 13's same-config endpoint re-draw; arm
+12's three draws at 5e-5 span 0.050–0.358, so treat that row as a range, not a point.
+
+- **P42 passes.** Selection is learned at every LR down to 2% of M1; the pick task has no lower
+  step-size bound in this range.
+- **P43 passes.** Seed-mean anchor KL is strictly increasing in lr across all six points
+  (0.0084 → 0.0588 → 0.1392 → 0.3107 → 0.6625 → 1.8145). No non-monotone step at all, let alone one
+  larger than the seed spread. Drift is monotone in step size even where product is not.
+- **P44 passes.** Product at 1e-5 is 0.604/0.571 (≥ base+0.05 = 0.546) and at 3e-5 is 0.142/0.246
+  (both below the 5e-6 mean 0.5815). The peak lies in 5e-6–2e-5; the cliff is between 2e-5 and
+  3e-5, i.e. at roughly half the M1 step.
+- **Training loss does not separate safe from damaging runs.** All arms are saturated on the 36-item
+  pool: final loss is 3e-7–4e-6 at 1e-6/5e-6 and ~1e-7 at 1e-5/2e-5/3e-5. At essentially the same
+  near-zero task loss, 2e-5 improves the product (+0.075) and 3e-5 collapses it (−0.35). What
+  differs is the step size, not the error signal — direct support for L2 (drift budget) over L1
+  (error pressure) as the damage coordinate.
+- **The direct metric degrades earlier than the pipeline.** `direct` falls 0.192 → 0.171 (1e-5) →
+  0.142 (2e-5) → 0.037 (3e-5) while pipeline still holds at 0.571–0.604 through 2e-5. The pipeline
+  gate masks the first stage of damage; the direct contract is the leading indicator here.
+- **Cell churn precedes aggregate damage.** At 2e-5 `disc_fee` is 18/0 across seeds and `tip_split`
+  1/5 (base 15), while the aggregate is unchanged at 0.571. The aggregate gate licenses only the
+  aggregate claim.
+- Caveats: two seeds, one model, 200 steps at every LR (44 epochs, hence the near-zero loss), and
+  held-out wordings of the same families. The cliff location is a two-seed bracket, not a measured
+  boundary. No threshold moved.
+
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
 Raw-site training collapses the format; chat-site training keeps the format and moves the values.
@@ -621,9 +662,10 @@ closed the "smaller update" question for this recipe: uptake and damage co-occur
 checkpoint from 25 to 200 is safe. Replay (above) was then tested: the full mixture reaches both
 tasks but is teaching, and the held-out split shows unreplayed shapes still collapse at the value
 level. Neither a smaller dose nor shape replay isolates preservation; the next fork is an explicit
-anchor (distillation) that does not use product labels. That verdict is for the M1 step size; the
-lr block above shows the same data and prompt site are safe at 1e-6–5e-6, so the failure is a
-step-size boundary, not a conflict between selection and formalization.
+anchor (distillation) that does not use product labels. That verdict is for the M1 step size: the
+lr block and the dose-response above show the same data, prompt site and step count are safe from
+1e-6 to 2e-5 (product at or above base, all gates) and only fail at 3e-5 and 5e-5. The failure is a
+step-size boundary at roughly half the M1 step, not a conflict between selection and formalization.
 
 **What this does not establish.** M1 is a single pre-registered repair chosen after M0 failed, not
 a hyperparameter grid; the S0 threshold did not move. Two blocks now agree (30–63, 102–135), but
@@ -661,7 +703,10 @@ the window is reachable by training: lr 1e-6 and 5e-6 both learn pick (`chat_see
 improve product to 0.529–0.592 vs base 0.496 with all gates passing, while the same recipe at 5e-5
 collapses to 0.050–0.358. P40's KL bound was falsified slightly (0.055–0.062 safe), and P41 was
 falsified (a 2% step still learns), so the window is wider than the post-hoc scale and KL is not a
-sharp boundary. See
+sharp boundary. A step-size dose-response (1e-5/2e-5/3e-5, seeds 0/1) then located the cliff: pick
+is 1.000 everywhere, KL is monotone in lr, product holds at/above base through 2e-5 (peak 0.604) and
+collapses at 3e-5 (0.142/0.246) — a boundary at roughly half the M1 step, with near-zero training
+loss on both sides. See
 the reverse section above. The fresh block is the next
 deterministic block, not a random draw.
 
@@ -761,4 +806,22 @@ python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick
 python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
     --reverse-pick-site chat --anchor-kl-diag --lr 1e-6 --seed 1 \
     --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr1e6-seed1
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag --lr 1e-5 --seed 0 \
+    --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr1e5-seed0
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag --lr 1e-5 --seed 1 \
+    --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr1e5-seed1
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag --lr 2e-5 --seed 0 \
+    --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr2e5-seed0
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag --lr 2e-5 --seed 1 \
+    --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr2e5-seed1
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag --lr 3e-5 --seed 0 \
+    --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr3e5-seed0
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag --lr 3e-5 --seed 1 \
+    --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr3e5-seed1
 ```
