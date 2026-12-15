@@ -606,6 +606,10 @@ wrong).
 - Caveats: two seeds, one model, 200 steps at every LR (so 44 epochs; low-LR loss is ~3e-7/4e-6, not
   0), and the improvement is on held-out wordings of the same families, not new capability. No
   threshold moved.
+- The gain is cell-specific, not broad: at 5e-6 `tri_perim` goes 15 → 29/32, `tip_split` 15 → 18/22,
+  `hours_min` 22 → 22/24, `pct_of_pct` 27 → 25–27, `money_split` stays 40, `disc_fee` stays 0. No
+  cell drops materially. The update is a selective formalizer improvement on two shapes, not a
+  general capability lift.
 
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
