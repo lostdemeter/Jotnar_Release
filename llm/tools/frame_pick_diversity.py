@@ -50,7 +50,7 @@ version of the gloss asked a second question ("Which one is it?") after the rela
 (gloss accuracy 1.00 on -1, 0.00 on 0 and +1, margins 0.38-0.62). The gloss was rewritten as a
 definite description in the same slot as the word ("What is the integer that is ...?") and validated
 on TinyLlama at sums 174-197, which is not graded. The graded block was then moved from 138-171 to
-210-243 so that no graded sum was seen during prompt tuning. The iteration count is one.
+210-243 so that no graded sum was seen during prompt tuning. The iteration count is two, both on dev blocks.
 
   P48  Gloss accuracy on the four +1 synonyms (highest, maximum, greatest, biggest) exceeds both raw
        and chat accuracy on the same (S, w) items by >= 0.10: the lexical miss does not survive
@@ -102,8 +102,11 @@ QGATE = {"coverage_min": 0.95, "accepted_wrong_max": 1}
 TGATE = {"accepted_wrong_max": 2, "coverage_min": 0.70, "coverage_cost_max": 0.30,
          "gloss_gain_min": 0.10}
 # relational gloss: the ordering relation for each class offset, with the word removed
+# off = 0 uses "between the other two": the conjunction "greater than one ... and less than the
+# other" made both models latch on "greater" and answer `largest` (dev block, TinyLlama). `middle`
+# and `median` are not the failing family, so the word "between" is not the ambiguity under test.
 GLOSS = {-1: "less than both of the others",
-         0: "greater than one of the others and less than the other",
+         0: "between the other two",
          +1: "greater than both of the others"}
 PLUS_SYN = ["highest", "maximum", "greatest", "biggest"]
 
