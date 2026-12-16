@@ -46,9 +46,9 @@ instrument, and the failure named the defect.
 
 ## v2 pre-registration
 
-v2 keeps P55–P58 and their thresholds unchanged, repairs only the instrument, and adds P59. It runs on
-a **fresh draw** (seeds 11000) that no earlier run has seen; the v1 draw (7000) is retired and the
-`reserve` draw (9000) stays untouched for a later training arm.
+v2 keeps P55–P58 and their thresholds unchanged, repairs only the instrument, and adds P59 (withdrawn
+below). It runs on a **fresh draw** (seeds 11000) that no earlier run had seen; the v1 draw (7000) is
+retired and the `reserve` draw (9000) stays untouched for a later training arm.
 
 - `expr` contract: "using only the given numbers (no variable names, no function calls)".
 - `grad2d` asks for `grad V` dotted with the vector — same kernel, unambiguous.
@@ -61,11 +61,81 @@ a **fresh draw** (seeds 11000) that no earlier run has seen; the v1 draw (7000) 
 | P56 | `dot2` > `curl2z` and `dot2` > `div2` on both models | either operator ≥ `dot2` |
 | P57 | \|`grad2d` − `dot2`\| ≥ 0.10 on at least one model | < 0.10 on both |
 | P58 | `ceil_ctrl` ≥ 0.95 and `det3` ≤ 0.50, else INVALID | either control fails |
-| P59 | every family with `acc_int` ≥ 0.50 has `acc_int − acc_expr` ≤ 0.30 | any such family below 0.70·`acc_int` |
+| ~~P59~~ | ~~every family with `acc_int` ≥ 0.50 has `acc_int − acc_expr` ≤ 0.30~~ | withdrawn: vacuous guard and wrong sign |
+| P60 (v3) | some family with `acc_expr` ≥ 0.90 and int compliance ≥ 0.90 has `acc_expr − acc_int` ≥ 0.30 | none does |
 
-P59 is the measurable form of the project's central division of labour. If a family is computable but
-not formalisable, the model can answer the integer but cannot emit the expression that an exact kernel
-would run — and that family cannot carry the exactness lane no matter how accurate the integer path is.
+P59 was the measurable form of the project's central division of labour, and it was the wrong
+measurement: the v2 data shows the model formalising correctly and computing incorrectly, so P60
+measures the computation penalty instead. v3 runs both contracts at the **chat site**, with the `expr`
+prompt taken from the project's own `frame_chat.direct_user` seam ("one line of Python … no variables,
+loops, or comprehensions") and a no-working instruction for `int`. The `int` contract is strict — the
+whole completion must be the integer — with compliance reported, plus a non-gating `acc_lead` reading
+(first line if it is a bare integer) so the penalty is visible under a contract the models actually
+follow.
+
+v3 reuses the v2 draw deliberately: site is the new factor, and pairing items across sites removes
+item difficulty from the comparison. The cost is that v3's accuracies are not independent of v2's and
+are not a fresh difficulty estimate.
+
+## v2 results — Qwen has headroom, Mistral does not
+
+Run on the fresh draw (seeds 11000), raw site, `expr` and `int` on the same items, 20 per
+(family, wording).
+
+| family | Qwen-7B `expr` | Mistral-7B `expr` | Mistral `expr` parse-fail |
+|---|---:|---:|---:|
+| `dot2` | 1.000 | 0.933 | 0.000 |
+| `det2` | **0.683** | 0.450 | 0.350 |
+| `div2` | **0.150** | 0.000 | 0.983 |
+| `curl2z` | **0.317** | 0.017 | 0.667 |
+| `grad2d` | 0.983 | 0.400 | 0.267 |
+| `ceil_ctrl` | 0.983 | 0.467 | 0.033 |
+| `det3` | 0.283 | 0.000 | 0.483 |
+
+**Qwen-7B is VALID.** P55 passes with `det2` 0.683, `div2` 0.150 and `curl2z` 0.317 in band, P56
+passes, P58 passes (controls 0.983 / 0.283), and **P57 is falsified**: `grad2d` 0.983 against `dot2`
+1.000 is 0.017, not the ≥ 0.10 the prediction needed. At this scale the physics dressing is free when
+the kernel is identical — the capability lives in the kernel, not the surface. That is a negative
+result about surface sensitivity and it is recorded as one.
+
+**Mistral-7B is INVALID**, by `ceil_ctrl` 0.467. Four families fail the parse-rate bound too
+(`div2` 0.983, `curl2z` 0.667, `det3` 0.483, `det2` 0.350), so under the pre-registered rule they are
+not interpreted. Note that `det2` is numerically in band at 0.450 and is still excluded — the
+trust rule runs before the band rule, which is why `banded` is empty rather than `['det2']`.
+
+The pattern inside Mistral is not "cannot write an expression". `dot2` parses at 1.000 and scores
+0.933; `grad2d` w1/w2 reach 0.50/0.65. The failures concentrate on the families that name a
+**differential operator** (`div2`, `curl2z`, and `det3`'s six-term expansion), where the model writes
+symbolic notation (`divergence(F)`, `∂P/∂x + ∂Q/∂y`) instead of substituted arithmetic. That is a
+site×family interaction, not a capability ordering, and it is what v3 tests.
+
+**The per-wording spread is the finding, and it is larger than any model effect.**
+
+| family | wording 0 | wording 1 | wording 2 |
+|---|---:|---:|---:|
+| `det2` | 1.00 | 1.00 | 0.05 |
+| `curl2z` | 0.25 | 0.10 | 0.60 |
+| `div2` | 0.40 | 0.00 | 0.05 |
+| `dot2` | 1.00 | 1.00 | 1.00 |
+| `grad2d` | 0.95 | 1.00 | 1.00 |
+
+(Qwen-7B, `expr`.) The same exact kernel, the same items, the same model: accuracy ranges from 0.00
+to 1.00 by wording alone. `det2` w2 is the 3D-embedding wording and it collapses to 0.05, which is a
+parseable-but-wrong answer stream, not a parse failure. Any claim about "the model can do divergence"
+is a claim about a *wording*, and an aggregate over wordings would have hidden this.
+
+**The `int` lane shows the model formalises correctly and computes incorrectly.** Qwen-7B:
+`dot2` `expr` 1.000 against `int` 0.283; `grad2d` 0.983 against 0.167. Meanwhile `ceil_ctrl` is
+`int` 0.933. So the failure is in the arithmetic, not the formalisation — the model writes
+`9*1+5*5` and then answers 56 when the value is 34. Mistral inverts the ordering on the control
+(`ceil_ctrl` `int` 0.717 against `expr` 0.467), which is a site effect rather than a capability
+ordering.
+
+**P59 is withdrawn.** Its guard (`acc_int` ≥ 0.50) excluded every family, so it passed vacuously;
+and its sign was wrong, because the interesting quantity is the computation penalty
+`acc_expr − acc_int`, not a formalisation cost. Those `int` numbers also came from a parser that took
+the first integer in the completion, which can grab an operand; v3 replaces it with a strict contract
+and reports compliance. v3's P60 is the correctly-signed prediction.
 
 ## Reproduce
 
@@ -75,18 +145,36 @@ python llm/tools/frame_vector_family_probe.py --model mistral-7b-v02 --draw prob
 python llm/tools/frame_vector_family_probe.py --model mistral-7b-v02 --draw probe \
     --n-per-wording 5 --dump-raw 2 --run-tag diag  # raw-completion diagnosis
 python llm/tools/frame_vector_family_probe.py --model mistral-7b-v02 --draw v2 \
+    --contracts expr --n-per-wording 5 --dump-raw 6 --run-tag exprdiag2  # why expr fails
+python llm/tools/frame_vector_family_probe.py --model mistral-7b-v02 --draw v2 \
     --contracts expr,int --run-tag vec-v2
 python llm/tools/frame_vector_family_probe.py --model qwen25-7b-instruct --draw v2 \
     --contracts expr,int --run-tag vec-v2
+python llm/tools/frame_vector_family_probe.py --model mistral-7b-v02 --draw v2 \
+    --contracts expr,int --site chat --run-tag vec-v3
+python llm/tools/frame_vector_family_probe.py --model qwen25-7b-instruct --draw v2 \
+    --contracts expr,int --site chat --run-tag vec-v3
+# --dry-run loads the tokenizer and builds the real prompt (chat template included) before stubbing
+# generation, so the path can be checked without a GPU
+python llm/tools/frame_vector_family_probe.py --model qwen25-7b-instruct --draw v2 \
+    --contracts expr,int --site chat --n-per-wording 2 --dry-run
 ```
 
 ## What this does not establish
 
-- The families are *candidate* inventory. Until P55 passes on the fresh draw there is no family with
-  measured headroom, and L2's metric claim stays blocked.
+- **Headroom exists on one model only.** On Qwen-7B three families sit in band, so L2's actuator
+  requirement is met there and not on Mistral. Mistral's probe is INVALID, so it contributes no
+  difficulty estimate at either site until v3 runs.
+- **Headroom is not yet a training result.** An accuracy in 0.10–0.90 says the base model fails a
+  measurable fraction of items. It does not say that fine-tuning this family produces a task-progress
+  signal that costs anchor KL — that is the L2 measurement, and it has not been made.
+- **The per-wording spread is a live threat to any aggregate claim.** With spread up to 0.95 within a
+  family, a 3-wording mean is not an estimate of "how good the model is at divergence"; it is a mean
+  over three unrelated elicitation successes. Per-family conclusions here should be read per wording.
 - Integer kernels only. These are the primitives of a 2D field theory, not that theory; a Maxwell test
   would add composition, and composition is what the reverse-direction work already showed must be
   re-gated rather than inherited.
 - `acc_int` is not a capability statement in the project's sense: it is the model computing, which is
-  the thing the architecture is meant to avoid. It is measured only as the denominator of P59.
-- One block per model, greedy decode, small models. Selection is acceptance; no certificate applies.
+  the thing the architecture is meant to avoid. It is measured only as the denominator of P60.
+- One block per model, greedy decode, small models, and v3's items are not fresh. Selection is
+  acceptance; no certificate applies.
