@@ -104,10 +104,14 @@ not interpreted. Note that `det2` is numerically in band at 0.450 and is still e
 trust rule runs before the band rule, which is why `banded` is empty rather than `['det2']`.
 
 The pattern inside Mistral is not "cannot write an expression". `dot2` parses at 1.000 and scores
-0.933; `grad2d` w1/w2 reach 0.50/0.65. The failures concentrate on the families that name a
-**differential operator** (`div2`, `curl2z`, and `det3`'s six-term expansion), where the model writes
-symbolic notation (`divergence(F)`, `∂P/∂x + ∂Q/∂y`) instead of substituted arithmetic. That is a
-site×family interaction, not a capability ordering, and it is what v3 tests.
+0.933; `grad2d` w1/w2 reach 0.50/0.65. **Correction to an earlier reading of this table:** the first
+pass through the dumps suggested Mistral was writing symbolic notation (`divergence(F)`) where
+substituted arithmetic was wanted. A six-sample dump per family says otherwise. On `div2`, 5 of the 6
+visible completions are **tuples** — `8, 7, 7, 3)`, `33, 22)`, `1, 1, 18, 18)` — and the sixth is a
+four-coefficient sum, so the model is returning a vector of derivatives rather than the scalar
+`a + d`. On `grad2d` w0, 3 of 6 return the **gradient vector** `(12, 14)` instead of `grad V · d`.
+That is a wrong-object failure: the model answers a different question. It is a formalisation failure,
+not a notation preference, and v3 tests whether the chat site fixes it. It does not.
 
 **The per-wording spread is the finding, and it is larger than any model effect.**
 
@@ -137,6 +141,71 @@ and its sign was wrong, because the interesting quantity is the computation pena
 the first integer in the completion, which can grab an operand; v3 replaces it with a strict contract
 and reports compliance. v3's P60 is the correctly-signed prediction.
 
+## v3 results — the site hypothesis is falsified, and the computation penalty is large
+
+v3 runs both contracts at the **chat site** (the `expr` prompt comes from `frame_chat.direct_user`; the
+`int` prompt says "integer answer only, no working") on the same draw, so the two models and the two
+sites are paired item-for-item.
+
+| family | Qwen `expr` | Qwen `int` | Qwen penalty | Mistral `expr` | Mistral `int` compliance |
+|---|---:|---:|---:|---:|---:|
+| `dot2` | 1.000 | 0.133 | **+0.87** | 0.533 | 0.000 |
+| `det2` | 0.683 | 0.133 | **+0.55** | 0.317 | 0.000 |
+| `div2` | 0.233 | 0.333 | −0.10 | 0.033 | 0.000 |
+| `curl2z` | 0.300 | 0.183 | +0.12 | 0.050 | 0.000 |
+| `grad2d` | 0.950 | 0.133 | **+0.82** | 0.067 | 0.000 |
+| `ceil_ctrl` | 0.983 | 0.933 | +0.05 | 0.550 | 0.000 |
+| `det3` | 0.583 | 0.033 | **+0.55** | 0.000 | 0.000 |
+
+Int compliance is 1.000 for every Qwen family: every completion is a bare integer. For Mistral it is
+0.000: no completion is a bare integer, so Mistral's strict-int column is not a measurement of
+computation at all.
+
+**The site hypothesis is falsified, in the opposite direction.** I predicted Mistral's raw-site failure
+was a site effect. At the chat site it gets *worse* on every family (`dot2` 0.933 → 0.533, `grad2d`
+0.400 → 0.067) and its `int` compliance is 0. So the code contract is unreachable for Mistral at both
+sites tested, and the inventory is Qwen-only. That is the pre-registered falsifier, and it fired.
+
+**The gate says INVALID, and the reason is worth keeping.** P55 passes (banded `det2` 0.683, `div2`
+0.233, `curl2z` 0.300), P56 passes, P57 is falsified again (`grad2d` 0.950 vs `dot2` 1.000 = 0.050),
+and `ceil_ctrl` passes at 0.983 — but **P58 `det3` ≤ 0.50 fails at 0.583**. Under the
+pre-registration that makes v3 INVALID and uninterpreted as a difficulty ranking. The failure is not
+noise: `det3` is 0.583 under `expr` and **0.033 under `int`**, with full compliance. A 3×3 determinant
+is near-floor for this model when it must produce the number, and mid-range when it may write the
+six-term expression. So "hard family" is a *contract-dependent* property, and a floor control defined
+on `expr` is not a floor across contracts. The control premise failed; the thresholds did not move.
+
+**P60's condition is met, and I am not recording it as a passed gate.** Qwen's penalty is ≥ 0.30 on
+four families — `dot2` +0.87, `grad2d` +0.82, `det2` +0.55, `det3` +0.55 — at compliance 1.000. But v3
+returns INVALID, so the honest statement is: *the pre-registered computation penalty is large and
+replicates across both sites and four families, on a probe whose floor control failed.* It is a
+measurement, not a passing gate.
+
+**The item-level check, because a 0.87 penalty is a large claim.** For `dot2` the model writes
+`1*7 + 9*9` correctly 20/20 at the chat site, and under the no-working contract answers `16` for the
+same item whose value is 88. Dumped against the deterministic draw: 0/6 correct on the first six
+`dot2` items (16 vs 88, 44 vs 34, 27 vs 51, 12 vs 15, 81 vs 63, 32 vs 68) and 0/6 on `det2`. So this
+is not a parsing artefact: the model formalises correctly and then produces a wrong integer.
+
+**`det2` w2 is a broken wording, and it is not a capability signal.** At the chat site its three
+wordings are 1.00 / 1.00 / 0.05 on Qwen; at the raw site 1.00 / 1.00 / 0.05; on Mistral 0.00 with
+20/20 parse failures. The family's 0.683 is an average of two easy cells and one cell that no model
+at either site reads. So `det2`'s band membership is an artifact of averaging, and the family is *not*
+admitted. Under the "aggregates hide cells" rule, admission needs all three wordings mid-range.
+
+**What is admitted for L2, on cells rather than aggregates:**
+
+| family | chat-site wordings | verdict |
+|---|---|---|
+| `curl2z` | 0.25 / 0.25 / 0.40 | admitted — uniformly mid-range |
+| `div2` | 0.20 / 0.15 / 0.35 | admitted — uniformly mid-range |
+| `det2` | 1.00 / 1.00 / 0.05 | rejected — bimodal, w2 broken |
+| `dot2`, `grad2d`, `ceil_ctrl` | ≥ 0.95 | rejected — no headroom |
+| `det3` | 0.50–0.65 | rejected as a candidate; also fails as the floor control |
+
+The two admitted families are the differential operators — which is convenient, because they are the
+primitives a 2D field theory needs.
+
 ## Reproduce
 
 ```
@@ -162,19 +231,26 @@ python llm/tools/frame_vector_family_probe.py --model qwen25-7b-instruct --draw 
 
 ## What this does not establish
 
-- **Headroom exists on one model only.** On Qwen-7B three families sit in band, so L2's actuator
-  requirement is met there and not on Mistral. Mistral's probe is INVALID, so it contributes no
-  difficulty estimate at either site until v3 runs.
+- **Headroom exists on one model only.** On Qwen-7B at the chat site, `curl2z` and `div2` are
+  uniformly mid-range across all three wordings, so L2's actuator precondition is met there and
+  nowhere else measured. Mistral is INVALID at both sites, so it contributes no difficulty estimate.
+  `det2` is numerically in band but is rejected because one wording is broken on every model at every
+  site; the band was an averaging artifact.
 - **Headroom is not yet a training result.** An accuracy in 0.10–0.90 says the base model fails a
   measurable fraction of items. It does not say that fine-tuning this family produces a task-progress
   signal that costs anchor KL — that is the L2 measurement, and it has not been made.
 - **The per-wording spread is a live threat to any aggregate claim.** With spread up to 0.95 within a
   family, a 3-wording mean is not an estimate of "how good the model is at divergence"; it is a mean
-  over three unrelated elicitation successes. Per-family conclusions here should be read per wording.
+  over three unrelated elicitation successes. This is why admission above is per cell, and it is why
+  P55's band test — which reads an aggregate — can pass on a family that should be rejected. P55 is
+  weaker than the cell rule and is reported as the weaker test it is.
+- **The floor control does not transfer across contracts.** `det3` is 0.033 under `int` and 0.583
+  under `expr` on the same items and model. Any future floor control must be specified on the
+  contract it is meant to bound. This is a defect in v3's pre-registration, not in the model.
 - Integer kernels only. These are the primitives of a 2D field theory, not that theory; a Maxwell test
   would add composition, and composition is what the reverse-direction work already showed must be
   re-gated rather than inherited.
 - `acc_int` is not a capability statement in the project's sense: it is the model computing, which is
   the thing the architecture is meant to avoid. It is measured only as the denominator of P60.
-- One block per model, greedy decode, small models, and v3's items are not fresh. Selection is
-  acceptance; no certificate applies.
+- One block per model, greedy decode, small models, and v3's items are not fresh (the v2 draw is
+  reused so sites are paired). Selection is acceptance; no certificate applies.
