@@ -176,6 +176,8 @@ def main() -> int:
     ap.add_argument("--run-tag", default="")
     ap.add_argument("--dump-raw", type=int, default=0,
                     help="store this many raw completions per (family, contract); diagnostic only")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="stub the model (no torch, no GPU) to exercise the full report path")
     a = ap.parse_args()
 
     contracts = [c.strip() for c in a.contracts.split(",") if c.strip()]
@@ -189,12 +191,24 @@ def main() -> int:
     # are paired rather than confounded.
     base_seed = DRAWS[a.draw]
 
-    import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
-    tok = AutoTokenizer.from_pretrained(name)
-    if tok.pad_token is None:
-        tok.pad_token = tok.eos_token
-    model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16).to(a.device).eval()
+    if a.dry_run:
+        def predict(q, contract):  # deterministic stub: exercises every downstream code path
+            return (7, "7) stub"), None
+    else:
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        tok = AutoTokenizer.from_pretrained(name)
+        if tok.pad_token is None:
+            tok.pad_token = tok.eos_token
+        model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16).to(a.device).eval()
+
+        def predict(q, contract):
+            suffix = EXPR_SUFFIX if contract == "expr" else INT_SUFFIX
+            ids = tok(q + suffix, return_tensors="pt").input_ids.to(a.device)
+            with torch.no_grad():
+                o = model.generate(ids, max_new_tokens=a.max_new, do_sample=False,
+                                   pad_token_id=tok.eos_token_id)
+            return grade(tok.decode(o[0, ids.shape[1]:], skip_special_tokens=True), contract)
 
     def grade(txt, contract):
         if contract == "int":
@@ -204,14 +218,6 @@ def main() -> int:
             return int(round(float(fcr.safe_eval(fcr.parse_expr(txt))))), txt
         except Exception:
             return None, txt
-
-    def predict(q, contract):
-        suffix = EXPR_SUFFIX if contract == "expr" else INT_SUFFIX
-        ids = tok(q + suffix, return_tensors="pt").input_ids.to(a.device)
-        with torch.no_grad():
-            o = model.generate(ids, max_new_tokens=a.max_new, do_sample=False,
-                               pad_token_id=tok.eos_token_id)
-        return grade(tok.decode(o[0, ids.shape[1]:], skip_special_tokens=True), contract)
 
     print(f"== vector family probe v2 :: {name} :: draw {a.draw} :: contracts {contracts} ==",
           flush=True)
@@ -230,7 +236,8 @@ def main() -> int:
                 got = [predict(q, contract) for q, _ in items]
                 ok = sum(1 for (g, _), (_, v) in zip(got, items) if g == v)
                 pf = sum(1 for (g, _) in got if g is None)
-                row[contract] = {"ok": ok, "acc": ok / len(items), "parse_fail": pf}
+                row[contract] = {"n": len(items), "ok": ok, "acc": ok / len(items),
+                                 "parse_fail": pf}
                 if a.dump_raw:
                     prints.setdefault((fam, contract), []).extend(
                         [txt for _, txt in got][:a.dump_raw])
@@ -293,11 +300,12 @@ def main() -> int:
     print(f"\n   probe {'VALID' if valid else 'INVALID'} (P58 controls)", flush=True)
     print(f"   banded candidates: {banded}", flush=True)
 
-    res = {"model": name, "draw": a.draw, "seed_base": base_seed,
+    res = {"model": name, "draw": a.draw, "seed_base": base_seed, "dry_run": a.dry_run,
            "contracts": contracts, "n_per_wording": a.n_per_wording,
            "families": table, "acc": acc, "parse_rate": pfr, "trusted": trust,
            "banded": banded, "costly": costly, "checks": checks, "valid": valid}
-    stem = f"vecprobe2_{a.model}_{a.draw}" + (f"_{a.run_tag}" if a.run_tag else "")
+    stem = (f"vecprobe2_{a.model}_{a.draw}{'_dry' if a.dry_run else ''}"
+            + (f"_{a.run_tag}" if a.run_tag else ""))
     path = out / f"{stem}.json"
     path.write_text(json.dumps(res, indent=2))
     print("\nwrote", path, flush=True)
