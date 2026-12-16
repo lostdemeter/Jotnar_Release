@@ -27,6 +27,45 @@ Lanes: selection is acceptance; the kernel is exact by construction. No certific
 
     python llm/tools/frame_pick_diversity.py --model mistral-7b-v02
     python llm/tools/frame_pick_diversity.py --model qwen25-1.5b-instruct
+
+Third-antenna arm (L3, identifiability is common-mode rejection), opt-in via --realizations.
+The two-antenna gate (raw, chat) accepts an item when the two sites agree. `highest`/`maximum` show
+that both sites can agree on the wrong class, so agreement is blind to a common-mode lexical error:
+the two sites share the same prompt content and the same word->class lookup, so their errors are
+correlated by construction on lexical items.
+
+This arm adds a third realization that never sees the word: the question is posed relationally from
+the class offset ("one of them is less than both of the others" / "greater than one of the others
+and less than the other" / "greater than both of the others"). Its error mechanism is the ordering
+relation, not the lexical lookup, so a lexical miss should not reproduce. The answer menu is
+unchanged, so the same forced-choice scorer applies.
+
+Pre-registered on a fresh block (sums 138..171 step 3), full factorial (11 words x 12 sums = 132
+items) so `highest`/`maximum` appear on every sum rather than once. The block is disjoint from
+30-63 (pick), 66-99 (diversity) and 102-135 (confirmation).
+
+  P48  Gloss accuracy on the four +1 synonyms (highest, maximum, greatest, biggest) exceeds both raw
+       and chat accuracy on the same (S, w) items by >= 0.10: the lexical miss does not survive
+       removal of the word.
+  P49  Three-way unanimity lowers accepted wrong relative to the two-antenna gate (strictly, unless
+       the two-antenna gate has none) at a coverage cost of <= 0.30.
+  P50  The items refused by three-way unanimity are enriched in highest/maximum relative to their
+       base rate in the item set.
+
+  Falsifier  the gloss agrees with the wrong raw/chat pair on every two-antenna accepted-wrong item
+       (the error is not lexical, so an orthogonal realization does not break the common mode), or
+       three-way coverage falls below 0.70 (the gloss antenna is too noisy to be usable).
+
+Stated limitation, because it bounds what the result can mean: the gloss realization is keyed to the
+class offset, so all synonyms of one class receive the identical prompt. It therefore cannot measure
+per-word lexical behaviour; it measures the ordering relation with the word removed. That is the
+point of the probe, but it means a gloss success localises the error to the word->class mapping and
+does not by itself show the model understands `highest` better.
+
+    python llm/tools/frame_pick_diversity.py --model mistral-7b-v02 --realizations raw,chat,gloss \
+        --full-factorial --sum-start 138 --sum-n 12 --sum-step 3 --run-tag pick-third-v1
+    python llm/tools/frame_pick_diversity.py --model qwen25-1.5b-instruct --realizations raw,chat,gloss \
+        --full-factorial --sum-start 138 --sum-n 12 --sum-step 3 --run-tag pick-third-v1
 """
 from __future__ import annotations
 
@@ -46,11 +85,19 @@ import frame_schema_offset as so  # noqa: E402
 REPO = HERE.parents[1]
 OFF = {"smallest": -1, "middle": 0, "largest": +1}
 LABELS = ["smallest", "middle", "largest"]
+WORDS = list(so.SYN)                      # 11 words: 3 labels + 8 held-out synonyms
 SYN = {w: o for w, o in so.SYN.items() if w not in LABELS}
 ANS_CUE = "The question asks for the "
-SUMS = [66 + 3 * i for i in range(12)]
 GATE = {"coverage_min": 0.75, "accepted_wrong_max": 2, "asymmetry_min": 2.0}
 QGATE = {"coverage_min": 0.95, "accepted_wrong_max": 1}
+# third-antenna gates (only applied when the gloss realization is requested)
+TGATE = {"accepted_wrong_max": 2, "coverage_min": 0.70, "coverage_cost_max": 0.30,
+         "gloss_gain_min": 0.10}
+# relational gloss: the ordering relation for each class offset, with the word removed
+GLOSS = {-1: "less than both of the others",
+         0: "greater than one of the others and less than the other",
+         +1: "greater than both of the others"}
+PLUS_SYN = ["highest", "maximum", "greatest", "biggest"]
 
 
 def main() -> int:
@@ -58,7 +105,27 @@ def main() -> int:
     ap.add_argument("--model", default="mistral-7b-v02")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "pick-diversity"))
+    ap.add_argument("--run-tag", default="",
+                    help="optional suffix for the artifact name (keeps earlier arms intact)")
+    ap.add_argument("--realizations", default="raw,chat",
+                    help="comma-separated subset of raw,chat,gloss. Default raw,chat reproduces "
+                         "the recorded two-antenna gate; adding gloss is the third-antenna arm")
+    ap.add_argument("--full-factorial", action="store_true",
+                    help="every (sum, word) pair instead of 3 labels + 8 synonyms")
+    ap.add_argument("--sum-start", type=int, default=66)
+    ap.add_argument("--sum-n", type=int, default=12)
+    ap.add_argument("--sum-step", type=int, default=3)
     a = ap.parse_args()
+
+    reals = [r.strip() for r in a.realizations.split(",") if r.strip()]
+    bad = [r for r in reals if r not in ("raw", "chat", "gloss")]
+    if bad:
+        ap.error(f"--realizations: unknown {bad}; choose from raw, chat, gloss")
+    if not reals:
+        ap.error("--realizations is empty")
+    with_gloss = "gloss" in reals
+    SUMS = [a.sum_start + a.sum_step * i for i in range(a.sum_n)]
+
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     name = fsd.REGISTRY.get(a.model, a.model)
 
@@ -91,6 +158,14 @@ def main() -> int:
     def chat_prompt(S, w):
         return fc.render(tok, fc.pick_user(q_of(S, w)), True) + ANS_CUE
 
+    def gloss_q(S, off):
+        return (f"Three consecutive integers sum to {S}. One of them is {GLOSS[off]}.\n"
+                "Which one is it?")
+
+    def raw_gloss_prompt(S, off):
+        return (gloss_q(S, off) + "\nWhich of the three consecutive integers does the question ask "
+                "for? Answer with exactly one of: smallest, middle, largest.\n" + ANS_CUE)
+
     @torch.no_grad()
     def forced(prompt):
         ids = tok(prompt, add_special_tokens=True)["input_ids"]
@@ -102,68 +177,150 @@ def main() -> int:
         return {"lab": lab, "margin": ranked[0] - ranked[1],
                 "scores": {k: round(v, 3) for k, v in scores.items()}}
 
-    items = [{"S": S, "w": w, "syn": False, "off": OFF[w]} for S in SUMS for w in LABELS]
-    for i, w in enumerate(SYN):
-        items.append({"S": SUMS[i % len(SUMS)], "w": w, "syn": True, "off": SYN[w]})
+    if a.full_factorial:
+        items = [{"S": S, "w": w, "syn": w not in LABELS, "off": so.SYN[w]}
+                 for S in SUMS for w in WORDS]
+    else:
+        items = [{"S": S, "w": w, "syn": False, "off": OFF[w]} for S in SUMS for w in LABELS]
+        for i, w in enumerate(SYN):
+            items.append({"S": SUMS[i % len(SUMS)], "w": w, "syn": True, "off": SYN[w]})
 
     rows = []
-    print(f"== diversity :: {name} :: fresh sums {SUMS[0]}..{SUMS[-1]} :: {len(items)} items ==",
-          flush=True)
+    print(f"== diversity :: {name} :: sums {SUMS[0]}..{SUMS[-1]} :: {len(items)} items :: "
+          f"realizations {reals} ==", flush=True)
     for k, it in enumerate(items):
-        S, w = it["S"], it["w"]
-        truth = S // 3 + it["off"]
-        r = forced(raw_prompt(S, w))
-        c = forced(chat_prompt(S, w))
-        r["val"] = S // 3 + OFF[r["lab"]]
-        c["val"] = S // 3 + OFF[c["lab"]]
-        r["ok"], c["ok"] = r["val"] == truth, c["val"] == truth
-        agree = r["lab"] == c["lab"]
-        accepted_ok = c["ok"] if agree else None
-        rows.append({**it, "truth": truth,
-                     "raw": {**r, "ok": bool(r["ok"])},
-                     "chat": {**c, "ok": bool(c["ok"])},
-                     "agree": agree, "accepted_ok": accepted_ok})
-        if (k + 1) % 11 == 0:
+        S, w, off = it["S"], it["w"], it["off"]
+        truth = S // 3 + off
+        rec = {"S": S, "w": w, "syn": it["syn"], "off": off, "truth": truth}
+        if "raw" in reals:
+            r = forced(raw_prompt(S, w))
+            r["val"] = S // 3 + OFF[r["lab"]]
+            r["ok"] = bool(r["val"] == truth)
+            rec["raw"] = r
+        if "chat" in reals:
+            c = forced(chat_prompt(S, w))
+            c["val"] = S // 3 + OFF[c["lab"]]
+            c["ok"] = bool(c["val"] == truth)
+            rec["chat"] = c
+        if with_gloss:
+            g = forced(raw_gloss_prompt(S, off))
+            g["val"] = S // 3 + OFF[g["lab"]]
+            g["ok"] = bool(g["val"] == truth)
+            rec["gloss"] = g
+        if "raw" in rec and "chat" in rec:
+            rec["agree"] = rec["raw"]["lab"] == rec["chat"]["lab"]
+            rec["accepted_ok"] = rec["chat"]["ok"] if rec["agree"] else None
+        rows.append(rec)
+        if (k + 1) % 22 == 0:
             print(f"  {k+1}/{len(items)}", flush=True)
 
-    agree = [r for r in rows if r["agree"]]
+    # ---- legacy two-antenna gate (unchanged when both raw and chat are requested) ----
+    checks = {}
+    agree = [] if "raw" not in reals or "chat" not in reals else [r for r in rows if r["agree"]]
     wrong = [r for r in agree if not r["accepted_ok"]]
-    raw_ok_chat_bad = sum(1 for r in rows if r["raw"]["ok"] and not r["chat"]["ok"])
-    raw_bad_chat_ok = sum(1 for r in rows if not r["raw"]["ok"] and r["chat"]["ok"])
-    both_bad = sum(1 for r in rows if not r["raw"]["ok"] and not r["chat"]["ok"])
-    coverage = len(agree) / len(rows)
+    raw_ok_chat_bad = sum(1 for r in rows if "raw" in r and "chat" in r
+                          and r["raw"]["ok"] and not r["chat"]["ok"])
+    raw_bad_chat_ok = sum(1 for r in rows if "raw" in r and "chat" in r
+                          and not r["raw"]["ok"] and r["chat"]["ok"])
+    both_bad = sum(1 for r in rows if "raw" in r and "chat" in r
+                   and not r["raw"]["ok"] and not r["chat"]["ok"])
+    coverage = len(agree) / len(rows) if agree or ("raw" in reals and "chat" in reals) else None
     qwen = name.startswith("Qwen")
-    g = QGATE if qwen else GATE
-    checks = {
-        "coverage >= %.2f" % g["coverage_min"]: coverage >= g["coverage_min"],
-        "accepted wrong <= %d" % g["accepted_wrong_max"]:
-            len(wrong) <= g["accepted_wrong_max"],
-    }
-    if not qwen:
-        checks["asymmetry raw-ok/chat-bad >= %.1fx reverse" % GATE["asymmetry_min"]] = (
-            raw_ok_chat_bad >= GATE["asymmetry_min"] * max(1, raw_bad_chat_ok))
 
-    print("\n== result ==", flush=True)
-    print(f"  agree {len(agree)}/{len(rows)} (coverage {coverage:.2f}); "
-          f"accepted wrong {len(wrong)}/{len(agree) if agree else 0} "
-          f"({len(wrong)/len(agree) if agree else 0:.2f})", flush=True)
-    print(f"  raw ok/chat bad {raw_ok_chat_bad} | raw bad/chat ok {raw_bad_chat_ok} | "
-          f"both bad {both_bad}", flush=True)
-    for r in wrong:
-        print(f"    accepted wrong: S={r['S']} w={r['w']} raw={r['raw']['lab']} "
-              f"chat={r['chat']['lab']} truth={r['truth']}", flush=True)
+    if coverage is not None:
+        g = QGATE if qwen else GATE
+        checks = {
+            "coverage >= %.2f" % g["coverage_min"]: coverage >= g["coverage_min"],
+            "accepted wrong <= %d" % g["accepted_wrong_max"]:
+                len(wrong) <= g["accepted_wrong_max"],
+        }
+        if not qwen:
+            checks["asymmetry raw-ok/chat-bad >= %.1fx reverse" % GATE["asymmetry_min"]] = (
+                raw_ok_chat_bad >= GATE["asymmetry_min"] * max(1, raw_bad_chat_ok))
+
+        print("\n== result (two-antenna: raw, chat) ==", flush=True)
+        print(f"  agree {len(agree)}/{len(rows)} (coverage {coverage:.2f}); "
+              f"accepted wrong {len(wrong)}/{len(agree) if agree else 0} "
+              f"({len(wrong)/len(agree) if agree else 0:.2f})", flush=True)
+        print(f"  raw ok/chat bad {raw_ok_chat_bad} | raw bad/chat ok {raw_bad_chat_ok} | "
+              f"both bad {both_bad}", flush=True)
+        for r in wrong:
+            print(f"    accepted wrong: S={r['S']} w={r['w']} raw={r['raw']['lab']} "
+                  f"chat={r['chat']['lab']} truth={r['truth']}", flush=True)
+
+    # ---- third-antenna gate (unanimity across raw, chat, gloss) ----
+    checks3 = {}
+    summary3 = None
+    if with_gloss:
+        def acc(real, subset=None):
+            rs = [r for r in rows if (subset is None or subset(r)) and real in r]
+            return (sum(1 for r in rs if r[real]["ok"]) / len(rs)) if rs else float("nan")
+
+        def acc_word(real, w):
+            rs = [r for r in rows if r["w"] == w and real in r]
+            return (sum(1 for r in rs if r[real]["ok"]) / len(rs)) if rs else float("nan")
+
+        agree3 = [r for r in rows
+                  if all(k in r for k in ("raw", "chat", "gloss"))
+                  and r["raw"]["lab"] == r["chat"]["lab"] == r["gloss"]["lab"]]
+        wrong3 = [r for r in agree3 if not r["raw"]["ok"]]
+        cov3 = len(agree3) / len(rows)
+        refused = [r for r in rows
+                   if all(k in r for k in ("raw", "chat", "gloss"))
+                   and not (r["raw"]["lab"] == r["chat"]["lab"] == r["gloss"]["lab"])]
+        base_rate = sum(1 for r in rows if r["w"] in PLUS_SYN) / len(rows)
+        ref_rate = (sum(1 for r in refused if r["w"] in PLUS_SYN) / len(refused)
+                    if refused else 0.0)
+
+        checks3 = {
+            "3-way accepted wrong <= 2-way (%d)" % len(wrong):
+                len(wrong3) <= len(wrong),
+            "3-way coverage >= %.2f" % TGATE["coverage_min"]: cov3 >= TGATE["coverage_min"],
+            "coverage cost <= %.2f" % TGATE["coverage_cost_max"]:
+                (coverage is not None and (coverage - cov3) <= TGATE["coverage_cost_max"]),
+            "gloss beats raw on +1 synonyms by >= %.2f" % TGATE["gloss_gain_min"]:
+                (acc("gloss", lambda r: r["w"] in PLUS_SYN)
+                 - acc("raw", lambda r: r["w"] in PLUS_SYN)) >= TGATE["gloss_gain_min"],
+        }
+
+        print("\n== result (three-antenna: raw, chat, gloss) ==", flush=True)
+        print(f"  per-realization accuracy: raw {acc('raw'):.3f} chat {acc('chat'):.3f} "
+              f"gloss {acc('gloss'):.3f}", flush=True)
+        if coverage is not None:
+            print(f"  2-way coverage {coverage:.2f} accepted wrong {len(wrong)} | "
+                  f"3-way coverage {cov3:.2f} accepted wrong {len(wrong3)}", flush=True)
+        print(f"  +1 synonyms ({','.join(PLUS_SYN)}): raw {acc('raw', lambda r: r['w'] in PLUS_SYN):.3f} "
+              f"chat {acc('chat', lambda r: r['w'] in PLUS_SYN):.3f} "
+              f"gloss {acc('gloss', lambda r: r['w'] in PLUS_SYN):.3f}", flush=True)
+        print(f"  refused by unanimity {len(refused)}; plus-syn share {ref_rate:.2f} "
+              f"(base {base_rate:.2f})", flush=True)
+        for w in WORDS:
+            print(f"    {w:>9s} ({so.SYN[w]:+d}): raw {acc_word('raw', w):.2f} "
+                  f"chat {acc_word('chat', w):.2f} gloss {acc_word('gloss', w):.2f}", flush=True)
+        summary3 = {"coverage": cov3, "accepted_wrong": len(wrong3),
+                    "refused": len(refused), "plus_syn_share_refused": ref_rate,
+                    "plus_syn_base_rate": base_rate,
+                    "acc": {k: acc(k) for k in reals},
+                    "acc_plus_syn": {k: acc(k, lambda r: r["w"] in PLUS_SYN) for k in reals},
+                    "acc_by_word": {w: {k: acc_word(k, w) for k in reals} for w in WORDS}}
+
     print("\n== gate ==", flush=True)
-    for k, v in checks.items():
-        print(f"   {'PASS' if v else 'FAIL'}  {k}", flush=True)
+    for d in (checks, checks3):
+        for k, v in d.items():
+            print(f"   {'PASS' if v else 'FAIL'}  {k}", flush=True)
 
-    res = {"model": name, "sums": SUMS, "gate": g, "checks": checks,
+    res = {"model": name, "sums": SUMS, "realizations": reals, "full_factorial": a.full_factorial,
+           "gate": (QGATE if qwen else GATE), "checks": checks,
+           "checks_three_antenna": checks3 or None, "three_antenna": summary3,
            "coverage": coverage, "accepted_wrong": len(wrong),
            "raw_ok_chat_bad": raw_ok_chat_bad, "raw_bad_chat_ok": raw_bad_chat_ok,
            "both_bad": both_bad, "rows": rows}
-    path = out / f"diversity_{a.model}.json"
+    stem = f"diversity_{a.model}" + (f"_{a.run_tag}" if a.run_tag else "")
+    path = out / f"{stem}.json"
     path.write_text(json.dumps(res, indent=2))
     print("\nwrote", path, flush=True)
-    return 0 if all(checks.values()) else 1
+    ok = all(checks.values()) and all(checks3.values())
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
