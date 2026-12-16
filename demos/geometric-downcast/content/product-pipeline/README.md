@@ -652,6 +652,42 @@ Base is 0.496 (119/240) in every run. The 5e-5 row is arm 13's same-config endpo
   held-out wordings of the same families. The cliff location is a two-seed bracket, not a measured
   boundary. No threshold moved.
 
+**Step count is not a drift axis (`compose-reverse-drift-v1`): the update converges, so extra steps
+add no divergence.** Arm 16 ran the same chat-site 36-item reverse arm at lr 1e-5 and 2e-5 for 600
+steps instead of 200, seeds 0 and 1, to separate per-step size from accumulated drift. All four arms
+pass every gate, but the premise of the test failed: **600 steps does not accumulate more KL.**
+
+| lr | steps | seed 0 product / KL | seed 1 product / KL |
+|---|---:|---:|---:|
+| 1e-5 | 200 | 0.604 / 0.115 | 0.571 / 0.163 |
+| 1e-5 | 600 | 0.604 / 0.118 | 0.575 / 0.167 |
+| 2e-5 | 200 | 0.571 / 0.299 | 0.571 / 0.322 |
+| 2e-5 | 600 | 0.558 / 0.266 | 0.562 / 0.319 |
+
+- **P45 passes.** lr 1e-5/600 is safe (0.604/0.575 ≥ base−0.05).
+- **P46 is falsified.** KL at 1e-5/600 is 0.118/0.167, not >0.30 — essentially the 200-step values
+  (0.115/0.163). Tripling the steps changed KL by 0.002–0.004 and product by 0–0.004. The
+  pre-registered premise, that drift accumulates roughly with step count, is wrong.
+- **P47 is moot, not passed.** Its antecedent (KL ≥0.30 at 1e-5/600) never obtains, so the
+  comparison cannot be made as written. Reporting it as moot rather than folding it into a pass.
+- **Mechanism.** The 36-item task is fit by step 200 (printed loss 0.0000; final loss ~6e-8), so the
+  gradient is ~0 and the LoRA weights stop moving. Drift saturates at the task fixed point, whose
+  distance from base is set by the per-step size, not by how long you keep stepping. The one pair
+  with matched KL across step counts (2e-5: 0.299/0.322 at 200 vs 0.266/0.319 at 600, products
+  0.571/0.571 vs 0.558/0.562) is consistent with product being a function of KL to within ~0.02,
+  which is weak support for KL sufficiency — but that is not the pre-registered test and is one pair.
+- **Consequence for control.** A stopping-time controller has nothing to bind: past convergence the
+  run is stationary. The only drift lever is the per-step norm (lr), so a budget controller must
+  constrain the step size, or act before convergence. This is consistent with the λ inertness: the
+  clip fixes step length, and step length is what sets the endpoint.
+- **Measurement quality is regime-dependent.** The 1e-5 rerun reproduces the arm-15 numbers almost
+  exactly (145/240 vs 145/240, 137 vs 138), while the 5e-5 arms differ by 7 items on a same-seed
+  rerun (86 in arm 12 vs 79 in arm 13). At 5e-5 the trajectory is sensitive enough that GPU
+  nondeterminism moves which items fail; at 1e-5 it is effectively deterministic. Single endpoints in
+  the 5e-5 regime are the noisiest measurements in this record.
+- Caveats: two seeds, one model, 36-item pool, held-out wordings of the same families. No threshold
+  moved.
+
 **What the two reverse arms do not establish.** Both are one run, one recipe, one 36-item set
 (≈44 epochs, loss→0.0000). The site does not isolate the damage: it selects the failure channel.
 Raw-site training collapses the format; chat-site training keeps the format and moves the values.
@@ -706,7 +742,9 @@ falsified (a 2% step still learns), so the window is wider than the post-hoc sca
 sharp boundary. A step-size dose-response (1e-5/2e-5/3e-5, seeds 0/1) then located the cliff: pick
 is 1.000 everywhere, KL is monotone in lr, product holds at/above base through 2e-5 (peak 0.604) and
 collapses at 3e-5 (0.142/0.246) — a boundary at roughly half the M1 step, with near-zero training
-loss on both sides. See
+loss on both sides. Running the safe arms to 600 steps does not accumulate more KL (1e-5: 0.115 →
+0.118; 2e-5: 0.299 → 0.266): the task saturates by step 200, so step count is not a drift axis and
+the per-step norm is the only lever. See
 the reverse section above. The fresh block is the next
 deterministic block, not a random draw.
 
@@ -824,4 +862,16 @@ python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick
 python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
     --reverse-pick-site chat --anchor-kl-diag --lr 3e-5 --seed 1 \
     --rank 8 --alpha 16 --steps 200 --run-tag reverse-lr3e5-seed1
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag --lr 1e-5 --steps 600 --seed 0 \
+    --rank 8 --alpha 16 --run-tag reverse-lr1e5-s600-seed0
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag --lr 1e-5 --steps 600 --seed 1 \
+    --rank 8 --alpha 16 --run-tag reverse-lr1e5-s600-seed1
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag --lr 2e-5 --steps 600 --seed 0 \
+    --rank 8 --alpha 16 --run-tag reverse-lr2e5-s600-seed0
+python llm/tools/frame_product_pipeline.py --model mistral-7b-v02 --reverse-pick \
+    --reverse-pick-site chat --anchor-kl-diag --lr 2e-5 --steps 600 --seed 1 \
+    --rank 8 --alpha 16 --run-tag reverse-lr2e5-s600-seed1
 ```
