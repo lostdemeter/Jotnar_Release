@@ -342,7 +342,7 @@ def main() -> int:
     if a.dump_raw:
         print("\n== raw completions (diagnostic) ==", flush=True)
         for (fam, contract), samples in prints.items():
-            for t in samples[:2]:
+            for t in samples[:6]:
                 print(f"   {fam:>9s}/{contract}: {t.replace(chr(10), '/n')[:180]}", flush=True)
 
     acc = {c: {f: table[f][c]["acc"] for f in FAMILIES} for c in contracts}
