@@ -163,6 +163,9 @@ def main() -> int:
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "vector-probe"))
     ap.add_argument("--run-tag", default="")
+    ap.add_argument("--dump-raw", type=int, default=0,
+                    help="store this many raw completions per family (diagnostic; does not affect"
+                         " grading or any prediction)")
     a = ap.parse_args()
 
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
@@ -185,12 +188,13 @@ def main() -> int:
                                pad_token_id=tok.eos_token_id)
         txt = tok.decode(o[0, ids.shape[1]:], skip_special_tokens=True)
         try:
-            return int(round(float(fcr.safe_eval(fcr.parse_expr(txt)))))
+            return int(round(float(fcr.safe_eval(fcr.parse_expr(txt))))), txt
         except Exception:
-            return None
+            return None, txt
 
     print(f"== vector family probe :: {name} :: draw {a.draw} :: seed base {base_seed} ==", flush=True)
     table = {}
+    prints = {}
     for fam, (fn, wordings) in FAMILIES.items():
         rows = []
         for wi, w in enumerate(wordings):
@@ -200,10 +204,14 @@ def main() -> int:
                 q, e = fn(r, w)
                 items.append((q, int(fcr.safe_eval(e))))
             got = [predict(q) for q, _ in items]
-            ok = sum(1 for g, (_, v) in zip(got, items) if g == v)
-            parse_fail = sum(1 for g, _ in zip(got, items) if g is None)
+            ok = sum(1 for (g, _), (_, v) in zip(got, items) if g == v)
+            parse_fail = sum(1 for (g, _) in got if g is None)
+            raw = [txt for _, txt in got][:a.dump_raw]
+            if raw:
+                prints[fam] = prints.get(fam, []) + raw
             rows.append({"wording": wi, "n": len(items), "ok": ok,
-                         "acc": ok / len(items), "parse_fail": parse_fail, "prompt": w})
+                         "acc": ok / len(items), "parse_fail": parse_fail, "prompt": w,
+                         "raw": raw})
             print(f"   {fam:>9s} w{wi}: {ok}/{len(items)} = {ok/len(items):.2f}"
                   f"  parse_fail {parse_fail}", flush=True)
         n = sum(r["n"] for r in rows)
@@ -211,6 +219,13 @@ def main() -> int:
         pf = sum(r["parse_fail"] for r in rows)
         table[fam] = {"rows": rows, "n": n, "ok": ok, "acc": ok / n,
                       "parse_fail": pf, "parse_rate": pf / n}
+
+    if a.dump_raw:
+        print("\n== raw completions (diagnostic) ==", flush=True)
+        for fam, samples in prints.items():
+            for t in samples[:2]:
+                one = t.replace("\n", "\\n")
+                print(f"   {fam:>9s}: {one[:180]}", flush=True)
 
     acc = {f: table[f]["acc"] for f in FAMILIES}
     pfr = {f: table[f]["parse_rate"] for f in FAMILIES}
