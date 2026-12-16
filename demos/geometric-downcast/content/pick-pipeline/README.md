@@ -197,6 +197,68 @@ deterministic block, same 44-item structure) before the confirmation run.
   co-channel station that both receive. The margin gate handles noise; the agreement gate handles
   images; neither handles a shared misread.
 
+## Third antenna — identifiability as common-mode rejection
+
+The two-antenna gate above has a blind spot it names itself: `highest` at S=87 is a co-channel
+station both antennas receive, and agreement accepts it. That is the L3 question. A failure is
+identifiable only if some realization in the gate's span fails to reproduce it; raw and chat share
+the same word→class lookup, so their errors on a lexical item are correlated by construction.
+
+This arm adds a third realization that **never sees the word**: the referent is posed as its
+ordering relation (`less than both of the others` / `between the other two` / `greater than both of
+the others`), in the same sentence slot as the word. Its error mechanism is the relation, not the
+lexical lookup. The answer menu is unchanged, so the same forced-choice scorer applies. Graded on a
+fresh block (sums 210–243), full factorial (11 words × 12 sums = 132 items) so `highest` and
+`maximum` appear on every sum rather than once.
+
+| model | 2-way agree | 2-way accepted wrong | 3-way agree | 3-way accepted wrong | gloss acc | +1 syn: raw / chat / gloss |
+|---|---:|---:|---:|---:|---:|---|
+| Mistral | 104/132 (0.79) | **7**/104 | 97/132 (0.74) | **0** | 1.000 | 0.854 / 0.271 / **1.000** |
+| Qwen-1.5B (control) | 132/132 (1.00) | 0 | 88/132 (0.67) | 0 | 0.667 | 1.000 / 1.000 / 1.000 |
+
+- **All three predictions pass on Mistral, none on Qwen** (P48–P50 below). The divergence has a
+  single cause, given at the end.
+- **The common mode was lexical, not relational.** All 7 accepted-wrong items are `highest`, and on
+  every one both sites say `smallest`. The gloss says `largest` — correct — on all 7. So the failure
+  is the word→class lookup, and a realization without the word does not reproduce it.
+- **Unanimity makes the failure refusable.** 7 accepted-wrong → 0, at a coverage cost of 0.053
+  (0.788 → 0.735). All 35 refusals are +1 synonyms; `highest`+`maximum` are 24/35 (0.69) against a
+  0.18 base rate.
+- **It refuses; it does not correct.** The gloss knows the right class on all 7, but unanimity has
+  no way to prefer it. Using that answer needs a majority vote or a designated-antenna rule — a
+  different gate with its own failure modes. Common-mode rejection buys detection, not correction.
+- **The gloss is a clean class reader on Mistral, at both sites.** −1 → `smallest` 48/48, 0 →
+  `middle` 24/24, +1 → `largest` 60/60, identical at the raw and chat sites.
+- **Qwen's antenna is wrong, and it is not the site.** Qwen's gloss maps −1 → `middle` on 44/48 at
+  the raw site and 48/48 at the chat site, while 0 and +1 are perfect. So it misreads "less than both
+  of the others" as a middle referent, at both sites. With no common-mode failure to find (Qwen's
+  two-antenna gate is 132/132, 0 wrong), the noisy antenna only costs coverage: 1.00 → 0.64.
+- **The consequence is a qualifier on L3, not a refutation.** Mechanism-orthogonality is necessary
+  but not sufficient: an antenna must also be *accurate on the deployed model*. A third realization
+  whose errors are decoupled but frequent converts antenna noise into refusals — strictly worse than
+  two antennas. The same wording is read correctly by Mistral-7B and misread by Qwen-1.5B, so
+  whether a given realization is a usable antenna is itself a capability fact about the model.
+
+**Reading correction.** The original 44-item block sampled each synonym once, so "one shared miss"
+was an n=1 estimate. Under full factorial the two-antenna gate is wrong on `highest` at 7/12 sums,
+and chat is **0/12** on both `highest` and `maximum`. The earlier "accepted wrong 1/39" understates
+the rate on `highest`-type items by roughly an order of magnitude; the gate's bound (≤2/44) was
+calibrated on a sample that could not see it. The two-antenna gate also fails that bound here
+(7 > 2), which is a scale artifact of full factorial and is reported as a rate, not a bound.
+
+**P48** gloss beats raw on +1 synonyms by ≥0.10 — Mistral +0.146 (pass); Qwen +0.000 (fail).
+**P49** three-way lowers accepted wrong at ≤0.30 coverage cost — Mistral 7→0 at 0.053 (pass); Qwen
+0→0 at 0.333 (fail).
+**P50** refusals enriched in `highest`/`maximum` — Mistral 0.69 vs 0.18 (pass); Qwen 0.00 vs 0.18
+(fail).
+The pre-registered falsifier (gloss agrees with the wrong pair on every accepted-wrong item) did not
+fire on Mistral.
+
+Two post-hoc notes, labelled as such. First, the gloss prompt was revised twice on dev blocks
+(TinyLlama, sums 138–141 and 174–177) and the graded block moved to 210–243 so no graded sum was seen
+during tuning; both revisions are in the tool's docstring. Second, the chat-site gloss is a post-hoc
+diagnostic, not part of P48–P50.
+
 ## What this does not establish
 
 - **Not a universal patch.** The constrained decode fixes Qwen and the compliance half of Mistral;
@@ -224,6 +286,14 @@ deterministic block, same 44-item structure) before the confirmation run.
 - The abstention oracle is not deployable: it is the best threshold on the confirm split, used only
   to show whether any gate exists.
 
+**Third antenna, specifically.** One block (210–243), one model with the failure, greedy, one run per
+cell. The gloss is class-keyed, so synonyms of one class get the identical prompt: it localises a
+lexical error but does not show the model understands `highest` better. Unanimity's output is a
+refusal, so the coverage cost is real and the gate needs downstream tolerance for abstention. The
+Qwen result shows the antenna fails on a model 5× smaller; whether any fixed wording is a usable
+antenna across a model family is untested. The two-antenna rate correction comes from full
+factorial on one block; the rate on other blocks is not measured.
+
 ## Reproduce
 
 ```
@@ -237,4 +307,11 @@ python llm/tools/frame_pick_abstain.py            # primary (smallest-tau tie-br
 python llm/tools/frame_pick_abstain.py --tie-break largest   # first pass, on the record
 python llm/tools/frame_pick_diversity.py --model mistral-7b-v02
 python llm/tools/frame_pick_diversity.py --model qwen25-1.5b-instruct
+python llm/tools/frame_pick_diversity.py --model mistral-7b-v02 --realizations raw,chat,gloss \
+    --full-factorial --sum-start 210 --sum-n 12 --sum-step 3 --run-tag pick-third-v1
+python llm/tools/frame_pick_diversity.py --model qwen25-1.5b-instruct --realizations raw,chat,gloss \
+    --full-factorial --sum-start 210 --sum-n 12 --sum-step 3 --run-tag pick-third-v1
+python llm/tools/frame_pick_diversity.py --model qwen25-1.5b-instruct --realizations raw,chat,gloss \
+    --gloss-site chat --full-factorial --sum-start 210 --sum-n 12 --sum-step 3 \
+    --run-tag pick-third-chatgloss
 ```
