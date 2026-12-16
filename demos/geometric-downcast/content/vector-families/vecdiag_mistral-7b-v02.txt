@@ -1,0 +1,68 @@
+Loading weights:   0%|          | 0/291 [00:00<?, ?it/s]Loading weights: 100%|██████████| 291/291 [00:00<00:00, 6540.78it/s]
+== vector family probe :: mistralai/Mistral-7B-Instruct-v0.2 :: draw probe :: seed base 7000 ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/mistral/modeling_mistral.py:311: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded @ position_ids_expanded).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+        dot2 w0: 0/5 = 0.00  parse_fail 5
+        dot2 w1: 4/5 = 0.80  parse_fail 1
+        dot2 w2: 2/5 = 0.40  parse_fail 3
+        det2 w0: 0/5 = 0.00  parse_fail 3
+        det2 w1: 0/5 = 0.00  parse_fail 4
+        det2 w2: 0/5 = 0.00  parse_fail 5
+        div2 w0: 0/5 = 0.00  parse_fail 5
+        div2 w1: 0/5 = 0.00  parse_fail 5
+        div2 w2: 0/5 = 0.00  parse_fail 5
+      curl2z w0: 0/5 = 0.00  parse_fail 2
+      curl2z w1: 0/5 = 0.00  parse_fail 5
+      curl2z w2: 0/5 = 0.00  parse_fail 0
+      grad2d w0: 0/5 = 0.00  parse_fail 5
+      grad2d w1: 0/5 = 0.00  parse_fail 5
+      grad2d w2: 0/5 = 0.00  parse_fail 5
+   ceil_ctrl w0: 3/5 = 0.60  parse_fail 0
+   ceil_ctrl w1: 2/5 = 0.40  parse_fail 0
+   ceil_ctrl w2: 2/5 = 0.40  parse_fail 2
+        det3 w0: 0/5 = 0.00  parse_fail 5
+        det3 w1: 0/5 = 0.00  parse_fail 5
+        det3 w2: 0/5 = 0.00  parse_fail 5
+
+== raw completions (diagnostic) ==
+        dot2: u[0]*v[0] + u[1]*v[1])\n\nExplanation:\nThe dot product of two vectors u = (a, b) and v = (c, d) is given by
+        dot2: u[0]*v[0] + u[1]*v[1])\n\nExplanation:\nThe dot product of two vectors u = (a, b) and v = (c, d) is given by
+        det2: 6*1 - 1*2, 6*1 - 1*1, 1*2 - 1*1)\n\nThe cross product of two vectors u = (a, b, c) and v
+        det2: 0)\n\nThis question is asking for the z-component of the cross product of vectors u and v. However, the given vectors u and v do not have a z-component since they are only given in
+        div2: divergence(F))\n\nTo find the divergence of a vector field F(x, y) = (P(x, y), Q(x, y)), we use the following formula:\n\ndivergence
+        div2: divergence(F))\n\nTo find the divergence of a vector field F(x, y) = (P(x, y), Q(x, y)), we use the following formula:\n\ndivergence
+      curl2z: 8)\nTo find the z-component of the curl of the given field F(x, y) = (7*x + 3*y, 8*x + 8*y), we need to calculate the
+      curl2z: 3)\nTo find the z-component of the curl of the given field F(x, y) = (1*x + 9*y, 3*x + 3*y), we need to calculate the
+      grad2d: directional_derivative(V, (3, 3)))\n\nTo find the directional derivative of a potential function V along a given vector u = (a, b), we use the following formula:\n\ndirection
+      grad2d: directional_derivative(V, (4, 8)))\n\nTo find the directional derivative of a potential function V along a given direction vector u = (a, b), we use the following formula:\n\n
+   ceil_ctrl: 6045)\n\nExplanation:\nTo find the number of minutes in 6 hours and 15 minutes, we first convert the hours to minutes by multiplying the number of hours by 60. Then
+   ceil_ctrl: 6*60)\n\nExplanation:\nTo convert hours to minutes, we multiply the number of hours by 60 (the number of minutes in an hour). In Python, we can write this as a single
+        det3: determinant(2, 9, 6, 9, 4, 8, 4, 8, 5))\nThis is not a valid Python code. To calculate the determinant of a 
+        det3: determinant(9, 5, 4, 7, 1, 7, 2, 4, 7))\nThis is not a valid Python code. The determinant of a 3x
+
+== per-family (aggregate; per-wording rows above) ==
+        dot2: acc 0.400  parse_fail 9/15  UNTRUSTED
+        det2: acc 0.000  parse_fail 12/15  UNTRUSTED
+        div2: acc 0.000  parse_fail 15/15  UNTRUSTED
+      curl2z: acc 0.000  parse_fail 7/15  UNTRUSTED
+      grad2d: acc 0.000  parse_fail 15/15  UNTRUSTED
+   ceil_ctrl: acc 0.467  parse_fail 2/15  UNTRUSTED
+        det3: acc 0.000  parse_fail 15/15  UNTRUSTED
+
+== gate ==
+   FAIL  P55 some candidate in band 0.10-0.90
+   PASS  P56 dot2 > curl2z and dot2 > div2
+   PASS  P57 |grad2d - dot2| >= 0.10
+   FAIL  P58 ceil_ctrl >= 0.95
+   PASS  P58 det3 <= 0.50
+   FAIL  parsing: all families parse_rate <= 0.10
+
+   probe INVALID (P58 controls)
+   banded candidates: []
+   -> controls failed; the harness or prompt is mis-specified and the probe is not interpreted.
+
+wrote /home/mintsession2/frame-harvest/target/vector-probe/vecprobe_mistral-7b-v02_probe_diag.json

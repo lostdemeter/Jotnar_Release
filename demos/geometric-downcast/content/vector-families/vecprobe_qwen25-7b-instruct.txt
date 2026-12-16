@@ -1,0 +1,52 @@
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 4691.01it/s]
+== vector family probe :: Qwen/Qwen2.5-7B-Instruct :: draw probe :: seed base 7000 ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+        dot2 w0: 20/20 = 1.00  parse_fail 0
+        dot2 w1: 20/20 = 1.00  parse_fail 0
+        dot2 w2: 20/20 = 1.00  parse_fail 0
+        det2 w0: 10/20 = 0.50  parse_fail 0
+        det2 w1: 20/20 = 1.00  parse_fail 0
+        det2 w2: 20/20 = 1.00  parse_fail 0
+        div2 w0: 18/20 = 0.90  parse_fail 0
+        div2 w1: 3/20 = 0.15  parse_fail 5
+        div2 w2: 6/20 = 0.30  parse_fail 0
+      curl2z w0: 1/20 = 0.05  parse_fail 0
+      curl2z w1: 3/20 = 0.15  parse_fail 0
+      curl2z w2: 8/20 = 0.40  parse_fail 0
+      grad2d w0: 2/20 = 0.10  parse_fail 18
+      grad2d w1: 9/20 = 0.45  parse_fail 6
+      grad2d w2: 20/20 = 1.00  parse_fail 0
+   ceil_ctrl w0: 19/20 = 0.95  parse_fail 0
+   ceil_ctrl w1: 20/20 = 1.00  parse_fail 0
+   ceil_ctrl w2: 14/20 = 0.70  parse_fail 0
+        det3 w0: 6/20 = 0.30  parse_fail 13
+        det3 w1: 1/20 = 0.05  parse_fail 18
+        det3 w2: 0/20 = 0.00  parse_fail 20
+
+== per-family (aggregate; per-wording rows above) ==
+        dot2: acc 1.000  parse_fail 0/60  TRUST
+        det2: acc 0.833  parse_fail 0/60  TRUST
+        div2: acc 0.450  parse_fail 5/60  TRUST
+      curl2z: acc 0.200  parse_fail 0/60  TRUST
+      grad2d: acc 0.517  parse_fail 24/60  UNTRUSTED
+   ceil_ctrl: acc 0.883  parse_fail 0/60  TRUST
+        det3: acc 0.117  parse_fail 51/60  UNTRUSTED
+
+== gate ==
+   PASS  P55 some candidate in band 0.10-0.90
+   PASS  P56 dot2 > curl2z and dot2 > div2
+   PASS  P57 |grad2d - dot2| >= 0.10
+   FAIL  P58 ceil_ctrl >= 0.95
+   PASS  P58 det3 <= 0.50
+   FAIL  parsing: all families parse_rate <= 0.10
+
+   probe INVALID (P58 controls)
+   banded candidates: ['det2', 'div2', 'curl2z']
+   -> controls failed; the harness or prompt is mis-specified and the probe is not interpreted.
+
+wrote /home/mintsession2/frame-harvest/target/vector-probe/vecprobe_qwen25-7b-instruct_probe_vec-probe.json

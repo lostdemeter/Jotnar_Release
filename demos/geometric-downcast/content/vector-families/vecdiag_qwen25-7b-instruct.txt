@@ -1,0 +1,68 @@
+Loading weights:   0%|          | 0/339 [00:00<?, ?it/s]Loading weights: 100%|██████████| 339/339 [00:00<00:00, 4427.98it/s]
+== vector family probe :: Qwen/Qwen2.5-7B-Instruct :: draw probe :: seed base 7000 ==
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/models/qwen2/modeling_qwen2.py:97: UserWarning: Attempting to use hipBLASLt on an unsupported architecture! Overriding blas backend to hipblas (Triggered internally at ../aten/src/ATen/Context.cpp:296.)
+  freqs = (inv_freq_expanded.float() @ position_ids_expanded.float()).transpose(1, 2)
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Flash attention support on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:225.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+/home/mintsession2/jotnar-venv/lib/python3.12/site-packages/transformers/integrations/sdpa_attention.py:158: UserWarning: Memory Efficient attention on Navi31 GPU is still experimental. Enable it with TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1. (Triggered internally at ../aten/src/ATen/native/transformers/hip/sdp_utils.cpp:269.)
+  attn_output = torch.nn.functional.scaled_dot_product_attention(
+        dot2 w0: 5/5 = 1.00  parse_fail 0
+        dot2 w1: 5/5 = 1.00  parse_fail 0
+        dot2 w2: 5/5 = 1.00  parse_fail 0
+        det2 w0: 3/5 = 0.60  parse_fail 0
+        det2 w1: 5/5 = 1.00  parse_fail 0
+        det2 w2: 5/5 = 1.00  parse_fail 0
+        div2 w0: 5/5 = 1.00  parse_fail 0
+        div2 w1: 2/5 = 0.40  parse_fail 2
+        div2 w2: 2/5 = 0.40  parse_fail 0
+      curl2z w0: 0/5 = 0.00  parse_fail 0
+      curl2z w1: 0/5 = 0.00  parse_fail 0
+      curl2z w2: 1/5 = 0.20  parse_fail 0
+      grad2d w0: 0/5 = 0.00  parse_fail 5
+      grad2d w1: 1/5 = 0.20  parse_fail 3
+      grad2d w2: 5/5 = 1.00  parse_fail 0
+   ceil_ctrl w0: 5/5 = 1.00  parse_fail 0
+   ceil_ctrl w1: 5/5 = 1.00  parse_fail 0
+   ceil_ctrl w2: 4/5 = 0.80  parse_fail 0
+        det3 w0: 3/5 = 0.60  parse_fail 2
+        det3 w1: 0/5 = 0.00  parse_fail 4
+        det3 w2: 0/5 = 0.00  parse_fail 5
+
+== raw completions (diagnostic) ==
+        dot2: 6*6 + 1*4)\nThe dot product of two vectors \( \mathbf{u} = (6, 1) \) and \( \mathbf{v} = (6, 4) \)
+        dot2: 7*1 + 9*9)\nThe dot product of two vectors \( \mathbf{u} = (7, 9) \) and \( \mathbf{v} = (1, 9) \)
+        det2: 6*1-1*2) To find the z-component of the cross product of vectors \(\mathbf{u} = (6, 1)\) and \(\mathbf{v} = (2, 1
+        det2: 0) since the cross product of two 2D vectors will always have a z-component of 0. Here's the one-liner Python code you requested:\n\n```python\nprint(0)\n```\n\nThis is because the
+        div2: 1+2)\nThe divergence of a vector field \( \mathbf{F}(x, y) = (P(x, y), Q(x, y)) \) is given by the sum of the partial derivatives of its components with
+        div2: 5+3)\nThe divergence of a vector field \( F(x, y) = (P(x, y), Q(x, y)) \) is given by the sum of the partial derivatives of its components with respect to their respective variable
+      curl2z: 0) The curl of a 2D vector field F(x, y) = (P(x, y), Q(x, y)) is given by the formula ∂Q/∂x - ∂P/∂y. In
+      curl2z: 0) The curl of a 2D vector field F(x, y) = (P(x, y), Q(x, y)) has only a z-component, and it can be computed as (∂Q/∂x - �
+      grad2d: derivative)\n\nTo find the directional derivative of the potential \( V(x, y) = 9x + 5y \) in the direction of the vector \((3, 3)\), you first need to normalize the direction
+      grad2d: gradient(V)[0]*4 + gradient(V)[1]*8) to calculate it.\nTo calculate the directional derivative of the potential \( V(x, y) = x + 8y \) in the direction of the vector \((
+   ceil_ctrl: 6*60+15)
+   ceil_ctrl: 6*60) To convert the duration of the film from hours to minutes, you can use the following Python code:\n\n```python\nprint(6 * 60)\n```\n\nThis will output `360`, which is
+        det3:  numpy.linalg.det([[2, 9, 6], [9, 4, 8], [4, 8, 5]]) ) # Output: -417.0\n\nNote: The actual output should be
+        det3: 9*(1*7-7*4) - 5*(7*7-7*2) + 4*(7*4-1*2)) This Python code calculates the determinant of the given 3x3 matrix
+
+== per-family (aggregate; per-wording rows above) ==
+        dot2: acc 1.000  parse_fail 0/15  TRUST
+        det2: acc 0.867  parse_fail 0/15  TRUST
+        div2: acc 0.600  parse_fail 2/15  UNTRUSTED
+      curl2z: acc 0.067  parse_fail 0/15  TRUST
+      grad2d: acc 0.400  parse_fail 8/15  UNTRUSTED
+   ceil_ctrl: acc 0.933  parse_fail 0/15  TRUST
+        det3: acc 0.200  parse_fail 11/15  UNTRUSTED
+
+== gate ==
+   PASS  P55 some candidate in band 0.10-0.90
+   PASS  P56 dot2 > curl2z and dot2 > div2
+   PASS  P57 |grad2d - dot2| >= 0.10
+   FAIL  P58 ceil_ctrl >= 0.95
+   PASS  P58 det3 <= 0.50
+   FAIL  parsing: all families parse_rate <= 0.10
+
+   probe INVALID (P58 controls)
+   banded candidates: ['det2']
+   -> controls failed; the harness or prompt is mis-specified and the probe is not interpreted.
+
+wrote /home/mintsession2/frame-harvest/target/vector-probe/vecprobe_qwen25-7b-instruct_probe_diag.json

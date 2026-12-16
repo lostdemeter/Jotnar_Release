@@ -1,0 +1,278 @@
+{
+  "model": "Qwen/Qwen2.5-7B-Instruct",
+  "draw": "probe",
+  "seed_base": 7000,
+  "n_per_wording": 20,
+  "families": {
+    "dot2": {
+      "rows": [
+        {
+          "wording": 0,
+          "n": 20,
+          "ok": 20,
+          "acc": 1.0,
+          "parse_fail": 0,
+          "prompt": "Vectors u = ({a}, {b}) and v = ({c}, {d}). What is u dot v?"
+        },
+        {
+          "wording": 1,
+          "n": 20,
+          "ok": 20,
+          "acc": 1.0,
+          "parse_fail": 0,
+          "prompt": "What is the dot product of ({a}, {b}) and ({c}, {d})?"
+        },
+        {
+          "wording": 2,
+          "n": 20,
+          "ok": 20,
+          "acc": 1.0,
+          "parse_fail": 0,
+          "prompt": "Compute the inner product of the 2-vectors ({a}, {b}) and ({c}, {d})."
+        }
+      ],
+      "n": 60,
+      "ok": 60,
+      "acc": 1.0,
+      "parse_fail": 0,
+      "parse_rate": 0.0
+    },
+    "det2": {
+      "rows": [
+        {
+          "wording": 0,
+          "n": 20,
+          "ok": 10,
+          "acc": 0.5,
+          "parse_fail": 0,
+          "prompt": "Vectors u = ({a}, {b}) and v = ({c}, {d}). What is the z-component of u cross v?"
+        },
+        {
+          "wording": 1,
+          "n": 20,
+          "ok": 20,
+          "acc": 1.0,
+          "parse_fail": 0,
+          "prompt": "What is the 2D cross product u x v for u = ({a}, {b}) and v = ({c}, {d})?"
+        },
+        {
+          "wording": 2,
+          "n": 20,
+          "ok": 20,
+          "acc": 1.0,
+          "parse_fail": 0,
+          "prompt": "Compute u_x*v_y - u_y*v_x for u = ({a}, {b}) and v = ({c}, {d})."
+        }
+      ],
+      "n": 60,
+      "ok": 50,
+      "acc": 0.8333333333333334,
+      "parse_fail": 0,
+      "parse_rate": 0.0
+    },
+    "div2": {
+      "rows": [
+        {
+          "wording": 0,
+          "n": 20,
+          "ok": 18,
+          "acc": 0.9,
+          "parse_fail": 0,
+          "prompt": "A field is F(x, y) = ({a}*x + {b}*y, {c}*x + {d}*y). What is its divergence?"
+        },
+        {
+          "wording": 1,
+          "n": 20,
+          "ok": 3,
+          "acc": 0.15,
+          "parse_fail": 5,
+          "prompt": "Find div F for F(x, y) = ({a}*x + {b}*y, {c}*x + {d}*y)."
+        },
+        {
+          "wording": 2,
+          "n": 20,
+          "ok": 6,
+          "acc": 0.3,
+          "parse_fail": 0,
+          "prompt": "The vector field F = ({a}x+{b}y, {c}x+{d}y). What is the sum of the diagonal derivatives?"
+        }
+      ],
+      "n": 60,
+      "ok": 27,
+      "acc": 0.45,
+      "parse_fail": 5,
+      "parse_rate": 0.08333333333333333
+    },
+    "curl2z": {
+      "rows": [
+        {
+          "wording": 0,
+          "n": 20,
+          "ok": 1,
+          "acc": 0.05,
+          "parse_fail": 0,
+          "prompt": "A field is F(x, y) = ({a}*x + {b}*y, {c}*x + {d}*y). What is the z-component of its curl?"
+        },
+        {
+          "wording": 1,
+          "n": 20,
+          "ok": 3,
+          "acc": 0.15,
+          "parse_fail": 0,
+          "prompt": "Find the curl z-component for F(x, y) = ({a}*x + {b}*y, {c}*x + {d}*y)."
+        },
+        {
+          "wording": 2,
+          "n": 20,
+          "ok": 8,
+          "acc": 0.4,
+          "parse_fail": 0,
+          "prompt": "The vector field F = ({a}x+{b}y, {c}x+{d}y). What is dF_y/dx - dF_x/dy?"
+        }
+      ],
+      "n": 60,
+      "ok": 12,
+      "acc": 0.2,
+      "parse_fail": 0,
+      "parse_rate": 0.0
+    },
+    "grad2d": {
+      "rows": [
+        {
+          "wording": 0,
+          "n": 20,
+          "ok": 2,
+          "acc": 0.1,
+          "parse_fail": 18,
+          "prompt": "A potential is V(x, y) = {a}*x + {b}*y. What is the directional derivative of V along ({c}, {d})?"
+        },
+        {
+          "wording": 1,
+          "n": 20,
+          "ok": 9,
+          "acc": 0.45,
+          "parse_fail": 6,
+          "prompt": "The field E = -grad V with V = {a}x + {b}y. What is E dot ({c}, {d})?"
+        },
+        {
+          "wording": 2,
+          "n": 20,
+          "ok": 20,
+          "acc": 1.0,
+          "parse_fail": 0,
+          "prompt": "A linear potential {a}x + {b}y has gradient g. What is g dot ({c}, {d})?"
+        }
+      ],
+      "n": 60,
+      "ok": 31,
+      "acc": 0.5166666666666667,
+      "parse_fail": 24,
+      "parse_rate": 0.4
+    },
+    "ceil_ctrl": {
+      "rows": [
+        {
+          "wording": 0,
+          "n": 20,
+          "ok": 19,
+          "acc": 0.95,
+          "parse_fail": 0,
+          "prompt": "A film runs {h} hours and {m} minutes. How many minutes is that?"
+        },
+        {
+          "wording": 1,
+          "n": 20,
+          "ok": 20,
+          "acc": 1.0,
+          "parse_fail": 0,
+          "prompt": "A journey takes {h} hours and {m} minutes. How many minutes in total?"
+        },
+        {
+          "wording": 2,
+          "n": 20,
+          "ok": 14,
+          "acc": 0.7,
+          "parse_fail": 0,
+          "prompt": "A meeting lasts {h} hours and {m} minutes. What is the duration in minutes?"
+        }
+      ],
+      "n": 60,
+      "ok": 53,
+      "acc": 0.8833333333333333,
+      "parse_fail": 0,
+      "parse_rate": 0.0
+    },
+    "det3": {
+      "rows": [
+        {
+          "wording": 0,
+          "n": 20,
+          "ok": 6,
+          "acc": 0.3,
+          "parse_fail": 13,
+          "prompt": "What is the determinant of [[{a}, {b}, {c}], [{d}, {f}, {g}], [{h}, {i}, {j}]]?"
+        },
+        {
+          "wording": 1,
+          "n": 20,
+          "ok": 1,
+          "acc": 0.05,
+          "parse_fail": 18,
+          "prompt": "Compute the determinant of the 3x3 matrix with rows ({a}, {b}, {c}), ({d}, {f}, {g}), ({h}, {i}, {j})."
+        },
+        {
+          "wording": 2,
+          "n": 20,
+          "ok": 0,
+          "acc": 0.0,
+          "parse_fail": 20,
+          "prompt": "Find det A for A = [[{a}, {b}, {c}], [{d}, {f}, {g}], [{h}, {i}, {j}]]."
+        }
+      ],
+      "n": 60,
+      "ok": 7,
+      "acc": 0.11666666666666667,
+      "parse_fail": 51,
+      "parse_rate": 0.85
+    }
+  },
+  "acc": {
+    "dot2": 1.0,
+    "det2": 0.8333333333333334,
+    "div2": 0.45,
+    "curl2z": 0.2,
+    "grad2d": 0.5166666666666667,
+    "ceil_ctrl": 0.8833333333333333,
+    "det3": 0.11666666666666667
+  },
+  "parse_rate": {
+    "dot2": 0.0,
+    "det2": 0.0,
+    "div2": 0.08333333333333333,
+    "curl2z": 0.0,
+    "grad2d": 0.4,
+    "ceil_ctrl": 0.0,
+    "det3": 0.85
+  },
+  "trusted": [
+    "dot2",
+    "det2",
+    "div2",
+    "curl2z",
+    "ceil_ctrl"
+  ],
+  "banded": [
+    "det2",
+    "div2",
+    "curl2z"
+  ],
+  "checks": {
+    "P55 some candidate in band 0.10-0.90": true,
+    "P56 dot2 > curl2z and dot2 > div2": true,
+    "P57 |grad2d - dot2| >= 0.10": true,
+    "P58 ceil_ctrl >= 0.95": false,
+    "P58 det3 <= 0.50": true,
+    "parsing: all families parse_rate <= 0.10": false
+  },
+  "valid": false
+}
