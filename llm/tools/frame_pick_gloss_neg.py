@@ -47,6 +47,13 @@ PRE-REGISTERED IN SOURCE BEFORE THE RUN.
   The positive control is expected 1.000 on all three models; if it is not, the sweep is invalid and
   is reported as such rather than interpreted.
 
+  POST-HOC NOTE (added after the `pick-third-v1` gate run on block 210-243, before any run of this
+  tool). That run showed every gloss misread on every model to be a sub-nat top1-top2 tie over
+  {smallest, middle} with `largest` last, while every correct canonical cell sat >= 0.8 nats above
+  its runner-up. So this tool records the margin per item. The margin is NOT used in any prediction:
+  P51-P54 and their thresholds are unchanged from commit a77423c. A margin-based verdict would be a
+  separate pre-registration on a separate block, and is not made here.
+
 Lanes: selection is acceptance; the kernel is exact. No certificate.
 
     python llm/tools/frame_pick_gloss_neg.py --model qwen25-1.5b-instruct --run-tag neg-sweep
@@ -56,6 +63,7 @@ Lanes: selection is acceptance; the kernel is exact. No certificate.
 from __future__ import annotations
 
 import argparse
+import collections
 import json
 import sys
 from pathlib import Path
@@ -132,7 +140,11 @@ def main() -> int:
         o = model(input_ids=torch.tensor([ids], device=a.device))
         logp = torch.log_softmax(o.logits[0, -1].float(), dim=-1)
         scores = {w: max(float(logp[i]) for i in LIDS[w]) for w in LABELS}
-        return max(scores, key=scores.get)
+        order = sorted(scores, key=scores.get, reverse=True)
+        # margin = top1 - top2. `pick-third-v1` (block 210-243) found every gloss misread to be a
+        # sub-nat tie while every correct cell sat >= 0.8 nats above it, so the margin, not the
+        # label, is the regime indicator. Recorded here as a diagnostic; no prediction uses it.
+        return order[0], scores[order[0]] - scores[order[1]], order
 
     cases = [(f"{k}", v, "neg") for k, v in NEG.items()] + [("pos", POS, "pos")]
     rows = []
@@ -141,14 +153,26 @@ def main() -> int:
         exp = EXPECT[kind]
         rec = {"case": cid, "kind": kind, "wording": wording, "expect": exp, "sites": {}}
         for site, fn in (("raw", raw_prompt), ("chat", chat_prompt)):
-            labs = [forced(fn(S, wording)) for S in SUMS]
+            out = [forced(fn(S, wording)) for S in SUMS]
+            labs = [lab for lab, _, _ in out]
+            margins = [m for _, m, _ in out]
             ok = sum(1 for lab in labs if lab == exp)
-            rec["sites"][site] = {"acc": ok / len(SUMS), "ok": ok, "n": len(SUMS),
-                                  "emitted": sorted(set(labs))}
+            rec["sites"][site] = {
+                "acc": ok / len(SUMS), "ok": ok, "n": len(SUMS),
+                "emitted": dict(collections.Counter(labs)),
+                "margin_min": min(margins),
+                "margin_median": sorted(margins)[len(margins) // 2],
+                "n_flat": sum(1 for m in margins if m < 0.5),
+                # in every `pick-third-v1` flat cell the top-2 were {smallest, middle} and
+                # `largest` was last; count that shape so probe 2 can confirm or break it.
+                "largest_last": sum(1 for _, _, order in out if order[-1] == "largest"),
+            }
         rows.append(rec)
         print(f"  {cid:>3s} {kind} '{wording}': raw {rec['sites']['raw']['acc']:.3f} "
               f"chat {rec['sites']['chat']['acc']:.3f} "
-              f"(raw emits {rec['sites']['raw']['emitted']})", flush=True)
+              f"| raw margin min {rec['sites']['raw']['margin_min']:.2f} "
+              f"flat {rec['sites']['raw']['n_flat']}/{len(SUMS)} "
+              f"emits {rec['sites']['raw']['emitted']}", flush=True)
 
     by = {r["case"]: r for r in rows}
     raw = {k: v["sites"]["raw"]["acc"] for k, v in by.items()}
@@ -171,6 +195,14 @@ def main() -> int:
     print("\n== gate ==", flush=True)
     for k, v in checks.items():
         print(f"   {'PASS' if v else 'FAIL'}  {k}", flush=True)
+
+    print("\n== diagnostic (not gated): flat raw cells ==", flush=True)
+    for r in rows:
+        s = r["sites"]["raw"]
+        flag = "FLAT" if s["n_flat"] >= len(SUMS) // 2 else "    "
+        print(f"   {flag} {r['case']:>3s} '{r['wording']}': margin min {s['margin_min']:.2f} "
+              f"med {s['margin_median']:.2f} flat {s['n_flat']}/{len(SUMS)} "
+              f"largest-last {s['largest_last']}/{len(SUMS)} emits {s['emitted']}", flush=True)
 
     res = {"model": name, "sums": SUMS, "neg": NEG, "pos": POS, "pred": PRED,
            "checks": checks, "rows": rows}
