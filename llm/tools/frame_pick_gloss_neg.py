@@ -48,9 +48,11 @@ PRE-REGISTERED IN SOURCE BEFORE THE RUN.
   is reported as such rather than interpreted.
 
   POST-HOC NOTE (added after the `pick-third-v1` gate run on block 210-243, before any run of this
-  tool). That run showed every gloss misread on every model to be a sub-nat top1-top2 tie over
-  {smallest, middle} with `largest` last, while every correct canonical cell sat >= 0.8 nats above
-  its runner-up. So this tool records the margin per item. The margin is NOT used in any prediction:
+  tool). That run showed every gloss misread to be a sub-nat top1-top2 tie over {smallest, middle}
+  with `largest` last. The statistic is per cell, not per item: the minimum margin over a cell's 12
+  items was 0.000 in each broken cell against >= 0.81 in every healthy one, and inside a broken cell
+  the margin does not separate its own right from wrong items. So this tool records the margin per
+  item and summarises per cell. The margin is NOT used in any prediction:
   P51-P54 and their thresholds are unchanged from commit a77423c. A margin-based verdict would be a
   separate pre-registration on a separate block, and is not made here.
 

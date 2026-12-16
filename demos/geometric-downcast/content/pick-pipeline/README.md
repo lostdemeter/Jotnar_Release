@@ -211,7 +211,7 @@ lexical lookup. The answer menu is unchanged, so the same forced-choice scorer a
 fresh block (sums 210–243), full factorial (11 words × 12 sums = 132 items) so `highest` and
 `maximum` appear on every sum rather than once.
 
-| model | 2-way agree | 2-way accepted wrong | 3-way agree | 3-way accepted wrong | gloss acc | flat cell | min gloss margin |
+| model | 2-way agree | 2-way accepted wrong | 3-way agree | 3-way accepted wrong | gloss acc | flat cell | min cell margin |
 |---|---:|---:|---:|---:|---:|---|---:|
 | Mistral-7B | 104/132 (0.79) | **7**/104 | 97/132 (0.74) | **0** | 1.000 | — | 5.38 |
 | Qwen-7B | 130/132 (0.98) | 0 | 130/132 (0.98) | 0 | 1.000 | — | 3.13 |
@@ -240,21 +240,26 @@ All four columns are the same block (210–243), full factorial, raw gloss site,
   different gate with its own failure modes. Common-mode rejection buys detection, not correction.
 
 **The failure shape is the same on both broken models, and it is a tie, not a conviction.** Every
-gloss misread on every model has top1−top2 < 0.4 nats; every correct canonical cell sits ≥ 0.8 nats
-above its runner-up. In both flat cells the mass abandons `largest` entirely (last by ≥ 1.9 nats) and
-the decision is a coin-flip between `smallest` and `middle`:
+gloss misread has top1−top2 < 0.4 nats, but the informative statistic is **per cell, not per item**:
+the minimum margin over a cell's 12 items is 0.000 in each broken cell and ≥ 0.81 in every healthy
+one. Inside a broken cell the margin does not separate its own correct from its wrong items
+(TinyLlama `+0`: 0.031 right vs 0.062 wrong), because the whole cell is a coin-flip between
+`smallest` and `middle` and the mass abandons `largest` entirely (last by ≥ 1.9 nats). So the
+screen's verdict is "this relation is unusable on this model", not "this item is uncertain":
 
-| model | flat cell | wants | emits | margin | order |
+| model | flat cell | wants | emits | cell min (median) | order |
 |---|---|---|---:|---|---|
-| Qwen-1.5B | `−1` | `smallest` | `middle` | 0.25 (0.12–0.37) | middle, smallest, largest |
-| TinyLlama-1.1B | `+0` | `middle` | `smallest` | 0.06 (0.00–0.25) | smallest, middle, largest |
+| Qwen-1.5B | `−1` | `smallest` | `middle` | 0.00 (0.25) | middle, smallest, largest |
+| TinyLlama-1.1B | `+0` | `middle` | `smallest` | 0.00 (0.06) | smallest, middle, largest |
 
 So the model is not confidently misreading the relation; it has no mass on the answer and picks
 between two adjacent positions. Which relation goes flat is a model property; that it goes flat at
-all is visible in the margin without any label. Minimum margin over the three canonical cells is
-5.38 / 3.13 / 0.00 / 0.00 across the four models — no model lands between 0.4 and 3.1 — so **the
-margin is a label-free viability screen for the antenna**: run the gloss realization, and a sub-nat
-cell means that cell is unusable there. This is recorded as a post-hoc observation, not a gate; it is
+all is visible in the margin without any label. Minimum cell margin across the three canonical
+cells is 9.41 / 7.69 / 5.38 (Mistral), 8.13 / 3.13 / 9.81 (Qwen-7B), 1.78 / 0.00 / 0.81 (TinyLlama),
+0.00 / 3.75 / 2.13 (Qwen-1.5B): every broken cell is 0.000 and every healthy cell is ≥ 0.81. So **the
+margin is a label-free viability screen for the antenna**, applied per relation: run the gloss
+realization, and a cell whose minimum margin is near zero is unusable there. The observed gap is
+(0.000, 0.81) on four models and one block; it is a screen, not a calibrated threshold. This is recorded as a post-hoc observation, not a gate; it is
 not used to pass anything below.
 
 - **The third antenna is a repair, not an upgrade.** It is decision-relevant only where the
@@ -381,8 +386,8 @@ gloss is class-keyed, so synonyms of one class get the identical prompt: it loca
 but does not show the model understands `highest` better. Unanimity's output is a refusal, so the
 coverage cost is real and the gate needs downstream tolerance for abstention. The block is 12 sums
 per cell, so the margin separation (5.38 / 3.13 vs 0.00 / 0.00) is a four-point observation, not a
-calibrated threshold: "no model lands between 0.4 and 3.1" is true of these four and would need more
-models before it could be used as a cut. The margin screen is post-hoc on the same block and is not a
+calibrated threshold: "every broken cell is 0.000 and every healthy cell is ≥ 0.81" is true of these
+four models and would need more before it could be used as a cut. The margin screen is post-hoc on the same block and is not a
 gate.
 
 An earlier sentence here said the antenna fails on a model 5× smaller. That is **withdrawn**: it
