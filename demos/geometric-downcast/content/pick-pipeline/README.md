@@ -211,33 +211,77 @@ lexical lookup. The answer menu is unchanged, so the same forced-choice scorer a
 fresh block (sums 210–243), full factorial (11 words × 12 sums = 132 items) so `highest` and
 `maximum` appear on every sum rather than once.
 
-| model | 2-way agree | 2-way accepted wrong | 3-way agree | 3-way accepted wrong | gloss acc | +1 syn: raw / chat / gloss |
-|---|---:|---:|---:|---:|---:|---|
-| Mistral | 104/132 (0.79) | **7**/104 | 97/132 (0.74) | **0** | 1.000 | 0.854 / 0.271 / **1.000** |
-| Qwen-1.5B (control) | 132/132 (1.00) | 0 | 88/132 (0.67) | 0 | 0.667 | 1.000 / 1.000 / 1.000 |
+| model | 2-way agree | 2-way accepted wrong | 3-way agree | 3-way accepted wrong | gloss acc | flat cell | min gloss margin |
+|---|---:|---:|---:|---:|---:|---|---:|
+| Mistral-7B | 104/132 (0.79) | **7**/104 | 97/132 (0.74) | **0** | 1.000 | — | 5.38 |
+| Qwen-7B | 130/132 (0.98) | 0 | 130/132 (0.98) | 0 | 1.000 | — | 3.13 |
+| TinyLlama-1.1B | 132/132 (1.00) | 0 | 118/132 (0.89) | 0 | 0.894 | **+0** | 0.00 |
+| Qwen-1.5B | 132/132 (1.00) | 0 | 88/132 (0.67) | 0 | 0.667 | **−1** | 0.00 |
 
-- **All three predictions pass on Mistral, none on Qwen** (P48–P50 below). The divergence has a
-  single cause, given at the end.
-- **The common mode was lexical, not relational.** All 7 accepted-wrong items are `highest`, and on
-  every one both sites say `smallest`. The gloss says `largest` — correct — on all 7. So the failure
-  is the word→class lookup, and a realization without the word does not reproduce it.
+All four columns are the same block (210–243), full factorial, raw gloss site, one run per cell.
+
+- **All three predictions pass on Mistral, none on Qwen-1.5B** (P48–P50 below). Mistral is the only
+  model where the third antenna changes a verdict, because it is the only model whose two-antenna
+  gate fails.
+- **The two-model reading did not survive the other two models.** TinyLlama-1.1B is smaller than
+  Qwen-1.5B and reads `−1` perfectly (48/48) while instead failing `+0` (`middle`/`median` 0.417).
+  Qwen-7B reads all three relations perfectly. So the gloss hole is neither a small-model limit nor
+  a Qwen-family quirk: it is **one relation per model, and which relation differs**. Size and family
+  do not order it.
+- **The common mode was lexical, not relational.** All 7 accepted-wrong items on Mistral are
+  `highest`, and on every one both sites say `smallest`. The gloss says `largest` — correct — on all
+  7. So the failure is the word→class lookup, and a realization without the word does not reproduce
+  it.
 - **Unanimity makes the failure refusable.** 7 accepted-wrong → 0, at a coverage cost of 0.053
   (0.788 → 0.735). All 35 refusals are +1 synonyms; `highest`+`maximum` are 24/35 (0.69) against a
   0.18 base rate.
 - **It refuses; it does not correct.** The gloss knows the right class on all 7, but unanimity has
   no way to prefer it. Using that answer needs a majority vote or a designated-antenna rule — a
   different gate with its own failure modes. Common-mode rejection buys detection, not correction.
-- **The gloss is a clean class reader on Mistral, at both sites.** −1 → `smallest` 48/48, 0 →
-  `middle` 24/24, +1 → `largest` 60/60, identical at the raw and chat sites.
-- **Qwen's antenna is wrong, and it is not the site.** Qwen's gloss maps −1 → `middle` on 44/48 at
-  the raw site and 48/48 at the chat site, while 0 and +1 are perfect. So it misreads "less than both
-  of the others" as a middle referent, at both sites. With no common-mode failure to find (Qwen's
-  two-antenna gate is 132/132, 0 wrong), the noisy antenna only costs coverage: 1.00 → 0.64.
-- **The consequence is a qualifier on L3, not a refutation.** Mechanism-orthogonality is necessary
-  but not sufficient: an antenna must also be *accurate on the deployed model*. A third realization
-  whose errors are decoupled but frequent converts antenna noise into refusals — strictly worse than
-  two antennas. The same wording is read correctly by Mistral-7B and misread by Qwen-1.5B, so
-  whether a given realization is a usable antenna is itself a capability fact about the model.
+
+**The failure shape is the same on both broken models, and it is a tie, not a conviction.** Every
+gloss misread on every model has top1−top2 < 0.4 nats; every correct canonical cell sits ≥ 0.8 nats
+above its runner-up. In both flat cells the mass abandons `largest` entirely (last by ≥ 1.9 nats) and
+the decision is a coin-flip between `smallest` and `middle`:
+
+| model | flat cell | wants | emits | margin | order |
+|---|---|---|---:|---|---|
+| Qwen-1.5B | `−1` | `smallest` | `middle` | 0.25 (0.12–0.37) | middle, smallest, largest |
+| TinyLlama-1.1B | `+0` | `middle` | `smallest` | 0.06 (0.00–0.25) | smallest, middle, largest |
+
+So the model is not confidently misreading the relation; it has no mass on the answer and picks
+between two adjacent positions. Which relation goes flat is a model property; that it goes flat at
+all is visible in the margin without any label. Minimum margin over the three canonical cells is
+5.38 / 3.13 / 0.00 / 0.00 across the four models — no model lands between 0.4 and 3.1 — so **the
+margin is a label-free viability screen for the antenna**: run the gloss realization, and a sub-nat
+cell means that cell is unusable there. This is recorded as a post-hoc observation, not a gate; it is
+not used to pass anything below.
+
+- **The third antenna is a repair, not an upgrade.** It is decision-relevant only where the
+  two-antenna gate fails. Mistral: 7 → 0 accepted wrong for 0.053 coverage. Everywhere else the
+  two-antenna gate already has 0 accepted wrong, and the third antenna only costs coverage — 0.000
+  (Qwen-7B), 0.106 (TinyLlama), 0.333 (Qwen-1.5B). The deployment rule that falls out: add the
+  third antenna only when the two-antenna gate fails that bound, and keep it only if the three-way
+  gates pass.
+- **Antenna error is safe, which is the property that matters.** Across four models and 528 items,
+  three-way accepted wrong is **0 in every cell**. Every antenna failure became a refusal; none
+  became a wrong answer.
+- **Gate failures, reported as failures.** Qwen-1.5B fails `3-way coverage ≥ 0.70` (0.667) and
+  `coverage cost ≤ 0.30` (0.333): the gate rejects the third antenna on that model, which is the
+  correct verdict. TinyLlama fails `asymmetry` vacuously (raw-ok/chat-bad = 0 and the reverse = 0, so
+  there is no asymmetry to detect) and fails `gloss gain` because raw is already 1.000 on +1
+  synonyms; Qwen-7B fails `gloss gain` for the same ceiling reason. Those two FAIL types are
+  ceiling/vacuity artifacts and carry no signal about the antenna; the informative gates pass on
+  Mistral and fail on Qwen-1.5B.
+- **The consequence for L3 is a qualifier plus a screen, not a refutation.** Mechanism-orthogonality
+  is necessary but not sufficient: an antenna must also be accurate on the deployed model. What is
+  new here is that the second condition is checkable without labels — the margin distribution
+  separates "antenna viable" from "one cell broken" on every model tested.
+
+**P52 / P53, pre-registered for the wording sweep, are satisfied by the data above.** The gate's
+`−1` gloss is literally the `n1` wording (`less than both of the others`) at the raw site on the same
+block, so TinyLlama 12/12 (P52) and Qwen-7B 12/12 (P53) are the *same measurement*, not independent
+confirmation. The sweep re-measures them and extends to paraphrases.
 
 **Reading correction.** The original 44-item block sampled each synonym once, so "one shared miss"
 was an n=1 estimate. Under full factorial the two-antenna gate is wrong on `highest` at 7/12 sums,
@@ -258,6 +302,52 @@ Two post-hoc notes, labelled as such. First, the gloss prompt was revised twice 
 (TinyLlama, sums 138–141 and 174–177) and the graded block moved to 210–243 so no graded sum was seen
 during tuning; both revisions are in the tool's docstring. Second, the chat-site gloss is a post-hoc
 diagnostic, not part of P48–P50.
+
+## Negative-relation wording sweep — repairable, but the repair may not be orthogonal
+
+`pick-third-v1` left one question on Qwen-1.5B: `−1` failed at both sites while `0` and `+1` were
+perfect. A wording sweep (`frame_pick_gloss_neg.py`, P51–P54 pre-registered before the run, same
+block 210–243, same menu, same forced-choice scorer) separates "cannot read the relation" from
+"cannot parse this phrasing".
+
+| relation wording | Qwen-1.5B raw / chat | TinyLlama-1.1B | Qwen-7B |
+|---|---|---|---|
+| n1 `less than both of the others` (baseline) | 0.083 / 0.000 | 1.000 | 1.000 |
+| n2 `less than each of the other two` | 0.000 / 0.000 | 1.000 | 1.000 |
+| n3 `smaller than the other two` | **1.000 / 1.000** | 1.000 | 1.000 |
+| n4 `the least of the three` (lexical) | 1.000 / 1.000 | 1.000 | 1.000 |
+| n5 `not greater than either of the other two` | 0.000 / 0.000 | 1.000 | 1.000 |
+| +1 control `greater than both of the others` | 1.000 / 1.000 | 1.000 | 1.000 |
+
+All four predictions pass and both controls hold, so the sweep is valid: **P51** some relational
+paraphrase ≥ 0.90 (n3 at 1.000), **P52** TinyLlama n1 1.000, **P53** Qwen-7B n1 1.000, **P54** n4
+1.000 on every model.
+
+- **The relation is not absent.** Three phrasings fail with the same flat shape (emit `middle`,
+  `largest` last, margins ≤ 0.38) and one relational phrasing succeeds cleanly (margin 1.00). So
+  "model-level comprehension failure" is too strong; it is a failure of *these constructions* on
+  this model.
+- **The repair is confounded, and the confound is the interesting part.** n3 uses `smaller`, which
+  shares a stem with the menu label `smallest`; every failing wording uses `less` or `not greater`.
+  So n3 may be succeeding by priming the answer label — re-entering the lexical channel the third
+  antenna exists to avoid. This probe cannot distinguish a relational reading from label priming.
+  That is the difference between a *usable* antenna and an *orthogonal* one, and only usability is
+  demonstrated here. Decisive test: a menu whose labels share no stem with the relation
+  (`least` / `middle` / `most`, or a numeric menu), then rerun n1 and n3.
+- **The margin screen is one-directional.** On Qwen-1.5B a minimum margin ≥ 1.00 coincides with
+  accuracy 1.000 on all six wordings, and every wording below 0.4 sits at 0.000–0.083. On TinyLlama,
+  n5 has minimum margin 0.31 (3/12 flat) yet is 12/12 correct. So a high margin certifies usability
+  and a low margin only flags risk: it is a screen, not a verdict.
+- **The two tools agree on the shared cell.** n1 on Qwen-1.5B is 0.083 (1/12), flat 12/12, `middle`
+  on 11/12 — the same cell `pick-third-v1` measured as 44/48. A consistency check across tools, not
+  an independent estimate.
+
+Tool note: the first run printed every result and then crashed at artifact write because a diagnostic
+edit shadowed the output path with the result list (fixed in `96a7844`). The printed numbers are the
+first replicate; the rerun writes the artifacts. Predictions and thresholds were untouched by the fix.
+The two runs are identical on all three models — same accuracies, margins, flat counts and emitted-
+label counts — so the sweep is deterministic under greedy decode on this hardware and the margins are
+not noise.
 
 ## What this does not establish
 
@@ -286,13 +376,24 @@ diagnostic, not part of P48–P50.
 - The abstention oracle is not deployable: it is the best threshold on the confirm split, used only
   to show whether any gate exists.
 
-**Third antenna, specifically.** One block (210–243), one model with the failure, greedy, one run per
-cell. The gloss is class-keyed, so synonyms of one class get the identical prompt: it localises a
-lexical error but does not show the model understands `highest` better. Unanimity's output is a
-refusal, so the coverage cost is real and the gate needs downstream tolerance for abstention. The
-Qwen result shows the antenna fails on a model 5× smaller; whether any fixed wording is a usable
-antenna across a model family is untested. The two-antenna rate correction comes from full
-factorial on one block; the rate on other blocks is not measured.
+**Third antenna, specifically.** One block (210–243), four models, greedy, one run per cell. The
+gloss is class-keyed, so synonyms of one class get the identical prompt: it localises a lexical error
+but does not show the model understands `highest` better. Unanimity's output is a refusal, so the
+coverage cost is real and the gate needs downstream tolerance for abstention. The block is 12 sums
+per cell, so the margin separation (5.38 / 3.13 vs 0.00 / 0.00) is a four-point observation, not a
+calibrated threshold: "no model lands between 0.4 and 3.1" is true of these four and would need more
+models before it could be used as a cut. The margin screen is post-hoc on the same block and is not a
+gate.
+
+An earlier sentence here said the antenna fails on a model 5× smaller. That is **withdrawn**: it
+generalised from Qwen-1.5B before TinyLlama-1.1B and Qwen-7B were run. TinyLlama-1.1B is smaller than
+Qwen-1.5B and reads `−1` correctly, and Qwen-7B reads all three relations correctly, so size does not
+order the failures. Within the Qwen family the failure is a 1.5B effect, not a family property; with
+two sizes that is a measured contrast, not a curve. Pythia-1.4B is excluded because its tokenizer has
+no chat template, so the two-site gate cannot run on it.
+
+The two-antenna rate correction comes from full factorial on one block; the rate on other blocks is
+not measured.
 
 ## Reproduce
 
@@ -314,4 +415,10 @@ python llm/tools/frame_pick_diversity.py --model qwen25-1.5b-instruct --realizat
 python llm/tools/frame_pick_diversity.py --model qwen25-1.5b-instruct --realizations raw,chat,gloss \
     --gloss-site chat --full-factorial --sum-start 210 --sum-n 12 --sum-step 3 \
     --run-tag pick-third-chatgloss
+for M in tinyllama-1.1b qwen25-7b-instruct; do
+  python llm/tools/frame_pick_diversity.py --model $M --realizations raw,chat,gloss \
+      --full-factorial --sum-start 210 --sum-n 12 --sum-step 3 --run-tag pick-third-v1
+  python llm/tools/frame_pick_gloss_neg.py --model $M --run-tag neg-sweep
+done
+python llm/tools/frame_pick_gloss_neg.py --model qwen25-1.5b-instruct --run-tag neg-sweep
 ```
