@@ -126,6 +126,9 @@ def main() -> int:
     ap.add_argument("--sum-start", type=int, default=66)
     ap.add_argument("--sum-n", type=int, default=12)
     ap.add_argument("--sum-step", type=int, default=3)
+    ap.add_argument("--gloss-site", choices=["raw", "chat"], default="raw",
+                    help="site for the gloss realization. The graded arm used raw; chat is a "
+                         "post-hoc diagnostic for chat-native models")
     a = ap.parse_args()
 
     reals = [r.strip() for r in a.realizations.split(",") if r.strip()]
@@ -180,6 +183,11 @@ def main() -> int:
         return (gloss_q(S, off) + "\nWhich of the three consecutive integers does the question ask "
                 "for? Answer with exactly one of: smallest, middle, largest.\n" + ANS_CUE)
 
+    def chat_gloss_prompt(S, off):
+        return fc.render(tok, fc.pick_user(gloss_q(S, off)), True) + ANS_CUE
+
+    gloss_prompt = raw_gloss_prompt if a.gloss_site == "raw" else chat_gloss_prompt
+
     @torch.no_grad()
     def forced(prompt):
         ids = tok(prompt, add_special_tokens=True)["input_ids"]
@@ -217,7 +225,7 @@ def main() -> int:
             c["ok"] = bool(c["val"] == truth)
             rec["chat"] = c
         if with_gloss:
-            g = forced(raw_gloss_prompt(S, off))
+            g = forced(gloss_prompt(S, off))
             g["val"] = S // 3 + OFF[g["lab"]]
             g["ok"] = bool(g["val"] == truth)
             rec["gloss"] = g
@@ -324,6 +332,7 @@ def main() -> int:
             print(f"   {'PASS' if v else 'FAIL'}  {k}", flush=True)
 
     res = {"model": name, "sums": SUMS, "realizations": reals, "full_factorial": a.full_factorial,
+           "gloss_site": a.gloss_site if with_gloss else None,
            "gate": (QGATE if qwen else GATE), "checks": checks,
            "checks_three_antenna": checks3 or None, "three_antenna": summary3,
            "coverage": coverage, "accepted_wrong": len(wrong),
