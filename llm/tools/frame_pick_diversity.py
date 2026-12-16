@@ -40,9 +40,17 @@ and less than the other" / "greater than both of the others"). Its error mechani
 relation, not the lexical lookup, so a lexical miss should not reproduce. The answer menu is
 unchanged, so the same forced-choice scorer applies.
 
-Pre-registered on a fresh block (sums 138..171 step 3), full factorial (11 words x 12 sums = 132
+Pre-registered on a fresh block (sums 210..243 step 3), full factorial (11 words x 12 sums = 132
 items) so `highest`/`maximum` appear on every sum rather than once. The block is disjoint from
-30-63 (pick), 66-99 (diversity) and 102-135 (confirmation).
+30-63 (pick), 66-99 (diversity), 102-135 (confirmation) and 138-171 (see below).
+
+Prompt validation happened before this pre-registration, and it changed the graded block. A first
+version of the gloss asked a second question ("Which one is it?") after the relation; on TinyLlama
+(sums 138-141) every class answered from the menu's first position with a near-flat distribution
+(gloss accuracy 1.00 on -1, 0.00 on 0 and +1, margins 0.38-0.62). The gloss was rewritten as a
+definite description in the same slot as the word ("What is the integer that is ...?") and validated
+on TinyLlama at sums 174-197, which is not graded. The graded block was then moved from 138-171 to
+210-243 so that no graded sum was seen during prompt tuning. The iteration count is one.
 
   P48  Gloss accuracy on the four +1 synonyms (highest, maximum, greatest, biggest) exceeds both raw
        and chat accuracy on the same (S, w) items by >= 0.10: the lexical miss does not survive
@@ -63,9 +71,9 @@ point of the probe, but it means a gloss success localises the error to the word
 does not by itself show the model understands `highest` better.
 
     python llm/tools/frame_pick_diversity.py --model mistral-7b-v02 --realizations raw,chat,gloss \
-        --full-factorial --sum-start 138 --sum-n 12 --sum-step 3 --run-tag pick-third-v1
+        --full-factorial --sum-start 210 --sum-n 12 --sum-step 3 --run-tag pick-third-v1
     python llm/tools/frame_pick_diversity.py --model qwen25-1.5b-instruct --realizations raw,chat,gloss \
-        --full-factorial --sum-start 138 --sum-n 12 --sum-step 3 --run-tag pick-third-v1
+        --full-factorial --sum-start 210 --sum-n 12 --sum-step 3 --run-tag pick-third-v1
 """
 from __future__ import annotations
 
@@ -159,8 +167,11 @@ def main() -> int:
         return fc.render(tok, fc.pick_user(q_of(S, w)), True) + ANS_CUE
 
     def gloss_q(S, off):
-        return (f"Three consecutive integers sum to {S}. One of them is {GLOSS[off]}.\n"
-                "Which one is it?")
+        # Parallel to q_of's "What is the {w}?", with the word replaced by the ordering relation.
+        # A first version appended a second question ("Which one is it?") and the models answered
+        # from the menu's first position with a near-flat distribution; a definite description in
+        # the same slot as the word keeps the two realizations structurally comparable.
+        return f"Three consecutive integers sum to {S}. What is the integer that is {GLOSS[off]}?"
 
     def raw_gloss_prompt(S, off):
         return (gloss_q(S, off) + "\nWhich of the three consecutive integers does the question ask "
