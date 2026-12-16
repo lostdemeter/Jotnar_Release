@@ -153,9 +153,9 @@ def main() -> int:
         exp = EXPECT[kind]
         rec = {"case": cid, "kind": kind, "wording": wording, "expect": exp, "sites": {}}
         for site, fn in (("raw", raw_prompt), ("chat", chat_prompt)):
-            out = [forced(fn(S, wording)) for S in SUMS]
-            labs = [lab for lab, _, _ in out]
-            margins = [m for _, m, _ in out]
+            outs = [forced(fn(S, wording)) for S in SUMS]
+            labs = [lab for lab, _, _ in outs]
+            margins = [m for _, m, _ in outs]
             ok = sum(1 for lab in labs if lab == exp)
             rec["sites"][site] = {
                 "acc": ok / len(SUMS), "ok": ok, "n": len(SUMS),
@@ -165,7 +165,7 @@ def main() -> int:
                 "n_flat": sum(1 for m in margins if m < 0.5),
                 # in every `pick-third-v1` flat cell the top-2 were {smallest, middle} and
                 # `largest` was last; count that shape so probe 2 can confirm or break it.
-                "largest_last": sum(1 for _, _, order in out if order[-1] == "largest"),
+                "largest_last": sum(1 for _, _, order in outs if order[-1] == "largest"),
             }
         rows.append(rec)
         print(f"  {cid:>3s} {kind} '{wording}': raw {rec['sites']['raw']['acc']:.3f} "
