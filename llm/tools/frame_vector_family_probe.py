@@ -1,67 +1,73 @@
 #!/usr/bin/env python3
-"""Difficulty probe for vector/field families, toward L2 and L4.
+"""Difficulty probe for vector/field families, toward L2 and L4. Version 2.
 
+WHY THIS EXISTS
 L2's second half (a type-aware metric beats a scalar) is untestable on the current actuator because
-selection saturates at lr 1e-6: there is no contract that costs real learning, so there is no
-task-progress tradeoff to measure. L4 needs families with per-cell power. Both want the same thing: a
-set of *exact* integer kernels, expressible in one line of Python, that the base model does not
-already solve and cannot be pushed to the floor either.
+selection saturates at lr 1e-6: there is no contract that costs real learning. L4 needs families with
+per-cell power. Both want the same thing: *exact* integer kernels, expressible as one line of Python,
+that the base model neither already solves nor cannot solve at all. The candidates are the primitives
+a 2D field theory is written in, so the foundation and a later Maxwell-style test share machinery.
 
-The candidates are the primitives a 2D field theory is written in, so the foundation and a later
-Maxwell-style test share machinery instead of being two piles:
-
+FAMILIES
     dot2     u . v                       a*c + b*d
-    det2     z-component of u x v        a*d - b*c
-    div2     div F at the origin         a + d          F = (a*x+b*y, c*x+d*y)
-    curl2z   z-component of curl F       c - b          same field
-    grad2d   directional derivative      a*c + b*d      f = a*x + b*y, direction (c, d)
+    det2     determinant / z of u x v    a*d - b*c
+    div2     div F                       a + d          F = (a*x+b*y, c*x+d*y)
+    curl2z   z of curl F                 c - b          same field
+    grad2d   gradient dotted with d      a*c + b*d      V = a*x + b*y
+    ceil_ctrl  hours+minutes -> minutes  h*60 + m       (harness control, expect ~1.0)
+    det3     determinant of a 3x3                       (floor control, expect low)
 
-`grad2d` deliberately has the **same kernel and the same expression as `dot2`**; it differs only in
-surface (a physics word problem instead of a vector statement). Its value is a surface-sensitivity
-control at fixed kernel: if the physics dressing is free, the two accuracies coincide.
+TWO CONTRACTS, because the project's central division of labour is testable here
+    expr   the model writes one line of Python using only the given numbers; an exact evaluator runs
+           it. This is the lane the project wants: the LLM formalises, it does not compute.
+    int    the model writes the integer answer. Here it *is* the computer.
+  `expr` and `int` are run on the *same items*. acc_int - acc_expr is the formalisation cost: what the
+  expression requirement costs a model that could otherwise answer. That is the measurable form of
+  "the LLM should be the part that knows what to compute, not the part that computes."
 
-Two bracketing controls validate the harness rather than the candidates:
+V1 IS INVALID AND IS NOT INTERPRETED
+The first run (`--draw probe`, contract expr only) failed its own pre-registered P58 control:
+`ceil_ctrl >= 0.95` was Mistral 0.60 / Qwen 0.883, and Mistral had 60/60 parse failures on div2,
+grad2d and det3. Raw-completion capture showed why, and both causes were mine:
+  - Mistral writes symbolic code (`u[0]*v[0]+u[1]*v[1]`, `divergence(F)`, `determinant(...)`), which
+    the evaluator cannot run. The prompt did not forbid variables or function calls.
+  - `grad2d` asked for "the directional derivative along (c,d)", which conventionally means along a
+    *unit* vector. The kernel uses the unnormalised dot. The question was ambiguous, and Qwen tried
+    to normalise. `det2` w2 likewise invited "a 2D cross product has no z-component".
+V1's candidate accuracies are therefore not reported as results.
 
-    ceil_ctrl   hours+minutes -> minutes     h*60 + m     (expect ~1.0; validates multi-step + code)
-    det3         determinant of a 3x3                     (expect low; validates that a hard family can
-                                                           reach the floor without a parse failure)
+V2 PRE-REGISTERED IN SOURCE BEFORE THE RUN (thresholds identical to v1)
 
-PRE-REGISTERED IN SOURCE BEFORE THE RUN.
+  draws   v1 used seeds 7000. V2 uses a FRESH draw, seeds 11000, never used by any run. `reserve`
+          (9000) stays untouched for a later training arm. The v1 draw is retired.
+  n       20 items per (family, wording), 3 wordings -> 60 per family per contract per model.
+  harness expr = "{q}\\nWrite one line of Python using only the given numbers (no variable names, no
+          function calls): print(" ; int = "{q}\\nReply with the integer answer only.\\nAnswer:".
+  wording grad2d now asks for the gradient dotted with the vector (unambiguous, same kernel); det2 w2
+          states the 3D embedding explicitly. No kernel changed.
 
-  draws   `--draw probe` uses seeds 7000+, `--draw reserve` uses 9000+. Seeds depend on the draw only,
-          so both models see the identical items within a draw and cross-model differences are
-          paired. The reserve draw is NOT inspected in this probe and must not be looked at before a
-          training arm is pre-registered. The probe draw is for *selection only*; it is not a
-          held-out estimate of anything.
-  n       20 items per (family, wording); 3 wordings per family -> 60 per family per model.
-  grading the battery's own path: `sm.make_prompt` (one line of Python), `fcr.parse_expr`,
-          `fcr.safe_eval`, integer equality. A parse failure is counted separately from a wrong value.
-
-  P55  Band. On Mistral-7B base, at least one of {dot2, det2, div2, curl2z} lands in 0.10-0.90.
-       Falsification: all >= 0.95 (ceiling) or all <= 0.05 (floor) -> no usable contract in this set;
-       the inventory fails and the probe is reported as a failure, not reinterpreted.
-  P56  Ordering. dot2 > curl2z and dot2 > div2 on both models (contraction is more familiar than a
-       differential operator).
-       Falsification: curl2z >= dot2 or div2 >= dot2 on either model.
-  P57  Surface. |grad2d - dot2| >= 0.10 on at least one model, despite an identical kernel and
-       expression. Falsification: < 0.10 on both -> the surface does not matter at this scale, which
-       is itself a result about where the capability lives.
-  P58  Controls. ceil_ctrl >= 0.95 and det3 <= 0.50 on both models. If either fails the harness or
-       the prompt is mis-specified and the probe is reported INVALID rather than interpreted.
-
-  Parsing: if parse-failure rate exceeds 0.10 for any family, that family's accuracy is not
-  interpreted (an unparseable output is not evidence about the kernel).
+  P55  Band. On Mistral-7B base, at least one of {dot2, det2, div2, curl2z} has acc_expr in
+       0.10-0.90. Falsification: all >= 0.95 (ceiling) or all <= 0.05 (floor).
+  P56  Ordering. dot2 > curl2z and dot2 > div2 under acc_expr on both models.
+  P57  Surface. |grad2d - dot2| >= 0.10 under acc_expr on at least one model (identical kernel).
+  P58  Controls. ceil_ctrl >= 0.95 under acc_expr and det3 <= 0.50 under acc_expr, on both models.
+       If either fails the probe is INVALID and not interpreted. Unchanged from v1.
+  P59  Formalisation cost. For every family with acc_int >= 0.50, acc_int - acc_expr <= 0.30.
+       Falsification: any such family below 0.70 * acc_int -> the model can compute but cannot
+       formalise, so that family is not usable in the exactness lane.
+  Parsing: a family whose expr parse-failure rate exceeds 0.10 is not interpreted.
 
 Lanes: selection is acceptance; the kernels are exact. No certificate.
 
-    python llm/tools/frame_vector_family_probe.py --model mistral-7b-v02 --draw probe --run-tag vec-probe
-    python llm/tools/frame_vector_family_probe.py --model qwen25-7b-instruct --draw probe --run-tag vec-probe
+    python llm/tools/frame_vector_family_probe.py --model mistral-7b-v02 --draw v2 --contracts expr,int
+    python llm/tools/frame_vector_family_probe.py --model qwen25-7b-instruct --draw v2 --contracts expr,int
 """
 from __future__ import annotations
 
 import argparse
 import json
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -69,7 +75,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import frame_steer_discover as fsd  # noqa: E402
 import frame_capability_realization as fcr  # noqa: E402
-import frame_shape_mixture as sm  # noqa: E402
 
 REPO = HERE.parents[1]
 
@@ -125,20 +130,20 @@ FAMILIES = {
         "What is the dot product of ({a}, {b}) and ({c}, {d})?",
         "Compute the inner product of the 2-vectors ({a}, {b}) and ({c}, {d})."]),
     "det2": (_det2, [
-        "Vectors u = ({a}, {b}) and v = ({c}, {d}). What is the z-component of u cross v?",
-        "What is the 2D cross product u x v for u = ({a}, {b}) and v = ({c}, {d})?",
-        "Compute u_x*v_y - u_y*v_x for u = ({a}, {b}) and v = ({c}, {d})."]),
+        "The 2x2 matrix has rows ({a}, {b}) and ({c}, {d}). What is its determinant?",
+        "What is the determinant of [[{a}, {b}], [{c}, {d}]]?",
+        "For u = ({a}, {b}, 0) and v = ({c}, {d}, 0), what is the z-component of u cross v?"]),
     "div2": (_div2, [
         "A field is F(x, y) = ({a}*x + {b}*y, {c}*x + {d}*y). What is its divergence?",
         "Find div F for F(x, y) = ({a}*x + {b}*y, {c}*x + {d}*y).",
-        "The vector field F = ({a}x+{b}y, {c}x+{d}y). What is the sum of the diagonal derivatives?"]),
+        "The vector field F = ({a}x+{b}y, {c}x+{d}y). What is dF_x/dx + dF_y/dy?"]),
     "curl2z": (_curl2z, [
         "A field is F(x, y) = ({a}*x + {b}*y, {c}*x + {d}*y). What is the z-component of its curl?",
         "Find the curl z-component for F(x, y) = ({a}*x + {b}*y, {c}*x + {d}*y).",
         "The vector field F = ({a}x+{b}y, {c}x+{d}y). What is dF_y/dx - dF_x/dy?"]),
     "grad2d": (_grad2d, [
-        "A potential is V(x, y) = {a}*x + {b}*y. What is the directional derivative of V along ({c}, {d})?",
-        "The field E = -grad V with V = {a}x + {b}y. What is E dot ({c}, {d})?",
+        "The potential is V(x, y) = {a}*x + {b}*y. What is the dot product of grad V with ({c}, {d})?",
+        "For V(x, y) = {a}x + {b}y, what is (grad V) dot ({c}, {d})?",
         "A linear potential {a}x + {b}y has gradient g. What is g dot ({c}, {d})?"]),
     "ceil_ctrl": (_ceil_ctrl, [
         "A film runs {h} hours and {m} minutes. How many minutes is that?",
@@ -151,28 +156,38 @@ FAMILIES = {
 }
 CANDIDATES = ["dot2", "det2", "div2", "curl2z", "grad2d"]
 CONTROLS = ["ceil_ctrl", "det3"]
+DRAWS = {"probe": 7000, "v2": 11000, "reserve": 9000}
 BAND = (0.10, 0.90)
+
+EXPR_SUFFIX = ("\nWrite one line of Python using only the given numbers "
+               "(no variable names, no function calls): print(")
+INT_SUFFIX = "\nReply with the integer answer only.\nAnswer:"
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model", default="mistral-7b-v02")
-    ap.add_argument("--draw", choices=["probe", "reserve"], default="probe")
+    ap.add_argument("--draw", choices=list(DRAWS), default="v2")
+    ap.add_argument("--contracts", default="expr,int")
     ap.add_argument("--n-per-wording", type=int, default=20)
     ap.add_argument("--max-new", type=int, default=48)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--out", default=str(REPO / "target" / "vector-probe"))
     ap.add_argument("--run-tag", default="")
     ap.add_argument("--dump-raw", type=int, default=0,
-                    help="store this many raw completions per family (diagnostic; does not affect"
-                         " grading or any prediction)")
+                    help="store this many raw completions per (family, contract); diagnostic only")
     a = ap.parse_args()
+
+    contracts = [c.strip() for c in a.contracts.split(",") if c.strip()]
+    bad = [c for c in contracts if c not in ("expr", "int")]
+    if bad or not contracts:
+        ap.error(f"--contracts: choose from expr,int (got {bad or 'nothing'})")
 
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     name = fsd.REGISTRY.get(a.model, a.model)
-    # Seeds depend on the draw only, not the model, so both models see the identical items within a
-    # draw and cross-model differences are paired rather than confounded by different item sets.
-    base_seed = 7000 if a.draw == "probe" else 9000
+    # Seeds depend on the draw only, so both models see identical items and cross-model differences
+    # are paired rather than confounded.
+    base_seed = DRAWS[a.draw]
 
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -181,87 +196,108 @@ def main() -> int:
         tok.pad_token = tok.eos_token
     model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16).to(a.device).eval()
 
-    def predict(q):
-        ids = tok(sm.make_prompt(q), return_tensors="pt").input_ids.to(a.device)
-        with torch.no_grad():
-            o = model.generate(ids, max_new_tokens=a.max_new, do_sample=False,
-                               pad_token_id=tok.eos_token_id)
-        txt = tok.decode(o[0, ids.shape[1]:], skip_special_tokens=True)
+    def grade(txt, contract):
+        if contract == "int":
+            m = re.search(r"-?\d+", txt)
+            return (int(m.group()) if m else None), txt
         try:
             return int(round(float(fcr.safe_eval(fcr.parse_expr(txt))))), txt
         except Exception:
             return None, txt
 
-    print(f"== vector family probe :: {name} :: draw {a.draw} :: seed base {base_seed} ==", flush=True)
+    def predict(q, contract):
+        suffix = EXPR_SUFFIX if contract == "expr" else INT_SUFFIX
+        ids = tok(q + suffix, return_tensors="pt").input_ids.to(a.device)
+        with torch.no_grad():
+            o = model.generate(ids, max_new_tokens=a.max_new, do_sample=False,
+                               pad_token_id=tok.eos_token_id)
+        return grade(tok.decode(o[0, ids.shape[1]:], skip_special_tokens=True), contract)
+
+    print(f"== vector family probe v2 :: {name} :: draw {a.draw} :: contracts {contracts} ==",
+          flush=True)
     table = {}
     prints = {}
     for fam, (fn, wordings) in FAMILIES.items():
-        rows = []
+        rec = {"wordings": []}
         for wi, w in enumerate(wordings):
             r = random.Random(base_seed + 31 * list(FAMILIES).index(fam) + wi)
             items = []
             for _ in range(a.n_per_wording):
                 q, e = fn(r, w)
                 items.append((q, int(fcr.safe_eval(e))))
-            got = [predict(q) for q, _ in items]
-            ok = sum(1 for (g, _), (_, v) in zip(got, items) if g == v)
-            parse_fail = sum(1 for (g, _) in got if g is None)
-            raw = [txt for _, txt in got][:a.dump_raw]
-            if raw:
-                prints[fam] = prints.get(fam, []) + raw
-            rows.append({"wording": wi, "n": len(items), "ok": ok,
-                         "acc": ok / len(items), "parse_fail": parse_fail, "prompt": w,
-                         "raw": raw})
-            print(f"   {fam:>9s} w{wi}: {ok}/{len(items)} = {ok/len(items):.2f}"
-                  f"  parse_fail {parse_fail}", flush=True)
-        n = sum(r["n"] for r in rows)
-        ok = sum(r["ok"] for r in rows)
-        pf = sum(r["parse_fail"] for r in rows)
-        table[fam] = {"rows": rows, "n": n, "ok": ok, "acc": ok / n,
-                      "parse_fail": pf, "parse_rate": pf / n}
+            row = {"wording": wi, "n": len(items), "prompt": w}
+            for contract in contracts:
+                got = [predict(q, contract) for q, _ in items]
+                ok = sum(1 for (g, _), (_, v) in zip(got, items) if g == v)
+                pf = sum(1 for (g, _) in got if g is None)
+                row[contract] = {"ok": ok, "acc": ok / len(items), "parse_fail": pf}
+                if a.dump_raw:
+                    prints.setdefault((fam, contract), []).extend(
+                        [txt for _, txt in got][:a.dump_raw])
+            rec["wordings"].append(row)
+            cells = "  ".join(f"{c} {row[c]['ok']:>2}/{row[c]['n']}" for c in contracts)
+            print(f"   {fam:>9s} w{wi}: {cells}", flush=True)
+        for contract in contracts:
+            n = sum(x["n"] for x in rec["wordings"])
+            ok = sum(x[contract]["ok"] for x in rec["wordings"])
+            pf = sum(x[contract]["parse_fail"] for x in rec["wordings"])
+            rec[contract] = {"n": n, "ok": ok, "acc": ok / n, "parse_fail": pf,
+                             "parse_rate": pf / n}
+        table[fam] = rec
 
     if a.dump_raw:
         print("\n== raw completions (diagnostic) ==", flush=True)
-        for fam, samples in prints.items():
+        for (fam, contract), samples in prints.items():
             for t in samples[:2]:
-                one = t.replace("\n", "\\n")
-                print(f"   {fam:>9s}: {one[:180]}", flush=True)
+                print(f"   {fam:>9s}/{contract}: {t.replace(chr(10), '/n')[:180]}", flush=True)
 
-    acc = {f: table[f]["acc"] for f in FAMILIES}
-    pfr = {f: table[f]["parse_rate"] for f in FAMILIES}
-    trust = [f for f in FAMILIES if pfr[f] <= 0.10]
+    acc = {c: {f: table[f][c]["acc"] for f in FAMILIES} for c in contracts}
+    pfr = {c: {f: table[f][c]["parse_rate"] for f in FAMILIES} for c in contracts}
+    trust = [f for f in FAMILIES if pfr["expr"][f] <= 0.10]
 
     checks = {}
-    banded = [f for f in CANDIDATES if f in trust and BAND[0] <= acc[f] <= BAND[1]]
-    checks[f"P55 some candidate in band {BAND[0]:.2f}-{BAND[1]:.2f}"] = len(banded) > 0
-    checks["P56 dot2 > curl2z and dot2 > div2"] = (
-        acc["dot2"] > acc["curl2z"] and acc["dot2"] > acc["div2"])
-    checks["P57 |grad2d - dot2| >= 0.10"] = abs(acc["grad2d"] - acc["dot2"]) >= 0.10
-    checks["P58 ceil_ctrl >= 0.95"] = acc["ceil_ctrl"] >= 0.95
-    checks["P58 det3 <= 0.50"] = acc["det3"] <= 0.50
-    checks["parsing: all families parse_rate <= 0.10"] = len(trust) == len(FAMILIES)
+    banded = [f for f in CANDIDATES if f in trust and BAND[0] <= acc["expr"][f] <= BAND[1]]
+    checks[f"P55 some candidate acc_expr in band {BAND[0]:.2f}-{BAND[1]:.2f}"] = len(banded) > 0
+    checks["P56 dot2 > curl2z and dot2 > div2 (expr)"] = (
+        acc["expr"]["dot2"] > acc["expr"]["curl2z"] and acc["expr"]["dot2"] > acc["expr"]["div2"])
+    checks["P57 |grad2d - dot2| >= 0.10 (expr)"] = (
+        abs(acc["expr"]["grad2d"] - acc["expr"]["dot2"]) >= 0.10)
+    checks["P58 ceil_ctrl >= 0.95 (expr)"] = acc["expr"]["ceil_ctrl"] >= 0.95
+    checks["P58 det3 <= 0.50 (expr)"] = acc["expr"]["det3"] <= 0.50
+    checks["parsing: expr parse_rate <= 0.10 for all families"] = len(trust) == len(FAMILIES)
+    if "int" in contracts:
+        costly = []
+        for f in FAMILIES:
+            ai, ae = acc["int"][f], acc["expr"][f]
+            if ai >= 0.50 and (ai - ae) > 0.30 and ae < 0.70 * ai:
+                costly.append(f)
+        checks["P59 formalisation cost <= 0.30 on every computable family"] = not costly
+    else:
+        costly = []
 
-    print("\n== per-family (aggregate; per-wording rows above) ==", flush=True)
+    print("\n== per-family ==", flush=True)
+    head = "   " + "".join(f"{c:>16s}" for c in contracts)
+    print(head, flush=True)
     for f in FAMILIES:
-        print(f"   {f:>9s}: acc {acc[f]:.3f}  parse_fail {table[f]['parse_fail']}/{table[f]['n']}"
+        cells = "".join(f"{acc[c][f]:>11.3f}      " for c in contracts)
+        print(f"   {f:>9s}{cells}"
               f"  {'TRUST' if f in trust else 'UNTRUSTED'}", flush=True)
 
     print("\n== gate ==", flush=True)
     for k, v in checks.items():
         print(f"   {'PASS' if v else 'FAIL'}  {k}", flush=True)
+    if costly:
+        print(f"   formalisation-costly families: {costly}", flush=True)
 
-    valid = checks["P58 ceil_ctrl >= 0.95"] and checks["P58 det3 <= 0.50"]
+    valid = checks["P58 ceil_ctrl >= 0.95 (expr)"] and checks["P58 det3 <= 0.50 (expr)"]
     print(f"\n   probe {'VALID' if valid else 'INVALID'} (P58 controls)", flush=True)
     print(f"   banded candidates: {banded}", flush=True)
-    if not valid:
-        print("   -> controls failed; the harness or prompt is mis-specified and the probe is not"
-              " interpreted.", flush=True)
 
     res = {"model": name, "draw": a.draw, "seed_base": base_seed,
-           "n_per_wording": a.n_per_wording, "families": table,
-           "acc": acc, "parse_rate": pfr, "trusted": trust,
-           "banded": banded, "checks": checks, "valid": valid}
-    stem = f"vecprobe_{a.model}_{a.draw}" + (f"_{a.run_tag}" if a.run_tag else "")
+           "contracts": contracts, "n_per_wording": a.n_per_wording,
+           "families": table, "acc": acc, "parse_rate": pfr, "trusted": trust,
+           "banded": banded, "costly": costly, "checks": checks, "valid": valid}
+    stem = f"vecprobe2_{a.model}_{a.draw}" + (f"_{a.run_tag}" if a.run_tag else "")
     path = out / f"{stem}.json"
     path.write_text(json.dumps(res, indent=2))
     print("\nwrote", path, flush=True)
